@@ -47,17 +47,13 @@ def new_page(browser, width, height, theme=None, touch=False):
     return page
 
 
-RUN = os.environ.get("RUN", "all")
-
 with sync_playwright() as p:
     browser = p.chromium.launch(
         executable_path=CHROME, args=["--no-sandbox", "--disable-dev-shm-usage"], env={**os.environ, "LD_LIBRARY_PATH": LIBS}
     )
 
     # ─────────── PC ───────────
-    if RUN in ("all", "themes"):
-        pass
-    page = None if RUN == "themes" else new_page(browser, 1440, 900)
+    page = new_page(browser, 1440, 900)
 
     # 6. 진행 | 우선순위 | 기록 세 탭
     tabs = page.locator(".seg-track").first.locator(".seg-item").all_inner_texts()
