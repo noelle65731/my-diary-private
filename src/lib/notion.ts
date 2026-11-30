@@ -261,31 +261,11 @@ export async function retrieveDatabaseSchema(databaseId: string): Promise<Databa
   });
 }
 
-/**
- * A40: 일정 색을 기기 사이에서 나누려면 Calendar DB 에 `색` select 속성이 있어야 합니다.
- * 이미 있으면 그대로 두고, 없으면 선택지까지 만들어 둡니다(있으면 null, 없으면 만든 뒤 true).
- *
- * 스키마 변경은 `PATCH /databases/{id}`(예전 방식)와 `PATCH /data_sources/{id}`(새 방식)
- * 둘 다 지원되므로, 먼저 예전 방식으로 시도하고 실패하면 데이터 소스로 다시 시도합니다.
- */
-export async function ensureSelectProperty(
-  databaseId: string,
-  name: string,
-  options: string[],
-): Promise<"exists" | "created"> {
-  const schema = await retrieveDatabaseSchema(databaseId);
-  if (schema.some((property) => property.name === name)) return "exists";
-
-  const body = {
-    properties: {
-      [name]: {
-        select: { options: options.map((option) => ({ name: option })) },
-      },
-    },
-  };
+/** A55: 스키마 PATCH 를 예전 방식 → 데이터 소스 방식 순서로 시도합니다. */
+async function patchSchema(databaseId: string, body: unknown): Promise<void> {
   try {
     await request(`/databases/${databaseId}`, { method: "PATCH", body: JSON.stringify(body) }, V_LEGACY);
-    return "created";
+    return;
   } catch (error) {
     if (!(error instanceof NotionError)) throw error;
     /* 새 데이터 소스 모델: 환경변수에 데이터 소스 id 가 들어 있을 수 있어 두 길을 모두 시도합니다. */
@@ -296,8 +276,69 @@ export async function ensureSelectProperty(
       dsId = null;
     }
     await request(`/data_sources/${dsId ?? databaseId}`, { method: "PATCH", body: JSON.stringify(body) }, V_DATA_SOURCE);
-    return "created";
   }
+}
+
+/** A55: 이미 있는 select 선택지를 이름·노션 색 그대로 읽어 옵니다(색을 잃지 않고 더하려고). */
+async function readSelectOptions(
+  databaseId: string,
+  name: string,
+): Promise<{ name: string; color?: string }[] | null> {
+  type Property = { type?: string; select?: { options?: { name?: string; color?: string }[] } };
+  const read = async (version: string, path: string) =>
+    request<{ properties?: Record<string, Property> }>(path, {}, version);
+  let body: Awaited<ReturnType<typeof read>>;
+  try {
+    body = await read(V_LEGACY, `/databases/${databaseId}`);
+  } catch (error) {
+    if (!(error instanceof NotionError)) throw error;
+    const dsId = await resolveDataSourceId(databaseId);
+    body = await read(V_DATA_SOURCE, `/data_sources/${dsId}`);
+  }
+  const property = body.properties?.[name];
+  if (!property) return null;
+  return (property.select?.options ?? [])
+    .map((option) => ({ name: option.name ?? "", color: option.color }))
+    .filter((option) => Boolean(option.name));
+}
+
+/**
+ * A40: 일정 색을 기기 사이에서 나누려면 Calendar DB 에 `색` select 속성이 있어야 합니다.
+ *
+ * A55: 속성이 이미 있어도 **빠진 선택지가 있으면 더합니다** — 색 이름을 `색 1`~`색 9`
+ * 로 바꿔 쓰기 때문입니다. 기존 선택지(예전 `회색`·`파랑` 등)는 이름과 노션 색을 그대로
+ * 두고 뒤에 새 이름만 붙이므로, 예전 일정의 색값이 사라지지 않습니다.
+ */
+export async function ensureSelectProperty(
+  databaseId: string,
+  name: string,
+  options: string[],
+): Promise<"exists" | "created" | "updated"> {
+  const schema = await retrieveDatabaseSchema(databaseId);
+  const property = schema.find((item) => item.name === name);
+
+  if (property) {
+    const current = await readSelectOptions(databaseId, name);
+    const have = new Set((current ?? []).map((option) => option.name));
+    const missing = options.filter((option) => !have.has(option));
+    if (missing.length === 0 || current === null) return "exists";
+    await patchSchema(databaseId, {
+      properties: {
+        [name]: { select: { options: [...current, ...missing.map((option) => ({ name: option }))] } },
+      },
+    });
+    return "updated";
+  }
+
+  const body = {
+    properties: {
+      [name]: {
+        select: { options: options.map((option) => ({ name: option })) },
+      },
+    },
+  };
+  await patchSchema(databaseId, body);
+  return "created";
 }
 
 export async function archivePage(pageId: string): Promise<void> {

@@ -19,10 +19,14 @@ export interface Pastel {
   bg: string;
   /** 카드 테두리 */
   border: string;
+  /** 원색 100% 실선 테두리 — 배지·막대처럼 원색으로 꽉 채울 때 */
+  edge: string;
   /** 팔레트 버튼·점의 동그라미 (원색 100%) */
   dot: string;
   /** A19: 월간 할 일 밑줄처럼 선으로 쓰는 같은 색(hex) */
   line: string;
+  /** A55: 틴트·종이 위에서 읽히는 진한 같은 색 글자 */
+  text: string;
   /** 원색 위에 얹는 글자색 */
   on: string;
 }
@@ -33,8 +37,10 @@ export const PASTELS: Pastel[] = [
     label: "색 1",
     bg: "bg-[var(--pal-1-soft)]",
     border: "border-[var(--pal-1-line)]",
+    edge: "border-[var(--pal-1)]",
     dot: "bg-[var(--pal-1)]",
     line: "var(--pal-1)",
+    text: "text-[color:var(--pal-1-text)]",
     on: "text-[color:var(--pal-1-on)]",
   },
   {
@@ -42,8 +48,10 @@ export const PASTELS: Pastel[] = [
     label: "색 2",
     bg: "bg-[var(--pal-2-soft)]",
     border: "border-[var(--pal-2-line)]",
+    edge: "border-[var(--pal-2)]",
     dot: "bg-[var(--pal-2)]",
     line: "var(--pal-2)",
+    text: "text-[color:var(--pal-2-text)]",
     on: "text-[color:var(--pal-2-on)]",
   },
   {
@@ -51,8 +59,10 @@ export const PASTELS: Pastel[] = [
     label: "색 3",
     bg: "bg-[var(--pal-3-soft)]",
     border: "border-[var(--pal-3-line)]",
+    edge: "border-[var(--pal-3)]",
     dot: "bg-[var(--pal-3)]",
     line: "var(--pal-3)",
+    text: "text-[color:var(--pal-3-text)]",
     on: "text-[color:var(--pal-3-on)]",
   },
   {
@@ -60,8 +70,10 @@ export const PASTELS: Pastel[] = [
     label: "색 4",
     bg: "bg-[var(--pal-4-soft)]",
     border: "border-[var(--pal-4-line)]",
+    edge: "border-[var(--pal-4)]",
     dot: "bg-[var(--pal-4)]",
     line: "var(--pal-4)",
+    text: "text-[color:var(--pal-4-text)]",
     on: "text-[color:var(--pal-4-on)]",
   },
   {
@@ -69,8 +81,10 @@ export const PASTELS: Pastel[] = [
     label: "색 5",
     bg: "bg-[var(--pal-5-soft)]",
     border: "border-[var(--pal-5-line)]",
+    edge: "border-[var(--pal-5)]",
     dot: "bg-[var(--pal-5)]",
     line: "var(--pal-5)",
+    text: "text-[color:var(--pal-5-text)]",
     on: "text-[color:var(--pal-5-on)]",
   },
   {
@@ -78,8 +92,10 @@ export const PASTELS: Pastel[] = [
     label: "색 6",
     bg: "bg-[var(--pal-6-soft)]",
     border: "border-[var(--pal-6-line)]",
+    edge: "border-[var(--pal-6)]",
     dot: "bg-[var(--pal-6)]",
     line: "var(--pal-6)",
+    text: "text-[color:var(--pal-6-text)]",
     on: "text-[color:var(--pal-6-on)]",
   },
   {
@@ -87,8 +103,10 @@ export const PASTELS: Pastel[] = [
     label: "색 7",
     bg: "bg-[var(--pal-7-soft)]",
     border: "border-[var(--pal-7-line)]",
+    edge: "border-[var(--pal-7)]",
     dot: "bg-[var(--pal-7)]",
     line: "var(--pal-7)",
+    text: "text-[color:var(--pal-7-text)]",
     on: "text-[color:var(--pal-7-on)]",
   },
   {
@@ -96,8 +114,10 @@ export const PASTELS: Pastel[] = [
     label: "색 8",
     bg: "bg-[var(--pal-8-soft)]",
     border: "border-[var(--pal-8-line)]",
+    edge: "border-[var(--pal-8)]",
     dot: "bg-[var(--pal-8)]",
     line: "var(--pal-8)",
+    text: "text-[color:var(--pal-8-text)]",
     on: "text-[color:var(--pal-8-on)]",
   },
   {
@@ -105,8 +125,10 @@ export const PASTELS: Pastel[] = [
     label: "색 9",
     bg: "bg-[var(--pal-9-soft)]",
     border: "border-[var(--pal-9-line)]",
+    edge: "border-[var(--pal-9)]",
     dot: "bg-[var(--pal-9)]",
     line: "var(--pal-9)",
+    text: "text-[color:var(--pal-9-text)]",
     on: "text-[color:var(--pal-9-on)]",
   },
 ];

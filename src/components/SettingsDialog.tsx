@@ -342,7 +342,7 @@ export function SettingsDialog() {
                   </button>
                 </div>
                 <p className="mb-2 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  일정·할 일·루틴에 함께 쓰이는 분류 색입니다. 일정 하나에 따로 고른 색이 있으면 그 색이 먼저 나옵니다.
+                  일정·할 일·루틴에 함께 쓰이는 분류 색입니다. 지금 고른 색감 테마의 9색 중에서 고르고, 테마를 바꾸면 그 테마의 같은 번호 색으로 함께 바뀝니다. 일정 하나에 따로 고른 색이 있으면 그 색이 먼저 나옵니다.
                 </p>
                 <ul className="space-y-2">
                   {categoryOptions.map((category) => {

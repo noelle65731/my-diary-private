@@ -167,6 +167,17 @@ export function MoreIcon(props: IconProps) {
   );
 }
 
+export function PaletteIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3.6c-4.7 0-8.4 3.2-8.4 7.4 0 4.3 3.4 7.3 7.2 7.3 1.2 0 1.9-.8 1.9-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.4-.6-.4-1 0-.9.7-1.6 1.6-1.6h1.3c2.4 0 4.3-1.9 4.3-4.2 0-2.9-3.1-4.9-7-4.9Z" />
+      <circle cx="8.4" cy="10.2" r="1.05" fill="currentColor" stroke="none" />
+      <circle cx="11.7" cy="7.9" r="1.05" fill="currentColor" stroke="none" />
+      <circle cx="15.4" cy="9.4" r="1.05" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function RepeatIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

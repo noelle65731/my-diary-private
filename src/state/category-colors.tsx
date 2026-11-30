@@ -3,7 +3,7 @@
 import { pushToast } from "@/lib/toast-bus";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Tone } from "@/components/common/tone";
-import { EVENT_COLORS, eventColorTone, type EventColorKey } from "@/components/common/event-colors";
+import { EVENT_COLORS, eventColorKeyOf, eventColorTone, type EventColorKey } from "@/components/common/event-colors";
 
 /**
  * 분류(업무·개인·공부·사용자가 더한 분류)마다 기본 색을 직접 고를 수 있게 합니다.
@@ -23,7 +23,9 @@ function read(): CategoryColorMap {
     if (!parsed || typeof parsed !== "object") return {};
     const out: CategoryColorMap = {};
     for (const [category, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof value === "string") out[category] = value as EventColorKey;
+      /* A55: 예전 고정 색(`회색`·`mint` …)으로 저장된 값도 아홉 슬롯으로 옮겨 읽습니다. */
+      const key = eventColorKeyOf(typeof value === "string" ? value : null);
+      if (key && key !== "default") out[category] = key;
     }
     return out;
   } catch {
@@ -111,5 +113,5 @@ export function useCategoryColors(): CategoryColorContextValue {
   };
 }
 
-/** 분류 색 고르기 팔레트 — 노션 10색(기본 포함). */
+/** 분류 색 고르기 팔레트 — 지금 테마의 아홉 색 + 기본색(A55). */
 export const CATEGORY_COLOR_CHOICES = EVENT_COLORS;

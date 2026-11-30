@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { cn, categoryModeOf, categoryNameOf } from "@/lib/utils";
+import { cn, categoryModeOf } from "@/lib/utils";
 import type { ModeFilter } from "@/lib/types";
-import { PlusIcon } from "@/components/icons";
+import { PaletteIcon, PlusIcon } from "@/components/icons";
 import { CATEGORY_COLOR_CHOICES, useCategoryColors } from "@/state/category-colors";
 
 export interface ModeChipsProps {
@@ -16,22 +16,52 @@ export interface ModeChipsProps {
   onAddCategory?: (name: string) => void;
   /** A16: a long press (or right click) offers 지우기 for that 분류. */
   onRemoveCategory?: (name: string) => void;
+  /** A55: 필터 줄 옆에 분류 색깔 팔레트 버튼을 둡니다(캘린더). */
+  showColorPalette?: boolean;
 }
 
 const BASE = [{ value: "all", label: "전체" }] as const;
 
 /** A6: 전체(all) · NOW · 분류 · 주간 맞춤(custom) chips, shared by both tabs. */
-export function ModeChips({ mode, onChange, categories, showCustom, onAddCategory, onRemoveCategory }: ModeChipsProps) {
+export function ModeChips({
+  mode,
+  onChange,
+  categories,
+  showCustom,
+  onAddCategory,
+  onRemoveCategory,
+  showColorPalette,
+}: ModeChipsProps) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   /** A16: which 분류 is waiting for a 지우기 confirmation. A19: its 색깔도 여기서 바로 고릅니다. */
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+  /** A55: 캘린더 필터 줄에서 여는 분류 색깔 팔레트. */
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteRef = useRef<HTMLDivElement | null>(null);
   const { colorOf, setColor } = useCategoryColors();
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
     if (pressTimer.current) clearTimeout(pressTimer.current);
   }, []);
+
+  /* A55: 팔레트는 바깥을 누르거나 Esc 로 닫습니다. */
+  useEffect(() => {
+    if (!paletteOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (paletteRef.current && !paletteRef.current.contains(event.target as Node)) setPaletteOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPaletteOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [paletteOpen]);
 
   const startPress = (name: string) => {
     if (pressTimer.current) clearTimeout(pressTimer.current);
@@ -53,7 +83,7 @@ export function ModeChips({ mode, onChange, categories, showCustom, onAddCategor
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" data-mode-chips="true">
+    <div className="relative flex flex-wrap items-center gap-1.5" data-mode-chips="true">
       {BASE.map((item) => (
         <button
           key={item.value}
@@ -186,6 +216,85 @@ export function ModeChips({ mode, onChange, categories, showCustom, onAddCategor
             <PlusIcon size={12} />
           </button>
         )
+      ) : null}
+      {/* A55: 분류 색깔 팔레트 — 캘린더에서 바로 업무·개인·공부 색을 바꿉니다. */}
+      {showColorPalette ? (
+        <button
+          type="button"
+          data-category-palette-toggle="true"
+          aria-expanded={paletteOpen}
+          aria-haspopup="dialog"
+          aria-label="분류 색깔"
+          title="분류 색깔 바꾸기"
+          onClick={() => setPaletteOpen((open) => !open)}
+          className={cn(
+            "inline-flex h-6 w-6 flex-none items-center justify-center rounded-full transition",
+            paletteOpen ? "bg-ink-900 text-white" : "text-ink-400 hover:bg-paper-200 hover:text-ink-700",
+          )}
+        >
+          <PaletteIcon size={13} />
+        </button>
+      ) : null}
+
+      {showColorPalette && paletteOpen ? (
+        <div
+          ref={paletteRef}
+          role="dialog"
+          aria-label="분류 색깔"
+          data-category-palette-panel="true"
+          className="absolute left-0 top-full z-50 mt-1.5 max-h-[70vh] w-[min(21rem,calc(100vw-2rem))] overflow-auto rounded-xl border border-paper-300 bg-white p-2 shadow-lg"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+            <p className="text-[calc(13.5px*var(--fs))] font-medium text-ink-800">분류 색깔</p>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(false)}
+              className="rounded-full px-1.5 py-0.5 text-[calc(12.5px*var(--fs))] text-ink-400 transition hover:text-ink-800"
+              aria-label="색깔 팔레트 닫기"
+            >
+              닫기
+            </button>
+          </div>
+          <ul className="space-y-1">
+            {categories.map((category) => {
+              const current = colorOf(category);
+              return (
+                <li key={category} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-0.5 py-1">
+                  <span className="w-[2.9rem] flex-none truncate text-[calc(13px*var(--fs))] font-medium text-ink-700">
+                    {category}
+                  </span>
+                  {CATEGORY_COLOR_CHOICES.filter((choice) => choice.key !== "default").map((choice) => (
+                    <button
+                      key={choice.key}
+                      type="button"
+                      data-category-palette-color={`${category}:${choice.key}`}
+                      aria-label={`${category} ${choice.label}`}
+                      aria-pressed={current === choice.key}
+                      title={choice.label}
+                      onClick={() => setColor(category, choice.key)}
+                      className={cn(
+                        "h-5 w-5 flex-none rounded-full transition",
+                        choice.swatch,
+                        current === choice.key ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
+                      )}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    data-category-palette-reset={category}
+                    onClick={() => setColor(category, "default")}
+                    className={cn(
+                      "ml-auto rounded-full px-1.5 py-0.5 text-[calc(12px*var(--fs))] transition",
+                      current === "default" ? "text-ink-300" : "text-ink-400 hover:bg-paper-200 hover:text-ink-700",
+                    )}
+                  >
+                    기본색으로
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
     </div>
   );

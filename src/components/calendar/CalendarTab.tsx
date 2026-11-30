@@ -604,6 +604,7 @@ export function CalendarTab() {
               showCustom={VIEWS_WITH_CUSTOM.includes(view)}
               onAddCategory={addCategory}
               onRemoveCategory={removeCategory}
+              showColorPalette
             />
           </div>
 

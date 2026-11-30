@@ -32,7 +32,9 @@ function read(): ColorMap {
     if (!parsed || typeof parsed !== "object") return {};
     const out: ColorMap = {};
     for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof value === "string") out[id] = value as EventColorKey;
+      /* A55: 예전 고정 색 이름·파스텔 이름으로 저장된 값도 아홉 슬롯으로 옮겨 읽습니다. */
+      const key = eventColorKeyOf(typeof value === "string" ? value : null);
+      if (key && key !== "default") out[id] = key;
     }
     return out;
   } catch {
