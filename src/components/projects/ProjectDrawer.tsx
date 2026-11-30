@@ -207,6 +207,35 @@ export function ProjectDrawer({
     );
   };
 
+  /**
+   * A52: 프로젝트의 `완료`와 `기록(히스토리)`은 함께 움직입니다 — 완료로 바꾸면 기록으로
+   * 넘어가고, 기록으로 보내면 완료가 됩니다(따로 두 번 누를 일이 없습니다).
+   */
+  const setProjectStatus = (status: "미완료" | "대기 중" | "완료" | "취소") => {
+    if (!project) return;
+    const done = status === "완료";
+    void update("projects", project.id, {
+      status,
+      doneAt: done ? project.doneAt ?? todayISO() : null,
+      history: done ? true : status === "취소" ? project.history : false,
+    });
+  };
+
+  /** A52: `기록으로 보내기` ↔ `기록에서 꺼내기` — 보낼 때는 완료, 꺼낼 때는 미완료로 돌립니다. */
+  const toggleProjectHistory = () => {
+    if (!project) return;
+    if (project.history) {
+      void update("projects", project.id, { status: "미완료", history: false, doneAt: null });
+      return;
+    }
+    void update("projects", project.id, {
+      status: "완료",
+      history: true,
+      doneAt: project.doneAt ?? todayISO(),
+      hidden: false,
+    });
+  };
+
   const addTask = async () => {
     if ((!project && !isIndex) || !draft.trim() || busy) return;
     setBusy(true);
@@ -423,11 +452,12 @@ export function ProjectDrawer({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => void update("projects", project.id, { history: !project.history, hidden: false })}
+                onClick={toggleProjectHistory}
                 className={cn("btn-ghost btn-xs", project.history && "text-ink-900")}
                 aria-pressed={!!project.history}
+                data-project-history-toggle="true"
               >
-                {project.history ? "히스토리에서 꺼내기" : "히스토리로 보내기"}
+                {project.history ? "기록에서 꺼내기" : "기록으로 보내기"}
               </button>
               <button type="button" onClick={() => onEditProject(project.id)} className="btn-outline btn-xs">
                 프로젝트 수정
@@ -559,12 +589,8 @@ export function ProjectDrawer({
                 <button
                   key={status}
                   type="button"
-                  onClick={() =>
-                    void update("projects", project.id, {
-                      status,
-                      doneAt: status === "완료" ? project.doneAt ?? todayISO() : null,
-                    })
-                  }
+                  data-project-status={status}
+                  onClick={() => setProjectStatus(status)}
                   className={cn(
                     "rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium transition",
                     project.status === status ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
@@ -580,12 +606,13 @@ export function ProjectDrawer({
               {/* A41: 긴급·중요는 개별 할 일에만 — 프로젝트 서랍에서는 NOW 숨김·히스토리만 둡니다. */}
               {([
                 { key: "hidden", label: "NOW 숨김", on: project.hidden },
-                { key: "history", label: "히스토리", on: project.history },
+                { key: "history", label: "기록", on: project.history },
               ] as const).map((flag) => (
                 <button
                   key={flag.key}
                   type="button"
-                  onClick={() => void update("projects", project.id, { [flag.key]: !flag.on })}
+                  data-project-flag={flag.key}
+                  onClick={() => (flag.key === "history" ? toggleProjectHistory() : void update("projects", project.id, { hidden: !flag.on }))}
                   className={cn(
                     "rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium transition",
                     flag.on ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
@@ -623,7 +650,7 @@ export function ProjectDrawer({
           <div className="flex flex-wrap gap-1.5 text-[calc(13.5px*var(--fs))] text-ink-400">
             {project.due ? <span>마감 {project.due}</span> : null}
             {project.hidden ? <span className="chip bg-paper-200 text-ink-500">숨김</span> : null}
-            {project.history ? <span className="chip bg-paper-200 text-ink-500">History</span> : null}
+            {project.history ? <span className="chip bg-paper-200 text-ink-500">기록</span> : null}
           </div>
 
           {tasks.length > 0 && tasks.every((task) => task.status === "완료") ? (

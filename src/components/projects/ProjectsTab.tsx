@@ -27,7 +27,8 @@ import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { writeRoutineNow } from "@/lib/routine-now";
 import { sortProjectTaskList, sortTasksByDate } from "@/lib/order";
 
-type ProjectView = "tracks" | "priority" | "history" | "journal";
+/** A52: `기록`과 `히스토리`를 하나로 합쳤습니다 — 진행 · 우선순위 · 기록 세 탭입니다. */
+type ProjectView = "tracks" | "priority" | "history";
 /** A card keeps five open tasks in view — fewer than four hid the work that was left. */
 const CARD_OPEN_PREVIEW = 5;
 /** A19: 기본 보기의 '최근 기록'은 최근 완료·취소한 할 일 두 개까지. */
@@ -149,6 +150,14 @@ function finishedAt(task: ProjectTask): string | null {
   return task.doneAt ?? task.cancelAt ?? task.updatedAt ?? null;
 }
 
+/** A52: 긴급·중요 조합의 사분면 이름 — 끌어 옮길 때 안내에 씁니다. */
+function quadrantLabelOf(urgent: boolean, important: boolean): string {
+  if (urgent && important) return "긴급·중요";
+  if (important) return "중요";
+  if (urgent) return "긴급";
+  return "기타";
+}
+
 
 export function ProjectsTab() {
   const { data, update, setRoutineCount, create } = useData();
@@ -158,7 +167,9 @@ export function ProjectsTab() {
   const { focus, clearFocus, openTrash, views, setView: setTabView, openTaskDraft, notify } = useUi();
 
   // A15: tracks / priority / history is kept in the shared UI state for 뒤로 가기.
-  const view = ((views.projects || "tracks") as ProjectView);
+  // A52: 예전에 보던 `journal`(히스토리) 탭은 통합된 `기록`으로 이어 줍니다.
+  const stored = views.projects === "journal" ? "history" : views.projects || "tracks";
+  const view = (["tracks", "priority", "history"].includes(stored) ? stored : "tracks") as ProjectView;
   const setView = (next: ProjectView) => setTabView("projects", next);
   /**
    * A12/A41: 3·4·5 cards per row — the user picks how wide each card reads.
@@ -524,6 +535,13 @@ export function ProjectsTab() {
           dropTaskOnSchedule(task.id);
           return;
         }
+        if (target.zone === "quadrant") {
+          const urgent = target.data.urgent === "true";
+          const important = target.data.important === "true";
+          if (task.urgent === urgent && task.important === important) return;
+          void update("projects", task.id, { urgent, important });
+          return;
+        }
         if (target.zone === "project-card") {
           const key = target.data.project;
           if (!key || key === "index") {
@@ -537,6 +555,9 @@ export function ProjectsTab() {
       {
         getHint: (target) => {
           if (target.zone === "schedule-card") return "일정으로 옮기기";
+          if (target.zone === "quadrant") {
+            return `${quadrantLabelOf(target.data.urgent === "true", target.data.important === "true")} 칸으로 옮기기`;
+          }
           if (target.zone === "project-card") return `${projectTitleOf(target.data.project)}로 옮기기`;
           return null;
         },
@@ -786,7 +807,6 @@ export function ProjectsTab() {
                 { value: "tracks", label: "진행" },
                 { value: "priority", label: "우선순위" },
                 { value: "history", label: "기록" },
-                { value: "journal", label: "히스토리" },
               ] as { value: ProjectView; label: string }[]
             ).map((item) => (
               <button
@@ -1010,6 +1030,10 @@ export function ProjectsTab() {
         <PriorityView
           tasks={data.projects.filter((task) => task.kind === "할 일" && !task.trash && matchesMode(mode, task, task.category))}
           projects={data.projects}
+          /* A52: 사분면 `+ 할 일`은 상단에서 고른 분류를 그대로 따라갑니다(전체·NOW·맞춤일 때만 개인). */
+          defaultCategory={
+            mode !== "all" && mode !== "now" && mode !== "custom" ? (categoryNameOf(mode) as TaskCategory) : "개인"
+          }
           previewCount={settings.priorityTaskPreview}
           onPreviewCount={(next) => setSetting("priorityTaskPreview", next)}
           range={priorityRange}
@@ -1033,24 +1057,12 @@ export function ProjectsTab() {
           onOpenProject={setProjectId}
           onOpenEvent={(id) => setEventId(id)}
           onOpenRoutine={setRoutineId}
-          onRestoreTask={(task) => void update("projects", task.id, { status: "미완료", doneAt: null })}
-          onRestoreRoutine={(routine) => void update("routines", routine.id, { history: false })}
-          onRestoreProject={(project) => void update("projects", project.id, { status: "미완료", history: false })}
-        />
-      ) : null}
-
-      {view === "journal" ? (
-        <HistorySpace
-          projects={data.projects.filter((task) => task.kind === "프로젝트")}
-          tasks={data.projects.filter((task) => task.kind === "할 일")}
-          routines={data.routines.filter((routine) => routine.kind === "루틴")}
-          onOpenProject={setProjectId}
-          onOpenTask={(id) => void openTask(id)}
-          onOpenRoutine={setRoutineId}
-          onToggleHidden={(project) => void update("projects", project.id, { hidden: !project.hidden })}
-          onRestoreProject={(project) => void update("projects", project.id, { status: "미완료", history: false, hidden: false })}
-          onRestoreTask={(task) => void update("projects", task.id, { status: "미완료", history: false, hidden: false })}
+          onRestoreTask={(task) => void update("projects", task.id, { status: "미완료", doneAt: null, history: false })}
           onRestoreRoutine={(routine) => void update("routines", routine.id, { history: false, hidden: false })}
+          onRestoreProject={(project) =>
+            void update("projects", project.id, { status: "미완료", doneAt: null, history: false })
+          }
+          onToggleHidden={(project) => void update("projects", project.id, { hidden: !project.hidden })}
         />
       ) : null}
 
@@ -1223,7 +1235,7 @@ function ProjectCard({
           {/* A45: 제목 밑의 `~ 기록`(시작일) 문구를 지우고, 그 자리에 완료율 막대를 둘니다. */}
           {mode === "history" ? (
             <p className="truncate text-[calc(14px*var(--fs))] text-ink-500">
-              {`${project.category} · ${project.history ? "History" : project.status}`}
+              {`${project.category} · ${project.history ? "기록" : project.status}`}
             </p>
           ) : null}
         </button>
@@ -1703,6 +1715,7 @@ const PRIORITY_PREVIEW_MAX = 10;
 function PriorityView({
   tasks,
   projects,
+  defaultCategory,
   previewCount,
   onPreviewCount,
   range,
@@ -1714,6 +1727,8 @@ function PriorityView({
 }: {
   tasks: ProjectTask[];
   projects: ProjectTask[];
+  /** A52: `+ 할 일`이 따라갈 상단 분류 필터(전체·NOW·맞춤이면 개인). */
+  defaultCategory: TaskCategory;
   /** 사분면 하나에 기본으로 보여 줄 할 일 수 (3~10) — 설정에 저장돼 새로고침해도 남습니다. */
   previewCount: number;
   onPreviewCount: (next: number) => void;
@@ -1730,6 +1745,7 @@ function PriorityView({
   const categoryColor = useCategoryColors();
   /** A40: 프로젝트 배지는 `진행` 탭 카드와 같은 프로젝트 색을 그대로 씁니다. */
   const { pastelOf } = useProjectColors();
+  const dnd = useDnd();
   // A28: 사분면 안에서도 남은 할 일이 같은 날짜 방향을 따릅니다.
   const open = sortTasksByDate(
     tasks.filter((task) => task.status !== "완료" && task.status !== "취소"),
@@ -1777,6 +1793,38 @@ function PriorityView({
 
   const projectOf = (task: ProjectTask) => projects.find((project) => project.id === (task.projectIds[0] ?? "")) ?? null;
 
+  /** A52: 사분면 사이 이동 — 마우스(HTML5)와 손가락(dnd)이 함께 씁니다. */
+  const moveToQuadrant = (taskId: string, urgent: boolean, important: boolean) => {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    if (task.urgent === urgent && task.important === important) return;
+    void update("projects", taskId, { urgent, important });
+  };
+
+  /**
+   * A52: 아이패드·폰에서도 사분면 안의 할 일을 꾹 눌러 다른 칸으로 끌어 옮깁니다.
+   * 마우스는 예전처럼 HTML5 드래그가 맡고, 여기서는 손가락·펜만 시작합니다.
+   */
+  const startTaskPointerDrag = (event: React.PointerEvent<HTMLElement>, task: ProjectTask) => {
+    if (event.pointerType === "mouse") return;
+    dnd.start(
+      event,
+      { kind: "task", id: task.id, label: task.title },
+      (target) => {
+        if (!target || target.zone !== "quadrant") return;
+        moveToQuadrant(task.id, target.data.urgent === "true", target.data.important === "true");
+      },
+      {
+        getHint: (target) => {
+          if (target.zone !== "quadrant") return null;
+          const urgent = target.data.urgent === "true";
+          const important = target.data.important === "true";
+          return `${quadrantLabelOf(urgent, important)} 칸으로 옮기기`;
+        },
+      },
+    );
+  };
+
   const card = (quadrant: (typeof quadrants)[number]) => {
     const items = shown.filter((task) => task.urgent === quadrant.urgent && task.important === quadrant.important);
     const isExpanded = expanded.includes(quadrant.key);
@@ -1785,6 +1833,10 @@ function PriorityView({
     return (
       <section
         data-quadrant={quadrant.key}
+        data-drop-zone="quadrant"
+        data-drop-urgent={String(quadrant.urgent)}
+        data-drop-important={String(quadrant.important)}
+        data-drop-hint={`${quadrant.label} 칸으로 옮기기`}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes("text/diary-task")) event.preventDefault();
         }}
@@ -1793,12 +1845,12 @@ function PriorityView({
           if (!id) return;
           event.preventDefault();
           // B6: a quadrant drop changes 긴급·중요 only.
-          void update("projects", id, { urgent: quadrant.urgent, important: quadrant.important });
+          moveToQuadrant(id, quadrant.urgent, quadrant.important);
         }}
-        className="min-h-[10.5rem] rounded-xl border border-paper-300 px-3 py-2.5"
+        className={cn("min-h-[10.5rem] rounded-xl border px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
       >
         <header className="flex items-baseline gap-1.5">
-          <h3 className={cn("rounded px-1 text-[calc(15px*var(--fs))] font-semibold leading-5", PRIORITY_TONES[quadrant.label].badge)}>
+          <h3 className="text-[calc(16px*var(--fs))] font-semibold leading-5 text-ink-900">
             {quadrant.label}
           </h3>
           <span data-quadrant-count={quadrant.key} className="text-[calc(14px*var(--fs))] text-ink-400">
@@ -1823,7 +1875,14 @@ function PriorityView({
                 >
                   {task.status === "완료" ? <CheckIcon size={9} /> : null}
                 </button>
-                <button type="button" onClick={() => onOpenTask(task.id)} className="min-w-0 flex-1 text-left">
+                <button
+                  type="button"
+                  data-priority-task-drag={task.id}
+                  onClick={() => onOpenTask(task.id)}
+                  onPointerDown={(pointerEvent) => startTaskPointerDrag(pointerEvent, task)}
+                  title="끌어서 다른 사분면으로 옮기기"
+                  className="min-w-0 flex-1 touch-manipulation select-none text-left"
+                >
                   <span className="flex items-baseline gap-1.5">
                     <span className="truncate text-[calc(15px*var(--fs))] text-ink-800">{task.title}</span>
                     {unclassified ? (
@@ -1884,10 +1943,11 @@ function PriorityView({
 
         <button
           type="button"
-          onClick={() => onCreateTask("개인", quadrant.urgent, quadrant.important)}
-          className="mt-1 w-full rounded-lg bg-paper-200/50 px-2 py-1 text-left text-[calc(14px*var(--fs))] text-ink-400 transition hover:bg-paper-200 hover:text-ink-700"
+          data-priority-add={quadrant.key}
+          onClick={() => onCreateTask(defaultCategory, quadrant.urgent, quadrant.important)}
+          className="mt-1 w-full rounded-lg bg-white/70 px-2 py-1 text-left text-[calc(14px*var(--fs))] text-ink-500 transition hover:bg-white hover:text-ink-800"
         >
-          + 할 일
+          + 할 일{defaultCategory ? ` · ${defaultCategory}` : ""}
         </button>
       </section>
     );
@@ -2087,6 +2147,7 @@ function HistoryView({
   onRestoreTask,
   onRestoreRoutine,
   onRestoreProject,
+  onToggleHidden,
 }: {
   projects: ProjectTask[];
   tasks: ProjectTask[];
@@ -2099,29 +2160,177 @@ function HistoryView({
   onRestoreTask: (task: ProjectTask) => void;
   onRestoreRoutine: (routine: Routine) => void;
   onRestoreProject: (project: ProjectTask) => void;
+  /** A52: NOW 숨김 프로젝트를 기록 탭에서 바로 다시 보이게 합니다. */
+  onToggleHidden: (project: ProjectTask) => void;
 }) {
-  /** 완료·취소·History·숨김까지 모두 카드로 보여 줍니다 (진행과 같은 규격). */
-  const finishedProjects = projects.filter(
-    (project) => !project.trash && (project.status === "완료" || project.status === "취소" || project.history || project.hidden),
-  );
-  const pastRoutines = routines.filter((routine) => routine.history || routine.trash);
+  /**
+   * A52: `기록`과 `히스토리`를 한 화면으로 합쳤습니다. 지난 프로젝트·완료/취소한 할 일·일정·
+   * 지난 루틴을 검색과 기간으로 한 번에 걸러 보고, 그 자리에서 꺼냅니다.
+   * 진행 중인데 NOW 에서만 감춘 프로젝트는 기록과 섞이지 않게 따로 묶습니다.
+   */
+  const [query, setQuery] = useState("");
+  const [range, setRange] = useState<{ from: string; to: string }>({ from: "", to: "" });
+  const { from, to } = range;
+  const rangeInvalid = Boolean(from && to && from > to);
+  const rangeActive = Boolean(from || to) && !rangeInvalid;
+  const q = query.trim().toLowerCase();
+  const matchesQuery = (...texts: (string | null | undefined)[]) =>
+    !q || texts.some((text) => (text ?? "").toLowerCase().includes(q));
+  /** 기간은 '끝난 날'(없으면 잡아 둔 날·마감)로 봅니다 — 날짜가 없는 항목은 기간을 고르면 빠집니다. */
+  const passesPeriod = (date: string | null | undefined) => {
+    if (!rangeActive) return true;
+    const day = (date ?? "").slice(0, 10);
+    if (!day) return false;
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    return true;
+  };
+  const filtered = Boolean(q) || rangeActive;
+  const resetFilters = () => {
+    setQuery("");
+    setRange({ from: "", to: "" });
+  };
+
+  const alive = projects.filter((project) => !project.trash);
+  /** A52: NOW 숨김만 켜 둔(=아직 진행 중인) 프로젝트 — 기록·완료와 따로 보여 줍니다. */
+  const hiddenProjects = alive
+    .filter((project) => project.hidden && !project.history && project.status !== "완료" && project.status !== "취소")
+    .filter((project) => matchesQuery(project.title, project.category));
+  const finishedProjects = alive
+    .filter((project) => project.history || project.status === "완료" || project.status === "취소")
+    .filter((project) => !(project.hidden && !project.history && project.status !== "완료" && project.status !== "취소"))
+    .filter((project) => matchesQuery(project.title, project.category))
+    .filter((project) => passesPeriod(finishedAt(project)))
+    .sort((a, b) => (finishedAt(b) ?? "").localeCompare(finishedAt(a) ?? ""));
+  const pastRoutines = routines
+    .filter((routine) => routine.history)
+    .filter((routine) => matchesQuery(routine.title, routine.category))
+    .filter((routine) => passesPeriod(routine.date));
   /** A40: 기록 탭에도 일정 — 완료하거나 취소한 일정을 최근 날짜부터 모읍니다. */
   const finishedEvents = events
     .filter((event) => event.kind === "일정" && !event.trash && (event.done || event.canceled))
+    .filter((event) => matchesQuery(event.title, event.cancelReason))
+    .filter((event) => passesPeriod(event.endDate ?? event.date))
     .sort((a, b) => (b.endDate ?? b.date ?? "").localeCompare(a.endDate ?? a.date ?? ""));
   const doneTasks = tasks
-    .filter((task) => task.status === "완료")
+    .filter((task) => task.status === "완료" && !task.trash)
+    .filter((task) => matchesQuery(task.title, task.memo))
+    .filter((task) => passesPeriod(finishedAt(task)))
     .sort((a, b) => (finishedAt(b) ?? "").localeCompare(finishedAt(a) ?? ""));
   const canceled = tasks
-    .filter((task) => task.status === "취소")
+    .filter((task) => task.status === "취소" && !task.trash)
+    .filter((task) => matchesQuery(task.title, task.cancelReason))
+    .filter((task) => passesPeriod(finishedAt(task)))
     .sort((a, b) => (finishedAt(b) ?? "").localeCompare(finishedAt(a) ?? ""));
+  const total = finishedProjects.length + doneTasks.length + canceled.length + finishedEvents.length + pastRoutines.length;
 
   return (
-    <div className="mt-4 space-y-4">
-      <section>
-        <h3 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">지난 프로젝트</h3>
+    <div className="mt-4 space-y-4" data-record-view="true">
+      {/* A52: 검색 + 기간 — 지난 모든 기록을 한 번에 걸러 봅니다. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-record-filter="true">
+        <div className="relative w-full min-w-0 sm:w-[13rem]">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="기록 검색"
+            aria-label="기록 검색"
+            data-record-search="true"
+            className="w-full rounded-lg bg-paper-200 px-2.5 py-1 text-[calc(14px*var(--fs))] text-ink-800 placeholder:text-ink-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-paper-200"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="검색 지우기"
+              className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full px-1 text-[calc(13px*var(--fs))] text-ink-400 hover:text-ink-700"
+            >
+              ✕
+            </button>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="hidden text-[calc(14px*var(--fs))] text-ink-500 sm:inline">기간</span>
+          <input
+            type="date"
+            aria-label="기록 시작일"
+            data-record-from="true"
+            value={from}
+            onChange={(event) => setRange({ from: event.target.value, to })}
+            className="rounded-lg bg-paper-200 px-2 py-1 text-[calc(14px*var(--fs))] tabular-nums text-ink-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-paper-200"
+          />
+          <span className="text-[calc(14px*var(--fs))] text-ink-300">~</span>
+          <input
+            type="date"
+            aria-label="기록 종료일"
+            data-record-to="true"
+            value={to}
+            onChange={(event) => setRange({ from, to: event.target.value })}
+            className="rounded-lg bg-paper-200 px-2 py-1 text-[calc(14px*var(--fs))] tabular-nums text-ink-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-paper-200"
+          />
+          <button
+            type="button"
+            data-record-reset="true"
+            onClick={resetFilters}
+            disabled={!filtered}
+            className={cn(
+              "rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] transition",
+              filtered ? "bg-paper-200 text-ink-600 hover:bg-paper-300/70 hover:text-ink-900" : "text-ink-300",
+            )}
+          >
+            전체 보기
+          </button>
+        </div>
+        <span className="ml-auto text-[calc(13.5px*var(--fs))] tabular-nums text-ink-400" data-record-count="true">
+          {filtered ? `${total}건` : `기록 ${total}건`}
+        </span>
+      </div>
+
+      {rangeInvalid ? (
+        <p className="text-[calc(13.5px*var(--fs))] leading-relaxed text-rose-600">
+          시작일이 종료일보다 늦습니다. 기간을 다시 골라 주세요 — 지금은 전체를 보여 줍니다.
+        </p>
+      ) : null}
+
+
+      {/* A52: NOW 숨김만 켜 둔 프로젝트 — 기록과 섞이지 않게 따로. */}
+      <section data-record-hidden="true">
+        <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
+          NOW 숨김 프로젝트
+          <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{hiddenProjects.length}</span>
+          <span className="text-[calc(13px*var(--fs))] font-normal text-ink-400">진행 중 · NOW 에서만 감춤</span>
+        </h3>
+        {hiddenProjects.length === 0 ? (
+          <p className="text-[calc(14.5px*var(--fs))] text-ink-400">
+            {q ? "검색과 맞는 NOW 숨김 프로젝트가 없습니다." : "NOW 숨김으로 감춘 진행 중 프로젝트가 없습니다."}
+          </p>
+        ) : (
+          <div className="cards-grid" style={{ "--proj-cols": 3 } as React.CSSProperties}>
+            {hiddenProjects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                tasks={tasks}
+                mode="history"
+                restoreLabel="숨김 해제"
+                onOpenProject={onOpenProject}
+                onOpenTask={onOpenTask}
+                onToggleTask={(task) => onRestoreTask(task)}
+                onRestore={onToggleHidden}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section data-record-projects="true">
+        <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
+          지난 프로젝트
+          <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{finishedProjects.length}</span>
+        </h3>
         {finishedProjects.length === 0 ? (
-          <p className="text-[calc(14.5px*var(--fs))] text-ink-400">완료했거나 접은 프로젝트가 아직 없습니다.</p>
+          <p className="text-[calc(14.5px*var(--fs))] text-ink-400">
+            {filtered ? "조건과 맞는 지난 프로젝트가 없습니다." : "완료했거나 기록으로 보낸 프로젝트가 아직 없습니다."}
+          </p>
         ) : (
           <div className="cards-grid" style={{ "--proj-cols": 3 } as React.CSSProperties}>
             {finishedProjects.map((project) => (
@@ -2130,6 +2339,7 @@ function HistoryView({
                 project={project}
                 tasks={tasks}
                 mode="history"
+                restoreLabel="기록에서 꺼내기"
                 onOpenProject={onOpenProject}
                 onOpenTask={onOpenTask}
                 onToggleTask={(task) => onRestoreTask(task)}
@@ -2148,178 +2358,109 @@ function HistoryView({
         <ShowMoreList
           listKey="events"
           items={finishedEvents}
-          empty="완료하거나 취소한 일정이 아직 없습니다."
+          empty={filtered ? "조건과 맞는 일정이 없습니다." : "완료하거나 취소한 일정이 아직 없습니다."}
           render={(event) => <HistoryEventRow event={event} onOpen={() => onOpenEvent(event.id)} />}
         />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-      <section className="rounded-2xl border border-paper-300 px-3.5 py-3">
-        <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
-          최근 완료한 할 일
-          <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{doneTasks.length}</span>
-        </h3>
-        <ShowMoreList
-          listKey="tasks"
-          items={doneTasks}
-          empty="완료한 할 일이 아직 없습니다."
-          render={(task) => (
-            <li data-history-task={task.id} className="flex items-center gap-1.5 py-1.5">
-              <CheckIcon size={11} className="flex-none text-sage-500" />
-              <button type="button" onClick={() => onOpenTask(task.id)} className="min-w-0 flex-1 text-left">
-                <span className="block truncate text-[calc(15px*var(--fs))] text-ink-600">{task.title}</span>
-                <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">{recordDateLabel(task)}</span>
-              </button>
-              <button type="button" onClick={() => onRestoreTask(task)} className="flex-none text-[calc(13px*var(--fs))] text-ink-400 hover:text-ink-700">
-                되살리기
-              </button>
-            </li>
-          )}
-        />
-      </section>
-
-      <section className="rounded-2xl border border-paper-300 px-3.5 py-3">
-        <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
-          취소한 할 일
-          <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{canceled.length}</span>
-        </h3>
-        <ShowMoreList
-          listKey="canceled"
-          items={canceled}
-          empty="취소한 할 일이 없습니다."
-          render={(task) => (
-            <li data-history-canceled={task.id} className="flex items-center gap-2 py-1.5">
-              <button type="button" onClick={() => onOpenTask(task.id)} className="min-w-0 flex-1 text-left">
-                <span className="flex items-center gap-1">
-                  <CancelBadge />
-                  <span className="truncate text-[calc(15px*var(--fs))] text-ink-600 line-through">{task.title}</span>
-                </span>
-                <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">
-                  {recordDateLabel(task)}
-                  {task.cancelReason ? ` · ${task.cancelReason}` : ""}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onRestoreTask(task)}
-                className="flex-none rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-700"
-              >
-                되살리기
-              </button>
-            </li>
-          )}
-        />
-      </section>
-
-      <section className="rounded-2xl border border-paper-300 px-3.5 py-3 lg:col-span-2">
-        <h3 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">지난 루틴</h3>
-        {pastRoutines.length === 0 ? (
-          <p className="text-[calc(14.5px*var(--fs))] text-ink-400">기록으로 보낸 루틴이 여기에 모입니다.</p>
-        ) : (
-          <ul className="divide-y divide-paper-300/60">
-            {pastRoutines.map((routine) => (
-              <li key={routine.id} className="flex items-center gap-2 py-1.5">
-                <button type="button" onClick={() => onOpenRoutine(routine.id)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-[calc(15px*var(--fs))] text-ink-700">{routine.title}</span>
-                  <span className="text-[calc(13px*var(--fs))] text-ink-400">
-                    {routine.category} · {routine.unit || "루틴"}
-                  </span>
+        <section className="rounded-2xl border border-paper-300 px-3.5 py-3">
+          <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
+            완료한 할 일
+            <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{doneTasks.length}</span>
+          </h3>
+          <ShowMoreList
+            listKey="tasks"
+            items={doneTasks}
+            empty={filtered ? "조건과 맞는 할 일이 없습니다." : "완료한 할 일이 아직 없습니다."}
+            render={(task) => (
+              <li data-history-task={task.id} className="flex items-center gap-1.5 py-1.5">
+                <CheckIcon size={11} className="flex-none text-sage-500" />
+                <button type="button" onClick={() => onOpenTask(task.id)} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-[calc(15px*var(--fs))] text-ink-600">{task.title}</span>
+                  <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">{recordDateLabel(task)}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onRestoreRoutine(routine)}
-                  className="rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-700"
+                  onClick={() => onRestoreTask(task)}
+                  className="flex-none rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-700"
                 >
                   되살리기
                 </button>
               </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            )}
+          />
+        </section>
+
+        <section className="rounded-2xl border border-paper-300 px-3.5 py-3">
+          <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
+            취소한 할 일
+            <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{canceled.length}</span>
+          </h3>
+          <ShowMoreList
+            listKey="canceled"
+            items={canceled}
+            empty={filtered ? "조건과 맞는 취소 항목이 없습니다." : "취소한 할 일이 없습니다."}
+            render={(task) => (
+              <li data-history-canceled={task.id} className="flex items-center gap-2 py-1.5">
+                <button type="button" onClick={() => onOpenTask(task.id)} className="min-w-0 flex-1 text-left">
+                  <span className="flex items-center gap-1">
+                    <CancelBadge />
+                    <span className="truncate text-[calc(15px*var(--fs))] text-ink-600 line-through">{task.title}</span>
+                  </span>
+                  <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">
+                    {recordDateLabel(task)}
+                    {task.cancelReason ? ` · ${task.cancelReason}` : ""}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRestoreTask(task)}
+                  className="flex-none rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-700"
+                >
+                  되살리기
+                </button>
+              </li>
+            )}
+          />
+        </section>
+
+        <section className="rounded-2xl border border-paper-300 px-3.5 py-3 lg:col-span-2" data-record-routines="true">
+          <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
+            지난 루틴
+            <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{pastRoutines.length}</span>
+          </h3>
+          {pastRoutines.length === 0 ? (
+            <p className="text-[calc(14.5px*var(--fs))] text-ink-400">
+              {filtered ? "조건과 맞는 루틴이 없습니다." : "기록으로 보낸 루틴이 여기에 모입니다."}
+            </p>
+          ) : (
+            <ul className="divide-y divide-paper-300/60">
+              {pastRoutines.map((routine) => (
+                <li key={routine.id} className="flex items-center gap-2 py-1.5">
+                  <button type="button" onClick={() => onOpenRoutine(routine.id)} className="min-w-0 flex-1 text-left">
+                    <span className="block truncate text-[calc(15px*var(--fs))] text-ink-700">{routine.title}</span>
+                    <span className="text-[calc(13px*var(--fs))] text-ink-400">
+                      {routine.category} · {routine.unit || "루틴"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRestoreRoutine(routine)}
+                    className="rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-700"
+                  >
+                    기록에서 꺼내기
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );
 }
 
-/* ───────────────────────── A16: 히스토리 전용 화면 ───────────────────────── */
+/* ───────────────────────── A16: 히스토리 전용 화면 (A52 통합) ───────────────────────── */
 
-/** 숨긴 프로젝트 · 완료한 프로젝트 · History로 보낸 항목을 한 화면에 모읍니다. */
-function HistorySpace({
-  projects,
-  tasks,
-  routines,
-  onOpenProject,
-  onOpenTask,
-  onOpenRoutine,
-  onToggleHidden,
-  onRestoreProject,
-  onRestoreTask,
-  onRestoreRoutine,
-}: {
-  projects: ProjectTask[];
-  tasks: ProjectTask[];
-  routines: Routine[];
-  onOpenProject: (id: string) => void;
-  onOpenTask: (id: string) => void;
-  onOpenRoutine: (id: string) => void;
-  onToggleHidden: (project: ProjectTask) => void;
-  onRestoreProject: (project: ProjectTask) => void;
-  onRestoreTask: (task: ProjectTask) => void;
-  onRestoreRoutine: (routine: Routine) => void;
-}) {
-  const alive = projects.filter((project) => !project.trash);
-  const hiddenProjects = alive.filter((project) => project.hidden && !project.history);
-  const doneProjects = alive.filter(
-    (project) => !project.hidden && (project.history || project.status === "완료" || project.status === "취소"),
-  );
-  return (
-    <div className="mt-4 space-y-4">
-      <section>
-        <h3 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">숨긴 프로젝트</h3>
-        {hiddenProjects.length === 0 ? (
-          <p className="text-[calc(14.5px*var(--fs))] text-ink-400">숨긴 프로젝트가 없습니다.</p>
-        ) : (
-          <div className="cards-grid" style={{ "--proj-cols": 3 } as React.CSSProperties}>
-            {hiddenProjects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                tasks={tasks}
-                mode="history"
-                restoreLabel="보이기"
-                onOpenProject={onOpenProject}
-                onOpenTask={onOpenTask}
-                onToggleTask={(task) => onRestoreTask(task)}
-                onRestore={onToggleHidden}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section>
-        <h3 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">완료한 프로젝트</h3>
-        {doneProjects.length === 0 ? (
-          <p className="text-[calc(14.5px*var(--fs))] text-ink-400">완료했거나 접은 프로젝트가 없습니다.</p>
-        ) : (
-          <div className="cards-grid" style={{ "--proj-cols": 3 } as React.CSSProperties}>
-            {doneProjects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                tasks={tasks}
-                mode="history"
-                onOpenProject={onOpenProject}
-                onOpenTask={onOpenTask}
-                onToggleTask={(task) => onRestoreTask(task)}
-                onRestore={onRestoreProject}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-    </div>
-  );
-}
+/** A52: 숨긴 프로젝트 · 완료한 프로젝트 · History로 보낸 항목은 위 통합 `기록` 탭이 모두 보여 줍니다. */

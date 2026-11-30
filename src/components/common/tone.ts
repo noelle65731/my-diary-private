@@ -188,11 +188,32 @@ export const ARCHIVE_TONES: Record<ArchiveKind, Tone> = {
 
 export type PriorityKey = "긴급·중요" | "중요" | "긴급" | "기타";
 
-export const PRIORITY_TONES: Record<PriorityKey, { badge: string; label: string; accent: string }> = {
-  "긴급·중요": { badge: "bg-red-100 text-red-600", label: "긴급·중요", accent: "text-red-600" },
-  중요: { badge: "bg-blue-100 text-blue-600", label: "중요", accent: "text-blue-600" },
-  긴급: { badge: "bg-amber-100 text-amber-700", label: "긴급", accent: "text-amber-700" },
-  기타: { badge: "bg-paper-200 text-ink-500", label: "기타", accent: "text-ink-500" },
+export const PRIORITY_TONES: Record<PriorityKey, { badge: string; label: string; accent: string; panel: string }> = {
+  "긴급·중요": {
+    badge: "bg-red-100 text-red-600",
+    label: "긴급·중요",
+    accent: "text-red-600",
+    /* A52: 사분면 큰 칸 — 은은한 틴트 배경 + 배경보다 진한 테두리(테마 색을 그대로 씁니다). */
+    panel: "bg-red-50 border-red-300",
+  },
+  중요: {
+    badge: "bg-blue-100 text-blue-600",
+    label: "중요",
+    accent: "text-blue-600",
+    panel: "bg-blue-50 border-blue-300",
+  },
+  긴급: {
+    badge: "bg-amber-100 text-amber-700",
+    label: "긴급",
+    accent: "text-amber-700",
+    panel: "bg-amber-50 border-amber-300",
+  },
+  기타: {
+    badge: "bg-paper-200 text-ink-500",
+    label: "기타",
+    accent: "text-ink-500",
+    panel: "bg-paper-200/70 border-paper-400",
+  },
 };
 
 export function priorityOf(task: { urgent: boolean; important: boolean }): PriorityKey {

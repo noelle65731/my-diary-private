@@ -95,6 +95,7 @@ const config: Config = {
           50: c("blue-50"),
           100: c("blue-100"),
           200: c("blue-200"),
+          300: c("blue-300"),
           500: c("blue-500"),
           600: c("blue-600"),
           700: c("blue-700"),

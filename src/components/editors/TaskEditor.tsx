@@ -195,11 +195,13 @@ function TaskEditorInner({
       return false;
     }
     const completed = form.status === "완료";
+    /** A52: 프로젝트는 `완료`와 `기록(히스토리)`이 함께 움직입니다. */
+    const projectKind = form.kind === "프로젝트";
     const payload: Record<string, unknown> = {
       title: form.title.trim(),
       kind: form.kind,
       category: form.category,
-      status: form.status,
+      status: projectKind && form.history ? "완료" : form.status,
       date: form.date || null,
       // 시간 지정: a start/end on the day, or the day alone when it is off.
       startTime: form.timed && form.date ? form.startTime || "09:00" : null,
@@ -209,7 +211,7 @@ function TaskEditorInner({
       urgent: form.urgent,
       important: form.important,
       hidden: form.hidden,
-      history: form.history,
+      history: projectKind && completed ? true : form.history,
       ...(() => {
         const spans = spansFromMarkdown(form.memo);
         return { memo: plainOfSpans(spans), memoRich: spans };
@@ -257,7 +259,7 @@ function TaskEditorInner({
       ? [form.urgent ? "긴급" : "", form.important ? "중요" : ""].filter(Boolean).join("·")
       : null,
     form.hidden ? "숨김" : null,
-    form.history ? "History" : null,
+    form.history ? "기록" : null,
     isProject ? "프로젝트" : null,
   ].filter((badge): badge is string => !!badge);
 
@@ -326,7 +328,11 @@ function TaskEditorInner({
                   key={status}
                   type="button"
                   aria-pressed={form.status === status}
-                  onClick={() => patch("status", status)}
+                  onClick={() => {
+                    patch("status", status);
+                    /* A52: 프로젝트를 완료로 바꾸면 기록으로도 함께 넘어갑니다. */
+                    if (isProject) patch("history", status === "완료");
+                  }}
                   className={cn(
                     "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
                     form.status === status
@@ -567,7 +573,16 @@ function TaskEditorInner({
             </FieldRow>
           )}
           <ToggleRow checked={form.hidden} onChange={(value) => patch("hidden", value)} label="NOW 숨김" description="NOW 화면과 기본 보기에서 감춥니다" />
-          <ToggleRow checked={form.history} onChange={(value) => patch("history", value)} label="History" description="끝난 기록으로 옮겨 목록에서 감춥니다" />
+          <ToggleRow
+            checked={form.history}
+            onChange={(value) => {
+              patch("history", value);
+              /* A52: 기록으로 보내면 프로젝트는 완료로 함께 바뀝니다. */
+              if (isProject && value) patch("status", "완료");
+            }}
+            label="기록"
+            description="끝난 기록으로 옮겨 목록에서 감춥니다 — 프로젝트는 완료로 함께 바뀝니다"
+          />
         </MoreOptions>
 
         <ErrorNote message={error} />

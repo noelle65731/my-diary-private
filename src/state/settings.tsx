@@ -109,13 +109,13 @@ export const DEFAULT_SETTINGS: Settings = {
   archiveShowRating: false,
 };
 
-/** A48: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지를 보여 줍니다. */
+/** A48/A52: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지(업무·개인·공부)를 보여 줍니다. */
 export const THEME_OPTIONS: { value: ThemeKey; label: string; hint: string; dots: string[]; canvas: string }[] = [
-  { value: "tone", label: "차분한 톤다운", hint: "기본", dots: ["#a87a69", "#718a5d", "#8d82a3"], canvas: "#f6f4f0" },
-  { value: "vivid", label: "선명한 비비드", hint: "또렷하게", dots: ["#dd5233", "#3a9e4d", "#7a56ff"], canvas: "#f2f4f7" },
-  { value: "pastel", label: "포근한 파스텔", hint: "부드럽게", dots: ["#c76c63", "#6d9f62", "#9b86b8"], canvas: "#f7f1e8" },
-  { value: "sage", label: "숲속 세이지", hint: "초록 결", dots: ["#b07048", "#789c62", "#6d9482"], canvas: "#eef2e8" },
-  { value: "mono", label: "시크 모노", hint: "무채색", dots: ["#84767c", "#647d68", "#6b8ba6"], canvas: "#f4f4f5" },
+  { value: "tone", label: "차분한 톤다운", hint: "기본", dots: ["#0F3B59", "#7D929E", "#3E251E"], canvas: "#FCFAF7" },
+  { value: "vivid", label: "선명한 비비드", hint: "또렷하게", dots: ["#F86015", "#19532B", "#7C9A0B"], canvas: "#FFFDF7" },
+  { value: "pastel", label: "포근한 파스텔", hint: "부드럽게", dots: ["#E89C73", "#657652", "#23617E"], canvas: "#FFFDF7" },
+  { value: "sage", label: "숲속 세이지", hint: "초록 결", dots: ["#339551", "#266533", "#2F6B62"], canvas: "#FBFAF0" },
+  { value: "mono", label: "시크 모노", hint: "딥 클래식", dots: ["#B05118", "#3B4935", "#13273F"], canvas: "#FCFBF9" },
 ];
 
 export const FONT_OPTIONS: { value: FontKey; label: string; hint: string; sample: string; family: string }[] = [

@@ -98,15 +98,27 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
   if (has("title")) patch.title = draft.title.trim();
   if (has("kind")) patch.kind = draft.kind;
   if (has("category")) patch.category = draft.category;
-  if (has("status")) {
-    patch.status = draft.status;
-    patch.doneAt = draft.status === "완료" ? task.doneAt ?? todayISO() : null;
-    patch.cancelAt = draft.status === "취소" ? task.cancelAt ?? todayISO() : null;
-    if (draft.status !== "대기 중") {
+  /** A52: 프로젝트는 `완료`와 `기록(히스토리)`이 함께 움직입니다 — 한 번만 누르면 됩니다. */
+  const projectKind = task.kind === "프로젝트";
+  const nextStatus = has("status") ? draft.status : projectKind && has("history") && draft.history ? ("완료" as TaskStatus) : draft.status;
+  const nextHistory =
+    projectKind && has("status")
+      ? draft.status === "완료"
+        ? true
+        : draft.status === "취소"
+          ? draft.history
+          : false
+      : draft.history;
+  if (has("status") || (projectKind && has("history"))) {
+    patch.status = nextStatus;
+    patch.doneAt = nextStatus === "완료" ? task.doneAt ?? todayISO() : null;
+    patch.cancelAt = nextStatus === "취소" ? task.cancelAt ?? todayISO() : null;
+    if (nextStatus !== "대기 중") {
       patch.waitFor = "";
       patch.waitNote = "";
     }
-    if (draft.status !== "취소") patch.cancelReason = "";
+    if (nextStatus !== "취소") patch.cancelReason = "";
+    if (projectKind) patch.history = nextHistory;
   }
   if (has("date") || has("timed") || has("startTime") || has("endTime")) {
     // 시간 지정: `date` stays the day, the clock goes to Notion as start/end of that day.
@@ -123,7 +135,7 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
   if (has("urgent")) patch.urgent = draft.urgent;
   if (has("important")) patch.important = draft.important;
   if (has("hidden")) patch.hidden = draft.hidden;
-  if (has("history")) patch.history = draft.history;
+  if (has("history") && !projectKind) patch.history = draft.history;
   if (has("waitFor")) patch.waitFor = draft.waitFor;
   if (has("waitNote")) patch.waitNote = draft.waitNote;
   if (has("cancelReason")) patch.cancelReason = draft.cancelReason;
@@ -313,7 +325,7 @@ function TaskDetailInner({
       ? [draft.urgent ? "긴급" : "", draft.important ? "중요" : ""].filter(Boolean).join("·")
       : null,
     draft.hidden ? "숨김" : null,
-    draft.history ? "History" : null,
+    draft.history ? "기록" : null,
     draft.extra.length > 0 ? `추가 속성 ${draft.extra.length}` : null,
     isProject ? "프로젝트" : null,
   ].filter((badge): badge is string => !!badge);
@@ -374,6 +386,8 @@ function TaskDetailInner({
           toneOf={statusPill}
           onChange={(value) => {
             set("status", value);
+            /* A52: 프로젝트를 완료로 바꾸면 기록으로도 함께 넘어갑니다. */
+            if (isProject) set("history", value === "완료");
             setField(null);
           }}
         />
@@ -715,9 +729,13 @@ function TaskDetailInner({
         />
         <ToggleRow
           checked={draft.history}
-          onChange={(value) => set("history", value)}
-          label="History"
-          description="끝난 기록으로 옮겨 목록에서 감춥니다"
+          onChange={(value) => {
+            set("history", value);
+            /* A52: 기록으로 보내면 프로젝트는 완료로 함께 바뀝니다. */
+            if (isProject && value) set("status", "완료");
+          }}
+          label="기록"
+          description="끝난 기록으로 옮겨 목록에서 감춥니다 — 프로젝트는 완료로 함께 바뀝니다"
         />
         {draft.extra.length > 0 ? (
           <div className="pt-1.5">

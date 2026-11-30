@@ -135,7 +135,7 @@ function describeUpdate(previous: AnyItem, patch: Patch): string {
     if (status === "대기 중") return "대기 중으로 바꿨습니다";
     return "미완료로 되돌렸습니다";
   }
-  if (changed("history")) return patch["history"] ? "히스토리로 보냈습니다" : "히스토리에서 되살렸습니다";
+  if (changed("history")) return patch["history"] ? "기록으로 보냈습니다" : "기록에서 꺼냈습니다";
   if (changed("hidden")) return patch["hidden"] ? "NOW 숨김을 켰습니다" : "NOW 숨김을 껐습니다";
   if (changed("favorite")) return patch["favorite"] ? "이번 주 꼭에 담았습니다" : "이번 주 꼭에서 뺐습니다";
   if (changed("color")) return "색을 바꿨습니다";

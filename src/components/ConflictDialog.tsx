@@ -20,7 +20,7 @@ const LABELS: Record<string, string> = {
   urgent: "긴급",
   important: "중요",
   hidden: "숨김",
-  history: "History",
+  history: "기록",
   projectIds: "연결 프로젝트",
   photos: "사진",
   startTime: "시작",
