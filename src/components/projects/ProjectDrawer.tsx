@@ -281,7 +281,7 @@ export function ProjectDrawer({
         ]}
       />
       {project ? (
-        <span className={cn("chip", categoryColor.toneOf(project.category, taskTone(project.category)).bg, categoryColor.toneOf(project.category, taskTone(project.category)).text)}>
+        <span className={cn("chip", categoryColor.toneOf(project.category, taskTone(project.category)).bg, categoryColor.toneOf(project.category, taskTone(project.category)).solidText)}>
           {project.category}
         </span>
       ) : (
@@ -494,7 +494,7 @@ export function ProjectDrawer({
                   aria-pressed={active}
                   title={pastel.label}
                   className={cn(
-                    "h-6 w-6 rounded-full border border-black/5 transition",
+                    "h-6 w-6 rounded-full border border-black/10 transition",
                     pastel.dot,
                     active ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
                   )}

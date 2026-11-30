@@ -144,7 +144,7 @@ export function DayView({
                     "rounded-md border px-2 py-0.5 text-[calc(14px*var(--fs))]",
                     tone.bg,
                     tone.border,
-                    tone.text,
+                    tone.solidText,
                     event.canceled && "line-through opacity-50",
                     /* A34: 완료한 종일 일정도 할 일처럼 줄을 긋습니다. */
                     event.done && "line-through opacity-60",
@@ -223,7 +223,7 @@ export function DayView({
                         aria-label="완료"
                         className={cn(
                           "mt-[2px] flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] border transition",
-                          done ? cn(tone.solid, "border-transparent text-white") : "border-paper-300 bg-white hover:border-ink-400",
+                          done ? cn(tone.solid, tone.solidText, "border-transparent") : "border-paper-300 bg-white hover:border-ink-400",
                         )}
                       >
                         {done ? <CheckIcon size={10} /> : null}
@@ -279,7 +279,7 @@ export function DayView({
                       aria-label="루틴 체크"
                       className={cn(
                         "flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] border transition",
-                        done ? cn(tone.solid, "text-white") : "border-dashed border-ink-300 bg-white hover:border-ink-500",
+                        done ? cn(tone.solid, tone.solidText) : "border-dashed border-ink-300 bg-white hover:border-ink-500",
                       )}
                     >
                       {done ? <CheckIcon size={10} /> : null}

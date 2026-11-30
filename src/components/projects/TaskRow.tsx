@@ -107,7 +107,7 @@ export function TaskRow({
         ) : null}
         {!compact ? (
           <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[calc(13px*var(--fs))] text-ink-400">
-            <span className={cn("chip py-0", categoryColor.toneOf(task.category, taskTone(task.category)).bg, categoryColor.toneOf(task.category, taskTone(task.category)).text)}>{task.category}</span>
+            <span className={cn("chip py-0", categoryColor.toneOf(task.category, taskTone(task.category)).bg, categoryColor.toneOf(task.category, taskTone(task.category)).solidText)}>{task.category}</span>
             {showProjectName ? <span className="truncate">{showProjectName}</span> : null}
             {task.date ? (
               <span>

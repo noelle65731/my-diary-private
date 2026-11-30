@@ -1,102 +1,88 @@
 import type { ArchiveKind, CalendarCategory, TaskCategory, TaskStatus } from "@/lib/types";
 
+/**
+ * A54: 분류·상태 색은 `globals.css` 의 `--cat-*` 변수를 그대로 씁니다.
+ * 캘린더 분류 네 색(업무·개인·공부·외부일정)은 테마마다 정해진 원색이고,
+ * 배지·막대는 그 원색 100%, 넓은 바탕만 옅은 틴트(`soft`)입니다.
+ */
 export interface Tone {
+  /** 옅은 바탕(종이·틴트) 위에서 읽히는 진한 글자색 */
   text: string;
+  /** 원색 100% 배경 — 배지·막대 */
   bg: string;
   border: string;
   dot: string;
+  /** 아주 옅은 틴트 배경 — 넓은 영역 */
   soft: string;
   /** stronger accent used for checkboxes / heatmap tiles */
   solid: string;
+  /** 원색 배경 위에 얹는 글자색 (흰색 또는 먹색) */
   solidText: string;
 }
 
 export const CATEGORY_TONES: Record<CalendarCategory, Tone> = {
   업무: {
-    text: "text-accent-600",
-    bg: "bg-accent-100",
-    border: "border-accent-200",
-    dot: "bg-accent-400",
-    soft: "bg-accent-50",
-    solid: "bg-accent-400",
-    solidText: "text-white",
+    text: "text-[color:var(--cat-work-text)]",
+    bg: "bg-[var(--cat-work)]",
+    border: "border-[var(--cat-work)]",
+    dot: "bg-[var(--cat-work)]",
+    soft: "bg-[var(--cat-work-soft)]",
+    solid: "bg-[var(--cat-work)]",
+    solidText: "text-[color:var(--cat-work-on)]",
   },
   개인: {
-    text: "text-accent-600",
-    bg: "bg-accent-100",
-    border: "border-accent-200",
-    dot: "bg-accent-400",
-    soft: "bg-accent-50",
-    solid: "bg-accent-400",
-    solidText: "text-white",
+    text: "text-[color:var(--cat-personal-text)]",
+    bg: "bg-[var(--cat-personal)]",
+    border: "border-[var(--cat-personal)]",
+    dot: "bg-[var(--cat-personal)]",
+    soft: "bg-[var(--cat-personal-soft)]",
+    solid: "bg-[var(--cat-personal)]",
+    solidText: "text-[color:var(--cat-personal-on)]",
   },
   공부: {
-    text: "text-dusk-600",
-    bg: "bg-dusk-100",
-    border: "border-dusk-100",
-    dot: "bg-dusk-500",
-    soft: "bg-dusk-100/60",
-    solid: "bg-dusk-500",
-    solidText: "text-white",
+    text: "text-[color:var(--cat-study-text)]",
+    bg: "bg-[var(--cat-study)]",
+    border: "border-[var(--cat-study)]",
+    dot: "bg-[var(--cat-study)]",
+    soft: "bg-[var(--cat-study-soft)]",
+    solid: "bg-[var(--cat-study)]",
+    solidText: "text-[color:var(--cat-study-on)]",
   },
   외부일정: {
-    text: "text-sky-600",
-    bg: "bg-sky-100",
-    border: "border-sky-200",
-    dot: "bg-sky-500",
-    soft: "bg-sky-50",
-    solid: "bg-sky-500",
-    solidText: "text-white",
+    text: "text-[color:var(--cat-external-text)]",
+    bg: "bg-[var(--cat-external)]",
+    border: "border-[var(--cat-external)]",
+    dot: "bg-[var(--cat-external)]",
+    soft: "bg-[var(--cat-external-soft)]",
+    solid: "bg-[var(--cat-external)]",
+    solidText: "text-[color:var(--cat-external-on)]",
   },
+  /* A54: 예전 분류는 화면에서 업무/개인으로 읽히지만, 색만은 남겨 둡니다. */
   성과: {
-    text: "text-amber-700",
-    bg: "bg-amber-100",
-    border: "border-amber-200",
-    dot: "bg-amber-400",
-    soft: "bg-amber-50",
-    solid: "bg-amber-400",
-    solidText: "text-white",
+    text: "text-[color:var(--cat-external-text)]",
+    bg: "bg-[var(--cat-external)]",
+    border: "border-[var(--cat-external)]",
+    dot: "bg-[var(--cat-external)]",
+    soft: "bg-[var(--cat-external-soft)]",
+    solid: "bg-[var(--cat-external)]",
+    solidText: "text-[color:var(--cat-external-on)]",
   },
   휴먼네트워크: {
-    text: "text-dusk-600",
-    bg: "bg-dusk-100",
-    border: "border-dusk-100",
-    dot: "bg-dusk-500",
-    soft: "bg-dusk-100/60",
-    solid: "bg-dusk-500",
-    solidText: "text-white",
+    text: "text-[color:var(--cat-personal-text)]",
+    bg: "bg-[var(--cat-personal)]",
+    border: "border-[var(--cat-personal)]",
+    dot: "bg-[var(--cat-personal)]",
+    soft: "bg-[var(--cat-personal-soft)]",
+    solid: "bg-[var(--cat-personal)]",
+    solidText: "text-[color:var(--cat-personal-on)]",
   },
 };
 
 /** A16: user-made 분류 colors fall back to 개인 — the table only names the built-in ones. */
 export const TASK_TONES = {
-  업무: {
-    text: "text-accent-600",
-    bg: "bg-accent-100",
-    border: "border-accent-200",
-    dot: "bg-accent-400",
-    soft: "bg-accent-50",
-    solid: "bg-accent-400",
-    solidText: "text-white",
-  },
-  개인: {
-    text: "text-sage-500",
-    bg: "bg-sage-100",
-    border: "border-sage-200",
-    dot: "bg-sage-400",
-    soft: "bg-sage-50",
-    solid: "bg-sage-400",
-    solidText: "text-white",
-  },
-  공부: {
-    text: "text-dusk-600",
-    bg: "bg-dusk-100",
-    border: "border-dusk-100",
-    dot: "bg-dusk-500",
-    soft: "bg-dusk-100/60",
-    solid: "bg-dusk-500",
-    solidText: "text-white",
-  },
+  업무: CATEGORY_TONES["업무"],
+  개인: CATEGORY_TONES["개인"],
+  공부: CATEGORY_TONES["공부"],
 } satisfies Record<string, Tone>;
 
 export const STATUS_TONES: Record<TaskStatus, Tone> = {
@@ -134,7 +120,7 @@ export const STATUS_TONES: Record<TaskStatus, Tone> = {
     dot: "bg-rose-300",
     soft: "bg-rose-50",
     solid: "bg-rose-300",
-    solidText: "text-white",
+    solidText: "text-ink-900",
   },
 };
 
@@ -188,32 +174,34 @@ export const ARCHIVE_TONES: Record<ArchiveKind, Tone> = {
 
 export type PriorityKey = "긴급·중요" | "중요" | "긴급" | "기타";
 
+/**
+ * A54: 우선순위 사분면 — 컨펌 시안대로 은은한 16% 틴트 바탕 + 100% 원색 테두리,
+ * 칸 제목은 먹색입니다. 작은 배지는 원색 바탕 + 대비 글자색.
+ */
 export const PRIORITY_TONES: Record<PriorityKey, { badge: string; label: string; accent: string; panel: string }> = {
   "긴급·중요": {
-    badge: "bg-red-100 text-red-600",
+    badge: "bg-[var(--prio-do)] text-[color:var(--prio-do-on)]",
     label: "긴급·중요",
-    accent: "text-red-600",
-    /* A53: 사분면 큰 칸 — 테마 팔레트 원색의 맑은 틴트 배경 + 진한 테두리. */
-    panel: "bg-red-200 border-red-300",
+    accent: "text-[color:var(--prio-do-text)]",
+    panel: "bg-[var(--prio-do-tint)] border-[var(--prio-do)]",
   },
   중요: {
-    badge: "bg-blue-100 text-blue-600",
+    badge: "bg-[var(--prio-plan)] text-[color:var(--prio-plan-on)]",
     label: "중요",
-    accent: "text-blue-600",
-    panel: "bg-blue-200 border-blue-300",
+    accent: "text-[color:var(--prio-plan-text)]",
+    panel: "bg-[var(--prio-plan-tint)] border-[var(--prio-plan)]",
   },
   긴급: {
-    badge: "bg-amber-100 text-amber-700",
+    badge: "bg-[var(--prio-urgent)] text-[color:var(--prio-urgent-on)]",
     label: "긴급",
-    accent: "text-amber-700",
-    /* A53: `긴급` 은 어떤 테마에서도 노랑이 또렷해야 합니다 — 한 단계 더 진한 레몬 틴트. */
-    panel: "bg-amber-200 border-amber-400",
+    accent: "text-[color:var(--prio-urgent-text)]",
+    panel: "bg-[var(--prio-urgent-tint)] border-[var(--prio-urgent)]",
   },
   기타: {
-    badge: "bg-paper-200 text-ink-500",
+    badge: "bg-[var(--prio-other)] text-[color:var(--prio-other-on)]",
     label: "기타",
-    accent: "text-ink-500",
-    panel: "bg-paper-200/70 border-paper-400",
+    accent: "text-[color:var(--prio-other-text)]",
+    panel: "bg-[var(--prio-other-tint)] border-[var(--prio-other)]",
   },
 };
 
@@ -240,13 +228,48 @@ export function archiveTone(kind: ArchiveKind): Tone {
   return ARCHIVE_TONES[kind] ?? ARCHIVE_TONES["메모"];
 }
 
-/** Rotating accent for routine rows (blue · green · violet · amber · pink). */
-export const ROUTINE_TONES: { solid: string; ring: string; soft: string; text: string; dot: string }[] = [
-  { solid: "bg-sky-500 border-sky-500", ring: "border-sky-500", soft: "bg-sky-100", text: "text-sky-600", dot: "bg-sky-500" },
-  { solid: "bg-sage-400 border-sage-400", ring: "border-sage-400", soft: "bg-sage-100", text: "text-sage-500", dot: "bg-sage-400" },
-  { solid: "bg-dusk-500 border-dusk-500", ring: "border-dusk-500", soft: "bg-dusk-100", text: "text-dusk-600", dot: "bg-dusk-500" },
-  { solid: "bg-amber-400 border-amber-400", ring: "border-amber-400", soft: "bg-amber-100", text: "text-amber-700", dot: "bg-amber-400" },
-  { solid: "bg-accent-400 border-accent-400", ring: "border-accent-400", soft: "bg-accent-100", text: "text-accent-600", dot: "bg-accent-400" },
+/** A54: 루틴 줄의 도는 색도 테마의 아홉 색 안에서 고릅니다. */
+export const ROUTINE_TONES: { solid: string; ring: string; soft: string; text: string; dot: string; solidText: string }[] = [
+  {
+    solid: "bg-[var(--pal-1)] border-[var(--pal-1)]",
+    ring: "border-[var(--pal-1)]",
+    soft: "bg-[var(--pal-1-soft)]",
+    text: "text-[color:var(--pal-1-text)]",
+    dot: "bg-[var(--pal-1)]",
+    solidText: "text-[color:var(--pal-1-on)]",
+  },
+  {
+    solid: "bg-[var(--pal-2)] border-[var(--pal-2)]",
+    ring: "border-[var(--pal-2)]",
+    soft: "bg-[var(--pal-2-soft)]",
+    text: "text-[color:var(--pal-2-text)]",
+    dot: "bg-[var(--pal-2)]",
+    solidText: "text-[color:var(--pal-2-on)]",
+  },
+  {
+    solid: "bg-[var(--pal-4)] border-[var(--pal-4)]",
+    ring: "border-[var(--pal-4)]",
+    soft: "bg-[var(--pal-4-soft)]",
+    text: "text-[color:var(--pal-4-text)]",
+    dot: "bg-[var(--pal-4)]",
+    solidText: "text-[color:var(--pal-4-on)]",
+  },
+  {
+    solid: "bg-[var(--pal-7)] border-[var(--pal-7)]",
+    ring: "border-[var(--pal-7)]",
+    soft: "bg-[var(--pal-7-soft)]",
+    text: "text-[color:var(--pal-7-text)]",
+    dot: "bg-[var(--pal-7)]",
+    solidText: "text-[color:var(--pal-7-on)]",
+  },
+  {
+    solid: "bg-[var(--pal-9)] border-[var(--pal-9)]",
+    ring: "border-[var(--pal-9)]",
+    soft: "bg-[var(--pal-9-soft)]",
+    text: "text-[color:var(--pal-9-text)]",
+    dot: "bg-[var(--pal-9)]",
+    solidText: "text-[color:var(--pal-9-on)]",
+  },
 ];
 
 export function routineTone(index: number) {

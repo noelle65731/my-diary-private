@@ -227,8 +227,10 @@ export function DayListPanel({
                     <li
                       key={event.id}
                       data-day-order-item={dayItemKey({ type: "event", event })}
-                      className={cn("flex items-center gap-1 rounded-lg border px-2 py-1.5", tone.bg, tone.border)}
+                      className={cn("flex items-center gap-1 rounded-lg border px-2 py-1.5", tone.soft, tone.border)}
                     >
+                      {/* A54: 분류 색은 원색 막대로 두고, 줄 바탕은 옅은 틴트로 둡니다. */}
+                      <span aria-hidden="true" className={cn("h-4 w-1 flex-none rounded-full", tone.solid)} />
                       <button
                         type="button"
                         data-day-list-event={event.id}
@@ -305,7 +307,7 @@ export function DayListPanel({
                         aria-pressed={task.status === "완료"}
                         className={cn(
                           "mt-[5px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
-                          task.status === "완료" ? cn(tone.solid, "border-transparent text-white") : "border-ink-300 hover:border-ink-500",
+                          task.status === "완료" ? cn(tone.solid, tone.solidText, "border-transparent") : "border-ink-300 hover:border-ink-500",
                         )}
                       >
                         {task.status === "완료" ? <CheckIcon size={9} /> : null}
@@ -352,7 +354,7 @@ export function DayListPanel({
                         aria-pressed={task.status === "완료"}
                         className={cn(
                           "mt-[3px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
-                          task.status === "완료" ? cn(tone.solid, "border-transparent text-white") : "border-ink-300 hover:border-ink-500",
+                          task.status === "완료" ? cn(tone.solid, tone.solidText, "border-transparent") : "border-ink-300 hover:border-ink-500",
                         )}
                       >
                         {task.status === "완료" ? <CheckIcon size={9} /> : null}

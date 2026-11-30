@@ -1211,7 +1211,7 @@ function ProjectCard({
       )}
     >
       <header className="flex items-start gap-2">
-        <span className={cn("flex h-8 w-8 flex-none items-center justify-center overflow-hidden rounded-lg text-[calc(18px*var(--fs))]", pastel.bg)}>
+        <span className={cn("flex h-8 w-8 flex-none items-center justify-center overflow-hidden rounded-lg text-[calc(18px*var(--fs))]", pastel.dot, pastel.on)}>
           <ProjectIcon icon={project.icon} seed={project.id} category={project.category} className="h-full w-full" />
         </span>
         <button type="button" onClick={() => onOpenProject(project.id)} className="min-w-0 flex-1 text-left">
@@ -1436,7 +1436,7 @@ function TaskLine({
         data-on={done ? "true" : undefined}
         className={cn(
           "chk mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border",
-          done ? cn(tone.solid, "border-transparent text-white") : "border-paper-400 hover:border-ink-500",
+          done ? cn(tone.solid, tone.solidText, "border-transparent") : "border-paper-400 hover:border-ink-500",
         )}
       >
         {done ? <CheckIcon size={9} /> : null}
@@ -1585,7 +1585,7 @@ function RoutineWeekRow({
               className={cn(
                 "relative flex h-[28px] w-[28px] touch-manipulation items-center justify-center rounded-full text-[calc(13.5px*var(--fs))] leading-none transition",
                 done
-                  ? cn(tone.solid, "font-semibold text-white")
+                  ? cn(tone.solid, "font-semibold", tone.solidText)
                   : scheduled
                     ? "bg-paper-200 text-ink-500 hover:bg-paper-300"
                     : "bg-transparent text-ink-300/50",
@@ -1894,8 +1894,10 @@ function PriorityView({
                       return (
                         <span
                           data-priority-project={project.id}
-                          className="flex flex-none items-center gap-1 rounded-full px-1.5 py-[1px] text-[calc(12.5px*var(--fs))] font-medium leading-[1.5] text-ink-700"
-                          style={{ backgroundColor: `${pastel.line}26` }}
+                          className={cn(
+                            "flex flex-none items-center gap-1 rounded-full px-1.5 py-[1px] text-[calc(12.5px*var(--fs))] font-medium leading-[1.5] text-ink-700",
+                            pastel.bg,
+                          )}
                         >
                           <span className="h-[6px] w-[6px] flex-none rounded-full" style={{ backgroundColor: pastel.line }} />
                           <span className="max-w-[8rem] truncate">{project.title}</span>

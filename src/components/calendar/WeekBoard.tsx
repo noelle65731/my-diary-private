@@ -923,7 +923,7 @@ export function WeekBoard({
                       cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                       tone.bg,
                       tone.border,
-                      tone.text,
+                      tone.solidText,
                       event.canceled && "line-through opacity-50",
                       /* A34: 완료한 일정도 할 일처럼 줄을 긋습니다. */
                       event.done && "line-through opacity-60",
@@ -1402,7 +1402,7 @@ export function WeekBoard({
                           className={cn(
                             "flex h-[16px] w-[16px] items-center justify-center rounded-[4px] border text-[calc(11.5px*var(--fs))] font-semibold transition",
                             done
-                              ? cn(tone.solid, "text-white")
+                              ? cn(tone.solid, tone.solidText)
                               : count > 0
                                 ? cn(tone.soft, tone.text, "border-transparent")
                                 : "border-dashed border-ink-300 hover:border-ink-500",
@@ -1481,7 +1481,7 @@ export function WeekBoard({
                           aria-pressed={done}
                           className={cn(
                             "mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
-                            done ? cn(tone.solid, "border-transparent text-white") : "border-dashed border-ink-300 hover:border-ink-500",
+                            done ? cn(tone.solid, tone.solidText, "border-transparent") : "border-dashed border-ink-300 hover:border-ink-500",
                           )}
                         >
                           {done ? <CheckIcon size={9} /> : null}

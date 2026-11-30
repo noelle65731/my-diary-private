@@ -1,52 +1,136 @@
 /**
- * 프로젝트끼리 아주 옅게 구분하는 파스텔 톤 열 가지.
- * 진한 구분선과 글자색을 해치지 않도록 배경은 흰색에 가까운 톤만 씁니다.
+ * 프로젝트 색상 칩 — 테마마다 아홉 색(1~9번 슬롯).
+ *
+ * A54: nami님이 컨펌한 9색 확장 팔레트를 그대로 씁니다. 색값은 `globals.css` 의
+ * `--pal-1` ~ `--pal-9` 변수에 있고, 설정에서 색감 테마를 바꾸면 아홉 색이 함께
+ * 바뀝니다. 동그라미·점·밑줄은 원색 그대로(`--pal-N`), 카드 바탕만 아주 옅은
+ * 틴트(`--pal-N-soft`)를 씁니다.
+ *
+ * Tailwind 는 소스에 그대로 적힌 클래스만 만들어 주므로, 아홉 색은 계산하지 말고
+ * 한 줄씩 적어 둡니다.
  */
-export type PastelKey =
-  | "rose"
-  | "peach"
-  | "lemon"
-  | "mint"
-  | "sky"
-  | "lavender"
-  | "sage"
-  | "cream"
-  | "aqua"
-  | "lilac";
+export type PastelKey = "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8" | "c9";
 
 export interface Pastel {
   key: PastelKey;
+  /** 슬롯 이름 — 서랍의 색 버튼 설명에 씁니다. */
   label: string;
-  /** 카드·행 배경 */
+  /** 카드·행 바탕 (원색 16% 틴트) */
   bg: string;
-  /** 아주 옅은 테두리 */
+  /** 카드 테두리 */
   border: string;
-  /** 팔레트 버튼의 동그라미 */
+  /** 팔레트 버튼·점의 동그라미 (원색 100%) */
   dot: string;
   /** A19: 월간 할 일 밑줄처럼 선으로 쓰는 같은 색(hex) */
   line: string;
+  /** 원색 위에 얹는 글자색 */
+  on: string;
 }
 
-/* A18: 카드·행 배경이 너무 진하다는 요청에 채도를 절반으로 낮춘 톤만 남깁니다.
- * 흰 바탕에 아주 은은하게 비치는 정도라, 열 가지가 서로 구분되면서도 무겁지 않습니다. */
-/* A48: 색값은 `globals.css` 의 `--pastel-*` 변수에 있습니다 — 설정의 색감 테마를 바꾸면
- * 열 가지 파스텔도 함께 바뀌되, 어떤 테마에서도 흰 바탕에 또렷하게 구분되는 톤을 씁니다. */
 export const PASTELS: Pastel[] = [
-  { key: "rose", label: "로즈", bg: "bg-[var(--pastel-rose-bg)]", border: "border-[var(--pastel-rose-border)]", dot: "bg-[var(--pastel-rose-dot)]", line: "var(--pastel-rose-dot)" },
-  { key: "peach", label: "피치", bg: "bg-[var(--pastel-peach-bg)]", border: "border-[var(--pastel-peach-border)]", dot: "bg-[var(--pastel-peach-dot)]", line: "var(--pastel-peach-dot)" },
-  { key: "lemon", label: "레몬", bg: "bg-[var(--pastel-lemon-bg)]", border: "border-[var(--pastel-lemon-border)]", dot: "bg-[var(--pastel-lemon-dot)]", line: "var(--pastel-lemon-dot)" },
-  { key: "mint", label: "민트", bg: "bg-[var(--pastel-mint-bg)]", border: "border-[var(--pastel-mint-border)]", dot: "bg-[var(--pastel-mint-dot)]", line: "var(--pastel-mint-dot)" },
-  { key: "sky", label: "스카이", bg: "bg-[var(--pastel-sky-bg)]", border: "border-[var(--pastel-sky-border)]", dot: "bg-[var(--pastel-sky-dot)]", line: "var(--pastel-sky-dot)" },
-  { key: "lavender", label: "라벤더", bg: "bg-[var(--pastel-lavender-bg)]", border: "border-[var(--pastel-lavender-border)]", dot: "bg-[var(--pastel-lavender-dot)]", line: "var(--pastel-lavender-dot)" },
-  { key: "sage", label: "세이지", bg: "bg-[var(--pastel-sage-bg)]", border: "border-[var(--pastel-sage-border)]", dot: "bg-[var(--pastel-sage-dot)]", line: "var(--pastel-sage-dot)" },
-  { key: "cream", label: "크림", bg: "bg-[var(--pastel-cream-bg)]", border: "border-[var(--pastel-cream-border)]", dot: "bg-[var(--pastel-cream-dot)]", line: "var(--pastel-cream-dot)" },
-  { key: "aqua", label: "아쿠아", bg: "bg-[var(--pastel-aqua-bg)]", border: "border-[var(--pastel-aqua-border)]", dot: "bg-[var(--pastel-aqua-dot)]", line: "var(--pastel-aqua-dot)" },
-  { key: "lilac", label: "라일락", bg: "bg-[var(--pastel-lilac-bg)]", border: "border-[var(--pastel-lilac-border)]", dot: "bg-[var(--pastel-lilac-dot)]", line: "var(--pastel-lilac-dot)" },
+  {
+    key: "c1",
+    label: "색 1",
+    bg: "bg-[var(--pal-1-soft)]",
+    border: "border-[var(--pal-1-line)]",
+    dot: "bg-[var(--pal-1)]",
+    line: "var(--pal-1)",
+    on: "text-[color:var(--pal-1-on)]",
+  },
+  {
+    key: "c2",
+    label: "색 2",
+    bg: "bg-[var(--pal-2-soft)]",
+    border: "border-[var(--pal-2-line)]",
+    dot: "bg-[var(--pal-2)]",
+    line: "var(--pal-2)",
+    on: "text-[color:var(--pal-2-on)]",
+  },
+  {
+    key: "c3",
+    label: "색 3",
+    bg: "bg-[var(--pal-3-soft)]",
+    border: "border-[var(--pal-3-line)]",
+    dot: "bg-[var(--pal-3)]",
+    line: "var(--pal-3)",
+    on: "text-[color:var(--pal-3-on)]",
+  },
+  {
+    key: "c4",
+    label: "색 4",
+    bg: "bg-[var(--pal-4-soft)]",
+    border: "border-[var(--pal-4-line)]",
+    dot: "bg-[var(--pal-4)]",
+    line: "var(--pal-4)",
+    on: "text-[color:var(--pal-4-on)]",
+  },
+  {
+    key: "c5",
+    label: "색 5",
+    bg: "bg-[var(--pal-5-soft)]",
+    border: "border-[var(--pal-5-line)]",
+    dot: "bg-[var(--pal-5)]",
+    line: "var(--pal-5)",
+    on: "text-[color:var(--pal-5-on)]",
+  },
+  {
+    key: "c6",
+    label: "색 6",
+    bg: "bg-[var(--pal-6-soft)]",
+    border: "border-[var(--pal-6-line)]",
+    dot: "bg-[var(--pal-6)]",
+    line: "var(--pal-6)",
+    on: "text-[color:var(--pal-6-on)]",
+  },
+  {
+    key: "c7",
+    label: "색 7",
+    bg: "bg-[var(--pal-7-soft)]",
+    border: "border-[var(--pal-7-line)]",
+    dot: "bg-[var(--pal-7)]",
+    line: "var(--pal-7)",
+    on: "text-[color:var(--pal-7-on)]",
+  },
+  {
+    key: "c8",
+    label: "색 8",
+    bg: "bg-[var(--pal-8-soft)]",
+    border: "border-[var(--pal-8-line)]",
+    dot: "bg-[var(--pal-8)]",
+    line: "var(--pal-8)",
+    on: "text-[color:var(--pal-8-on)]",
+  },
+  {
+    key: "c9",
+    label: "색 9",
+    bg: "bg-[var(--pal-9-soft)]",
+    border: "border-[var(--pal-9-line)]",
+    dot: "bg-[var(--pal-9)]",
+    line: "var(--pal-9)",
+    on: "text-[color:var(--pal-9-on)]",
+  },
 ];
 
 const BY_KEY = new Map(PASTELS.map((pastel) => [pastel.key, pastel]));
 
+/** A48 이전에 저장된 열 가지 파스텔 이름 → 지금의 아홉 슬롯. */
+const LEGACY_KEYS: Record<string, PastelKey> = {
+  rose: "c1",
+  peach: "c2",
+  lemon: "c3",
+  mint: "c4",
+  sky: "c5",
+  lavender: "c6",
+  sage: "c7",
+  cream: "c8",
+  aqua: "c9",
+  lilac: "c9",
+};
+
 export function pastelByKey(key: PastelKey | string | null | undefined): Pastel | null {
   if (!key) return null;
-  return BY_KEY.get(key as PastelKey) ?? null;
+  const direct = BY_KEY.get(key as PastelKey);
+  if (direct) return direct;
+  const legacy = LEGACY_KEYS[key];
+  return legacy ? (BY_KEY.get(legacy) ?? null) : null;
 }

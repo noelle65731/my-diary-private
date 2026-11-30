@@ -167,7 +167,7 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
                             !scheduledDay
                               ? "cursor-default bg-transparent text-transparent"
                               : done
-                                ? cn(tone.solid, "font-semibold text-white")
+                                ? cn(tone.solid, "font-semibold", tone.solidText)
                                 : count > 0
                                   ? cn(tone.soft, tone.text)
                                   : "border border-paper-300 bg-white text-ink-500 hover:border-ink-400 hover:bg-paper-200",

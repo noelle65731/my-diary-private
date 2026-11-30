@@ -112,10 +112,10 @@ export const DEFAULT_SETTINGS: Settings = {
 /** A48/A52: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지(업무·개인·공부)를 보여 줍니다. */
 export const THEME_OPTIONS: { value: ThemeKey; label: string; hint: string; dots: string[]; canvas: string }[] = [
   { value: "tone", label: "차분한 톤다운", hint: "기본", dots: ["#0F3B59", "#7D929E", "#3E251E"], canvas: "#FCFBF9" },
-  { value: "vivid", label: "선명한 비비드", hint: "또렷하게", dots: ["#F86015", "#19532B", "#7C9A0B"], canvas: "#FFFEFB" },
+  { value: "vivid", label: "선명한 비비드", hint: "또렷하게", dots: ["#F86015", "#19532B", "#9ABC04"], canvas: "#FFFEFB" },
   { value: "pastel", label: "포근한 파스텔", hint: "부드럽게", dots: ["#E89C73", "#657652", "#23617E"], canvas: "#FFFDFB" },
   { value: "sage", label: "숲속 세이지", hint: "초록 결", dots: ["#339551", "#266533", "#F16838"], canvas: "#FCFDFA" },
-  { value: "mono", label: "시크 모노", hint: "딥 클래식", dots: ["#B05118", "#3B4935", "#13273F"], canvas: "#FCFCFD" },
+  { value: "mono", label: "시크 모노", hint: "딥 클래식", dots: ["#13273F", "#3B4935", "#B05118"], canvas: "#FCFCFD" },
 ];
 
 export const FONT_OPTIONS: { value: FontKey; label: string; hint: string; sample: string; family: string }[] = [

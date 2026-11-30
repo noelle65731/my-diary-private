@@ -474,7 +474,7 @@ export function Timeline({
                         className={cn(
                           "flex items-center gap-1 tabular-nums opacity-85",
                           compactCard ? "text-[calc(12px*var(--fs))] leading-[1.1]" : "text-[calc(12.5px*var(--fs))] leading-[1.15]",
-                          tone.text,
+                          tone.solidText,
                         )}
                       >
                         <span className={cn("flex-none", compactCard && "font-semibold")}>{timeLabel}</span>
@@ -486,7 +486,7 @@ export function Timeline({
                       </span>
                     ) : null}
                     {compactCard && !timeLabel ? (
-                      <span className={cn("block truncate text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.text, (event.canceled || event.done) && "line-through")}>
+                      <span className={cn("block truncate text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.solidText, (event.canceled || event.done) && "line-through")}>
                         {event.title}
                       </span>
                     ) : null}
@@ -494,7 +494,7 @@ export function Timeline({
                       <span
                         className={cn(
                           "mt-0.5 line-clamp-2 block whitespace-normal break-words text-[calc(13px*var(--fs))] font-medium leading-[1.2] md:text-[calc(13.5px*var(--fs))]",
-                          tone.text,
+                          tone.solidText,
                           (event.canceled || event.done) && "line-through",
                         )}
                       >

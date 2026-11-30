@@ -22,7 +22,11 @@ function read(): ColorMap {
     if (!parsed || typeof parsed !== "object") return {};
     const out: ColorMap = {};
     for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof value === "string") out[id] = value as PastelKey;
+      // A54: 예전 열 가지 파스텔 이름으로 저장된 값도 아홉 슬롯으로 옮겨 읽습니다.
+      if (typeof value === "string") {
+        const pastel = pastelByKey(value);
+        if (pastel) out[id] = pastel.key;
+      }
     }
     return out;
   } catch {

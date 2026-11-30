@@ -554,7 +554,7 @@ export function MonthView({
                             segment.cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                             tone.bg,
                             tone.border,
-                            tone.text,
+                            tone.solidText,
                             segment.event.canceled && "line-through opacity-50",
                             segment.event.done && "line-through opacity-60",
                           )}
@@ -676,7 +676,7 @@ export function MonthView({
                                   title={taskDone ? "다시 누르면 완료 해제" : "누르면 완료"}
                                   className={cn(
                                     "flex h-[10px] w-[10px] flex-none items-center justify-center rounded-[2px] border transition md:h-[11px] md:w-[11px] md:rounded-[3px]",
-                                    taskDone ? cn(taskColor.solid, "border-transparent text-white") : "border-ink-300 hover:border-ink-500",
+                                    taskDone ? cn(taskColor.solid, taskColor.solidText, "border-transparent") : "border-ink-300 hover:border-ink-500",
                                   )}
                                 >
                                   {taskDone ? <CheckIcon size={7} /> : null}
@@ -868,7 +868,7 @@ export function RoutineHeat({
               className={cn(
                 "relative flex h-[1.55rem] items-center justify-center rounded-md text-[calc(13px*var(--fs))] tabular-nums transition",
                 done
-                  ? cn(tone.solid, "font-semibold text-white")
+                  ? cn(tone.solid, "font-semibold", tone.solidText)
                   : future || !scheduled
                     ? "bg-transparent text-ink-300"
                     : past
