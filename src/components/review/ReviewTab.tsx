@@ -47,6 +47,7 @@ function AutoTextarea({
   disabled,
   ariaLabel,
   minRows = 2,
+  className,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -54,6 +55,7 @@ function AutoTextarea({
   disabled?: boolean;
   ariaLabel: string;
   minRows?: number;
+  className?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
@@ -72,7 +74,10 @@ function AutoTextarea({
       aria-label={ariaLabel}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
-      className="w-full resize-none overflow-hidden rounded-xl border border-paper-300 bg-paper-50/70 px-3 py-2 text-[calc(14px*var(--fs))] leading-relaxed text-ink-800 outline-none transition placeholder:text-ink-400 focus:border-ink-500 focus:bg-white disabled:bg-paper-100/70 disabled:text-ink-500"
+      className={cn(
+        "w-full resize-none overflow-hidden rounded-xl border border-paper-300 bg-white/75 px-3 py-2 text-[calc(14px*var(--fs))] leading-relaxed text-ink-800 outline-none transition placeholder:text-ink-400 focus:border-ink-500 focus:bg-white disabled:bg-white/50 disabled:text-ink-500",
+        className,
+      )}
     />
   );
 }
@@ -355,8 +360,8 @@ export function ReviewTab() {
         key={item.id}
         data-review-task={item.id}
         className={cn(
-          "group flex items-start gap-2 rounded-xl px-2 py-1.5 transition hover:bg-paper-100/80",
-          section === "completed" && pinned && "bg-amber-50/60 ring-1 ring-amber-200/70",
+          "group flex items-start gap-2 rounded-xl px-2 py-1.5 transition hover:bg-white/75",
+          section === "completed" && pinned && "bg-white/85 ring-1 ring-amber-300/70",
         )}
       >
         {section === "inProgress" && !isFinalized && exists ? (
@@ -866,20 +871,20 @@ export function ReviewTab() {
           prefs.layout === "grid" ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1",
         )}
       >
-        {/* 1. Completed */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-paper-300 bg-white p-4">
+        {/* 1. Completed — 테마 세이지 틴트 */}
+        <section className="flex flex-col gap-3 rounded-2xl border border-sage-200/80 bg-sage-50/80 p-4">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full bg-sage-400" />
               Completed · 이번 기간 완료
             </h2>
-            <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-ink-600">
+            <span className="rounded-full bg-sage-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-sage-700">
               {completed.length}
             </span>
           </div>
 
           {completedView.visible.length === 0 ? (
-            <p className="rounded-xl bg-paper-50 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
+            <p className="rounded-xl bg-white/60 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
               이번 기간 완료된 업무가 아직 없습니다.
             </p>
           ) : (
@@ -904,25 +909,26 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="완료 영역 코멘트"
               placeholder="이번 기간 가장 의미 있었던 성과나 목표 달성 내용을 남겨보세요 (선택)"
+              className="border-sage-200/80 focus:border-sage-400"
               onChange={(completedComment) => patchRecord({ completedComment })}
             />
           </div>
         </section>
 
-        {/* 2. In Progress */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-paper-300 bg-white p-4">
+        {/* 2. In Progress — 테마 앰버 틴트 */}
+        <section className="flex flex-col gap-3 rounded-2xl border border-amber-200/75 bg-amber-50/70 p-4">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
               In Progress · 현재 진행 중
             </h2>
-            <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-ink-600">
+            <span className="rounded-full bg-amber-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-amber-700">
               {inProgress.length}
             </span>
           </div>
 
           {inProgressView.visible.length === 0 ? (
-            <p className="rounded-xl bg-paper-50 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
+            <p className="rounded-xl bg-white/60 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
               미완료·진행 중인 업무가 없습니다.
             </p>
           ) : (
@@ -947,13 +953,14 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="진행 중 영역 코멘트"
               placeholder="현재 진행 상황, 완료하지 못한 이유, 일정 변경 필요 사항 등 (선택)"
+              className="border-amber-200/80 focus:border-amber-400"
               onChange={(inProgressComment) => patchRecord({ inProgressComment })}
             />
           </div>
         </section>
 
-        {/* 3. To Be Improved */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-paper-300 bg-white p-4">
+        {/* 3. To Be Improved — 테마 로즈 틴트 */}
+        <section className="flex flex-col gap-3 rounded-2xl border border-rose-200/75 bg-rose-50/65 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
@@ -965,12 +972,12 @@ export function ReviewTab() {
                   type="button"
                   data-review-pick-improvement="true"
                   onClick={() => setPickerOpen((o) => !o)}
-                  className="btn-outline btn-xs inline-flex items-center gap-1"
+                  className="btn-outline btn-xs inline-flex items-center gap-1 bg-white/80"
                 >
                   <PlusIcon size={11} /> 기존 업무 담기
                 </button>
               ) : null}
-              <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-ink-600">
+              <span className="rounded-full bg-rose-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-rose-700">
                 {record.improvementItems.length}
               </span>
             </div>
@@ -978,7 +985,7 @@ export function ReviewTab() {
 
           {/* 현재 기간 업무 원클릭 선택 패널 */}
           {pickerOpen && !isFinalized ? (
-            <div className="space-y-2 rounded-xl border border-paper-300 bg-paper-50 p-2.5 print:hidden">
+            <div className="space-y-2 rounded-xl border border-rose-200/80 bg-white/85 p-2.5 print:hidden">
               <div className="flex items-center gap-2">
                 <input
                   value={pickerQuery}
@@ -999,7 +1006,7 @@ export function ReviewTab() {
                     return (
                       <label
                         key={task.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[calc(13px*var(--fs))] hover:bg-white"
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[calc(13px*var(--fs))] hover:bg-rose-50/60"
                       >
                         <input
                           type="checkbox"
@@ -1018,13 +1025,13 @@ export function ReviewTab() {
           ) : null}
 
           {record.improvementItems.length === 0 ? (
-            <p className="rounded-xl bg-paper-50 px-3 py-5 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
+            <p className="rounded-xl bg-white/60 px-3 py-5 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
               개선이 필요한 업무를 담거나 아래에서 직접 추가해 보세요.
             </p>
           ) : (
             <ul className="space-y-2">
               {record.improvementItems.map((item) => (
-                <li key={item.id} className="space-y-1.5 rounded-xl border border-paper-300/80 bg-paper-50/50 p-2.5">
+                <li key={item.id} className="space-y-1.5 rounded-xl border border-rose-200/70 bg-white/75 p-2.5">
                   <div className="flex items-center gap-1.5">
                     <span className="min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] font-medium text-ink-800">
                       {item.title}
@@ -1056,6 +1063,7 @@ export function ReviewTab() {
                     minRows={1}
                     ariaLabel={`${item.title} 개선 코멘트`}
                     placeholder="문제점, 개선 방향, 필요한 지원 등 (선택)"
+                    className="border-rose-200/60 focus:border-rose-400"
                     onChange={(text) => updateImprovementComment(item.id, text)}
                   />
                 </li>
@@ -1070,7 +1078,7 @@ export function ReviewTab() {
                 event.preventDefault();
                 addManualImprovement();
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50/60 px-2 py-1 print:hidden"
+              className="flex items-center gap-1.5 rounded-xl border border-rose-200/80 bg-white/75 px-2 py-1 print:hidden"
             >
               <PlusIcon size={13} className="flex-none text-ink-400" />
               <input
@@ -1079,7 +1087,7 @@ export function ReviewTab() {
                 placeholder="개선 사항 직접 추가 (회고 전용)"
                 className="min-w-0 flex-1 bg-transparent text-[calc(13.5px*var(--fs))] outline-none placeholder:text-ink-400"
               />
-              <button type="submit" disabled={!manualTitle.trim()} className="btn-outline btn-xs flex-none">
+              <button type="submit" disabled={!manualTitle.trim()} className="btn-outline btn-xs flex-none bg-white">
                 추가
               </button>
             </form>
@@ -1091,25 +1099,26 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="개선 영역 종합 코멘트"
               placeholder="개선 및 지원 필요 영역에 대한 종합 코멘트 (선택)"
+              className="border-rose-200/80 focus:border-rose-400"
               onChange={(improvementComment) => patchRecord({ improvementComment })}
             />
           </div>
         </section>
 
-        {/* 4. Next Steps */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-paper-300 bg-white p-4">
+        {/* 4. Next Steps — 테마 스카이 틴트 */}
+        <section className="flex flex-col gap-3 rounded-2xl border border-sky-200/80 bg-sky-50/80 p-4">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full bg-blue-400" />
+              <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
               Next Steps · 다음 기간 계획
             </h2>
-            <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-ink-600">
+            <span className="rounded-full bg-sky-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-sky-700">
               {nextSteps.length}
             </span>
           </div>
 
           {nextStepsView.visible.length === 0 ? (
-            <p className="rounded-xl bg-paper-50 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
+            <p className="rounded-xl bg-white/60 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
               다음 기간({formatShort(range.nextStart)} ~ {formatShort(range.nextEnd)})에 예정된 업무가 없습니다.
             </p>
           ) : (
@@ -1134,6 +1143,7 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="다음 기간 계획 메모"
               placeholder="다음 주·다음 달 핵심 목표, 우선 처리할 업무, 주의할 일정 등 (선택)"
+              className="border-sky-200/80 focus:border-sky-400"
               onChange={(nextStepsComment) => patchRecord({ nextStepsComment })}
             />
           </div>
