@@ -64,7 +64,7 @@ export function DayListPanel({
   /** A32: 시간표 빈칸에서 열었으면 그 시각이 새 일정의 시작 시각이 됩니다. */
   startTime?: string | null;
 }) {
-  const { toneFor } = useEventColors();
+  const { toneFor, toneForTask, taskColorOf } = useEventColors();
   const categoryColor = useCategoryColors();
   const dnd = useDnd();
   const sheet = useRef<HTMLDivElement | null>(null);
@@ -292,7 +292,8 @@ export function DayListPanel({
                     );
                   }
                   const task = item.task;
-                  const tone = categoryColor.toneOf(task.category, taskTone(task.category));
+                  const customColor = taskColorOf(task.id);
+                  const tone = toneForTask(task);
                   const waiting = task.status === "대기 중";
                   return (
                     <li key={`t-${task.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
@@ -319,7 +320,8 @@ export function DayListPanel({
                         onClick={() => onOpenTask(task.id)}
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
-                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug text-ink-700",
+                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug",
+                          customColor ? tone.text : "text-ink-700",
                           task.status === "완료" && "text-ink-300 line-through",
                         )}
                       >
@@ -343,7 +345,8 @@ export function DayListPanel({
               </p>
               <ul className="space-y-0.5">
                 {untimed.map(({ task }) => {
-                  const tone = categoryColor.toneOf(task.category, taskTone(task.category));
+                  const customColor = taskColorOf(task.id);
+                  const tone = toneForTask(task);
                   const waiting = task.status === "대기 중";
                   return (
                     <li key={task.id} data-day-order-item={dayItemKey({ type: "task", task })} className="flex items-start gap-2">
@@ -366,7 +369,8 @@ export function DayListPanel({
                         onClick={() => onOpenTask(task.id)}
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
-                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug text-ink-700",
+                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug",
+                          customColor ? tone.text : "text-ink-700",
                           task.status === "완료" && "text-ink-300 line-through",
                         )}
                       >

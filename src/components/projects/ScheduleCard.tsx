@@ -108,6 +108,7 @@ export function ScheduleCard({
   onCardPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const visible = useMemo(() => events.filter((event) => event.kind === "일정" && !event.trash), [events]);
   /** NOW 모드에서만 NOW 숨김을 가립니다 — 분류는 걸지 않습니다. */
   const scoped = useMemo(() => (nowOnly ? visible.filter((event) => !event.hidden) : visible), [visible, nowOnly]);
@@ -170,7 +171,7 @@ export function ScheduleCard({
         {showCompleted ? `완료·취소한 일정 ${doneList.length}` : `남은 일정 ${openList.length}`}
       </p>
       <ul className="mt-1 space-y-1.5">
-        {preview.slice(0, count).map((event) => {
+        {(expanded ? preview : preview.slice(0, count)).map((event) => {
           const done = event.done;
           return (
             <li
@@ -248,10 +249,11 @@ export function ScheduleCard({
           <li>
             <button
               type="button"
-              onClick={onOpenDrawer}
+              onClick={() => setExpanded((cur) => !cur)}
+              aria-expanded={expanded}
               className="pl-[1.375rem] text-[calc(13.5px*var(--fs))] text-ink-500 transition hover:text-ink-700"
             >
-              +{preview.length - count}개 더 보기
+              {expanded ? "접기" : `+${preview.length - count}개 더 보기`}
             </button>
           </li>
         ) : null}

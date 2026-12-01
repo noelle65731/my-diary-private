@@ -192,6 +192,7 @@ export function ProjectsTab() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
+  const [indexExpanded, setIndexExpanded] = useState(false);
   /** A39: 프로젝트 탭의 `일정` 카드 서랍과, 그 안에서 열리는 일정 상세. */
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
@@ -931,7 +932,7 @@ export function ProjectsTab() {
                 {indexDoneOnly ? `완료·취소한 할 일 ${indexCompleted.length}` : `남은 할 일 ${indexOpen.length}`}
               </p>
               <ul className="mt-1 space-y-1.5">
-                {indexPreview.slice(0, CARD_OPEN_PREVIEW).map((task) => (
+                {(indexExpanded ? indexPreview : indexPreview.slice(0, CARD_OPEN_PREVIEW)).map((task) => (
                   <TaskLine
                     key={task.id}
                     task={task}
@@ -950,10 +951,11 @@ export function ProjectsTab() {
                   <li>
                     <button
                       type="button"
-                      onClick={() => setProjectId(INDEX_DRAWER_ID)}
+                      onClick={() => setIndexExpanded((cur) => !cur)}
+                      aria-expanded={indexExpanded}
                       className="pl-[1.375rem] text-[calc(13.5px*var(--fs))] text-ink-500 transition hover:text-ink-700"
                     >
-                      +{indexPreview.length - CARD_OPEN_PREVIEW}개 더 보기
+                      {indexExpanded ? "접기" : `+${indexPreview.length - CARD_OPEN_PREVIEW}개 더 보기`}
                     </button>
                   </li>
                 ) : null}
@@ -1203,6 +1205,7 @@ function ProjectCard({
   /** 카드 한 장에 보여 줄 개수 — 설정(3~8)을 따릅니다. */
   const previewCount = Math.max(1, settings.projectTaskPreview);
   const previewList = doneOnly ? completed : orderedOpen;
+  const [expanded, setExpanded] = useState(false);
   /** 기본 보기 아래 '최근 기록'은 토글과 상관없이 늘 보이고, 최근 두 개까지만 보여 줍니다. */
   const recent = doneOnly ? [] : completed.slice(0, RECENT_LOG_MAX);
   const last = [...children].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
@@ -1298,7 +1301,7 @@ function ProjectCard({
         {doneOnly ? `완료·취소한 할 일 ${completed.length}` : `남은 할 일 ${open.length}`}
       </p>
       <ul className="mt-1 space-y-1.5">
-        {previewList.slice(0, previewCount).map((task) => (
+        {(expanded ? previewList : previewList.slice(0, previewCount)).map((task) => (
           <TaskLine
             key={task.id}
             task={task}
@@ -1317,10 +1320,11 @@ function ProjectCard({
           <li>
             <button
               type="button"
-              onClick={() => onOpenProject(project.id)}
+              onClick={() => setExpanded((cur) => !cur)}
+              aria-expanded={expanded}
               className="pl-[1.375rem] text-[calc(13.5px*var(--fs))] text-ink-500 transition hover:text-ink-700"
             >
-              +{previewList.length - previewCount}개 더 보기
+              {expanded ? "접기" : `+${previewList.length - previewCount}개 더 보기`}
             </button>
           </li>
         ) : null}

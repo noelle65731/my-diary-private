@@ -10,7 +10,7 @@ import {
   todayISO,
   weekdayKo,
 } from "@/lib/date";
-import type { ProjectTask } from "@/lib/types";
+import { calendarEventMode, type CalendarEvent, type ProjectTask, type Routine } from "@/lib/types";
 
 export type ReviewPeriodType = "weekly" | "monthly";
 export type ReviewMood = "fire" | "smile" | "neutral" | "tired" | null;
@@ -39,6 +39,7 @@ export interface ReviewTaskSummary {
   important: boolean;
   isCarryover?: boolean;
   isRoutine?: boolean;
+  isEvent?: boolean;
 }
 
 export interface ReviewStats {
@@ -48,6 +49,7 @@ export interface ReviewStats {
   completionRate: number | null;
   improvementCount: number;
   nextStepsCount: number;
+  routineCheckCount?: number;
 }
 
 export interface ReviewSnapshot {
@@ -88,6 +90,7 @@ export interface ReviewPreferences {
   includeCarryover: boolean;
   excludeRoutines: boolean;
   showNextCompleted: boolean;
+  includeEvents: boolean;
 }
 
 export const DEFAULT_REVIEW_PREFS: ReviewPreferences = {
@@ -97,6 +100,7 @@ export const DEFAULT_REVIEW_PREFS: ReviewPreferences = {
   includeCarryover: true,
   excludeRoutines: false,
   showNextCompleted: false,
+  includeEvents: false,
 };
 
 export const REVIEW_MOODS: { key: Exclude<ReviewMood, null>; emoji: string; label: string }[] = [
@@ -281,6 +285,8 @@ export interface AggregatedReview {
 
 export function aggregateReviewData(params: {
   allProjects: ProjectTask[];
+  allEvents?: CalendarEvent[];
+  allRoutines?: Routine[];
   periodStart: string;
   periodEnd: string;
   nextStart: string;
@@ -294,6 +300,8 @@ export function aggregateReviewData(params: {
 }): AggregatedReview {
   const {
     allProjects,
+    allEvents = [],
+    allRoutines = [],
     periodStart,
     periodEnd,
     nextStart,
@@ -354,6 +362,62 @@ export function aggregateReviewData(params: {
     }
   }
 
+  // Optional calendar events when `includeEvents` toggle is ON
+  if (prefs.includeEvents) {
+    const seenEvents = new Set<string>();
+    for (const event of allEvents) {
+      if (event.kind !== "일정" || event.trash || event.canceled) continue;
+      if (seenEvents.has(event.id)) continue;
+      seenEvents.add(event.id);
+      const cat = calendarEventMode(event.category);
+      if (filterProjectId && !event.projectIds.includes(filterProjectId)) continue;
+      if (filterCategories.length > 0 && !filterCategories.includes(cat)) continue;
+      const start = event.date;
+      const end = event.endDate ?? event.date;
+      if (!start) continue;
+
+      const pid = event.projectIds[0] ?? null;
+      const owner = pid ? projectById.get(pid) : undefined;
+      const summary: ReviewTaskSummary = {
+        id: event.id,
+        title: event.title,
+        date: event.date,
+        due: event.endDate,
+        doneAt: event.done ? event.date : null,
+        category: cat,
+        status: event.done ? "완료" : "미완료",
+        projectId: pid,
+        projectTitle: owner?.title ?? null,
+        urgent: false,
+        important: event.favorite,
+        isCarryover: false,
+        isRoutine: false,
+        isEvent: true,
+      };
+
+      const overlapsPeriod = start <= periodEnd && end >= periodStart;
+      const overlapsNext = start <= nextEnd && end >= nextStart;
+
+      if (overlapsPeriod) {
+        periodAllTasks.push(summary);
+        if (event.done) completedRaw.push(summary);
+        else inProgressPeriodRaw.push(summary);
+      }
+      if (overlapsNext && (prefs.showNextCompleted || !event.done)) {
+        nextStepsRaw.push(summary);
+      }
+    }
+  }
+
+  // Simple routine check-in count for this period
+  let routineCheckCount = 0;
+  for (const routine of allRoutines) {
+    if (routine.kind !== "날짜별 체크" || routine.trash || !routine.date) continue;
+    if (routine.date >= periodStart && routine.date <= periodEnd && (routine.execCount ?? 0) > 0) {
+      routineCheckCount += routine.execCount ?? 1;
+    }
+  }
+
   const pinnedSet = new Set(pinnedTaskIds);
   const completed = sortSummaries(completedRaw, prefs.sortBy, pinnedSet);
   const inProgress = [
@@ -372,6 +436,7 @@ export function aggregateReviewData(params: {
     completionRate,
     improvementCount,
     nextStepsCount: nextSteps.length,
+    routineCheckCount,
   };
 
   const today = todayISO();

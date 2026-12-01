@@ -7,6 +7,7 @@ import { useCategoryOptions } from "@/state/categories";
 import { useCategoryColors } from "@/state/category-colors";
 import { useReviews, readLastReviewType, writeLastReviewType } from "@/state/reviews";
 import { TaskDetail } from "@/components/detail/TaskDetail";
+import { EventDetail } from "@/components/detail/EventDetail";
 import { ReviewExportModal } from "@/components/review/ReviewExportModal";
 import { Segmented } from "@/components/common/primitives";
 import { taskTone } from "@/components/common/tone";
@@ -159,12 +160,17 @@ export function ReviewTab() {
   const [pickerQuery, setPickerQuery] = useState("");
   const [manualTitle, setManualTitle] = useState("");
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [openEventId, setOpenEventId] = useState<string | null>(null);
   const [confirmUnfinalize, setConfirmUnfinalize] = useState(false);
   const [quadColors, setQuadColors] = useState<Partial<Record<QuadKey, PastelKey>>>({});
+  const [lastQuadColor, setLastQuadColor] = useState<PastelKey | null>(null);
   const [colorPickerFor, setColorPickerFor] = useState<QuadKey | null>(null);
 
   useEffect(() => {
-    setQuadColors(readQuadColors());
+    const loaded = readQuadColors();
+    setQuadColors(loaded);
+    const first = loaded.completed ?? loaded.inProgress ?? loaded.improved ?? loaded.nextSteps ?? null;
+    setLastQuadColor(first);
   }, []);
 
   const setQuadColor = (key: QuadKey, color: PastelKey | null) => {
@@ -177,6 +183,9 @@ export function ReviewTab() {
       } catch {
         /* ignore */
       }
+      setLastQuadColor(
+        color ?? next.completed ?? next.inProgress ?? next.improved ?? next.nextSteps ?? null,
+      );
       return next;
     });
     setColorPickerFor(null);
@@ -247,6 +256,9 @@ export function ReviewTab() {
   const q2 = quadTokens(quadColors.inProgress, 2);
   const q3 = quadTokens(quadColors.improved, 3);
   const q4 = quadTokens(quadColors.nextSteps, 4);
+  const memoTone = lastQuadColor
+    ? { bg: `var(--pal-${lastQuadColor.slice(1)}-soft)`, border: `var(--pal-${lastQuadColor.slice(1)}-line)` }
+    : { bg: "var(--pal-3-soft)", border: "var(--pal-3-line)" };
 
   // Restore last selected view mode (weekly vs monthly)
   useEffect(() => {
@@ -288,6 +300,8 @@ export function ReviewTab() {
     () =>
       aggregateReviewData({
         allProjects: data.projects,
+        allEvents: data.calendar,
+        allRoutines: data.routines,
         periodStart: range.periodStart,
         periodEnd: range.periodEnd,
         nextStart: range.nextStart,
@@ -300,7 +314,9 @@ export function ReviewTab() {
         isFinalized,
       }),
     [
+      data.calendar,
       data.projects,
+      data.routines,
       filterCategories,
       filterProjectId,
       isFinalized,
@@ -324,6 +340,7 @@ export function ReviewTab() {
     [data.projects],
   );
   const existingTaskIds = useMemo(() => new Set(data.projects.filter((t) => !t.trash).map((t) => t.id)), [data.projects]);
+  const existingEventIds = useMemo(() => new Set(data.calendar.filter((e) => !e.trash).map((e) => e.id)), [data.calendar]);
 
   const patchRecord = (patch: Partial<ReviewRecord>, immediate = false) => {
     if (isFinalized && patch.status !== "live") return;
@@ -481,7 +498,7 @@ export function ReviewTab() {
     section: "completed" | "inProgress" | "nextSteps",
   ) => {
     const pinned = record.pinnedTaskIds.includes(item.id);
-    const exists = existingTaskIds.has(item.id);
+    const exists = item.isEvent ? existingEventIds.has(item.id) : existingTaskIds.has(item.id);
     const tone = categoryColor.toneOf(item.category, taskTone(item.category));
     const displayDate = item.date ?? item.due;
 
@@ -497,7 +514,11 @@ export function ReviewTab() {
         {section === "inProgress" && !isFinalized && exists ? (
           <button
             type="button"
-            onClick={() => void update("projects", item.id, { status: "완료", doneAt: todayISO() })}
+            onClick={() =>
+              item.isEvent
+                ? void update("calendar", item.id, { done: true })
+                : void update("projects", item.id, { status: "완료", doneAt: todayISO() })
+            }
             title="완료 처리"
             aria-label={`${item.title} 완료 처리`}
             className="mt-1 flex h-4 w-4 flex-none items-center justify-center rounded border border-ink-300 text-transparent transition hover:border-sage-500 hover:text-sage-500"
@@ -517,7 +538,7 @@ export function ReviewTab() {
             {exists ? (
               <button
                 type="button"
-                onClick={() => setOpenTaskId(item.id)}
+                onClick={() => (item.isEvent ? setOpenEventId(item.id) : setOpenTaskId(item.id))}
                 className="min-w-0 truncate text-left text-[calc(14px*var(--fs))] font-medium text-ink-800 hover:text-ink-950 hover:underline"
               >
                 {item.title}
@@ -527,6 +548,11 @@ export function ReviewTab() {
                 {item.title} <span className="text-[calc(11.5px*var(--fs))] text-ink-400">(원본 삭제됨)</span>
               </span>
             )}
+            {item.isEvent ? (
+              <span className="flex-none rounded bg-white/80 px-1 py-[1px] text-[calc(11px*var(--fs))] font-medium text-ink-500 ring-1 ring-paper-300">
+                일정
+              </span>
+            ) : null}
             {item.isCarryover ? (
               <span className="flex-none rounded bg-amber-100 px-1 py-[1px] text-[calc(11px*var(--fs))] font-medium text-amber-700">
                 이월
@@ -661,6 +687,37 @@ export function ReviewTab() {
               저장 실패 · 재시도
             </button>
           ) : null}
+
+          {/* 일정 함께 보기 ON/OFF 슬라이드 토글 */}
+          <button
+            type="button"
+            data-review-events-toggle="true"
+            onClick={() => updatePrefs(periodType, { includeEvents: !prefs.includeEvents })}
+            aria-pressed={prefs.includeEvents}
+            aria-label={prefs.includeEvents ? "일정 함께 보기 끄기" : "일정 함께 보기 켜기"}
+            title="켜면 캘린더 일정도 회고에 함께 불러옵니다"
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+              prefs.includeEvents
+                ? "bg-ink-900 text-white"
+                : "bg-paper-200 text-ink-600 hover:bg-paper-300/70 hover:text-ink-900",
+            )}
+          >
+            일정
+            <span
+              className={cn(
+                "relative h-[16px] w-[28px] rounded-full transition",
+                prefs.includeEvents ? "bg-white/30" : "bg-paper-300",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all",
+                  prefs.includeEvents ? "left-[14px]" : "left-[2px]",
+                )}
+              />
+            </span>
+          </button>
 
           {/* 1클릭 컨디션 이모지 */}
           <div className="flex items-center gap-0.5 rounded-full border border-paper-300 bg-white px-1 py-0.5">
@@ -934,7 +991,7 @@ export function ReviewTab() {
       ) : null}
 
       {/* ── 상단 요약 통계 ── */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-review-stats="true">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-review-stats="true">
         {[
           { label: "완료", value: `${stats.completedCount}건`, tone: "text-sage-600" },
           {
@@ -950,6 +1007,7 @@ export function ReviewTab() {
           },
           { label: "개선 항목", value: `${stats.improvementCount}건`, tone: "text-rose-600" },
           { label: "다음 예정", value: `${stats.nextStepsCount}건`, tone: "text-blue-600" },
+          { label: "루틴 체크", value: `${stats.routineCheckCount ?? 0}회`, tone: "text-ink-700" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-paper-300 bg-white px-3.5 py-2.5">
             <p className="text-[calc(12.5px*var(--fs))] text-ink-400">{stat.label}</p>
@@ -1040,6 +1098,14 @@ export function ReviewTab() {
             >
               +{completedView.hidden}개 더 보기
             </button>
+          ) : expanded.completed && prefs.limitPerSection > 0 && completed.length > prefs.limitPerSection ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => ({ ...e, completed: false }))}
+              className="btn-ghost btn-xs self-start text-ink-500"
+            >
+              접기
+            </button>
           ) : null}
 
           <div className="mt-auto pt-1">
@@ -1091,6 +1157,14 @@ export function ReviewTab() {
               className="btn-ghost btn-xs self-start text-ink-500"
             >
               +{inProgressView.hidden}개 더 보기
+            </button>
+          ) : expanded.inProgress && prefs.limitPerSection > 0 && inProgress.length > prefs.limitPerSection ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => ({ ...e, inProgress: false }))}
+              className="btn-ghost btn-xs self-start text-ink-500"
+            >
+              접기
             </button>
           ) : null}
 
@@ -1295,6 +1369,14 @@ export function ReviewTab() {
             >
               +{nextStepsView.hidden}개 더 보기
             </button>
+          ) : expanded.nextSteps && prefs.limitPerSection > 0 && nextSteps.length > prefs.limitPerSection ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => ({ ...e, nextSteps: false }))}
+              className="btn-ghost btn-xs self-start text-ink-500"
+            >
+              접기
+            </button>
           ) : null}
 
           <div className="mt-auto pt-1">
@@ -1309,8 +1391,11 @@ export function ReviewTab() {
         </section>
       </div>
 
-      {/* ── 자유 회고 메모 ── */}
-      <section className="rounded-2xl border border-paper-300 bg-white p-4">
+      {/* ── 자유 회고 메모 (테마·선택된 회고 칸 색과 자동 동기화) ── */}
+      <section
+        className="rounded-2xl border p-4 transition-colors"
+        style={{ backgroundColor: memoTone.bg, borderColor: memoTone.border }}
+      >
         <h2 className="mb-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">자유 회고 메모</h2>
         <AutoTextarea
           value={record.freeMemo}
@@ -1400,6 +1485,13 @@ export function ReviewTab() {
         taskId={openTaskId}
         onBack={() => setOpenTaskId(null)}
         onCloseDetail={() => setOpenTaskId(null)}
+      />
+
+      <EventDetail
+        open={openEventId !== null}
+        eventId={openEventId}
+        onBack={() => setOpenEventId(null)}
+        onCloseDetail={() => setOpenEventId(null)}
       />
 
       <ReviewExportModal

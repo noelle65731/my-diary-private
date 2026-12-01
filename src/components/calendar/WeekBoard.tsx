@@ -266,7 +266,7 @@ export function WeekBoard({
    * so the pointer is sampled on down and compared on click.
    */
   const tapOrigin = useRef<{ id: string; x: number; y: number; at: number } | null>(null);
-  const { toneFor } = useEventColors();
+  const { toneFor, toneForTask, taskColorOf } = useEventColors();
   const { settings } = useSettings();
   const { pastelOf } = useProjectColors();
   /** A19: 분류에 직접 고른 색이 있으면 프로젝트 점·할 일 체크·루틴 배지에 그 색을 씁니다. */
@@ -1125,7 +1125,8 @@ export function WeekBoard({
                         const waiting = task.status === "대기 중";
                         const canceled = task.status === "취소";
                         const priority = priorityOf(task);
-                        const taskColor = categoryColor.toneOf(task.category, taskTone(task.category));
+                        const customTaskColor = taskColorOf(task.id);
+                        const taskColor = toneForTask(task);
                         const memoLine = task.memo ? task.memo.split(/\r?\n/)[0]!.trim() : "";
                         return (
                           <div
@@ -1225,7 +1226,7 @@ export function WeekBoard({
                               title={narrow ? (done ? "한 번 더 누르면 완료 해제" : "한 번 누르면 완료") : undefined}
                               className="min-w-0 flex-1 touch-manipulation select-none text-left"
                             >
-                              <span className={cn("flex gap-1", narrow ? "items-start" : "items-center")}>
+                              <span className={cn("flex gap-1", narrow ? "items-start" : "items-center", customTaskColor && !done && taskColor.text)}>
                                 {!narrow && task.startTime ? (
                                   <span className="flex-none text-[0.6rem] tabular-nums text-ink-400">
                                     {timeRangeLabel(task.startTime, task.endTime)}
@@ -1470,7 +1471,7 @@ export function WeekBoard({
                     const done = task.status === "완료";
                     const canceled = task.status === "취소";
                     const waiting = task.status === "대기 중";
-                    const tone = categoryColor.toneOf(task.category, taskTone(task.category));
+                    const tone = toneForTask(task);
                     const memoLine = task.memo ? task.memo.split(/\r?\n/)[0]!.trim() : "";
                     return (
                       <li key={task.id} data-week-cell-task={task.id} className="flex items-start gap-2">
