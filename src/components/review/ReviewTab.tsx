@@ -872,13 +872,19 @@ export function ReviewTab() {
         )}
       >
         {/* 1. Completed — 테마 세이지 틴트 */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-sage-200/80 bg-sage-50/80 p-4">
+        <section
+          className="flex flex-col gap-3 rounded-2xl border p-4"
+          style={{ backgroundColor: "var(--rev-q1-bg)", borderColor: "var(--rev-q1-border)" }}
+        >
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full bg-sage-400" />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q1-dot)" }} />
               Completed · 이번 기간 완료
             </h2>
-            <span className="rounded-full bg-sage-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-sage-700">
+            <span
+              className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+              style={{ backgroundColor: "var(--rev-q1-pill)", color: "var(--rev-q1-pill-text)" }}
+            >
               {completed.length}
             </span>
           </div>
@@ -909,20 +915,26 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="완료 영역 코멘트"
               placeholder="이번 기간 가장 의미 있었던 성과나 목표 달성 내용을 남겨보세요 (선택)"
-              className="border-sage-200/80 focus:border-sage-400"
+              className="border-[color:var(--rev-q1-border)]"
               onChange={(completedComment) => patchRecord({ completedComment })}
             />
           </div>
         </section>
 
         {/* 2. In Progress — 테마 앰버 틴트 */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-amber-200/75 bg-amber-50/70 p-4">
+        <section
+          className="flex flex-col gap-3 rounded-2xl border p-4"
+          style={{ backgroundColor: "var(--rev-q2-bg)", borderColor: "var(--rev-q2-border)" }}
+        >
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q2-dot)" }} />
               In Progress · 현재 진행 중
             </h2>
-            <span className="rounded-full bg-amber-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-amber-700">
+            <span
+              className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+              style={{ backgroundColor: "var(--rev-q2-pill)", color: "var(--rev-q2-pill-text)" }}
+            >
               {inProgress.length}
             </span>
           </div>
@@ -953,17 +965,20 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="진행 중 영역 코멘트"
               placeholder="현재 진행 상황, 완료하지 못한 이유, 일정 변경 필요 사항 등 (선택)"
-              className="border-amber-200/80 focus:border-amber-400"
+              className="border-[color:var(--rev-q2-border)]"
               onChange={(inProgressComment) => patchRecord({ inProgressComment })}
             />
           </div>
         </section>
 
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-rose-200/75 bg-rose-50/65 p-4">
+        <section
+          className="flex flex-col gap-3 rounded-2xl border p-4"
+          style={{ backgroundColor: "var(--rev-q3-bg)", borderColor: "var(--rev-q3-border)" }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q3-dot)" }} />
               To Be Improved · 개선 및 지원 필요
             </h2>
             <div className="flex items-center gap-1.5 print:hidden">
@@ -977,7 +992,10 @@ export function ReviewTab() {
                   <PlusIcon size={11} /> 기존 업무 담기
                 </button>
               ) : null}
-              <span className="rounded-full bg-rose-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-rose-700">
+              <span
+                className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+                style={{ backgroundColor: "var(--rev-q3-pill)", color: "var(--rev-q3-pill-text)" }}
+              >
                 {record.improvementItems.length}
               </span>
             </div>
@@ -985,7 +1003,7 @@ export function ReviewTab() {
 
           {/* 현재 기간 업무 원클릭 선택 패널 */}
           {pickerOpen && !isFinalized ? (
-            <div className="space-y-2 rounded-xl border border-rose-200/80 bg-white/85 p-2.5 print:hidden">
+            <div className="space-y-2 rounded-xl border border-[color:var(--rev-q3-border)] bg-white/85 p-2.5 print:hidden">
               <div className="flex items-center gap-2">
                 <input
                   value={pickerQuery}
@@ -1006,7 +1024,7 @@ export function ReviewTab() {
                     return (
                       <label
                         key={task.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[calc(13px*var(--fs))] hover:bg-rose-50/60"
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[calc(13px*var(--fs))] hover:bg-paper-100"
                       >
                         <input
                           type="checkbox"
@@ -1031,7 +1049,7 @@ export function ReviewTab() {
           ) : (
             <ul className="space-y-2">
               {record.improvementItems.map((item) => (
-                <li key={item.id} className="space-y-1.5 rounded-xl border border-rose-200/70 bg-white/75 p-2.5">
+                <li key={item.id} className="space-y-1.5 rounded-xl border border-[color:var(--rev-q3-border)] bg-white/75 p-2.5">
                   <div className="flex items-center gap-1.5">
                     <span className="min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] font-medium text-ink-800">
                       {item.title}
@@ -1063,7 +1081,7 @@ export function ReviewTab() {
                     minRows={1}
                     ariaLabel={`${item.title} 개선 코멘트`}
                     placeholder="문제점, 개선 방향, 필요한 지원 등 (선택)"
-                    className="border-rose-200/60 focus:border-rose-400"
+                    className="border-[color:var(--rev-q3-border)]"
                     onChange={(text) => updateImprovementComment(item.id, text)}
                   />
                 </li>
@@ -1078,7 +1096,7 @@ export function ReviewTab() {
                 event.preventDefault();
                 addManualImprovement();
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-rose-200/80 bg-white/75 px-2 py-1 print:hidden"
+              className="flex items-center gap-1.5 rounded-xl border border-[color:var(--rev-q3-border)] bg-white/75 px-2 py-1 print:hidden"
             >
               <PlusIcon size={13} className="flex-none text-ink-400" />
               <input
@@ -1099,20 +1117,26 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="개선 영역 종합 코멘트"
               placeholder="개선 및 지원 필요 영역에 대한 종합 코멘트 (선택)"
-              className="border-rose-200/80 focus:border-rose-400"
+              className="border-[color:var(--rev-q3-border)]"
               onChange={(improvementComment) => patchRecord({ improvementComment })}
             />
           </div>
         </section>
 
         {/* 4. Next Steps — 테마 스카이 틴트 */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-sky-200/80 bg-sky-50/80 p-4">
+        <section
+          className="flex flex-col gap-3 rounded-2xl border p-4"
+          style={{ backgroundColor: "var(--rev-q4-bg)", borderColor: "var(--rev-q4-border)" }}
+        >
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q4-dot)" }} />
               Next Steps · 다음 기간 계획
             </h2>
-            <span className="rounded-full bg-sky-100/90 px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums text-sky-700">
+            <span
+              className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+              style={{ backgroundColor: "var(--rev-q4-pill)", color: "var(--rev-q4-pill-text)" }}
+            >
               {nextSteps.length}
             </span>
           </div>
@@ -1143,7 +1167,7 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="다음 기간 계획 메모"
               placeholder="다음 주·다음 달 핵심 목표, 우선 처리할 업무, 주의할 일정 등 (선택)"
-              className="border-sky-200/80 focus:border-sky-400"
+              className="border-[color:var(--rev-q4-border)]"
               onChange={(nextStepsComment) => patchRecord({ nextStepsComment })}
             />
           </div>

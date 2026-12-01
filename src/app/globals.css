@@ -1800,3 +1800,84 @@ button:hover > svg [data-trash-lid] {
     transition: none !important;
   }
 }
+
+/* ─────────────────────── 회고 4분면 은은한 테마 틴트 ───────────────────────
+   기본·파스텔·모노는 테마 50/200 채널을 따르고, 원색 채도가 높은 비비드·세이지는
+   장시간 봐도 눈이 편안하도록 채도를 확 낮춘 차분한 틴트를 씁니다. */
+:root {
+  --rev-q1-bg: rgb(var(--c-sage-50) / 0.8);
+  --rev-q1-border: rgb(var(--c-sage-200) / 0.8);
+  --rev-q1-dot: rgb(var(--c-sage-400));
+  --rev-q1-pill: rgb(var(--c-sage-100) / 0.9);
+  --rev-q1-pill-text: rgb(var(--c-sage-700));
+
+  --rev-q2-bg: rgb(var(--c-amber-50) / 0.7);
+  --rev-q2-border: rgb(var(--c-amber-200) / 0.75);
+  --rev-q2-dot: rgb(var(--c-amber-400));
+  --rev-q2-pill: rgb(var(--c-amber-100) / 0.9);
+  --rev-q2-pill-text: rgb(var(--c-amber-700));
+
+  --rev-q3-bg: rgb(var(--c-rose-50) / 0.65);
+  --rev-q3-border: rgb(var(--c-rose-200) / 0.75);
+  --rev-q3-dot: rgb(var(--c-rose-400));
+  --rev-q3-pill: rgb(var(--c-rose-100) / 0.9);
+  --rev-q3-pill-text: rgb(var(--c-rose-700));
+
+  --rev-q4-bg: rgb(var(--c-sky-50) / 0.8);
+  --rev-q4-border: rgb(var(--c-sky-200) / 0.8);
+  --rev-q4-dot: rgb(var(--c-sky-400));
+  --rev-q4-pill: rgb(var(--c-sky-100) / 0.9);
+  --rev-q4-pill-text: rgb(var(--c-sky-700));
+}
+
+html[data-theme="vivid"] {
+  --rev-q1-bg: #F5F7F5;
+  --rev-q1-border: #DCE3DD;
+  --rev-q1-dot: #5B7A63;
+  --rev-q1-pill: #E8EFE9;
+  --rev-q1-pill-text: #3A5441;
+
+  --rev-q2-bg: #FAF8F2;
+  --rev-q2-border: #E8E1CF;
+  --rev-q2-dot: #A88D48;
+  --rev-q2-pill: #F1EBDC;
+  --rev-q2-pill-text: #6B5828;
+
+  --rev-q3-bg: #FAF5F4;
+  --rev-q3-border: #E8D8D6;
+  --rev-q3-dot: #A6645E;
+  --rev-q3-pill: #F2E5E3;
+  --rev-q3-pill-text: #733F3A;
+
+  --rev-q4-bg: #F4F7FA;
+  --rev-q4-border: #D9E2EB;
+  --rev-q4-dot: #5C7B99;
+  --rev-q4-pill: #E6EDF4;
+  --rev-q4-pill-text: #3A536B;
+}
+
+html[data-theme="sage"] {
+  --rev-q1-bg: #F4F7F4;
+  --rev-q1-border: #DCE4DC;
+  --rev-q1-dot: #5C7D62;
+  --rev-q1-pill: #E6EFE7;
+  --rev-q1-pill-text: #3B5740;
+
+  --rev-q2-bg: #F8F8F2;
+  --rev-q2-border: #E3E2D2;
+  --rev-q2-dot: #8F8C58;
+  --rev-q2-pill: #EEEDE0;
+  --rev-q2-pill-text: #5C5A35;
+
+  --rev-q3-bg: #F9F5F3;
+  --rev-q3-border: #E6D9D4;
+  --rev-q3-dot: #A36D5E;
+  --rev-q3-pill: #F0E5E1;
+  --rev-q3-pill-text: #6E463B;
+
+  --rev-q4-bg: #F4F8F7;
+  --rev-q4-border: #D9E4E2;
+  --rev-q4-dot: #5E8480;
+  --rev-q4-pill: #E6EFEE;
+  --rev-q4-pill-text: #3B5A57;
+}
