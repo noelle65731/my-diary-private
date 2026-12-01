@@ -13,7 +13,7 @@ import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn, matchesMode } from "@/lib/utils";
 import { todayISO } from "@/lib/date";
-import type { ModeFilter, ProjectTask, TaskCategory } from "@/lib/types";
+import type { ModeFilter, ProjectTask, TaskCategory, TaskDraft } from "@/lib/types";
 import { TaskRow } from "@/components/projects/TaskRow";
 import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { RichText } from "@/components/common/rich";
@@ -36,6 +36,7 @@ export function ProjectDrawer({
   onClose,
   onOpenTask,
   onEditProject,
+  onNewTask,
   showBackdrop = true,
   onDragHiddenChange,
 }: {
@@ -45,6 +46,8 @@ export function ProjectDrawer({
   onClose: () => void;
   onOpenTask: (id: string) => void;
   onEditProject: (id: string) => void;
+  /** 프로젝트 서랍 왼쪽에 세부 '새 할 일' 패널 열기 */
+  onNewTask?: (draft: TaskDraft) => void;
   showBackdrop?: boolean;
   /** A45: 서랍 안에서 끌기가 시작되면 서랍·어두운 배경을 감춥니다(바깥 배경도 같이). */
   onDragHiddenChange?: (hidden: boolean) => void;
@@ -269,7 +272,7 @@ export function ProjectDrawer({
 
   /** 필터 탭 — 지난(완료한) 할 일도 여기서 한 번에 봅니다. */
   const filterBlock = (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <Segmented<Filter>
         value={filter}
         onChange={setFilter}
@@ -280,13 +283,33 @@ export function ProjectDrawer({
           { value: "done", label: `완료·취소 ${done}` },
         ]}
       />
-      {project ? (
-        <span className={cn("chip", categoryColor.toneOf(project.category, taskTone(project.category)).bg, categoryColor.toneOf(project.category, taskTone(project.category)).solidText)}>
-          {project.category}
-        </span>
-      ) : (
-        <span className="text-[calc(13.5px*var(--fs))] text-ink-400">분류 없음</span>
-      )}
+      <div className="flex items-center gap-1.5">
+        {onNewTask ? (
+          <button
+            type="button"
+            data-drawer-new-task="true"
+            onClick={() =>
+              onNewTask({
+                kind: "할 일",
+                projectId: project?.id,
+                category: project ? project.category : INDEX_CATEGORY,
+                date: todayISO(),
+              })
+            }
+            className="btn-primary btn-xs inline-flex items-center gap-1 whitespace-nowrap"
+            title="서랍 왼쪽에서 세부 새 할 일 추가"
+          >
+            <PlusIcon size={11} /> 새 할 일
+          </button>
+        ) : null}
+        {project ? (
+          <span className={cn("chip", categoryColor.toneOf(project.category, taskTone(project.category)).bg, categoryColor.toneOf(project.category, taskTone(project.category)).solidText)}>
+            {project.category}
+          </span>
+        ) : (
+          <span className="text-[calc(13.5px*var(--fs))] text-ink-400">분류 없음</span>
+        )}
+      </div>
     </div>
   );
 

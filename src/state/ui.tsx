@@ -13,7 +13,7 @@ import {
 import { uid } from "@/lib/utils";
 import { setToastListener } from "@/lib/toast-bus";
 
-export type TabKey = "calendar" | "projects" | "binder" | "archive";
+export type TabKey = "calendar" | "projects" | "binder" | "archive" | "review";
 
 export interface FocusTarget {
   resource: Resource;
@@ -80,6 +80,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     projects: 0,
     binder: 0,
     archive: 0,
+    review: 0,
   });
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -89,7 +90,13 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pendingBinderDate, setPendingBinderDate] = useState<string | null>(null);
   const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null);
-  const [views, setViews] = useState<Record<TabKey, string>>({ calendar: "week", projects: "tracks", binder: "weekly", archive: "" });
+  const [views, setViews] = useState<Record<TabKey, string>>({
+    calendar: "week",
+    projects: "tracks",
+    binder: "weekly",
+    archive: "",
+    review: "weekly",
+  });
   const viewsRef = useRef(views);
   viewsRef.current = views;
   const tabRef = useRef(tab);
@@ -101,7 +108,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem("my-diary:tab");
-      if (stored === "calendar" || stored === "projects" || stored === "binder" || stored === "archive") {
+      if (stored === "calendar" || stored === "projects" || stored === "binder" || stored === "archive" || stored === "review") {
         setTabState(stored);
       }
     } catch {

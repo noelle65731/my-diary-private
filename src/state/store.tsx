@@ -28,9 +28,19 @@ import {
 } from "@/lib/types";
 import { coerceSpans } from "@/lib/richtext";
 import { cloneDoc, docFromMarkdown, docToMarkdown, trimDoc, type Doc } from "@/lib/doc";
-import { differingKeys } from "@/lib/diff";import { applyRoutineNow } from "@/lib/routine-now";
+import { differingKeys } from "@/lib/diff";
+import { applyRoutineNow } from "@/lib/routine-now";
+import { isTaskCategoryOverridden, setTaskCategoryOverridden } from "@/lib/task-category-override";
 
 type Patch = Record<string, unknown>;
+
+export interface HistoryEntry {
+  label: string;
+  undo: () => Promise<void> | void;
+  redo: () => Promise<void> | void;
+}
+
+const HISTORY_LIMIT = 50;
 
 interface DataContextValue {
   data: AllData;
@@ -51,8 +61,13 @@ interface DataContextValue {
   refreshQuiet: () => Promise<void>;
   login: (password: string) => Promise<{ ok: boolean; message?: string }>;
   logout: () => Promise<void>;
-  create: (resource: Resource, patch: Patch) => Promise<AnyItem | null>;
-  update: (resource: Resource, id: string, patch: Patch, options?: { silent?: boolean }) => Promise<boolean>;
+  create: (resource: Resource, patch: Patch, options?: { silent?: boolean; skipHistory?: boolean }) => Promise<AnyItem | null>;
+  update: (
+    resource: Resource,
+    id: string,
+    patch: Patch,
+    options?: { silent?: boolean; skipHistory?: boolean },
+  ) => Promise<boolean>;
   remove: (resource: Resource, id: string) => Promise<void>;
   destroy: (resource: Resource, id: string) => Promise<void>;
   setRoutineCount: (routine: Routine, date: string, count: number) => Promise<void>;
@@ -61,7 +76,16 @@ interface DataContextValue {
   fetchSchema: (resource: Resource) => Promise<Record<string, { type: string; options?: string[] }>>;
   /** A5: the Notion page body of one record ('내용'). */
   fetchBody: (resource: Resource, id: string) => Promise<PageBodyPayload | null>;
-  saveBody: (resource: Resource, id: string, payload: string | Doc) => Promise<boolean>;
+  saveBody: (resource: Resource, id: string, payload: string | Doc, options?: { silent?: boolean }) => Promise<boolean>;
+  /** Global session Undo / Redo (Ctrl+Z / Ctrl+Y) */
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel: string | null;
+  redoLabel: string | null;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  pushHistory: (entry: HistoryEntry) => void;
+  runBatch: (label: string, work: () => Promise<void>) => Promise<void>;
 }
 
 export interface ConflictState {
@@ -330,6 +354,8 @@ function draftItem(resource: Resource, patch: Patch, id = uid("new")): AnyItem {
 export function DataProvider({ children }: { children: ReactNode }) {
   const { notify } = useUi();
   const [data, setData] = useState<AllData>(emptyData());
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [demo, setDemo] = useState(false);
@@ -346,6 +372,114 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const bodyCache = useRef<Record<string, string>>({});
   /** A45: 같은 방식으로 서식 문서도 기억해 둘니다(미리보기 모드). */
   const docCache = useRef<Record<string, Doc>>({});
+
+  /* ── Global session Undo / Redo stack ── */
+  const undoStackRef = useRef<HistoryEntry[]>([]);
+  const redoStackRef = useRef<HistoryEntry[]>([]);
+  const historySuspendedRef = useRef(false);
+  const historyBusyRef = useRef(false);
+  const activeBatchRef = useRef<HistoryEntry[] | null>(null);
+  const [historyMeta, setHistoryMeta] = useState<{
+    canUndo: boolean;
+    canRedo: boolean;
+    undoLabel: string | null;
+    redoLabel: string | null;
+  }>({ canUndo: false, canRedo: false, undoLabel: null, redoLabel: null });
+
+  const syncHistoryMeta = useCallback(() => {
+    const u = undoStackRef.current;
+    const r = redoStackRef.current;
+    setHistoryMeta({
+      canUndo: u.length > 0,
+      canRedo: r.length > 0,
+      undoLabel: u.length > 0 ? u[u.length - 1]!.label : null,
+      redoLabel: r.length > 0 ? r[r.length - 1]!.label : null,
+    });
+  }, []);
+
+  const pushHistory = useCallback(
+    (entry: HistoryEntry) => {
+      if (historySuspendedRef.current) return;
+      if (activeBatchRef.current) {
+        activeBatchRef.current.push(entry);
+        return;
+      }
+      undoStackRef.current = [...undoStackRef.current.slice(-(HISTORY_LIMIT - 1)), entry];
+      redoStackRef.current = [];
+      syncHistoryMeta();
+    },
+    [syncHistoryMeta],
+  );
+
+  const runBatch = useCallback(
+    async (label: string, work: () => Promise<void>) => {
+      if (historySuspendedRef.current || activeBatchRef.current) {
+        await work();
+        return;
+      }
+      const bucket: HistoryEntry[] = [];
+      activeBatchRef.current = bucket;
+      try {
+        await work();
+      } finally {
+        activeBatchRef.current = null;
+        if (bucket.length === 1) {
+          pushHistory({ ...bucket[0]!, label });
+        } else if (bucket.length > 1) {
+          pushHistory({
+            label,
+            undo: async () => {
+              for (let i = bucket.length - 1; i >= 0; i -= 1) {
+                await bucket[i]!.undo();
+              }
+            },
+            redo: async () => {
+              for (let i = 0; i < bucket.length; i += 1) {
+                await bucket[i]!.redo();
+              }
+            },
+          });
+        }
+      }
+    },
+    [pushHistory],
+  );
+
+  const undo = useCallback(async () => {
+    if (historyBusyRef.current) return;
+    const entry = undoStackRef.current[undoStackRef.current.length - 1];
+    if (!entry) return;
+    undoStackRef.current = undoStackRef.current.slice(0, -1);
+    historyBusyRef.current = true;
+    historySuspendedRef.current = true;
+    try {
+      await entry.undo();
+      redoStackRef.current = [...redoStackRef.current.slice(-(HISTORY_LIMIT - 1)), entry];
+      notify(`되돌렸습니다: ${entry.label}`);
+    } finally {
+      historySuspendedRef.current = false;
+      historyBusyRef.current = false;
+      syncHistoryMeta();
+    }
+  }, [notify, syncHistoryMeta]);
+
+  const redo = useCallback(async () => {
+    if (historyBusyRef.current) return;
+    const entry = redoStackRef.current[redoStackRef.current.length - 1];
+    if (!entry) return;
+    redoStackRef.current = redoStackRef.current.slice(0, -1);
+    historyBusyRef.current = true;
+    historySuspendedRef.current = true;
+    try {
+      await entry.redo();
+      undoStackRef.current = [...undoStackRef.current.slice(-(HISTORY_LIMIT - 1)), entry];
+      notify(`다시 실행했습니다: ${entry.label}`);
+    } finally {
+      historySuspendedRef.current = false;
+      historyBusyRef.current = false;
+      syncHistoryMeta();
+    }
+  }, [notify, syncHistoryMeta]);
 
   const reportError = useCallback((message: string) => {
     setSaveError(message);
@@ -540,8 +674,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [load]);
 
+  const updateRef = useRef<DataContextValue["update"] | null>(null);
+
   const create = useCallback<DataContextValue["create"]>(
-    async (resource, patch) => {
+    async (resource, patch, options = {}) => {
       const blocked = blockReason(resource);
       if (blocked) {
         notify(blocked, "error");
@@ -553,16 +689,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ...current,
         [resource]: [optimistic, ...(current[resource] as AnyItem[])],
       }) as AllData);
-      notify(describeCreate(resource, patch));
+      const label = describeCreate(resource, patch);
+      if (!options.silent) notify(label);
+
+      const recordCreateHistory = (createdId: string) => {
+        if (options.skipHistory) return;
+        pushHistory({
+          label,
+          undo: async () => {
+            await updateRef.current?.(resource, createdId, { trash: true }, { silent: true, skipHistory: true });
+          },
+          redo: async () => {
+            await updateRef.current?.(resource, createdId, { trash: false }, { silent: true, skipHistory: true });
+          },
+        });
+      };
 
       if (demo) {
         setLastSavedAt(Date.now());
+        recordCreateHistory(optimistic.id);
         return optimistic;
       }
 
       if (!navigator.onLine) {
         enqueue({ kind: "create", resource, tempId: optimistic.id, patch, at: Date.now() });
         setLastSavedAt(Date.now());
+        recordCreateHistory(optimistic.id);
         return optimistic;
       }
 
@@ -579,12 +731,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           ),
         }) as AllData);
         setLastSavedAt(Date.now());
+        recordCreateHistory(result.data.id);
         return result.data;
       } catch (error) {
         const offline = error instanceof TypeError || (!navigator.onLine);
         if (offline) {
           enqueue({ kind: "create", resource, tempId: optimistic.id, patch, at: Date.now() });
           setLastSavedAt(Date.now());
+          recordCreateHistory(optimistic.id);
           return optimistic;
         }
         setData((current) => ({
@@ -597,37 +751,88 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setSavingCount((n) => Math.max(0, n - 1));
       }
     },
-    [blockReason, demo, notify, reportError],
+    [blockReason, demo, notify, pushHistory, reportError],
   );
 
-  const update = useCallback<DataContextValue["update"]>(
-    async (resource, id, patch, options = {}) => {
+  const updateCore = useCallback(
+    async (
+      resource: Resource,
+      id: string,
+      patch: Patch,
+      options: { silent?: boolean; skipHistory?: boolean } = {},
+    ): Promise<boolean> => {
       const blocked = blockReason(resource);
       if (blocked) {
         notify(blocked, "error");
         return false;
       }
 
-      const list = data[resource] as AnyItem[];
+      const list = dataRef.current[resource] as AnyItem[];
       const previous = list.find((item) => item.id === id);
       if (!previous) return false;
+
+      // Capture only changed keys for Undo / Redo.
+      const prevPatch: Patch = {};
+      const nextPatch: Patch = {};
+      for (const key of Object.keys(patch)) {
+        if (changedKey(previous, patch, key)) {
+          prevPatch[key] = (previous as unknown as Record<string, unknown>)[key];
+          nextPatch[key] = patch[key];
+        }
+      }
+
       const optimistic = { ...previous, ...patch } as AnyItem;
       setData((current) => ({
         ...current,
         [resource]: replaceIn(current[resource] as AnyItem[], optimistic),
       }) as AllData);
-      // A46: 여러 개를 한 번에 옮기는 일괄 작업은 스스로 한 줄로 알리므로, 항목마다 뜨는
-      // 알림을 끕니다(`silent`).
-      if (!options.silent) notify(describeUpdate(previous, patch));
+
+      // Track individual task category override relative to its parent project.
+      if (resource === "projects" && (previous as ProjectTask).kind === "할 일" && !options.skipHistory) {
+        const nextTask = optimistic as ProjectTask;
+        const parentId = nextTask.projectIds?.[0];
+        const parent = parentId
+          ? dataRef.current.projects.find((item) => item.id === parentId && item.kind === "프로젝트")
+          : null;
+        if (changedKey(previous, patch, "category")) {
+          if (parent) {
+            setTaskCategoryOverridden(id, nextTask.category !== parent.category);
+          } else {
+            setTaskCategoryOverridden(id, false);
+          }
+        } else if (changedKey(previous, patch, "projectIds") && parent) {
+          if (nextTask.category === parent.category) {
+            setTaskCategoryOverridden(id, false);
+          }
+        }
+      }
+
+      const label = describeUpdate(previous, patch);
+      if (!options.silent) notify(label);
+
+      const recordUpdateHistory = () => {
+        if (options.skipHistory || Object.keys(nextPatch).length === 0) return;
+        pushHistory({
+          label,
+          undo: async () => {
+            await updateRef.current?.(resource, id, prevPatch, { silent: true, skipHistory: true });
+          },
+          redo: async () => {
+            await updateRef.current?.(resource, id, nextPatch, { silent: true, skipHistory: true });
+          },
+        });
+      };
 
       if (demo) {
         setLastSavedAt(Date.now());
+        recordUpdateHistory();
         return true;
       }
 
       if (!navigator.onLine) {
         enqueue({ kind: "update", resource, id, patch, at: Date.now() });
         setLastSavedAt(Date.now());
+        recordUpdateHistory();
         return true;
       }
 
@@ -642,15 +847,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
           [resource]: replaceIn(current[resource] as AnyItem[], normalize(result.data)),
         }) as AllData);
         setLastSavedAt(Date.now());
+        recordUpdateHistory();
         return true;
       } catch (error) {
         if (error instanceof RequestError && error.code === "conflict") {
-          // Two versions exist: keep both visible and let the user choose.
           const current = error.payload["current"] as AnyItem | undefined;
           if (current) {
             const mine = { ...previous, ...patch } as AnyItem;
-            // The other side already holds exactly what we asked for (a retry after the
-            // conflict was settled): adopt it, so no empty '동시 수정' sheet appears.
             if (differingKeys(mine, current).length === 0) {
               setData((state) => ({
                 ...state,
@@ -674,6 +877,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (offline) {
           enqueue({ kind: "update", resource, id, patch, at: Date.now() });
           setLastSavedAt(Date.now());
+          recordUpdateHistory();
           return true;
         }
         setData((current) => ({
@@ -686,8 +890,48 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setSavingCount((n) => Math.max(0, n - 1));
       }
     },
-    [blockReason, data, demo, notify, reportError],
+    [blockReason, demo, notify, pushHistory, reportError],
   );
+
+  const update = useCallback<DataContextValue["update"]>(
+    async (resource, id, patch, options = {}) => {
+      // #1 & #1-2: When a project's category changes, sync child tasks that follow the project's category
+      // while preserving tasks whose category was explicitly customized.
+      if (resource === "projects" && !options.skipHistory) {
+        const previous = dataRef.current.projects.find((item) => item.id === id);
+        if (previous && previous.kind === "프로젝트" && changedKey(previous, patch, "category")) {
+          const oldCategory = previous.category;
+          const nextCategory = String(patch["category"]);
+          const children = dataRef.current.projects.filter(
+            (task) => task.kind === "할 일" && !task.trash && task.projectIds.includes(id),
+          );
+          const toSync = children.filter(
+            (task) => !isTaskCategoryOverridden(task.id) && task.category === oldCategory,
+          );
+          const keptCount = children.length - toSync.length;
+          if (toSync.length > 0) {
+            let projectOk = false;
+            await runBatch(`프로젝트 분류 변경 (${oldCategory} → ${nextCategory})`, async () => {
+              projectOk = await updateCore("projects", id, patch, { ...options, silent: true });
+              if (!projectOk) return;
+              for (const child of toSync) {
+                await updateCore("projects", child.id, { category: nextCategory }, { silent: true });
+              }
+            });
+            if (projectOk && !options.silent) {
+              const keptNote = keptCount > 0 ? `, 개별 분류 ${keptCount}개 유지` : "";
+              notify(`분류를 '${nextCategory}'으로 바꿨습니다 (할 일 ${toSync.length}개 함께 변경${keptNote})`);
+            }
+            return projectOk;
+          }
+        }
+      }
+      return updateCore(resource, id, patch, options);
+    },
+    [notify, runBatch, updateCore],
+  );
+
+  updateRef.current = updateCore;
 
   /** B3: keeps the chosen value; the other one is dropped from the screen. */
   const resolveConflict = useCallback<DataContextValue["resolveConflict"]>(
@@ -839,7 +1083,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const saveBody = useCallback<DataContextValue["saveBody"]>(
-    async (resource, id, payload) => {
+    async (resource, id, payload, options = {}) => {
       const key = `${resource}:${id}`;
       const asDoc = typeof payload === "string" ? null : trimDoc(cloneDoc(payload));
       const text = asDoc ? docToMarkdown(asDoc) : (payload as string);
@@ -847,7 +1091,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         bodyCache.current[key] = text;
         if (asDoc) docCache.current[key] = asDoc;
         else docCache.current[key] = docFromMarkdown(text);
-        notify("내용을 저장했습니다");
+        if (!options.silent) notify("내용을 저장했습니다");
         setLastSavedAt(Date.now());
         return true;
       }
@@ -859,7 +1103,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         });
         bodyCache.current[key] = text;
         docCache.current[key] = asDoc ?? docFromMarkdown(text);
-        notify("내용을 저장했습니다");
+        if (!options.silent) notify("내용을 저장했습니다");
         setLastSavedAt(Date.now());
         return true;
       } catch (error) {
@@ -899,6 +1143,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       fetchSchema,
       fetchBody,
       saveBody,
+      canUndo: historyMeta.canUndo,
+      canRedo: historyMeta.canRedo,
+      undoLabel: historyMeta.undoLabel,
+      redoLabel: historyMeta.redoLabel,
+      undo,
+      redo,
+      pushHistory,
+      runBatch,
     }),
     [
       data,
@@ -926,6 +1178,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       fetchSchema,
       fetchBody,
       saveBody,
+      historyMeta,
+      undo,
+      redo,
+      pushHistory,
+      runBatch,
     ],
   );
 

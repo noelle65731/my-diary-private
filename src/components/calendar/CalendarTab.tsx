@@ -20,7 +20,7 @@ import {
 } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
-import type { CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
+import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory } from "@/lib/types";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, ListIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
@@ -47,6 +47,7 @@ import { EventDetail } from "@/components/detail/EventDetail";
 import { ProjectDrawer, INDEX_DRAWER_ID } from "@/components/projects/ProjectDrawer";
 import { pushToast } from "@/lib/toast-bus";
 import { TaskDetail } from "@/components/detail/TaskDetail";
+import { TaskEditor } from "@/components/editors/TaskEditor";
 import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { useConvert } from "@/state/convert";
 
@@ -131,6 +132,7 @@ export function CalendarTab() {
   const [showTasks, setShowTasks] = useState(false);
   /** A41: 주간 칸의 프로젝트·index 이름을 누르면 프로젝트 탭과 같은 서랍이 열립니다. */
   const [projectDrawerId, setProjectDrawerId] = useState<string | null>(null);
+  const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   useEffect(() => {
     try {
       setPanelCollapsed(window.localStorage.getItem("my-diary:week-panel-collapsed:v1") === "1");
@@ -605,6 +607,7 @@ export function CalendarTab() {
               onAddCategory={addCategory}
               onRemoveCategory={removeCategory}
               showColorPalette
+              currentMonth={cursor.slice(0, 7)}
             />
           </div>
 
@@ -1115,10 +1118,31 @@ export function CalendarTab() {
       <ProjectDrawer
         projectId={projectDrawerId}
         mode={mode}
-        onClose={() => setProjectDrawerId(null)}
-        onOpenTask={(id) => setTaskId(id)}
+        showBackdrop={taskId === null && drawerNewTask === null}
+        onClose={() => {
+          setDrawerNewTask(null);
+          setProjectDrawerId(null);
+        }}
+        onOpenTask={(id) => {
+          setDrawerNewTask(null);
+          setTaskId(id);
+        }}
+        onNewTask={(draft) => {
+          setTaskId(null);
+          setDrawerNewTask(draft);
+        }}
         /* A42: 서랍에서 연 수정 창은 X로 닫으면 서랍으로 돌아갑니다. */
-        onEditProject={(id) => setTaskId(id)}
+        onEditProject={(id) => {
+          setDrawerNewTask(null);
+          setTaskId(id);
+        }}
+      />
+
+      <TaskEditor
+        open={drawerNewTask !== null}
+        draft={drawerNewTask ?? undefined}
+        sideBySide={projectDrawerId !== null}
+        onClose={() => setDrawerNewTask(null)}
       />
 
       <EventDetail

@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { CalendarEvent } from "@/lib/types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import type { Tone } from "@/components/common/tone";
-import { categoryTone } from "@/components/common/tone";
+import { categoryTone, taskTone } from "@/components/common/tone";
 import {
   eventColorKeyOf,
   eventColorLabel,
@@ -17,16 +17,17 @@ import { useData } from "@/state/store";
  * 일정 색은 두 곳에 남습니다.
  * - 노션 Calendar 기록 DB 의 `색` select (A40) — PC·모바일이 같은 색을 봅니다.
  * - 이 브라우저의 localStorage — `색` 속성이 아직 없을 때를 위한 예전 방식과 fallback.
- * 저장된 색이 있으면 분류 기본색보다 먼저 쓰입니다.
+ * 할 일 개별 색도 이 브라우저의 localStorage 에 저장하며, 없으면 분류 기본색을 따릅니다.
  */
 const STORAGE_KEY = "my-diary:event-colors:v1";
+const TASK_STORAGE_KEY = "my-diary:task-colors:v1";
 
 type ColorMap = Record<string, EventColorKey>;
 
-function read(): ColorMap {
+function readMap(storageKey: string): ColorMap {
   if (typeof window === "undefined") return {};
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object") return {};
@@ -42,29 +43,53 @@ function read(): ColorMap {
   }
 }
 
+function writeMap(storageKey: string, next: ColorMap) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    /* noop */
+  }
+}
+
 interface EventColorContextValue {
   colors: ColorMap;
-  /** 저장된 색 (없으면 null) */
+  /** 저장된 일정 색 (없으면 null) */
   colorOf: (id: string) => EventColorKey | null;
-  setColor: (id: string, key: EventColorKey) => void;
-  /** 저장된 색 → 분류 기본색 순서로 고른 톤 */
+  setColor: (id: string, key: EventColorKey, options?: { skipHistory?: boolean }) => void;
+  /** 저장된 색 → 분류 기본색 순서로 고른 일정 톤 */
   toneFor: (event: Pick<CalendarEvent, "id" | "category"> & { color?: string | null }) => Tone;
   /** A40: 노션 `색` select 에 저장할 수 있는 상태인지 (아직 없으면 localStorage 만 씁니다). */
   notionReady: boolean;
+  /** 할 일 개별 색 맵 */
+  taskColors: ColorMap;
+  /** 저장된 할 일 개별 색 (없으면 null) */
+  taskColorOf: (id: string) => EventColorKey | null;
+  /** 할 일 개별 색 설정 (`default`면 초기화하여 프로젝트/분류 기본색 따름) */
+  setTaskColor: (id: string, key: EventColorKey, options?: { skipHistory?: boolean }) => void;
+  /** 저장된 개별 색 → 분류 기본색 순서로 고른 할 일 톤 */
+  toneForTask: (task: Pick<ProjectTask, "id" | "category">) => Tone;
+  /** 개별 지정된 할 일 색상을 기본색으로 일괄 초기화 (`ids` 생략 시 전체 초기화) */
+  resetTaskColors: (ids?: string[]) => number;
 }
 
 const EventColorContext = createContext<EventColorContextValue | null>(null);
 
 export function EventColorProvider({ children }: { children: ReactNode }) {
-  const { data, update, demo, status } = useData();
+  const { data, update, demo, status, pushHistory } = useData();
   const [colors, setColors] = useState<ColorMap>({});
+  const colorsRef = useRef(colors);
+  colorsRef.current = colors;
+  const [taskColors, setTaskColors] = useState<ColorMap>({});
+  const taskColorsRef = useRef(taskColors);
+  taskColorsRef.current = taskColors;
   const [notionReady, setNotionReady] = useState(false);
   /** A19: 분류에 직접 고른 색이 있으면 분류 기본색 대신 그 색을 씁니다. */
   const categoryColors = useCategoryColors();
   const authenticated = status?.authenticated === true && !demo;
 
   useEffect(() => {
-    setColors(read());
+    setColors(readMap(STORAGE_KEY));
+    setTaskColors(readMap(TASK_STORAGE_KEY));
   }, []);
 
   /**
@@ -107,25 +132,41 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
     return map;
   }, [data.calendar]);
 
-  const setColor = useCallback(
-    (id: string, key: EventColorKey) => {
+  const applyEventColor = useCallback(
+    (id: string, key: EventColorKey, skipNotionHistory = false) => {
       setColors((current) => {
         const next = { ...current };
         if (key === "default") delete next[id];
         else next[id] = key;
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          /* noop */
-        }
+        writeMap(STORAGE_KEY, next);
         return next;
       });
-      /* A40: 노션에 `색` 이 있으면 함께 저장해 다른 기기에서도 같은 색이 보이게 합니다. */
       if (notionReady) {
-        void update("calendar", id, { color: key === "default" ? "" : eventColorLabel(key) });
+        void update(
+          "calendar",
+          id,
+          { color: key === "default" ? "" : eventColorLabel(key) },
+          { silent: skipNotionHistory, skipHistory: true },
+        );
       }
     },
     [notionReady, update],
+  );
+
+  const setColor = useCallback(
+    (id: string, key: EventColorKey, options?: { skipHistory?: boolean }) => {
+      const prev: EventColorKey = colorsRef.current[id] ?? fromNotion.get(id) ?? "default";
+      if (prev === key) return;
+      applyEventColor(id, key, false);
+      if (!options?.skipHistory) {
+        pushHistory({
+          label: "일정 색 변경",
+          undo: () => applyEventColor(id, prev, true),
+          redo: () => applyEventColor(id, key, true),
+        });
+      }
+    },
+    [applyEventColor, fromNotion, pushHistory],
   );
 
   const colorOf = useCallback(
@@ -140,9 +181,103 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
     [categoryColors, colors],
   );
 
+  const applyTaskColor = useCallback((id: string, key: EventColorKey) => {
+    setTaskColors((current) => {
+      const next = { ...current };
+      if (key === "default") delete next[id];
+      else next[id] = key;
+      writeMap(TASK_STORAGE_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const setTaskColor = useCallback(
+    (id: string, key: EventColorKey, options?: { skipHistory?: boolean }) => {
+      const prev: EventColorKey = taskColorsRef.current[id] ?? "default";
+      if (prev === key) return;
+      applyTaskColor(id, key);
+      if (!options?.skipHistory) {
+        pushHistory({
+          label: "할 일 색 변경",
+          undo: () => applyTaskColor(id, prev),
+          redo: () => applyTaskColor(id, key),
+        });
+      }
+    },
+    [applyTaskColor, pushHistory],
+  );
+
+  const taskColorOf = useCallback((id: string) => taskColors[id] ?? null, [taskColors]);
+
+  const toneForTask = useCallback(
+    (task: Pick<ProjectTask, "id" | "category">) =>
+      eventColorTone(taskColors[task.id]) ?? categoryColors.toneOf(task.category, taskTone(task.category)),
+    [categoryColors, taskColors],
+  );
+
+  const resetTaskColors = useCallback(
+    (ids?: string[]): number => {
+      const current = taskColorsRef.current;
+      const targetIds = ids ? ids.filter((id) => Boolean(current[id])) : Object.keys(current);
+      if (targetIds.length === 0) return 0;
+      const removed: ColorMap = {};
+      const next = { ...current };
+      for (const id of targetIds) {
+        if (next[id]) {
+          removed[id] = next[id]!;
+          delete next[id];
+        }
+      }
+      setTaskColors(next);
+      writeMap(TASK_STORAGE_KEY, next);
+      pushHistory({
+        label: `할 일 색상 초기화 (${targetIds.length}개)`,
+        undo: () => {
+          setTaskColors((cur) => {
+            const restored = { ...cur, ...removed };
+            writeMap(TASK_STORAGE_KEY, restored);
+            return restored;
+          });
+        },
+        redo: () => {
+          setTaskColors((cur) => {
+            const cleared = { ...cur };
+            for (const id of targetIds) delete cleared[id];
+            writeMap(TASK_STORAGE_KEY, cleared);
+            return cleared;
+          });
+        },
+      });
+      return targetIds.length;
+    },
+    [pushHistory],
+  );
+
   const value = useMemo<EventColorContextValue>(
-    () => ({ colors, colorOf, setColor, toneFor, notionReady }),
-    [colorOf, colors, notionReady, setColor, toneFor],
+    () => ({
+      colors,
+      colorOf,
+      setColor,
+      toneFor,
+      notionReady,
+      taskColors,
+      taskColorOf,
+      setTaskColor,
+      toneForTask,
+      resetTaskColors,
+    }),
+    [
+      colorOf,
+      colors,
+      notionReady,
+      resetTaskColors,
+      setColor,
+      setTaskColor,
+      taskColorOf,
+      taskColors,
+      toneFor,
+      toneForTask,
+    ],
   );
 
   return <EventColorContext.Provider value={value}>{children}</EventColorContext.Provider>;
@@ -158,5 +293,10 @@ export function useEventColors(): EventColorContextValue {
     setColor: () => {},
     toneFor: (event) => categoryTone(event.category),
     notionReady: false,
+    taskColors: {},
+    taskColorOf: () => null,
+    setTaskColor: () => {},
+    toneForTask: (task) => taskTone(task.category),
+    resetTaskColors: () => 0,
   };
 }

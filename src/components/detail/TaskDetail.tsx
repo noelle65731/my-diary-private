@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
+import { useEventColors } from "@/state/event-colors";
+import { EVENT_COLORS } from "@/components/common/event-colors";
 import {
   DetailSection,
   DetailShell,
@@ -216,6 +218,7 @@ function TaskDetailInner({
   registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
 }) {
   const { data, update, remove, fetchBody, saveBody, fetchSchema, demo, create } = useData();
+  const { taskColorOf, setTaskColor } = useEventColors();
   const { addCategory } = useSettings();
   // A16: the same 분류 list as the top filters and the routine window.
   const categoryOptions = useCategoryOptions();
@@ -637,6 +640,44 @@ function TaskDetailInner({
             onCreate={(name) => addCategory(name)}
           />
         </FieldRow>
+
+        {!isProject ? (
+          <FieldRow label="색">
+            <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+              {EVENT_COLORS.map((choice) => {
+                const current = taskColorOf(task.id) ?? "default";
+                const active = current === choice.key;
+                return (
+                  <button
+                    key={choice.key}
+                    type="button"
+                    data-task-detail-color={choice.key}
+                    onClick={() => setTaskColor(task.id, choice.key)}
+                    aria-label={choice.key === "default" ? "기본색(프로젝트·분류 따름)" : choice.label}
+                    aria-pressed={active}
+                    title={choice.key === "default" ? "기본색(프로젝트·분류 따름)" : choice.label}
+                    className={cn(
+                      "h-5 w-5 rounded-full border border-black/10 transition",
+                      choice.swatch,
+                      active ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
+                    )}
+                  />
+                );
+              })}
+              {taskColorOf(task.id) ? (
+                <button
+                  type="button"
+                  onClick={() => setTaskColor(task.id, "default")}
+                  className="ml-1 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-500 transition hover:bg-paper-300"
+                >
+                  기본색
+                </button>
+              ) : (
+                <span className="text-[calc(12px*var(--fs))] text-ink-400">분류 기본색</span>
+              )}
+            </div>
+          </FieldRow>
+        ) : null}
       </DetailSection>
 
       {!isProject ? (

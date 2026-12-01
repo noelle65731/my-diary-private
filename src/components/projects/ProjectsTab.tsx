@@ -9,7 +9,7 @@ import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
 import { formatShort, startOfWeekISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
-import { type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory } from "@/lib/types";
+import { type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { ProjectIcon } from "@/components/common/ProjectIcon";
@@ -19,6 +19,7 @@ import { Switch } from "@/components/common/primitives";
 import { INDEX_DRAWER_ID, ProjectDrawer } from "@/components/projects/ProjectDrawer";
 import { ScheduleCard, ScheduleDrawer, scheduleDateLabel } from "@/components/projects/ScheduleCard";
 import { TaskDetail } from "@/components/detail/TaskDetail";
+import { TaskEditor } from "@/components/editors/TaskEditor";
 import { EventDetail } from "@/components/detail/EventDetail";
 import { useDnd } from "@/components/common/dnd";
 import { useConvert } from "@/state/convert";
@@ -190,6 +191,7 @@ export function ProjectsTab() {
   const [mode, setMode] = useState<ModeFilter>("all");
   const [projectId, setProjectId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
+  const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   /** A39: 프로젝트 탭의 `일정` 카드 서랍과, 그 안에서 열리는 일정 상세. */
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
@@ -1069,12 +1071,32 @@ export function ProjectsTab() {
       <ProjectDrawer
         projectId={projectId}
         mode={mode}
-        showBackdrop={taskId === null && !drawerDragHidden}
+        showBackdrop={taskId === null && drawerNewTask === null && !drawerDragHidden}
         onDragHiddenChange={setDrawerDragHidden}
-        onClose={() => setProjectId(null)}
-        onOpenTask={(id) => void openTask(id)}
+        onClose={() => {
+          setDrawerNewTask(null);
+          setProjectId(null);
+        }}
+        onOpenTask={(id) => {
+          setDrawerNewTask(null);
+          void openTask(id);
+        }}
+        onNewTask={(draft) => {
+          setTaskId(null);
+          setDrawerNewTask(draft);
+        }}
         /* A42: 서랍에서 연 프로젝트 수정 창을 닫으면 서랍으로 돌아옵니다 — 서랍은 열어 둡니다. */
-        onEditProject={(id) => void openTask(id)}
+        onEditProject={(id) => {
+          setDrawerNewTask(null);
+          void openTask(id);
+        }}
+      />
+
+      <TaskEditor
+        open={drawerNewTask !== null}
+        draft={drawerNewTask ?? undefined}
+        sideBySide={projectId !== null}
+        onClose={() => setDrawerNewTask(null)}
       />
 
       {/* A39: `일정` 카드를 누르면 열리는 서랍 — 전체/진행/완료 + 분류 필터. */}

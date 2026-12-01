@@ -10,14 +10,17 @@ import {
   BookIcon,
   CalendarIcon,
   CheckIcon,
+  ClipboardCheckIcon,
   LayersIcon,
   ListIcon,
   PlusIcon,
+  RedoIcon,
   RepeatIcon,
   SearchIcon,
   SettingsIcon,
   SparkIcon,
   TrashIcon,
+  UndoIcon,
   XIcon,
 } from "@/components/icons";
 import { SaveIndicator } from "@/components/SaveIndicator";
@@ -31,6 +34,7 @@ import { CalendarTab } from "@/components/calendar/CalendarTab";
 import { ProjectsTab } from "@/components/projects/ProjectsTab";
 import { BinderTab } from "@/components/binder/BinderTab";
 import { ArchiveTab } from "@/components/archive/ArchiveTab";
+import { ReviewTab } from "@/components/review/ReviewTab";
 import { EventEditor } from "@/components/editors/EventEditor";
 import { TaskEditor } from "@/components/editors/TaskEditor";
 import { RoutineEditor } from "@/components/editors/RoutineEditor";
@@ -42,6 +46,7 @@ const TABS: { key: TabKey; label: string; icon: typeof CalendarIcon }[] = [
   { key: "projects", label: "프로젝트", icon: LayersIcon },
   { key: "binder", label: "바인더", icon: BookIcon },
   { key: "archive", label: "아카이브", icon: ArchiveIcon },
+  { key: "review", label: "회고", icon: ClipboardCheckIcon },
 ];
 
 type QuickKind = "event" | "task" | "routine" | "diary" | "note" | "memo";
@@ -66,7 +71,7 @@ function Splash() {
 }
 
 export function AppShell() {
-  const { status, loading, fatalError, demo, resourceErrors, refresh, data } = useData();
+  const { status, loading, fatalError, demo, resourceErrors, refresh, data, canUndo, canRedo, undoLabel, redoLabel, undo, redo } = useData();
   const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, taskDraft, openTaskDraft, closeTaskDraft } = useUi();
   const [today, setToday] = useState(todayISO());
   const [quickOpen, setQuickOpen] = useState(false);
@@ -136,16 +141,35 @@ export function AppShell() {
   }, []);
 
   useEffect(() => {
+    const isEditable = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    };
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setSearchOpen(true);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !isEditable(event.target)) {
+        const key = event.key.toLowerCase();
+        if (key === "z" && !event.shiftKey) {
+          event.preventDefault();
+          void undo();
+          return;
+        }
+        if (key === "y" || (key === "z" && event.shiftKey)) {
+          event.preventDefault();
+          void redo();
+          return;
+        }
       }
       if (event.key === "Escape") setQuickOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setSearchOpen]);
+  }, [redo, setSearchOpen, undo]);
 
   useEffect(() => {
     if (!quickOpen) return;
@@ -326,11 +350,12 @@ export function AppShell() {
           {tab === "projects" ? <ProjectsTab /> : null}
           {tab === "binder" ? <BinderTab /> : null}
           {tab === "archive" ? <ArchiveTab /> : null}
+          {tab === "review" ? <ReviewTab /> : null}
         </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur">
-        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-0.5 px-2 pr-[4.4rem] md:px-6 md:pr-[5rem] lg:px-8">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
+        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-0.5 px-2 pr-[8.6rem] md:px-6 md:pr-[10rem] lg:px-8">
           {TABS.map((item) => {
             const active = tab === item.key;
             return (
@@ -351,7 +376,29 @@ export function AppShell() {
             );
           })}
 
-          <div ref={quickRef} className="absolute right-2 top-1/2 -translate-y-1/2 md:right-6">
+          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
+            <button
+              type="button"
+              data-global-undo="true"
+              onClick={() => void undo()}
+              disabled={!canUndo}
+              aria-label="되돌리기 (Ctrl+Z)"
+              title={undoLabel ? `되돌리기: ${undoLabel} (Ctrl+Z)` : "되돌리기 (Ctrl+Z)"}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
+            >
+              <UndoIcon size={15} />
+            </button>
+            <button
+              type="button"
+              data-global-redo="true"
+              onClick={() => void redo()}
+              disabled={!canRedo}
+              aria-label="다시 실행 (Ctrl+Y)"
+              title={redoLabel ? `다시 실행: ${redoLabel} (Ctrl+Y)` : "다시 실행 (Ctrl+Y)"}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
+            >
+              <RedoIcon size={15} />
+            </button>
             {quickOpen ? (
               <div className="absolute bottom-[3.4rem] right-0 w-[13.5rem] animate-pop-in overflow-hidden rounded-2xl border border-paper-300 bg-white p-1 shadow-lift">
                 {QUICK_ITEMS.map((item) => {

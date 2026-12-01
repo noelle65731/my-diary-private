@@ -105,7 +105,7 @@ export function MonthView({
   onCreateTask,
 }: MonthViewProps) {
   const today = todayISO();
-  const { toneFor } = useEventColors();
+  const { toneFor, toneForTask, taskColorOf } = useEventColors();
   /** A19: 분류에 직접 고른 색이 있으면 할 일 점·배지에 그 색을 씁니다. */
   const categoryColor = useCategoryColors();
   /** A19: 할 일 밑줄은 그 할 일이 속한 프로젝트의 색을 그대로 씁니다. */
@@ -649,9 +649,11 @@ export function MonthView({
                               );
                             }
                             const taskDone = item.task.status === "완료";
-                            const taskColor = categoryColor.toneOf(item.task.category, taskTone(item.task.category));
+                            const customTaskColor = taskColorOf(item.task.id);
+                            const taskColor = toneForTask(item.task);
                             const owner = item.task.projectIds[0] ? projectById.get(item.task.projectIds[0]!) : undefined;
-                            /* A19: 네모 배경 대신 프로젝트 색 밑줄 하나 — 프로젝트가 없으면 옅은 회색. */
+                            /* A19: 네모 배경 대신 프로젝트 색 밑줄 하나 — 프로젝트가 없으면 옅은 회색.
+                               개별 할 일 색이 지정된 경우 그 색을 우선 적용합니다. */
                             const underline = owner ? pastelOf(owner.id).line : "#e5e7eb";
                             return (
                               <div
@@ -688,12 +690,16 @@ export function MonthView({
                                     openCell(day);
                                   }}
                                   className={cn(
-                                    "min-w-0 flex-1 truncate text-left text-[calc(13px*var(--fs))] leading-[1.35] text-ink-500 md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
+                                    "min-w-0 flex-1 truncate text-left text-[calc(13px*var(--fs))] leading-[1.35] md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
+                                    customTaskColor ? taskColor.text : "text-ink-500",
                                     taskDone && "text-ink-300 line-through",
                                   )}
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
-                                  <span className="border-b-2 pb-[0.5px]" style={{ borderColor: underline }}>
+                                  <span
+                                    className={cn("border-b-2 pb-[0.5px]", customTaskColor && taskColor.border)}
+                                    style={customTaskColor ? undefined : { borderColor: underline }}
+                                  >
                                     {item.task.startTime ? (
                                       <span className="mr-1 hidden tabular-nums opacity-80 md:inline">
                                         {formatClock(item.task.startTime)}

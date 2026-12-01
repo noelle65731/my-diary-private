@@ -77,11 +77,11 @@ function statusChipClass(status: RowStatus): string {
 }
 
 export function BulkManageDialog() {
-  const { data, update, remove } = useData();
+  const { data, update, remove, runBatch } = useData();
   const { bulkOpen, setBulkOpen, notify } = useUi();
   const categories = useCategoryOptions();
   const categoryColor = useCategoryColors();
-  const { setColor } = useEventColors();
+  const { setColor, setTaskColor } = useEventColors();
 
   const [query, setQuery] = useState("");
   const [type, setType] = useState<TypeFilter>("all");
@@ -121,7 +121,6 @@ export function BulkManageDialog() {
   const selectedRows = useMemo(() => rows.filter((row) => selectedSet.has(row.key)), [rows, selectedSet]);
   const allChecked = filtered.length > 0 && filtered.every((row) => selectedSet.has(row.key));
   const someChecked = filtered.some((row) => selectedSet.has(row.key));
-  const eventsSelected = selectedRows.filter((row) => row.resource === "calendar").length;
 
   const toggleRow = (key: string) =>
     setSelected((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
@@ -134,11 +133,13 @@ export function BulkManageDialog() {
     setPanel("none");
   };
 
-  const apply = async (work: (row: Row) => Promise<unknown>, after: () => void) => {
+  const apply = async (label: string, work: (row: Row) => Promise<unknown>, after: () => void) => {
     if (busy || selectedRows.length === 0) return;
     setBusy(true);
     try {
-      for (const row of selectedRows) await work(row);
+      await runBatch(label, async () => {
+        for (const row of selectedRows) await work(row);
+      });
       after();
     } finally {
       setBusy(false);
@@ -147,20 +148,30 @@ export function BulkManageDialog() {
 
   const applyColor = (key: EventColorKey) =>
     apply(
+      key === "default" ? `일괄 색상 초기화 (${selectedRows.length}개)` : `일괄 색 변경 (${selectedRows.length}개)`,
       async (row) => {
-        if (row.resource !== "calendar") return;
-        setColor(row.id, key);
+        if (row.resource === "calendar") {
+          setColor(row.id, key);
+        } else {
+          setTaskColor(row.id, key);
+        }
       },
       () => {
         setPanel("none");
-        notify(`${eventsSelected}개 일정의 색을 바꿨습니다.`, "success");
+        notify(
+          key === "default"
+            ? `${selectedRows.length}개 항목의 색을 기본색으로 되돌렸습니다.`
+            : `${selectedRows.length}개 항목의 색을 바꿨습니다.`,
+          "success",
+        );
       },
     );
 
   const applyCategory = (name: string) =>
     apply(
+      `일괄 분류 변경 (${selectedRows.length}개 → ${name})`,
       async (row) => {
-        await update(row.resource, row.id, { category: name });
+        await update(row.resource, row.id, { category: name }, { silent: true });
       },
       () => {
         setPanel("none");
@@ -170,15 +181,21 @@ export function BulkManageDialog() {
 
   const applyDone = (done: boolean) =>
     apply(
+      `일괄 ${done ? "완료" : "미완료"} (${selectedRows.length}개)`,
       async (row) => {
         if (row.status === "취소") return;
         if (row.resource === "calendar") {
-          await update("calendar", row.id, { done });
+          await update("calendar", row.id, { done }, { silent: true });
         } else {
-          await update("projects", row.id, {
-            status: done ? "완료" : "미완료",
-            doneAt: done ? new Date().toISOString().slice(0, 10) : null,
-          });
+          await update(
+            "projects",
+            row.id,
+            {
+              status: done ? "완료" : "미완료",
+              doneAt: done ? new Date().toISOString().slice(0, 10) : null,
+            },
+            { silent: true },
+          );
         }
       },
       () => notify(`${selectedRows.length}개 항목을 ${done ? "완료" : "미완료"}로 바꿨습니다.`, "success"),
@@ -186,9 +203,10 @@ export function BulkManageDialog() {
 
   const applyDate = () =>
     apply(
+      `일괄 날짜 이동 (${selectedRows.length}개)`,
       async (row) => {
         if (!moveDate) return;
-        await update(row.resource, row.id, { date: moveDate });
+        await update(row.resource, row.id, { date: moveDate }, { silent: true });
       },
       () => {
         notify(`${selectedRows.length}개 항목의 날짜를 ${formatShort(moveDate)}로 옮겼습니다.`, "success");
@@ -198,6 +216,7 @@ export function BulkManageDialog() {
 
   const applyDelete = () =>
     apply(
+      `일괄 삭제 (${selectedRows.length}개)`,
       async (row) => {
         await remove(row.resource, row.id);
       },
@@ -233,15 +252,21 @@ export function BulkManageDialog() {
                   type="button"
                   data-bulk-color={choice.key}
                   onClick={() => void applyColor(choice.key)}
-                  disabled={busy || eventsSelected === 0}
+                  disabled={busy || selectedRows.length === 0}
                   title={choice.key === "default" ? "색 없음(분류 기본색)" : choice.label}
                   aria-label={choice.label}
                   className={cn("h-6 w-6 rounded-full border border-black/5 transition hover:scale-110", choice.swatch)}
                 />
               ))}
-              {eventsSelected === 0 ? (
-                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">일정을 하나 이상 골라야 색이 바뀝니다</span>
-              ) : null}
+              <button
+                type="button"
+                data-bulk-color-reset="true"
+                onClick={() => void applyColor("default")}
+                disabled={busy || selectedRows.length === 0}
+                className="ml-1 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12.5px*var(--fs))] text-ink-600 transition hover:bg-paper-300"
+              >
+                기본색 초기화
+              </button>
             </div>
           ) : null}
 

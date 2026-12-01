@@ -9,7 +9,7 @@ import { FloatingPanel } from "@/components/common/FloatingPanel";
 import { EditorFooter, ErrorNote, ProjectPicker } from "@/components/editors/shared";
 import { ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { MemoEditor } from "@/components/editors/MemoField";
-import { FieldRow, InlineChoice, MoreOptions, ToggleRow } from "@/components/common/detail";
+import { DetailShell, FieldRow, InlineChoice, MoreOptions, ToggleRow } from "@/components/common/detail";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatTimeKo, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -102,11 +102,14 @@ export function TaskEditor({
   open,
   taskId,
   draft,
+  sideBySide = false,
   onClose,
 }: {
   open: boolean;
   taskId?: string | null;
   draft?: TaskDraft;
+  /** 프로젝트 서랍 왼쪽에 나란히 띄워 목록을 보면서 새 할 일을 추가할 때 사용 */
+  sideBySide?: boolean;
   onClose: () => void;
 }) {
   if (!open) return null;
@@ -114,6 +117,7 @@ export function TaskEditor({
     <TaskEditorInner
       taskId={taskId ?? null}
       draft={draft}
+      sideBySide={sideBySide}
       onClose={onClose}
     />
   );
@@ -122,10 +126,12 @@ export function TaskEditor({
 function TaskEditorInner({
   taskId,
   draft,
+  sideBySide,
   onClose,
 }: {
   taskId: string | null;
   draft?: TaskDraft;
+  sideBySide: boolean;
   onClose: () => void;
 }) {
   const { data, create, update, remove } = useData();
@@ -263,13 +269,33 @@ function TaskEditorInner({
     isProject ? "프로젝트" : null,
   ].filter((badge): badge is string => !!badge);
 
-  return (
-    <FloatingPanel
-      open
-      onClose={closeWithSave}
-      label={existing ? "수정" : form.kind}
-      title={existing ? (form.kind === "프로젝트" ? "프로젝트 수정" : "할 일 수정") : form.kind === "프로젝트" ? "새 프로젝트" : "새 할 일"}
-      footer={
+  const saveAndContinue = async () => {
+    const ok = await save();
+    if (!ok) return;
+    setError(null);
+    const nextForm: FormState = {
+      ...formFromDraft(draft),
+      category: form.category,
+      date: form.date,
+      projectIds: form.projectIds,
+    };
+    setForm(nextForm);
+    initialForm.current = nextForm;
+  };
+
+  const editorFooter = (
+    <div className="flex w-full items-center gap-2">
+      {!existing && sideBySide ? (
+        <button
+          type="button"
+          data-task-save-continue="true"
+          onClick={() => void saveAndContinue()}
+          className="btn-outline btn-xs flex-none"
+        >
+          저장 후 계속 추가
+        </button>
+      ) : null}
+      <div className="min-w-0 flex-1">
         <EditorFooter
           onClose={closeWithSave}
           onSave={() => void save().then((ok) => ok && onClose())}
@@ -278,8 +304,11 @@ function TaskEditorInner({
           trashed={existing?.trash}
           saveLabel={existing ? "저장" : "추가"}
         />
-      }
-    >
+      </div>
+    </div>
+  );
+
+  const editorBody = (
       <div>
         <TextInput
           autoFocus
@@ -587,6 +616,40 @@ function TaskEditorInner({
 
         <ErrorNote message={error} />
       </div>
+  );
+
+  const panelTitle = existing
+    ? form.kind === "프로젝트"
+      ? "프로젝트 수정"
+      : "할 일 수정"
+    : form.kind === "프로젝트"
+      ? "새 프로젝트"
+      : "새 할 일";
+
+  if (sideBySide) {
+    return (
+      <DetailShell
+        open
+        sideBySide
+        onBack={closeWithSave}
+        onClose={closeWithSave}
+        label={panelTitle}
+        footer={editorFooter}
+      >
+        {editorBody}
+      </DetailShell>
+    );
+  }
+
+  return (
+    <FloatingPanel
+      open
+      onClose={closeWithSave}
+      label={existing ? "수정" : form.kind}
+      title={panelTitle}
+      footer={editorFooter}
+    >
+      {editorBody}
     </FloatingPanel>
   );
 }
