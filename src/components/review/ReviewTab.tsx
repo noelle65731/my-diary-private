@@ -18,11 +18,13 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   CopyIcon,
+  PaletteIcon,
   PinIcon,
   PlusIcon,
   SettingsIcon,
   XIcon,
 } from "@/components/icons";
+import { PASTELS, type PastelKey } from "@/components/common/pastels";
 import {
   REVIEW_MOODS,
   aggregateReviewData,
@@ -39,6 +41,47 @@ import {
 } from "@/lib/review";
 import { formatShort, todayISO, weekdayKo } from "@/lib/date";
 import { cn, uid } from "@/lib/utils";
+
+type QuadKey = "completed" | "inProgress" | "improved" | "nextSteps";
+const QUAD_COLORS_KEY = "my-diary:review-quad-colors:v1";
+
+function readQuadColors(): Partial<Record<QuadKey, PastelKey>> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(QUAD_COLORS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const validKeys = new Set<string>(PASTELS.map((p) => p.key));
+    const out: Partial<Record<QuadKey, PastelKey>> = {};
+    for (const k of ["completed", "inProgress", "improved", "nextSteps"] as QuadKey[]) {
+      const v = parsed[k];
+      if (typeof v === "string" && validKeys.has(v)) out[k] = v as PastelKey;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function quadTokens(custom: PastelKey | undefined, fallbackSlot: 1 | 2 | 3 | 4) {
+  if (custom) {
+    const n = custom.slice(1); // "c1" -> "1"
+    return {
+      bg: `var(--pal-${n}-soft)`,
+      border: `var(--pal-${n}-line)`,
+      dot: `var(--pal-${n})`,
+      pill: `var(--pal-${n}-soft)`,
+      pillText: `var(--pal-${n}-text)`,
+    };
+  }
+  return {
+    bg: `var(--rev-q${fallbackSlot}-bg)`,
+    border: `var(--rev-q${fallbackSlot}-border)`,
+    dot: `var(--rev-q${fallbackSlot}-dot)`,
+    pill: `var(--rev-q${fallbackSlot}-pill)`,
+    pillText: `var(--rev-q${fallbackSlot}-pill-text)`,
+  };
+}
 
 function AutoTextarea({
   value,
@@ -117,6 +160,93 @@ export function ReviewTab() {
   const [manualTitle, setManualTitle] = useState("");
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [confirmUnfinalize, setConfirmUnfinalize] = useState(false);
+  const [quadColors, setQuadColors] = useState<Partial<Record<QuadKey, PastelKey>>>({});
+  const [colorPickerFor, setColorPickerFor] = useState<QuadKey | null>(null);
+
+  useEffect(() => {
+    setQuadColors(readQuadColors());
+  }, []);
+
+  const setQuadColor = (key: QuadKey, color: PastelKey | null) => {
+    setQuadColors((current) => {
+      const next = { ...current };
+      if (!color) delete next[key];
+      else next[key] = color;
+      try {
+        window.localStorage.setItem(QUAD_COLORS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+    setColorPickerFor(null);
+  };
+
+  const renderQuadPalette = (key: QuadKey) => {
+    const chosen = quadColors[key] ?? null;
+    const open = colorPickerFor === key;
+    return (
+      <div className="relative print:hidden">
+        <button
+          type="button"
+          data-review-quad-palette={key}
+          onClick={() => setColorPickerFor((cur) => (cur === key ? null : key))}
+          aria-expanded={open}
+          aria-label="칸 색깔 설정"
+          title="이 칸 색깔 바꾸기"
+          className={cn(
+            "flex h-6 w-6 items-center justify-center rounded-full transition",
+            open ? "bg-ink-900 text-white" : "text-ink-400 hover:bg-white/70 hover:text-ink-800",
+          )}
+        >
+          <PaletteIcon size={12} />
+        </button>
+        {open ? (
+          <div
+            role="dialog"
+            aria-label="칸 색깔 선택"
+            className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-paper-300 bg-white p-2 shadow-lift"
+          >
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[calc(12px*var(--fs))] font-medium text-ink-600">칸 색깔</span>
+              <button
+                type="button"
+                onClick={() => setQuadColor(key, null)}
+                className="rounded-full px-1.5 py-0.5 text-[calc(11.5px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-800"
+              >
+                기본색
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PASTELS.map((pastel) => {
+                const active = chosen === pastel.key;
+                return (
+                  <button
+                    key={pastel.key}
+                    type="button"
+                    onClick={() => setQuadColor(key, pastel.key)}
+                    aria-label={pastel.label}
+                    aria-pressed={active}
+                    title={pastel.label}
+                    className={cn(
+                      "h-5 w-5 rounded-full border border-black/10 transition",
+                      pastel.dot,
+                      active ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
+                    )}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const q1 = quadTokens(quadColors.completed, 1);
+  const q2 = quadTokens(quadColors.inProgress, 2);
+  const q3 = quadTokens(quadColors.improved, 3);
+  const q4 = quadTokens(quadColors.nextSteps, 4);
 
   // Restore last selected view mode (weekly vs monthly)
   useEffect(() => {
@@ -874,19 +1004,22 @@ export function ReviewTab() {
         {/* 1. Completed — 테마 세이지 틴트 */}
         <section
           className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: "var(--rev-q1-bg)", borderColor: "var(--rev-q1-border)" }}
+          style={{ backgroundColor: q1.bg, borderColor: q1.border }}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q1-dot)" }} />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q1.dot }} />
               Completed · 이번 기간 완료
             </h2>
-            <span
-              className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
-              style={{ backgroundColor: "var(--rev-q1-pill)", color: "var(--rev-q1-pill-text)" }}
-            >
-              {completed.length}
-            </span>
+            <div className="flex items-center gap-1">
+              {renderQuadPalette("completed")}
+              <span
+                className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+                style={{ backgroundColor: q1.pill, color: q1.pillText }}
+              >
+                {completed.length}
+              </span>
+            </div>
           </div>
 
           {completedView.visible.length === 0 ? (
@@ -915,7 +1048,6 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="완료 영역 코멘트"
               placeholder="이번 기간 가장 의미 있었던 성과나 목표 달성 내용을 남겨보세요 (선택)"
-              className="border-[color:var(--rev-q1-border)]"
               onChange={(completedComment) => patchRecord({ completedComment })}
             />
           </div>
@@ -924,19 +1056,22 @@ export function ReviewTab() {
         {/* 2. In Progress — 테마 앰버 틴트 */}
         <section
           className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: "var(--rev-q2-bg)", borderColor: "var(--rev-q2-border)" }}
+          style={{ backgroundColor: q2.bg, borderColor: q2.border }}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q2-dot)" }} />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q2.dot }} />
               In Progress · 현재 진행 중
             </h2>
-            <span
-              className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
-              style={{ backgroundColor: "var(--rev-q2-pill)", color: "var(--rev-q2-pill-text)" }}
-            >
-              {inProgress.length}
-            </span>
+            <div className="flex items-center gap-1">
+              {renderQuadPalette("inProgress")}
+              <span
+                className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+                style={{ backgroundColor: q2.pill, color: q2.pillText }}
+              >
+                {inProgress.length}
+              </span>
+            </div>
           </div>
 
           {inProgressView.visible.length === 0 ? (
@@ -965,7 +1100,6 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="진행 중 영역 코멘트"
               placeholder="현재 진행 상황, 완료하지 못한 이유, 일정 변경 필요 사항 등 (선택)"
-              className="border-[color:var(--rev-q2-border)]"
               onChange={(inProgressComment) => patchRecord({ inProgressComment })}
             />
           </div>
@@ -974,14 +1108,14 @@ export function ReviewTab() {
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
         <section
           className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: "var(--rev-q3-bg)", borderColor: "var(--rev-q3-border)" }}
+          style={{ backgroundColor: q3.bg, borderColor: q3.border }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q3-dot)" }} />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q3.dot }} />
               To Be Improved · 개선 및 지원 필요
             </h2>
-            <div className="flex items-center gap-1.5 print:hidden">
+            <div className="flex items-center gap-1 print:hidden">
               {!isFinalized ? (
                 <button
                   type="button"
@@ -992,9 +1126,10 @@ export function ReviewTab() {
                   <PlusIcon size={11} /> 기존 업무 담기
                 </button>
               ) : null}
+              {renderQuadPalette("improved")}
               <span
                 className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
-                style={{ backgroundColor: "var(--rev-q3-pill)", color: "var(--rev-q3-pill-text)" }}
+                style={{ backgroundColor: q3.pill, color: q3.pillText }}
               >
                 {record.improvementItems.length}
               </span>
@@ -1003,7 +1138,7 @@ export function ReviewTab() {
 
           {/* 현재 기간 업무 원클릭 선택 패널 */}
           {pickerOpen && !isFinalized ? (
-            <div className="space-y-2 rounded-xl border border-[color:var(--rev-q3-border)] bg-white/85 p-2.5 print:hidden">
+            <div className="space-y-2 rounded-xl border border-paper-300 bg-white/85 p-2.5 print:hidden">
               <div className="flex items-center gap-2">
                 <input
                   value={pickerQuery}
@@ -1049,7 +1184,7 @@ export function ReviewTab() {
           ) : (
             <ul className="space-y-2">
               {record.improvementItems.map((item) => (
-                <li key={item.id} className="space-y-1.5 rounded-xl border border-[color:var(--rev-q3-border)] bg-white/75 p-2.5">
+                <li key={item.id} className="space-y-1.5 rounded-xl border border-paper-300/80 bg-white/75 p-2.5">
                   <div className="flex items-center gap-1.5">
                     <span className="min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] font-medium text-ink-800">
                       {item.title}
@@ -1081,7 +1216,6 @@ export function ReviewTab() {
                     minRows={1}
                     ariaLabel={`${item.title} 개선 코멘트`}
                     placeholder="문제점, 개선 방향, 필요한 지원 등 (선택)"
-                    className="border-[color:var(--rev-q3-border)]"
                     onChange={(text) => updateImprovementComment(item.id, text)}
                   />
                 </li>
@@ -1096,7 +1230,7 @@ export function ReviewTab() {
                 event.preventDefault();
                 addManualImprovement();
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-[color:var(--rev-q3-border)] bg-white/75 px-2 py-1 print:hidden"
+              className="flex items-center gap-1.5 rounded-xl border border-paper-300/80 bg-white/75 px-2 py-1 print:hidden"
             >
               <PlusIcon size={13} className="flex-none text-ink-400" />
               <input
@@ -1117,7 +1251,6 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="개선 영역 종합 코멘트"
               placeholder="개선 및 지원 필요 영역에 대한 종합 코멘트 (선택)"
-              className="border-[color:var(--rev-q3-border)]"
               onChange={(improvementComment) => patchRecord({ improvementComment })}
             />
           </div>
@@ -1126,19 +1259,22 @@ export function ReviewTab() {
         {/* 4. Next Steps — 테마 스카이 틴트 */}
         <section
           className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: "var(--rev-q4-bg)", borderColor: "var(--rev-q4-border)" }}
+          style={{ backgroundColor: q4.bg, borderColor: q4.border }}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--rev-q4-dot)" }} />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q4.dot }} />
               Next Steps · 다음 기간 계획
             </h2>
-            <span
-              className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
-              style={{ backgroundColor: "var(--rev-q4-pill)", color: "var(--rev-q4-pill-text)" }}
-            >
-              {nextSteps.length}
-            </span>
+            <div className="flex items-center gap-1">
+              {renderQuadPalette("nextSteps")}
+              <span
+                className="rounded-full px-2 py-0.5 text-[calc(12.5px*var(--fs))] font-medium tabular-nums"
+                style={{ backgroundColor: q4.pill, color: q4.pillText }}
+              >
+                {nextSteps.length}
+              </span>
+            </div>
           </div>
 
           {nextStepsView.visible.length === 0 ? (
@@ -1167,7 +1303,6 @@ export function ReviewTab() {
               disabled={isFinalized}
               ariaLabel="다음 기간 계획 메모"
               placeholder="다음 주·다음 달 핵심 목표, 우선 처리할 업무, 주의할 일정 등 (선택)"
-              className="border-[color:var(--rev-q4-border)]"
               onChange={(nextStepsComment) => patchRecord({ nextStepsComment })}
             />
           </div>
