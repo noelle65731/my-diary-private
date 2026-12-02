@@ -12,6 +12,7 @@ import {
 } from "react";import type { Resource, TaskDraft } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { setToastListener } from "@/lib/toast-bus";
+import { overlayOwnsPop } from "@/components/common/primitives";
 
 export type TabKey = "calendar" | "projects" | "binder" | "archive" | "review";
 
@@ -182,6 +183,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
       window.history.replaceState({ ...state, diaryRoute: { tab: tabRef.current, view: viewsRef.current[tabRef.current] } }, "");
     }
     const onPop = () => {
+      /**
+       * A62: 상세·서랍·수정 창을 닫으면서 생긴 뒤로 가기는 탭·보기를 바꾸지 않습니다.
+       * 창을 닫았을 뿐인데 프로젝트 탭이나 다른 보기로 튀던 문제의 원인입니다.
+       */
+      if (overlayOwnsPop()) return;
       const route = ((window.history.state ?? {}) as Record<string, unknown>).diaryRoute as
         | { tab?: TabKey; view?: string }
         | undefined;
@@ -205,6 +211,21 @@ export function UiProvider({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  /**
+   * A62: 지금 보고 있는 탭·보기를 현재 history 항목에도 항상 적어 둡니다.
+   * 이 항목이 낡아 있으면(예전 세션에서 남은 값, 새로고침 뒤 localStorage 로 되살린 탭),
+   * 뒤로 가기로 이 항목에 돌아올 때 다른 탭·보기로 튑니다. 그래서 값이 바뀔 때마다
+   * 새 항목을 쌓지 않고(replace) 제자리에서 고칩니다.
+   */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const state = (window.history.state ?? {}) as Record<string, unknown>;
+    const current = (state.diaryRoute ?? {}) as { tab?: string; view?: string };
+    const view = views[tab];
+    if (current.tab === tab && current.view === view) return;
+    window.history.replaceState({ ...state, diaryRoute: { ...current, tab, view } }, "");
+  }, [tab, views]);
 
   const requestReset = useCallback((target: TabKey) => {
     setResetSignal((current) => ({ ...current, [target]: current[target] + 1 }));

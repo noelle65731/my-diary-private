@@ -10,6 +10,7 @@ import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "@/components/icons";
 import { useDnd } from "@/components/common/dnd";
+import { useOverlay } from "@/components/common/primitives";
 import { dayItemGroup, dayItemKey, dayItemLevel, type DayOrderItem } from "@/lib/day-order";
 
 /**
@@ -66,6 +67,11 @@ export function DayListPanel({
 }) {
   const { toneFor, toneForTask, taskColorOf } = useEventColors();
   const categoryColor = useCategoryColors();
+  /**
+   * A62: 하루 목록도 다른 창과 같은 겹으로 쌓입니다 — Esc·뒤로 가기로 이 목록만 닫히고,
+   * 여기서 연 상세를 닫으면 다시 이 목록으로 돌아옵니다(들어간 역순).
+   */
+  useOverlay(true, onClose);
   const dnd = useDnd();
   const sheet = useRef<HTMLDivElement | null>(null);
   /** A33: 끄는 동안 이 시트를 감춰 뒤의 달력 칸이 보이게 합니다. */

@@ -21,6 +21,20 @@ const layers: Layer[] = [];
 let scrollLocks = 0;
 let listening = false;
 let unwinding = false;
+/** A62: 마지막으로 "창 닫기"가 일어난 시각 — 탭·보기 복원이 이 popstate 를 무시하게 합니다. */
+let layerPopAt = 0;
+
+/**
+ * A62: 방금 일어난 popstate 가 창(상세·서랍·수정 창) 닫기 때문인지 알려 줍니다.
+ *
+ * 창을 닫으면 이 스택이 공유 항목 하나를 되돌리는데(history.back), 그 항목에 적힌
+ * `diaryRoute` 는 예전 세션에서 남은 낡은 값일 수 있습니다. 그것을 탭·보기 복원에 쓰면
+ * 창만 닫았는데 다른 탭(예: 프로젝트)이나 다른 보기(예: 주간·연간)로 튀어 버립니다.
+ * ui.tsx 는 이 함수가 true 일 때 탭·보기를 건드리지 않습니다.
+ */
+export function overlayOwnsPop(): boolean {
+  return unwinding || layers.length > 0 || Date.now() - layerPopAt < 150;
+}
 
 const hasLayerState = (): boolean =>
   Boolean(typeof window !== "undefined" && (window.history.state as { diaryLayer?: boolean } | null)?.diaryLayer);
@@ -45,6 +59,8 @@ function ensureEscapeListener() {
     if (hasLayerState()) return;
     const top = layers[layers.length - 1];
     if (!top) return;
+    // A62: 이 뒤로 가기는 창 한 겹을 닫는 데 쓰였습니다 — 탭·보기 복원은 건너뜁니다.
+    layerPopAt = Date.now();
     // Keep one entry for the layers that stay open after this step back.
     if (layers.length > 1) window.history.pushState({ ...(window.history.state ?? {}), diaryLayer: true }, "");
     top.close();
@@ -75,6 +91,7 @@ export function useOverlay(open: boolean, onClose: () => void) {
         if (unwinding) return;
         if (layers.length === 0 && hasLayerState()) {
           unwinding = true;
+          layerPopAt = Date.now();
           window.history.back();
           window.setTimeout(() => {
             unwinding = false;

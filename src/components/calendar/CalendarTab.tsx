@@ -906,7 +906,8 @@ export function CalendarTab() {
                 void eventToTask(id, { projectId: projectKey ? projectKey : null, date })
               }
               onConvertTaskToEvent={(id, day, time) =>
-                void taskToEvent(id, time ? { date: day, allDay: false, startTime: time } : { date: day, allDay: true })
+                /* A62: 일정 영역(시간 없이)에 놓아도 할 일에 적힌 날짜·시간을 그대로 이어받습니다. */
+                void taskToEvent(id, time ? { date: day, allDay: false, startTime: time } : { date: day })
               }
               onMoveAllDayDate={moveEventToAllDay}
               onMoveDateOnly={moveEventDate}
@@ -955,7 +956,8 @@ export function CalendarTab() {
                 void eventToTask(id, { projectId: projectKey ? projectKey : null, date })
               }
               onConvertTaskToEvent={(id, day, time) =>
-                void taskToEvent(id, time ? { date: day, allDay: false, startTime: time } : { date: day, allDay: true })
+                /* A62: 일정 영역(시간 없이)에 놓아도 할 일에 적힌 날짜·시간을 그대로 이어받습니다. */
+                void taskToEvent(id, time ? { date: day, allDay: false, startTime: time } : { date: day })
               }
               onMoveAllDayDate={moveEventToAllDay}
               onMoveDateOnly={moveEventDate}

@@ -125,8 +125,14 @@ export function useConvert(): ConvertApi {
         return null;
       }
       const date = options.date ?? task.date ?? todayISO();
-      const allDay = options.allDay ?? !task.startTime;
-      const startTime = allDay ? null : options.startTime ?? task.startTime ?? "09:00";
+      /*
+       * A62: 할 일에 적어 둔 날짜·시간은 일정으로 옮겨도 그대로 이어받습니다.
+       * 일정(종일) 자리에 놓았다고 해서 시각을 지우지 않습니다 — 시간이 적힌 할 일은
+       * 같은 날 같은 시각의 일정이 되고, 길이(시작~끝)도 그대로 남습니다.
+       */
+      const savedStart = task.startTime ?? null;
+      const allDay = savedStart ? false : options.allDay ?? true;
+      const startTime = allDay ? null : options.startTime ?? savedStart ?? "09:00";
       // 시간표에 놓을 때: 원래 정해 둔 길이를 지키고, 없으면 한 시간으로 잡습니다.
       const kept = minutesOf(task.startTime);
       const keptEnd = minutesOf(task.endTime);
