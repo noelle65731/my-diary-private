@@ -19,6 +19,7 @@ export function TaskRow({
   onDragOver,
   onDrop,
   onPointerDragStart,
+  onContextMenu,
   trailing,
   className,
   dropAttrs,
@@ -35,6 +36,8 @@ export function TaskRow({
   onDrop?: () => void;
   /** A45: 서래에서 손끝·마우스로 꾸울어 다른 프로젝트로 보내는 끌기. */
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>) => void;
+  /** 우클릭 메뉴 (바로 복사 · 수정해서 복사) */
+  onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void;
   /** A45: 줄 오른쪽에 붙는 버튼(빠른 `이동`). */
   trailing?: React.ReactNode;
   className?: string;
@@ -48,6 +51,7 @@ export function TaskRow({
     <li
       data-task-row={task.id}
       {...dropAttrs}
+      onContextMenu={onContextMenu}
       className={cn("group relative flex items-start gap-2", compact ? "py-1" : "py-1.5", className)}
       draggable={draggable}
       onDragStart={

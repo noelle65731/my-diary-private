@@ -31,6 +31,7 @@ import {
   type ItemIcon,
   type ProjectTask,
   type TaskCategory,
+  type TaskDraft,
   type TaskKind,
   type TaskStatus,
 } from "@/lib/types";
@@ -39,7 +40,8 @@ import { ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { cn, notionPageUrl } from "@/lib/utils";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
-import { StarIcon } from "@/components/icons";
+import { useUi } from "@/state/ui";
+import { CopyIcon, PencilIcon, StarIcon } from "@/components/icons";
 
 interface TaskForm {
   title: string;
@@ -181,6 +183,8 @@ export function TaskDetail({
   sideBySide,
   onBack,
   onCloseDetail,
+  onSelectTask,
+  onCopyEdit,
   registerFlush,
 }: {
   open: boolean;
@@ -188,6 +192,10 @@ export function TaskDetail({
   sideBySide?: boolean;
   onBack: () => void;
   onCloseDetail: () => void;
+  /** 바로 복사 후 새로 만들어진 할 일 상세로 즉시 이동할 때 사용 */
+  onSelectTask?: (id: string) => void;
+  /** 수정해서 복사 시 새 할 일 창을 열어 줄 때 사용 */
+  onCopyEdit?: (draft: TaskDraft) => void;
   registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
 }) {
   const { data } = useData();
@@ -199,6 +207,8 @@ export function TaskDetail({
       sideBySide={sideBySide}
       onBack={onBack}
       onCloseDetail={onCloseDetail}
+      onSelectTask={onSelectTask}
+      onCopyEdit={onCopyEdit}
       registerFlush={registerFlush}
     />
   );
@@ -209,17 +219,23 @@ function TaskDetailInner({
   sideBySide,
   onBack,
   onCloseDetail,
+  onSelectTask,
+  onCopyEdit,
   registerFlush,
 }: {
   task: ProjectTask;
   sideBySide?: boolean;
   onBack: () => void;
   onCloseDetail: () => void;
+  onSelectTask?: (id: string) => void;
+  onCopyEdit?: (draft: TaskDraft) => void;
   registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
 }) {
   const { data, update, remove, fetchBody, saveBody, fetchSchema, demo, create } = useData();
+  const { openTaskDraft, openItem, notify } = useUi();
   const { taskColorOf, setTaskColor } = useEventColors();
   const { addCategory } = useSettings();
+  const [copying, setCopying] = useState(false);
   // A16: the same 분류 list as the top filters and the routine window.
   const categoryOptions = useCategoryOptions();
   const [schema, setSchema] = useState<SchemaMap>({});
@@ -302,6 +318,82 @@ function TaskDetailInner({
     });
   };
 
+  /** 바로 복사 — 현재 내용 그대로 복제한 뒤 새로 생긴 할 일 상세로 즉시 이동합니다. */
+  const handleQuickCopy = async () => {
+    if (copying || isProject) return;
+    setCopying(true);
+    try {
+      const ok = await run();
+      if (!ok) return;
+      const spans = spansFromMarkdown(draft.memo);
+      const day = draft.date || null;
+      const timed = draft.timed && !!day;
+      const start = timed ? draft.startTime || "09:00" : null;
+      const end = timed && draft.endTime && draft.endTime > (draft.startTime || "09:00") ? draft.endTime : null;
+      const created = await create("projects", {
+        title: draft.title.trim() || "제목 없음",
+        kind: "할 일",
+        category: draft.category,
+        status: "미완료",
+        date: day,
+        startTime: start,
+        endTime: end,
+        due: draft.due || null,
+        doneAt: null,
+        urgent: draft.urgent,
+        important: draft.important,
+        hidden: draft.hidden,
+        history: false,
+        memo: plainOfSpans(spans),
+        memoRich: spans,
+        waitFor: "",
+        waitNote: "",
+        cancelReason: "",
+        cancelAt: null,
+        projectIds: [...draft.projectIds],
+        icon: null,
+      });
+      if (!created) return;
+      if (bodyText && bodyText.trim()) {
+        void saveBody("projects", created.id, bodyText);
+      }
+      notify(`‘${created.title}’을(를) 복사했습니다`, "success");
+      if (onSelectTask) onSelectTask(created.id);
+      else openItem("projects", created.id);
+    } finally {
+      setCopying(false);
+    }
+  };
+
+  /** 수정해서 복사 — 원본 날짜와 내용을 채운 새 할 일 창을 열어 프로젝트·내용을 고쳐 추가합니다. */
+  const handleEditCopy = async () => {
+    if (copying || isProject) return;
+    const ok = await run();
+    if (!ok) return;
+    const copyDraft: TaskDraft = {
+      kind: "할 일",
+      title: draft.title,
+      category: draft.category,
+      status: "미완료",
+      date: draft.date,
+      startTime: draft.timed && draft.date ? draft.startTime || "09:00" : null,
+      endTime: draft.timed && draft.date && draft.endTime ? draft.endTime : null,
+      due: draft.due,
+      projectIds: [...draft.projectIds],
+      urgent: draft.urgent,
+      important: draft.important,
+      hidden: draft.hidden,
+      memo: draft.memo,
+      isCopy: true,
+    };
+    if (onCopyEdit) {
+      onCopyEdit(copyDraft);
+    } else {
+      onCloseDetail();
+      openTaskDraft(copyDraft);
+    }
+  };
+
   const project = task.projectIds.length > 0 ? data.projects.find((item) => item.id === task.projectIds[0]) ?? null : null;
   const categories = categoryOptions;
   /** 새 프로젝트를 만들고 이 할 일에 바로 연결합니다 (Notion DB에 생성). */
@@ -352,6 +444,36 @@ function TaskDetailInner({
         />
       }
       trashed={task.trash}
+      extraActions={
+        !isProject && !task.trash ? (
+          <>
+            <button
+              type="button"
+              data-task-detail-copy="quick"
+              disabled={copying}
+              onClick={() => void handleQuickCopy()}
+              aria-label="바로 복사"
+              title="같은 내용으로 즉시 복사하고 새 할 일로 이동"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40"
+            >
+              <CopyIcon size={13} />
+              바로 복사
+            </button>
+            <button
+              type="button"
+              data-task-detail-copy="edit"
+              disabled={copying}
+              onClick={() => void handleEditCopy()}
+              aria-label="수정해서 복사"
+              title="내용·프로젝트를 수정해서 복사"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40"
+            >
+              <PencilIcon size={13} />
+              수정해서 복사
+            </button>
+          </>
+        ) : null
+      }
       onRestore={() => void update("projects", task.id, { trash: false })}
       onTrash={() => {
         void remove("projects", task.id);

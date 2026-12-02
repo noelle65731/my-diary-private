@@ -103,10 +103,10 @@ function FloatingPanelInner({
         style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
         className={cn(
           // 하단 탭바(z-40)와 겹치지 않게 그 위에 뜨고, 다른 모달(z-50)보다는 아래에 둡니다.
-          "fixed left-3 right-3 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-[45] flex max-h-[64vh] flex-col overflow-hidden",
+          "fixed left-3 right-3 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-[45] flex max-h-[min(64vh,calc(100dvh-5.5rem))] flex-col overflow-hidden",
           "animate-fade-in rounded-2xl border border-paper-300 bg-white text-ink-900",
           "shadow-[0_24px_60px_-24px_rgba(17,24,39,0.5)] ring-1 ring-black/[0.04]",
-          "sm:left-auto sm:right-6 sm:bottom-[calc(4.35rem+env(safe-area-inset-bottom))] sm:max-h-[82vh] sm:w-[400px] lg:w-[420px]",
+          "sm:left-auto sm:right-6 sm:bottom-[calc(4.35rem+env(safe-area-inset-bottom))] sm:max-h-[min(82vh,calc(100dvh-5.5rem))] sm:w-[400px] lg:w-[420px]",
           dragging && "select-none",
         )}
       >

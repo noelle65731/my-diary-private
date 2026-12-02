@@ -21,11 +21,21 @@ export type TaskStatus = "미완료" | "대기 중" | "완료" | "취소";
  */
 export interface TaskDraft {
   kind?: TaskKind;
+  title?: string;
   category?: TaskCategory;
+  status?: TaskStatus;
   date?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  due?: string | null;
   projectId?: string;
+  projectIds?: string[];
   urgent?: boolean;
   important?: boolean;
+  hidden?: boolean;
+  memo?: string;
+  /** 수정해서 복사하기로 열었을 때 헤더 구분용 */
+  isCopy?: boolean;
 }
 
 export type RoutineKind = "루틴" | "날짜별 체크";

@@ -1162,6 +1162,7 @@ export function CalendarTab() {
         taskId={taskId}
         onBack={() => setTaskId(null)}
         onCloseDetail={() => setTaskId(null)}
+        onSelectTask={(id) => setTaskId(id)}
       />
       <RoutineEditor
         open={routineId !== null}

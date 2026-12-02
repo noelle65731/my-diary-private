@@ -355,28 +355,30 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-0.5 px-2 pr-[8.6rem] md:px-6 md:pr-[10rem] lg:px-8">
-          {TABS.map((item) => {
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                data-tab={item.key}
-                onClick={() => handleTabPress(item.key)}
-                className={cn("nav-pill tap-highlight-none", active && "nav-pill-active")}
-              >
-                {item.label}
-                {item.key === "projects" && openProjectCount > 0 ? (
-                  <span className={cn("text-[calc(14.5px*var(--fs))] font-semibold", active ? "text-blue-500" : "text-blue-500/80")}>
-                    {openProjectCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-1 px-1.5 pr-[6.6rem] md:px-6 md:pr-[10rem] lg:px-8">
+          <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-between gap-0.5 overflow-x-auto md:flex-none md:justify-start md:gap-0.5 md:overflow-visible">
+            {TABS.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-tab={item.key}
+                  onClick={() => handleTabPress(item.key)}
+                  className={cn("nav-pill tap-highlight-none", active && "nav-pill-active")}
+                >
+                  {item.label}
+                  {item.key === "projects" && openProjectCount > 0 ? (
+                    <span className={cn("text-[clamp(10.5px,calc(11.5px*var(--fs)),13.5px)] font-semibold md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
+                      {openProjectCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
 
-          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
+          <div ref={quickRef} className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 md:right-6 md:gap-1.5">
             <button
               type="button"
               data-global-undo="true"
@@ -384,9 +386,9 @@ export function AppShell() {
               disabled={!canUndo}
               aria-label="되돌리기 (Ctrl+Z)"
               title={undoLabel ? `되돌리기: ${undoLabel} (Ctrl+Z)` : "되돌리기 (Ctrl+Z)"}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
             >
-              <UndoIcon size={15} />
+              <UndoIcon size={14} />
             </button>
             <button
               type="button"
@@ -395,9 +397,9 @@ export function AppShell() {
               disabled={!canRedo}
               aria-label="다시 실행 (Ctrl+Y)"
               title={redoLabel ? `다시 실행: ${redoLabel} (Ctrl+Y)` : "다시 실행 (Ctrl+Y)"}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
             >
-              <RedoIcon size={15} />
+              <RedoIcon size={14} />
             </button>
             {quickOpen ? (
               <div className="absolute bottom-[3.4rem] right-0 w-[13.5rem] animate-pop-in overflow-hidden rounded-2xl border border-paper-300 bg-white p-1 shadow-lift">
@@ -427,11 +429,11 @@ export function AppShell() {
               onClick={() => setQuickOpen((current) => !current)}
               aria-label="빠른 추가"
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full bg-ink-900 text-white transition hover:bg-ink-800 active:scale-95 md:h-10 md:w-10",
+                "flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-white transition hover:bg-ink-800 active:scale-95 md:h-10 md:w-10",
                 quickOpen && "rotate-45",
               )}
             >
-              <PlusIcon size={18} />
+              <PlusIcon size={17} />
             </button>
           </div>
         </div>

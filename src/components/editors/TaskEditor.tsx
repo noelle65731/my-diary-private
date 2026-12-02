@@ -76,24 +76,24 @@ function formFromTask(task: ProjectTask): FormState {
 
 function formFromDraft(draft?: TaskDraft): FormState {
   return {
-    title: "",
+    title: draft?.title ?? "",
     kind: draft?.kind ?? "할 일",
     category: draft?.category ?? "개인",
-    status: "미완료",
+    status: draft?.status ?? "미완료",
     date: draft?.date ?? "",
-    timed: false,
-    startTime: "09:00",
-    endTime: "",
-    due: "",
+    timed: Boolean(draft?.date && draft?.startTime),
+    startTime: draft?.startTime ?? "09:00",
+    endTime: draft?.endTime ?? "",
+    due: draft?.due ?? "",
     urgent: draft?.urgent ?? false,
     important: draft?.important ?? false,
-    hidden: false,
+    hidden: draft?.hidden ?? false,
     history: false,
-    memo: "",
+    memo: draft?.memo ?? "",
     waitFor: "",
     waitNote: "",
     cancelReason: "",
-    projectIds: draft?.projectId ? [draft.projectId] : [],
+    projectIds: draft?.projectIds ? [...draft.projectIds] : draft?.projectId ? [draft.projectId] : [],
     icon: null,
   };
 }
@@ -152,6 +152,12 @@ function TaskEditorInner({
     if (draft === draftRef.current) return;
     draftRef.current = draft;
     if (!draft) return;
+    if (draft.isCopy) {
+      const next = formFromDraft(draft);
+      setForm(next);
+      initialForm.current = next;
+      return;
+    }
     setForm((current) => ({
       ...current,
       kind: draft.kind ?? current.kind,
@@ -159,7 +165,7 @@ function TaskEditorInner({
       date: draft.date ?? current.date,
       urgent: draft.urgent ?? current.urgent,
       important: draft.important ?? current.important,
-      projectIds: draft.projectId ? [draft.projectId] : current.projectIds,
+      projectIds: draft.projectIds ? [...draft.projectIds] : draft.projectId ? [draft.projectId] : current.projectIds,
     }));
   }, [draft]);
   // A6: History projects are not offered for a new task.
@@ -274,7 +280,7 @@ function TaskEditorInner({
     if (!ok) return;
     setError(null);
     const nextForm: FormState = {
-      ...formFromDraft(draft),
+      ...formFromDraft({ kind: form.kind }),
       category: form.category,
       date: form.date,
       projectIds: form.projectIds,
@@ -622,9 +628,13 @@ function TaskEditorInner({
     ? form.kind === "프로젝트"
       ? "프로젝트 수정"
       : "할 일 수정"
-    : form.kind === "프로젝트"
-      ? "새 프로젝트"
-      : "새 할 일";
+    : draft?.isCopy
+      ? form.kind === "프로젝트"
+        ? "프로젝트 복사"
+        : "할 일 복사"
+      : form.kind === "프로젝트"
+        ? "새 프로젝트"
+        : "새 할 일";
 
   if (sideBySide) {
     return (

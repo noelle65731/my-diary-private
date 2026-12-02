@@ -1364,7 +1364,7 @@ html[data-density="compact"] [data-week-event] {
   }
 
   .nav-pill {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[calc(15px*var(--fs))] font-medium text-ink-500 transition hover:text-ink-900;
+    @apply inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-1 text-[clamp(11px,calc(12.5px*var(--fs)),14px)] font-medium text-ink-500 transition hover:text-ink-900 md:gap-1.5 md:px-3.5 md:py-1.5 md:text-[calc(15px*var(--fs))];
   }
 
   .nav-pill-active {

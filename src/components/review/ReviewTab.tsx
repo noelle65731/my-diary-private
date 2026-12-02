@@ -1485,6 +1485,7 @@ export function ReviewTab() {
         taskId={openTaskId}
         onBack={() => setOpenTaskId(null)}
         onCloseDetail={() => setOpenTaskId(null)}
+        onSelectTask={(id) => setOpenTaskId(id)}
       />
 
       <EventDetail

@@ -27,6 +27,8 @@ import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { writeRoutineNow } from "@/lib/routine-now";
 import { sortProjectTaskList, sortTasksByDate } from "@/lib/order";
+import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
+import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 
 /** A52: `기록`과 `히스토리`를 하나로 합쳤습니다 — 진행 · 우선순위 · 기록 세 탭입니다. */
 type ProjectView = "tracks" | "priority" | "history";
@@ -161,7 +163,7 @@ function quadrantLabelOf(urgent: boolean, important: boolean): string {
 
 
 export function ProjectsTab() {
-  const { data, update, setRoutineCount, create } = useData();
+  const { data, update, setRoutineCount, create, fetchBody, saveBody } = useData();
   const { settings, set: setSetting, addCategory, removeCategory } = useSettings();
   // A16: filters and pickers share one 분류 list, so a new one shows up everywhere.
   const categoryOptions = useCategoryOptions();
@@ -192,7 +194,33 @@ export function ProjectsTab() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
   const [indexExpanded, setIndexExpanded] = useState(false);
+
+  const openTaskContextMenu = (event: React.MouseEvent, task: ProjectTask) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setCtxMenu({ task, x: event.clientX, y: event.clientY });
+  };
+
+  const quickCopyTask = async (task: ProjectTask) => {
+    const created = await create("projects", duplicatePayloadFromTask(task));
+    if (!created) return;
+    void fetchBody("projects", task.id).then((body) => {
+      if (body?.text?.trim()) void saveBody("projects", created.id, body.text);
+    });
+    notify(`‘${created.title}’을(를) 복사했습니다`, "success");
+  };
+
+  const editCopyTask = (task: ProjectTask) => {
+    const copyDraft = copyDraftFromTask(task);
+    if (projectId !== null) {
+      setTaskId(null);
+      setDrawerNewTask(copyDraft);
+    } else {
+      openTaskDraft(copyDraft);
+    }
+  };
   /** A39: 프로젝트 탭의 `일정` 카드 서랍과, 그 안에서 열리는 일정 상세. */
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
@@ -747,6 +775,7 @@ export function ProjectsTab() {
                     onCreateTask={(target) =>
                       openTaskDraft({ kind: "할 일", category: target.category, projectId: target.id })
                     }
+                    onTaskContextMenu={openTaskContextMenu}
                     onPointerDragStart={startTaskPointerDrag}
                     onCardPointerDown={startCardDrag(key)}
                     drag={{
@@ -939,6 +968,7 @@ export function ProjectsTab() {
                     onToggle={() => toggleTask(task)}
                     onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)}
                     onEdit={() => void openTask(task.id)}
+                    onContextMenu={(event) => openTaskContextMenu(event, task)}
                     onPointerDragStart={startTaskPointerDrag}
                   />
                 ))}
@@ -1127,7 +1157,20 @@ export function ProjectsTab() {
         onBack={() => setTaskId(null)}
         /* A42: X는 이 상세만 닫습니다 — 서랍은 서랍의 X로만 닫힙니다. */
         onCloseDetail={() => setTaskId(null)}
+        onSelectTask={(id) => setTaskId(id)}
+        onCopyEdit={(copyDraft) => {
+          setTaskId(null);
+          if (projectId !== null) setDrawerNewTask(copyDraft);
+          else openTaskDraft(copyDraft);
+        }}
         registerFlush={registerFlush}
+      />
+
+      <TaskContextMenu
+        state={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onQuickCopy={(task) => void quickCopyTask(task)}
+        onEditCopy={editCopyTask}
       />
 
       <RoutineEditor
@@ -1151,6 +1194,7 @@ function ProjectCard({
   onOpenTask,
   onToggleTask,
   onCreateTask,
+  onTaskContextMenu,
   onRestore,
   restoreLabel = "되살리기",
   drag,
@@ -1164,6 +1208,7 @@ function ProjectCard({
   onOpenTask: (id: string) => void;
   onToggleTask: (task: ProjectTask) => void;
   onCreateTask?: (project: ProjectTask) => void;
+  onTaskContextMenu?: (event: React.MouseEvent, task: ProjectTask) => void;
   /** A39: 손가락으로 할 일을 끌기 시작할 때(카드·index·일정 사이 이동). */
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>, task: ProjectTask) => void;
   /** A40: 카드 자체를 끌어 순서 바꾸기(웹·모바일 공통). */
@@ -1308,6 +1353,7 @@ function ProjectCard({
             onToggle={() => onToggleTask(task)}
             onOpenDrawer={() => onOpenProject(project.id)}
             onEdit={() => onOpenTask(task.id)}
+            onContextMenu={onTaskContextMenu ? (event) => onTaskContextMenu(event, task) : undefined}
             onPointerDragStart={onPointerDragStart}
           />
         ))}
@@ -1427,6 +1473,7 @@ function TaskLine({
   onToggle,
   onOpenDrawer,
   onEdit,
+  onContextMenu,
   onPointerDragStart,
 }: {
   task: ProjectTask;
@@ -1435,6 +1482,8 @@ function TaskLine({
   onOpenDrawer: () => void;
   /** A42: 연필을 눌렀을 때만 바로 수정(세부내역)으로. */
   onEdit?: () => void;
+  /** 우클릭 메뉴 (바로 복사 · 수정해서 복사) */
+  onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void;
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>, task: ProjectTask) => void;
 }) {
   const { update } = useData();
@@ -1446,6 +1495,7 @@ function TaskLine({
   return (
     <li
       data-task-id={task.id}
+      onContextMenu={onContextMenu}
       className="flex cursor-grab items-start gap-1.5 active:cursor-grabbing"
       draggable
       onDragStart={(event) => {

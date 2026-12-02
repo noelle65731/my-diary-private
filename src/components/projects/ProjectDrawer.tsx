@@ -19,6 +19,8 @@ import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon"
 import { RichText } from "@/components/common/rich";
 import { reorderSameDate, sortProjectTaskList, taskSortDate } from "@/lib/order";
 import { useDnd } from "@/components/common/dnd";
+import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
+import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 
 type Filter = "all" | "ing" | "done";
 
@@ -52,9 +54,9 @@ export function ProjectDrawer({
   /** A45: 서랍 안에서 끌기가 시작되면 서랍·어두운 배경을 감춥니다(바깥 배경도 같이). */
   onDragHiddenChange?: (hidden: boolean) => void;
 }) {
-  const { data, create, update, remove } = useData();
+  const { data, create, update, remove, fetchBody, saveBody } = useData();
   const { settings, addCategory } = useSettings();
-  const { notify } = useUi();
+  const { notify, openTaskDraft } = useUi();
   const { pastelOf, chosenOf, setColor } = useProjectColors();
   const categoryColor = useCategoryColors();
   /** A16: 이 화면에서 바로 분류를 바꾸거나 새로 만듭니다. */
@@ -69,7 +71,24 @@ export function ProjectDrawer({
   const [dragHidden, setDragHidden] = useState(false);
   /** A45: 연필 옆 작은 `이동` 버튼이 열어 둔 할 일 id. */
   const [moveFor, setMoveFor] = useState<string | null>(null);
+  /** 우클릭 메뉴 (바로 복사 · 수정해서 복사) */
+  const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
   const dnd = useDnd();
+
+  const quickCopyTask = async (task: ProjectTask) => {
+    const created = await create("projects", duplicatePayloadFromTask(task));
+    if (!created) return;
+    void fetchBody("projects", task.id).then((body) => {
+      if (body?.text?.trim()) void saveBody("projects", created.id, body.text);
+    });
+    notify(`‘${created.title}’을(를) 복사했습니다`, "success");
+  };
+
+  const editCopyTask = (task: ProjectTask) => {
+    const copyDraft = copyDraftFromTask(task);
+    if (onNewTask) onNewTask(copyDraft);
+    else openTaskDraft(copyDraft);
+  };
 
   const isIndex = projectId === INDEX_DRAWER_ID;
   const project = !isIndex && projectId ? data.projects.find((item) => item.id === projectId && item.kind === "프로젝트") ?? null : null;
@@ -333,6 +352,11 @@ export function ProjectDrawer({
             className={moveFor === task.id ? "z-20 bg-white" : undefined}
             dropAttrs={{ "data-drop-zone": "drawer-task", "data-drop-task": task.id }}
             onPointerDragStart={(event) => startTaskDrag(event, task)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMoveFor(null);
+              setCtxMenu({ task, x: event.clientX, y: event.clientY });
+            }}
             onOpen={() => onOpenTask(task.id)}
             onToggle={() => toggle(task)}
             trailing={
@@ -708,6 +732,12 @@ export function ProjectDrawer({
           {moveMenu}
         </div>
       ) : null}
+      <TaskContextMenu
+        state={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onQuickCopy={(task) => void quickCopyTask(task)}
+        onEditCopy={editCopyTask}
+      />
     </Drawer>
   );
 }

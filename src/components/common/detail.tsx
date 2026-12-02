@@ -29,6 +29,7 @@ export function DetailShell({
   onTrash,
   onRestore,
   trashLabel = "삭제",
+  extraActions,
   footer,
   children,
 }: {
@@ -49,6 +50,8 @@ export function DetailShell({
   onTrash?: () => void;
   onRestore?: () => void;
   trashLabel?: string;
+  /** 하단 액션 줄에 함께 놓을 추가 버튼 (예: 바로 복사 · 수정해서 복사). */
+  extraActions?: ReactNode;
   /** 예전 그대로 쓰는 화면을 위해 남겨 둔 자리 — 있으면 아래 액션 줄 대신 그립니다. */
   footer?: ReactNode;
   children: ReactNode;
@@ -74,7 +77,7 @@ export function DetailShell({
   if (!open) return null;
 
   const actionBar = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {notionUrl ? (
         <a
           href={notionUrl}
@@ -82,12 +85,13 @@ export function DetailShell({
           rel="noopener noreferrer"
           aria-label="노션에서 열기"
           title="이 항목의 노션 페이지를 새 탭에서 열기"
-          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900"
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900"
         >
           <ArrowUpRightIcon size={14} />
           노션에서 열기
         </a>
       ) : null}
+      {extraActions}
       <span className="ml-auto min-w-0 truncate text-right text-[calc(12.5px*var(--fs))] text-ink-400">{status}</span>
       {trashed && onRestore ? (
         <button type="button" onClick={onRestore} className="btn-outline btn-xs flex-none">
@@ -98,7 +102,7 @@ export function DetailShell({
           type="button"
           onClick={onTrash}
           aria-label={`${trashLabel} (휴지통으로)`}
-          className="inline-flex flex-none items-center gap-1 rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] text-rose-400 transition hover:bg-rose-50 hover:text-rose-600"
+          className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] text-rose-400 transition hover:bg-rose-50 hover:text-rose-600"
         >
           <TrashIcon size={14} />
           {trashLabel}
@@ -112,7 +116,7 @@ export function DetailShell({
       <div
         className={cn(
           "fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6",
-          sideBySide && "lg:right-[544px] lg:z-30",
+          sideBySide && "lg:right-[544px] lg:z-[45]",
         )}
       >
         <button
