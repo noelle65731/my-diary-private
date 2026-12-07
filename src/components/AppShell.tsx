@@ -391,7 +391,7 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-1 px-1.5 pr-[8.6rem] md:px-6 md:pr-[12.4rem] lg:px-8">
+        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-1 px-1.5 pr-[9.2rem] md:px-6 md:pr-[15.2rem] lg:px-8">
           <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-between gap-0.5 overflow-x-auto md:flex-none md:justify-start md:gap-0.5 md:overflow-visible">
             {TABS.map((item) => {
               const active = tab === item.key;
@@ -414,7 +414,7 @@ export function AppShell() {
             })}
           </div>
 
-          <div ref={quickRef} className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 md:right-6 md:gap-1.5">
+          <div ref={quickRef} className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
             <button
               type="button"
               data-notification-open="true"
@@ -427,15 +427,16 @@ export function AppShell() {
                     ? `예정된 알림 ${pendingCount}개`
                     : "알림함 열기"
               }
-              className="relative flex h-8 w-8 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 md:h-9 md:w-9"
+              className="relative inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-paper-300 bg-white text-ink-700 shadow-soft transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900 active:scale-95 md:w-auto md:px-3.5"
             >
-              <BellIcon size={15} />
+              <BellIcon size={18} />
+              <span className="hidden text-[calc(14px*var(--fs))] font-semibold md:inline">알림</span>
               {triggeredCount > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white md:static md:ml-0.5">
                   {triggeredCount}
                 </span>
               ) : pendingCount > 0 ? (
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 md:static md:h-2 md:w-2" />
               ) : null}
             </button>
             <button

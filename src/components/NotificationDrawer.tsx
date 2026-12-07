@@ -81,15 +81,15 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
       }
     >
       <div className="space-y-4" data-notification-drawer="true">
-        {/* 기기 푸시 알림 설정 카드 (iPhone · iPad · Android · PC 공통) */}
+        {/* 기기 PUSH 알림 설정 카드 (iPhone · iPad · Android · PC 공통) */}
         <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/80 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">기기 푸시 알림</p>
+              <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">기기 PUSH 알림</p>
               <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
                 {pushSubscribed
-                  ? `이 기기에서 알림을 받습니다 (연결된 기기 ${Math.max(1, deviceCount)}대)`
-                  : "켜두면 다른 앱을 쓰거나 화면이 꺼져 있어도 알림이 옵니다"}
+                  ? `이 기기에서 PUSH 알림을 받습니다 (연결된 기기 ${Math.max(1, deviceCount)}대)`
+                  : "켜두면 PC가 꺼져 있거나 다른 앱을 쓰는 중에도 모바일 앱처럼 알림이 옵니다"}
               </p>
             </div>
             {pushSupported && !isIosNonStandalone ? (
@@ -105,18 +105,18 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                     : "bg-ink-900 text-white hover:bg-ink-800",
                 )}
               >
-                {pushBusy ? "처리 중…" : pushSubscribed ? "푸시 끄기" : "푸시 켜기"}
+                {pushBusy ? "처리 중…" : pushSubscribed ? "PUSH 끄기" : "PUSH 켜기"}
               </button>
             ) : null}
           </div>
 
           {isIosNonStandalone ? (
             <p className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[calc(12px*var(--fs))] text-amber-800">
-              아이폰·아이패드에서는 Safari 공유 버튼(↑) → <strong>홈 화면에 추가</strong>로 연 앱에서 푸시 알림을 켤 수 있습니다.
+              아이폰·아이패드에서는 Safari 공유 버튼(↑) → <strong>홈 화면에 추가</strong>로 연 앱에서 PUSH 알림을 켤 수 있습니다.
             </p>
           ) : !pushConfigured ? (
             <p className="rounded-xl bg-white px-2.5 py-1.5 text-[calc(12px*var(--fs))] text-ink-500">
-              모바일 백그라운드 푸시를 쓰려면 Vercel에 무료 VAPID 키를 1회 등록해 주세요. (PC 화면 팝업과 알림함은 지금도 바로 동작합니다!)
+              모바일 백그라운드 PUSH 알림을 쓰려면 Vercel에 무료 VAPID 키가 1회 등록되어야 버튼이 활성화됩니다.
             </p>
           ) : pushSubscribed ? (
             <div className="flex items-center gap-2 pt-0.5">
@@ -127,7 +127,7 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                 onClick={() => void sendTestPush()}
                 className="btn-outline btn-xs bg-white"
               >
-                테스트 알림 보내기
+                테스트 PUSH 보내기
               </button>
               <span className="text-[calc(11.5px*var(--fs))] text-ink-400">
                 아이폰·아이패드·갤럭시·PC 모두 지원
