@@ -6,6 +6,7 @@ import { EventColorProvider } from "@/state/event-colors";
 import { ProjectColorProvider } from "@/state/project-colors";
 import { ArchiveLookProvider } from "@/state/archive-look";
 import { SettingsProvider } from "@/state/settings";
+import { SettingsSyncBridge } from "@/state/settings-sync";
 import { UiProvider } from "@/state/ui";
 import { ReminderProvider } from "@/state/reminders";
 import { AppShell } from "@/components/AppShell";
@@ -22,6 +23,7 @@ export function AppRoot() {
                 <ArchiveLookProvider>
                   <DndProvider>
                     <ReminderProvider>
+                      <SettingsSyncBridge />
                       <AppShell />
                     </ReminderProvider>
                   </DndProvider>

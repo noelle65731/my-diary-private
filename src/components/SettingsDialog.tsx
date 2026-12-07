@@ -63,7 +63,7 @@ export function SettingsDialog() {
       open={settingsOpen}
       onClose={() => setSettingsOpen(false)}
       title="설정"
-      subtitle="모든 설정은 이 기기에만 저장됩니다"
+      subtitle="설정은 노션으로 PC·모바일에 자동 동기화됩니다 (글자 크기·밀도는 기기별 유지)"
       size="lg"
       bodyClassName="!px-0 !py-0"
     >

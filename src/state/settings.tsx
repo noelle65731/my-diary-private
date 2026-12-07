@@ -201,6 +201,10 @@ interface SettingsContextValue {
   addCategory: (name: string) => void;
   removeCategory: (name: string) => void;
   reset: () => void;
+  /** Cross-device sync: merge remote Notion settings silently without triggering a write-back loop. */
+  applyRemote: (partial: Partial<Settings>) => void;
+  /** Increments only on local user changes so SettingsSyncBridge knows when to persist to Notion. */
+  revision: number;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -229,6 +233,7 @@ export { FONT_STEPS };
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     try {
@@ -294,6 +299,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+    setRevision((n) => n + 1);
     const message = settingsToast(key, value);
     if (message) pushToast(message);
   }, []);
@@ -315,6 +321,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+    setRevision((n) => n + 1);
   }, []);
 
   /** A16: 지운 분류는 목록에서 사라집니다 — 기본 업무·개인·공부도 지울 수 있습니다. */
@@ -335,6 +342,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+    setRevision((n) => n + 1);
   }, []);
 
   const reset = useCallback(() => {
@@ -345,9 +353,31 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
+    setRevision((n) => n + 1);
   }, []);
 
-  const value = useMemo(() => ({ settings, set, addCategory, removeCategory, reset }), [settings, set, addCategory, removeCategory, reset]);
+  const applyRemote = useCallback((partial: Partial<Settings>) => {
+    setSettings((current) => {
+      const next: Settings = {
+        ...current,
+        ...partial,
+        // Keep fontSize & density device-local (PC vs mobile screen size differs)
+        fontSize: current.fontSize,
+        density: current.density,
+      };
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  const value = useMemo(
+    () => ({ settings, set, addCategory, removeCategory, reset, applyRemote, revision }),
+    [settings, set, addCategory, removeCategory, reset, applyRemote, revision],
+  );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
