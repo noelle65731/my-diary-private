@@ -218,7 +218,8 @@ function TaskEditorInner({
       // 시간 지정: a start/end on the day, or the day alone when it is off.
       startTime: form.timed && form.date ? form.startTime || "09:00" : null,
       endTime: form.timed && form.date && form.endTime && form.endTime > (form.startTime || "09:00") ? form.endTime : null,
-      due: form.due || null,
+      /* A63(B3): 마감일이 시작일보다 빠르면 저장하지 않고 비웁니다(아래에 미리 안내). */
+      due: form.due && (!form.date || form.due >= form.date) ? form.due : null,
       doneAt: completed ? existing?.doneAt ?? todayISO() : null,
       urgent: form.urgent,
       important: form.important,
@@ -415,13 +416,21 @@ function TaskEditorInner({
           ) : null}
 
           <FieldRow label="날짜">
-            <input
-              type="date"
-              aria-label="날짜"
-              value={form.date}
-              onChange={(event) => patch("date", event.target.value)}
-              className="input h-9 w-[10.5rem] py-1"
-            />
+            <div className="space-y-1">
+              <input
+                type="date"
+                aria-label="날짜"
+                value={form.date}
+                onChange={(event) => patch("date", event.target.value)}
+                className="input h-9 w-[10.5rem] py-1"
+              />
+              {/* A63(B3): 시작일~마감일을 한 기간으로 읽으므로 역순은 바로 알려 줍니다. */}
+              {form.date && form.due && form.due < form.date ? (
+                <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+                  마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
+                </p>
+              ) : null}
+            </div>
           </FieldRow>
 
           {/* 시간 지정 — 기본은 시간 없이(날짜만). 켜면 시작·종료 시간을 함께 저장합니다. */}
@@ -451,6 +460,12 @@ function TaskEditorInner({
                     : "날짜만 저장"}
                 </span>
               </div>
+              {/* A63(B4): 자정을 넘는 시간은 할 일에 담기지 않으니 조용히 지우지 않고 알려 줍니다. */}
+              {form.timed && form.endTime && form.endTime <= (form.startTime || "09:00") ? (
+                <p data-end-before-start="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+                  종료가 시작보다 빠릅니다. 할 일은 자정을 넘길 수 없어 종료 시간 없이 저장됩니다 — 자정을 넘는 일정은 캘린더에서 `여러 날`로 적어 주세요.
+                </p>
+              ) : null}
               {form.timed ? (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventMode, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine } from "@/lib/types";
-import { addDaysISO, daysInMonth, diffDays, formatClock, formatShort, isSameISO, monthMatrix, todayISO, weekdayKo } from "@/lib/date";
+import { addDaysISO, dayRoleOf, daysInMonth, diffDays, formatClock, formatPeriod, formatShort, isSameISO, monthMatrix, todayISO, weekdayKo } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
 import { routineTone, taskTone } from "@/components/common/tone";
@@ -547,7 +547,7 @@ export function MonthView({
                             const offset = Math.max(0, Math.min(segment.span - 1, Math.floor(ratio * segment.span)));
                             openCell(cells[segment.startIdx + offset] ?? segment.event.date);
                           }}
-                          title={`${segment.event.title} · ${formatShort(segment.event.date)}${segment.event.endDate ? `–${formatShort(segment.event.endDate)}` : ""}`}
+                          title={`${segment.event.title} · ${formatPeriod(segment.event.date, segment.event.endDate, segment.event.allDay ? null : segment.event.startTime, segment.event.allDay ? null : segment.event.endTime, { weekday: false })}`}
                           className={cn(
                             "absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
                             segment.cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
@@ -708,6 +708,17 @@ export function MonthView({
                                     {item.task.title}
                                   </span>
                                 </button>
+                                {/* A63(B7): 마감일 칸에만 작은 `마감` 배지 — 시작일 칸과 구분됩니다.
+                                    프로젝트 행은 기간이 길어 좁은 칸에서 제목을 밀어내므로 할 일에만 붙입니다. */}
+                                {item.task.kind === "할 일" && dayRoleOf(item.task, day) === "due" ? (
+                                  <span
+                                    data-due-badge="true"
+                                    title={`${formatShort(item.task.date ?? day)}부터 이어진 할 일의 마감일`}
+                                    className="flex-none rounded bg-ink-900/[0.08] px-[3px] text-[calc(10.5px*var(--fs))] font-medium leading-[1.5] text-ink-500 md:text-[calc(11.5px*var(--fs))]"
+                                  >
+                                    마감
+                                  </span>
+                                ) : null}
                               </div>
                             );
                           })}

@@ -19,7 +19,7 @@ import { useData } from "@/state/store";
 import { useSettings, type ArchiveViewKey } from "@/state/settings";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, truncate } from "@/lib/utils";
-import { formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { formatPeriod, formatShort, todayISO } from "@/lib/date";
 import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
 import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
 import { EmptyState, StarRating } from "@/components/common/primitives";
@@ -723,7 +723,7 @@ export function ArchiveTab() {
                       </span>
                     ) : null}
                     <span className="hidden w-[4.6rem] flex-none text-right text-[calc(13px*var(--fs))] tabular-nums text-ink-400 md:block">
-                      {item.date ? `${formatShort(item.date)} ${weekdayKo(item.date)}` : ""}
+                      {item.date ? formatPeriod(item.date, null, null, null, { weekday: false }) : ""}
                     </span>
                     <button
                       type="button"

@@ -89,7 +89,8 @@ export function DayView({
   }, [dayTasks, projects]);
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-2 gap-3 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    /* A63(B9): 폰(390px)에서는 타임라인 위·할 일 아래 한 줄로 — 두 열이면 일정 블록 폭이 100px 남짓입니다. */
+    <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-h-0 min-w-0 flex-col">
         <div className="mb-2 border-b border-paper-300 pb-2">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[calc(13.5px*var(--fs))] text-ink-400">

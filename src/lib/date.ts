@@ -233,6 +233,102 @@ export function timeRangeLabel(start: string | null | undefined, end: string | n
   return end && end > start ? `${head}~${formatClock(end)}` : head;
 }
 
+/**
+ * A63: 기간 표기 — 시작일과 끝일(마감일·종료일)을 한 줄로 읽습니다.
+ *
+ *   하루                12/07 월
+ *   하루 + 시간          12/07 월 14:00~15:30
+ *   여러 날              12/07 ~ 12/09
+ *   여러 날 + 시간       12/07 14:00 ~ 12/09 18:00
+ *   해가 바뀌는 기간     2026/12/28 ~ 2027/01/03
+ *
+ * 시간은 `formatClock` 을 거쳐 설정한 표기(24시간제 / 오전·오후)를 따르고, 구분자는 `~`
+ * 하나로 통일합니다. 할 일은 `date`(시작일)~`due`(마감일)을 기간으로 봅니다.
+ * 끝일이 시작일보다 빠른 잘못된 값이면 시작일만 보여 줍니다(편집 창이 따로 안내합니다).
+ */
+export interface PeriodOptions {
+  /** 하루짜리 기간에 요일을 붙일지 — 좁은 카드·서랍은 `false` 로 뺍니다(기본 true). */
+  weekday?: boolean;
+}
+
+/** `MM/DD`, 해를 붙이면 `YYYY/MM/DD` — 기간 표기 안에서만 쓰는 두 자리 날짜. */
+function periodStamp(iso: string, withYear: boolean): string {
+  const d = fromISO(iso);
+  const md = `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+  return withYear ? `${d.getFullYear()}/${md}` : md;
+}
+
+export function formatPeriod(
+  startDate: string | null | undefined,
+  endDate?: string | null,
+  startTime?: string | null,
+  endTime?: string | null,
+  options: PeriodOptions = {},
+): string {
+  const start = isValidISO(startDate) ? startDate.slice(0, 10) : "";
+  if (!start) return "";
+  const withWeekday = options.weekday !== false;
+  const end = isValidISO(endDate) && endDate.slice(0, 10) > start ? endDate.slice(0, 10) : "";
+
+  // 하루
+  if (!end) {
+    const day = withWeekday ? `${periodStamp(start, false)} ${weekdayKo(start)}` : periodStamp(start, false);
+    const head = startTime ? formatClock(startTime) : "";
+    if (!head) return day;
+    const tail = endTime && endTime > startTime! ? formatClock(endTime) : "";
+    return tail ? `${day} ${head}~${tail}` : `${day} ${head}`;
+  }
+
+  // 여러 날 — 해가 다르면 양쪽에 연도를 붙입니다.
+  const crossYear = start.slice(0, 4) !== end.slice(0, 4);
+  const head = startTime ? `${periodStamp(start, crossYear)} ${formatClock(startTime)}` : periodStamp(start, crossYear);
+  const tail = endTime ? `${periodStamp(end, crossYear)} ${formatClock(endTime)}` : periodStamp(end, crossYear);
+  return `${head} ~ ${tail}`;
+}
+
+/**
+ * A63: 할 일의 기간 표기 — `date`(시작일)~`due`(마감일).
+ * 할 일의 `startTime`/`endTime` 은 **시작일 하루**의 시각이라, 기간이 여러 날이면
+ * 날짜만 적고 시각은 그 날(하루 목록·일간 보기)에서 보여 줍니다.
+ */
+export function taskPeriodLabel(
+  task: { date?: string | null; due?: string | null; startTime?: string | null; endTime?: string | null },
+  options: PeriodOptions = {},
+): string {
+  const start = task.date ?? task.due;
+  if (!isValidISO(start)) return "";
+  const ranged = Boolean(task.date && task.due && task.due.slice(0, 10) > task.date.slice(0, 10));
+  if (ranged) return formatPeriod(start, task.due, null, null, options);
+  return formatPeriod(start, null, task.startTime, task.endTime, options);
+}
+
+/**
+ * A63: 기간과 별개로 붙이는 마감 배지 — `마감 12/11`.
+ * 마감일이 없거나 시작일과 같으면(이미 기간에 들어 있으면) 빈 문자열입니다.
+ */
+export function dueBadge(task: { date?: string | null; due?: string | null }): string {
+  if (!task.due) return "";
+  if (task.date && task.due.slice(0, 10) <= task.date.slice(0, 10)) return "";
+  return `마감 ${periodStamp(task.due, false)}`;
+}
+
+/** A63: 그 날이 할 일의 시작일인지 마감일인지 — 캘린더 칸의 `마감` 배지에 씁니다. */
+export function dayRoleOf(
+  task: { date?: string | null; due?: string | null },
+  day: string,
+): "start" | "due" | "only" | null {
+  const date = task.date ? task.date.slice(0, 10) : "";
+  const due = task.due ? task.due.slice(0, 10) : "";
+  const ranged = Boolean(date && due && due > date);
+  if (!ranged) {
+    const single = date || due;
+    return single && single === day ? "only" : null;
+  }
+  if (day === date) return "start";
+  if (day === due) return "due";
+  return null;
+}
+
 export function formatTimeKo(time: string | null | undefined): string {
   if (!time) return "";
   const parts = time.split(":");
@@ -273,9 +369,18 @@ export function relativeDayLabel(iso: string, today = todayISO()): string {
   return formatShort(iso);
 }
 
-export function monthOptions(): { value: string; label: string }[] {
+/**
+ * A63(B10): 연도 목록을 지금 해 기준으로 만듭니다 — 예전에는 2026·2027 로 고정이라
+ * 2028년이 되면 다음 해를 고를 수 없었습니다. 앞 2년 · 뒤 3년을 보여 줍니다.
+ */
+export function yearOptions(now = new Date()): number[] {
+  const base = now.getFullYear();
+  return Array.from({ length: 6 }, (_, i) => base - 2 + i);
+}
+
+export function monthOptions(now = new Date()): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = [];
-  for (let y = 2026; y <= 2027; y++) {
+  for (const y of yearOptions(now)) {
     for (let m = 1; m <= 12; m++) {
       out.push({ value: `${y}-${pad2(m)}`, label: `${y}년 ${m}월` });
     }

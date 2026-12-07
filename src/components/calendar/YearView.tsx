@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { monthMatrix, todayISO } from "@/lib/date";
+import { monthMatrix, todayISO, WEEKDAYS_KO, WEEKDAYS_MON } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,8 @@ interface YearViewProps {
   events: CalendarEvent[];
   tasks: ProjectTask[];
   hiddenIncluded: boolean;
+  /** A63(B6): 연간 보기도 설정의 주 시작(일요일/월요일)을 따릅니다. */
+  weekStartsOn?: 0 | 1;
   onPickDay: (day: string) => void;
   /** A21: 월 이름을 누르면 그 달의 월간 보기로 갑니다. */
   onPickMonth?: (monthKey: string) => void;
@@ -18,7 +20,7 @@ interface YearViewProps {
 
 const MONTH_NAMES = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
 
-export function YearView({ year, events, tasks, hiddenIncluded, onPickDay, onPickMonth }: YearViewProps) {
+export function YearView({ year, events, tasks, hiddenIncluded, weekStartsOn = 1, onPickDay, onPickMonth }: YearViewProps) {
   const today = todayISO();
 
   const counts = useMemo(() => {
@@ -34,9 +36,14 @@ export function YearView({ year, events, tasks, hiddenIncluded, onPickDay, onPic
     }
     for (const task of tasks) {
       if (task.trash || (task.hidden && !hiddenIncluded)) continue;
-      const day = task.date;
-      if (!day) continue;
-      map.set(day, (map.get(day) ?? 0) + 1);
+      /* A63(B6): 마감일만 있는 할 일도 점이 찍히고, 기간이면 걸친 날 모두에 찍힙니다. */
+      const start = task.date ?? task.due;
+      if (!start) continue;
+      const end = task.date && task.due && task.due > task.date ? task.due : start;
+      for (let day = start; day <= end; day = next(day)) {
+        map.set(day, (map.get(day) ?? 0) + 1);
+        if (map.size > 8000) break;
+      }
     }
     return map;
   }, [events, tasks, hiddenIncluded]);
@@ -47,7 +54,16 @@ export function YearView({ year, events, tasks, hiddenIncluded, onPickDay, onPic
   return (
     <div className="year-grid grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-8 lg:gap-x-8 lg:gap-y-9 xl:grid-cols-4 xl:gap-x-10 xl:gap-y-10">
       {Array.from({ length: 12 }, (_, month0) => (
-        <MonthMini key={month0} year={year} month0={month0} today={today} counts={counts} onPickDay={onPickDay} onPickMonth={onPickMonth} />
+        <MonthMini
+          key={month0}
+          year={year}
+          month0={month0}
+          today={today}
+          counts={counts}
+          weekStartsOn={weekStartsOn}
+          onPickDay={onPickDay}
+          onPickMonth={onPickMonth}
+        />
       ))}
     </div>
   );
@@ -58,6 +74,7 @@ function MonthMini({
   month0,
   today,
   counts,
+  weekStartsOn,
   onPickDay,
   onPickMonth,
 }: {
@@ -65,10 +82,12 @@ function MonthMini({
   month0: number;
   today: string;
   counts: Map<string, number>;
+  weekStartsOn: 0 | 1;
   onPickDay: (day: string) => void;
   onPickMonth?: (monthKey: string) => void;
 }) {
-  const matrix = monthMatrix(year, month0, 1);
+  const matrix = monthMatrix(year, month0, weekStartsOn);
+  const weekdayLabels = weekStartsOn === 1 ? WEEKDAYS_MON : WEEKDAYS_KO;
   const monthKey = `${year}-${String(month0 + 1).padStart(2, "0")}`;
 
   return (
@@ -89,12 +108,12 @@ function MonthMini({
       {/* --yr-cluster keeps the seven day columns a hair apart instead of spreading
           them across the whole month width */}
       <div className="grid w-full grid-cols-7 gap-y-[2px] text-center md:w-[var(--yr-cluster)]">
-        {["월", "화", "수", "목", "금", "토", "일"].map((label, index) => (
+        {weekdayLabels.map((label, index) => (
           <span
             key={label}
             className={cn(
               "pb-0.5 text-[length:var(--yr-weekday)] font-medium leading-none",
-              index === 6 ? "text-red-600" : index === 5 ? "text-blue-700" : "text-ink-600",
+              label === "일" ? "text-red-600" : label === "토" ? "text-blue-700" : "text-ink-600",
             )}
           >
             {label}

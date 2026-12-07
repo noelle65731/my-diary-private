@@ -4,7 +4,7 @@ import { useMemo, useState, type DragEvent as ReactDragEvent, type PointerEvent 
 import { Drawer, EmptyState, Segmented, Switch } from "@/components/common/primitives";
 import { CalendarIcon, CheckIcon, ChevronRightIcon, PencilIcon, PlusIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { formatShort, timeRangeLabel, weekdayKo } from "@/lib/date";
+import { formatPeriod } from "@/lib/date";
 import type { CalendarEvent } from "@/lib/types";
 import { BASE_CATEGORIES } from "@/lib/types";
 import { useCategoryColors } from "@/state/category-colors";
@@ -16,11 +16,19 @@ export const SCHEDULE_PREVIEW = 5;
 /** A39: 카드 아래 '최근 기록'은 최근에 끝낸 두 개까지. */
 export const SCHEDULE_RECENT = 2;
 
-/** 카드·서랍이 함께 쓰는 날짜 줄 — `11/22 토` 또는 `11/22 토 14:00–15:00`. */
+/**
+ * 카드·서랍이 함께 쓰는 날짜 줄 — A63: 일정도 기간으로 읽습니다.
+ * `12/07 14:00~15:30`, 여러 날이면 `12/07 14:00 ~ 12/09 18:00`.
+ * 좁은 카드라 요일은 뺍니다.
+ */
 export function scheduleDateLabel(event: CalendarEvent): string {
-  const day = event.date ? `${formatShort(event.date)} ${weekdayKo(event.date)}` : "";
-  const time = event.allDay ? "" : timeRangeLabel(event.startTime, event.endTime);
-  return time ? `${day} ${time}`.trim() : day;
+  return formatPeriod(
+    event.date,
+    event.endDate,
+    event.allDay ? null : event.startTime,
+    event.allDay ? null : event.endTime,
+    { weekday: false },
+  );
 }
 
 export function isOpenEvent(event: CalendarEvent): boolean {

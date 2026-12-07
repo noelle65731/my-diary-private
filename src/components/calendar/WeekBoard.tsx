@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
-import { formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { dayRoleOf, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone } from "@/components/common/tone";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "@/components/icons";
-import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
 import { pushToast } from "@/lib/toast-bus";
 import { useDnd, type DropTarget } from "@/components/common/dnd";
@@ -597,7 +597,8 @@ export function WeekBoard({
   /** A42: 하루 일정 목록 한 줄 — 왼쪽에 얇은 색 선, 위(또는 앞)에 작은 시간, 그 아래 제목. */
   const renderDayEvent = (event: CalendarEvent, day: string) => {
     const tone = toneFor(event);
-    const timeText = event.allDay || !event.startTime ? "" : timeRangeLabel(event.startTime, event.endTime);
+    /* A63(A7): 그 날의 몫만 — 시작일 `14:00~`, 중간 날 `이어짐`, 마지막 날 `~18:00`. */
+    const timeText = event.allDay || !event.startTime ? "" : eventTimeLabelForDay(event, day);
     const stacked = days.length > 3 || narrow;
     return (
       <button
@@ -1125,6 +1126,8 @@ export function WeekBoard({
                         const waiting = task.status === "대기 중";
                         const canceled = task.status === "취소";
                         const priority = priorityOf(task);
+                        /* A63(B7): 이 칸이 마감일일 때만 작은 `마감` 배지 — 바인더와 같은 표시입니다. */
+                        const isDueDay = dayRoleOf(task, day) === "due";
                         const customTaskColor = taskColorOf(task.id);
                         const taskColor = toneForTask(task);
                         const memoLine = task.memo ? task.memo.split(/\r?\n/)[0]!.trim() : "";
@@ -1228,7 +1231,7 @@ export function WeekBoard({
                             >
                               <span className={cn("flex gap-1", narrow ? "items-start" : "items-center", customTaskColor && !done && taskColor.text)}>
                                 {!narrow && task.startTime ? (
-                                  <span className="flex-none text-[0.6rem] tabular-nums text-ink-400">
+                                  <span className="flex-none text-[calc(9.6px*var(--fs))] tabular-nums text-ink-400">
                                     {timeRangeLabel(task.startTime, task.endTime)}
                                   </span>
                                 ) : null}
@@ -1259,11 +1262,14 @@ export function WeekBoard({
                                 {!narrow && waiting ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
                                 ) : null}
+                                {!narrow && isDueDay ? (
+                                  <span data-due-badge="true" className="flex-none rounded bg-ink-900/[0.08] px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.4] text-ink-600">마감</span>
+                                ) : null}
                               </span>
-                              {narrow && (priority !== "기타" || waiting || !!task.startTime) ? (
+                              {narrow && (priority !== "기타" || waiting || isDueDay || !!task.startTime) ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1">
                                   {task.startTime ? (
-                                    <span className="rounded bg-paper-200 px-[3px] text-[0.55rem] tabular-nums leading-[1.35] text-ink-500">
+                                    <span className="rounded bg-paper-200 px-[3px] text-[calc(8.8px*var(--fs))] tabular-nums leading-[1.35] text-ink-500">
                                       {timeRangeLabel(task.startTime, task.endTime)}
                                     </span>
                                   ) : null}
@@ -1277,6 +1283,9 @@ export function WeekBoard({
                                   ) : null}
                                   {waiting ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">대기</span>
+                                  ) : null}
+                                  {isDueDay ? (
+                                    <span data-due-badge="true" className="rounded bg-ink-900/[0.08] px-[3px] text-[calc(11px*var(--fs))] font-medium leading-[1.35] text-ink-600">마감</span>
                                   ) : null}
                                 </span>
                               ) : null}

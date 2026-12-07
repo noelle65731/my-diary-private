@@ -11,7 +11,7 @@ import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colo
 import { useCategoryColors } from "@/state/category-colors";
 import { taskTone } from "@/components/common/tone";
 import { cn } from "@/lib/utils";
-import { formatShort, timeRangeLabel, weekdayKo } from "@/lib/date";
+import { addDaysISO, diffDays, formatPeriod, formatShort, taskPeriodLabel } from "@/lib/date";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 
 /**
@@ -30,8 +30,13 @@ interface Row {
   kind: RowKind;
   title: string;
   category: string;
+  /** 정렬·기간 필터에 쓰는 대표 날짜(일정 date, 할 일은 date ?? due) */
   date: string | null;
-  time: string;
+  /** A63: 기간을 함께 옮기기 위해 시작일과 마감일을 따로 들고 있습니다. */
+  startDate: string | null;
+  dueDate: string | null;
+  /** A63: 화면에 그리는 기간 표기 — `12/07 14:00 ~ 12/09 18:00` */
+  period: string;
   status: RowStatus;
   memo: string;
 }
@@ -48,7 +53,15 @@ function eventRow(event: CalendarEvent): Row {
     title: event.title,
     category: event.category,
     date: event.date || null,
-    time: event.allDay ? "" : timeRangeLabel(event.startTime, event.endTime),
+    startDate: event.date || null,
+    dueDate: event.endDate && event.date && event.endDate > event.date ? event.endDate : null,
+    period: formatPeriod(
+      event.date,
+      event.endDate,
+      event.allDay ? null : event.startTime,
+      event.allDay ? null : event.endTime,
+      { weekday: false },
+    ),
     status: event.canceled ? "취소" : event.done ? "완료" : "미완료",
     memo: event.memo,
   };
@@ -63,7 +76,9 @@ function taskRow(task: ProjectTask): Row {
     title: task.title,
     category: task.category,
     date: task.date ?? task.due ?? null,
-    time: task.date ? timeRangeLabel(task.startTime, task.endTime) : "",
+    startDate: task.date ?? null,
+    dueDate: task.due ?? null,
+    period: taskPeriodLabel(task, { weekday: false }),
     status: task.status,
     memo: task.memo,
   };
@@ -206,6 +221,13 @@ export function BulkManageDialog() {
       `일괄 날짜 이동 (${selectedRows.length}개)`,
       async (row) => {
         if (!moveDate) return;
+        /* A63(B2): 할 일은 시작일~마감일 간격을 지킨 채 함께 옮깁니다.
+           예전에는 date 만 옮겨 기간이 줄거나 마감일이 시작일보다 빨라졌습니다. */
+        if (row.resource === "projects" && row.startDate && row.dueDate && row.dueDate > row.startDate) {
+          const span = Math.max(0, diffDays(row.dueDate, row.startDate));
+          await update(row.resource, row.id, { date: moveDate, due: addDaysISO(moveDate, span) }, { silent: true });
+          return;
+        }
         await update(row.resource, row.id, { date: moveDate }, { silent: true });
       },
       () => {
@@ -479,9 +501,7 @@ export function BulkManageDialog() {
                       </span>
                       <span className="text-[calc(12.5px*var(--fs))] text-ink-500">{row.kind}</span>
                       <span className="truncate text-[calc(12.5px*var(--fs))] text-ink-500">{row.category}</span>
-                      <span className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
-                        {row.date ? `${formatShort(row.date)} ${weekdayKo(row.date)}${row.time ? ` ${row.time}` : ""}` : ""}
-                      </span>
+                      <span className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{row.period}</span>
                       <span className={cn("w-fit rounded px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6]", statusChipClass(row.status))}>
                         {row.status}
                       </span>
@@ -520,12 +540,7 @@ export function BulkManageDialog() {
                       <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--fs))] text-ink-400">
                         <span>{row.kind}</span>
                         <span>· {row.category}</span>
-                        {row.date ? (
-                          <span>
-                            · {formatShort(row.date)} {weekdayKo(row.date)}
-                            {row.time ? ` ${row.time}` : ""}
-                          </span>
-                        ) : null}
+                        {row.period ? <span>· {row.period}</span> : null}
                       </span>
                     </button>
                     <span className={cn("mt-[1px] flex-none rounded px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6]", statusChipClass(row.status))}>

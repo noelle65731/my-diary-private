@@ -135,7 +135,10 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
     patch.startTime = start;
     patch.endTime = end;
   }
-  if (has("due")) patch.due = draft.due || null;
+  /* A63(B3): 마감일이 시작일보다 빠르면 기간이 뒤집히므로 비워 저장하고, 화면이 미리 알려 줍니다. */
+  if (has("due") || (has("date") && draft.due)) {
+    patch.due = draft.due && (!draft.date || draft.due >= draft.date) ? draft.due : null;
+  }
   if (has("urgent")) patch.urgent = draft.urgent;
   if (has("important")) patch.important = draft.important;
   if (has("hidden")) patch.hidden = draft.hidden;
@@ -734,6 +737,12 @@ function TaskDetailInner({
               <span className="text-[calc(12.5px*var(--fs))] text-ink-300">하루 종일</span>
             )}
           </div>
+          {/* A63(B4): 자정을 넘는 시간은 할 일에 담기지 않습니다 — 조용히 지우지 않고 알려 줍니다. */}
+          {draft.timed && draft.endTime && draft.endTime <= (draft.startTime || "09:00") ? (
+            <p data-end-before-start="true" className="mt-1 text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+              종료가 시작보다 빠릅니다. 할 일은 자정을 넘길 수 없어 종료 시간 없이 저장됩니다.
+            </p>
+          ) : null}
         </FieldRow>
 
         <FieldRow label="마감일">
@@ -750,6 +759,11 @@ function TaskDetailInner({
             placeholder="없음"
             onClear={() => set("due", "")}
           />
+          {draft.date && draft.due && draft.due < draft.date ? (
+            <p data-due-before-date="true" className="mt-1 text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+              마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
+            </p>
+          ) : null}
         </FieldRow>
 
         <FieldRow label="분류">

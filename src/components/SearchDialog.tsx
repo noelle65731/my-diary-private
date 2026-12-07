@@ -6,7 +6,7 @@ import { useUi } from "@/state/ui";
 import { Modal } from "@/components/common/primitives";
 import { SearchIcon } from "@/components/icons";
 import { cn, truncate } from "@/lib/utils";
-import { formatShort, weekdayKo } from "@/lib/date";
+import { formatPeriod, taskPeriodLabel } from "@/lib/date";
 import type { AnyItem, Resource } from "@/lib/types";
 
 interface Result {
@@ -14,6 +14,8 @@ interface Result {
   badge: string;
   item: AnyItem;
   date: string | null;
+  /** A63: 화면에 그리는 기간 표기 */
+  period: string;
   snippet: string;
 }
 
@@ -25,6 +27,25 @@ function dateOf(resource: Resource, item: AnyItem): string | null {
   }
   if (resource === "routines") return (item as { date?: string | null }).date ?? null;
   return (item as { date?: string | null }).date ?? null;
+}
+
+/** A63: 검색 결과의 날짜도 일정·할 일은 기간으로 적습니다(`12/07 ~ 12/09`). */
+function periodOf(resource: Resource, item: AnyItem): string {
+  if (resource === "calendar") {
+    const event = item as { date?: string | null; endDate?: string | null; startTime?: string | null; endTime?: string | null; allDay?: boolean };
+    return formatPeriod(
+      event.date,
+      event.endDate,
+      event.allDay ? null : event.startTime,
+      event.allDay ? null : event.endTime,
+      { weekday: false },
+    );
+  }
+  if (resource === "projects") {
+    const task = item as { date?: string | null; due?: string | null; startTime?: string | null; endTime?: string | null };
+    return taskPeriodLabel(task, { weekday: false });
+  }
+  return formatPeriod(dateOf(resource, item), null, null, null, { weekday: false });
 }
 
 export function SearchDialog() {
@@ -62,6 +83,7 @@ export function SearchDialog() {
           badge,
           item,
           date: dateOf(resource, item),
+          period: periodOf(resource, item),
           snippet: (() => {
             if (!q) return text ? truncate(text, 70) : "";
             const index = body.toLowerCase().indexOf(q);
@@ -173,10 +195,8 @@ export function SearchDialog() {
                 <span className="block truncate text-[calc(15.5px*var(--fs))] font-medium text-ink-900">{result.item.title}</span>
                 {result.snippet ? <span className="mt-0.5 block truncate text-[calc(14px*var(--fs))] text-ink-500">{result.snippet}</span> : null}
               </span>
-              {result.date ? (
-                <span className="flex-none text-[calc(14px*var(--fs))] text-ink-400">
-                  {formatShort(result.date)} {weekdayKo(result.date)}
-                </span>
+              {result.period ? (
+                <span className="flex-none whitespace-nowrap text-[calc(14px*var(--fs))] tabular-nums text-ink-400">{result.period}</span>
               ) : null}
             </button>
           ))

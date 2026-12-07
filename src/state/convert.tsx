@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useData } from "@/state/store";
 import { useUi } from "@/state/ui";
-import { todayISO } from "@/lib/date";
+import { addDaysISO, diffDays, todayISO } from "@/lib/date";
 import {
   currentCalendarCategory,
   type CalendarCategory,
@@ -86,6 +86,11 @@ export function useConvert(): ConvertApi {
       const date = options.date ?? event.date ?? todayISO();
       const projectId = options.projectId === undefined ? event.projectIds[0] ?? null : options.projectId;
       const status = eventStatus(event);
+      /* A63(B1): 여러 날 일정을 할 일로 옮겨도 기간이 남도록 끝일을 마감일로 넘깁니다.
+         할 일에서 `date`(시작일)~`due`(마감일)를 한 기간으로 읽기 때문입니다. */
+      const dropDate = options.date ?? null;
+      const span = event.endDate && event.date && event.endDate > event.date ? diffDays(event.endDate, event.date) : 0;
+      const due = span > 0 ? addDaysISO(dropDate ?? date, span) : null;
       const created = await create("projects", {
         title: event.title,
         kind: "할 일",
@@ -94,7 +99,7 @@ export function useConvert(): ConvertApi {
         date,
         startTime: event.allDay ? null : event.startTime,
         endTime: event.allDay ? null : event.endTime,
-        due: null,
+        due,
         doneAt: status === "완료" ? todayISO() : null,
         cancelReason: event.cancelReason ?? "",
         hidden: event.hidden,
@@ -142,6 +147,10 @@ export function useConvert(): ConvertApi {
         : options.endTime ?? (startTime ? addMinutes(startTime, duration) : null);
       const canceled = task.status === "취소";
       const done = task.status === "완료";
+      /* A63(B1): 할 일의 시작일~마감일 기간을 일정의 종료일로 이어받습니다.
+         날짜를 다른 칸에 놓았다면 기간 길이만큼 함께 밀어 줍니다. */
+      const spanDays = task.date && task.due && task.due > task.date ? diffDays(task.due, task.date) : 0;
+      const endDate = spanDays > 0 ? addDaysISO(date, spanDays) : date;
       const created = await create("calendar", {
         title: task.title,
         kind: "일정" as const,
@@ -151,7 +160,7 @@ export function useConvert(): ConvertApi {
         allDay,
         startTime,
         endTime,
-        endDate: date,
+        endDate,
         done,
         canceled,
         cancelReason: task.cancelReason ?? "",

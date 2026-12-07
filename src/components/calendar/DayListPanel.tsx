@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { formatClock, formatShort, weekdayKo } from "@/lib/date";
+import { dayRoleOf, formatClock, formatShort, timeRangeLabel, weekdayKo } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { taskTone } from "@/components/common/tone";
@@ -12,6 +12,7 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "@/component
 import { useDnd } from "@/components/common/dnd";
 import { useOverlay } from "@/components/common/primitives";
 import { dayItemGroup, dayItemKey, dayItemLevel, type DayOrderItem } from "@/lib/day-order";
+import { eventTimeLabelForDay } from "@/components/calendar/calendar-utils";
 
 /**
  * A3 · A32: 한 날짜의 정리 목록.
@@ -276,8 +277,7 @@ export function DayListPanel({
                     return (
                       <li key={`e-${event.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
                         <span className={cn("w-[5.3rem] flex-none whitespace-nowrap pt-[1px] text-[calc(14px*var(--fs))] tabular-nums", tone.text)}>
-                          {formatClock(event.startTime)}
-                          {event.endTime ? `–${event.endTime}` : ""}
+                          {eventTimeLabelForDay(event, day)}
                         </span>
                         <button
                           type="button"
@@ -304,8 +304,7 @@ export function DayListPanel({
                   return (
                     <li key={`t-${task.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
                       <span className="w-[5.3rem] flex-none whitespace-nowrap pt-[2px] text-[calc(14px*var(--fs))] tabular-nums text-ink-400">
-                        {formatClock(task.startTime)}
-                        {task.endTime && task.endTime > (task.startTime ?? "") ? `–${task.endTime}` : ""}
+                        {timeRangeLabel(task.startTime, task.endTime)}
                       </span>
                       <button
                         type="button"
@@ -334,6 +333,9 @@ export function DayListPanel({
                         {task.title}
                       </button>
                       {waiting ? <span className="mt-[3px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
+                      {dayRoleOf(task, day) === "due" ? (
+                        <span data-due-badge="true" className="mt-[3px] flex-none rounded bg-ink-900/[0.08] px-1 text-[calc(12px*var(--fs))] font-medium text-ink-600">마감</span>
+                      ) : null}
                       <OrderButtons item={item} />
                     </li>
                   );
@@ -383,6 +385,9 @@ export function DayListPanel({
                         {task.title}
                       </button>
                       {waiting ? <span className="mt-[1px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
+                      {dayRoleOf(task, day) === "due" ? (
+                        <span data-due-badge="true" className="mt-[1px] flex-none rounded bg-ink-900/[0.08] px-1 text-[calc(12px*var(--fs))] font-medium text-ink-600">마감</span>
+                      ) : null}
                       <OrderButtons item={{ type: "task", task }} />
                     </li>
                   );

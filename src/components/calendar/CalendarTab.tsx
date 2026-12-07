@@ -10,6 +10,8 @@ import {
   diffDays,
   addMonthsISO,
   formatMonthDay,
+  formatPeriod,
+  formatShort,
   isoWeekNumber,
   memoTitle,
   startOfWeekISO,
@@ -17,6 +19,7 @@ import {
   weekDays,
   weekKeyOf,
   weekdayKo,
+  yearOptions,
 } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
@@ -297,10 +300,9 @@ export function CalendarTab() {
     if (view === "year") return `${year}년`;
     if (view === "month") return `${Number(cursor.slice(5, 7))}월`;
     if (view === "habit") return "루틴";
-    if (view === "week") {
-      return `${formatMonthDay(weekStart)} – ${Number(addDaysISO(weekStart, 6).slice(8, 10))}일`;
-    }
-    if (view === "three") return `${formatMonthDay(threeStart)} – ${Number(addDaysISO(threeStart, 2).slice(8, 10))}일`;
+    /* A63(B5): 달을 넘기는 주는 끝 월까지 적습니다 — `12/28 ~ 01/03`. */
+    if (view === "week") return formatPeriod(weekStart, addDaysISO(weekStart, 6), null, null, { weekday: false });
+    if (view === "three") return formatPeriod(threeStart, addDaysISO(threeStart, 2), null, null, { weekday: false });
     return `${formatMonthDay(cursor)} ${weekdayKo(cursor)}요일`;
   }, [view, year, cursor, weekStart, threeStart]);
 
@@ -794,7 +796,8 @@ export function CalendarTab() {
       {view === "year" ? (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
-            {[2026, 2027].map((option) => (
+            {/* A63(B10): 연도는 지금 해 기준으로 — 해가 바뀌어도 다음 해를 고를 수 있습니다. */}
+            {yearOptions().map((option) => (
               <button
                 key={option}
                 type="button"
@@ -815,6 +818,7 @@ export function CalendarTab() {
               events={events}
               tasks={tasks}
               hiddenIncluded={hiddenIncluded}
+              weekStartsOn={settings.weekStartsOn}
               onPickDay={(day) => {
                 setCursor(day);
                 setView("day");

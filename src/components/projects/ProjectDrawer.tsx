@@ -12,7 +12,7 @@ import { PASTELS } from "@/components/common/pastels";
 import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn, matchesMode } from "@/lib/utils";
-import { todayISO } from "@/lib/date";
+import { formatPeriod, todayISO } from "@/lib/date";
 import type { ModeFilter, ProjectTask, TaskCategory, TaskDraft } from "@/lib/types";
 import { TaskRow } from "@/components/projects/TaskRow";
 import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon";
@@ -695,7 +695,7 @@ export function ProjectDrawer({
           {addForm}
 
           <div className="flex flex-wrap gap-1.5 text-[calc(13.5px*var(--fs))] text-ink-400">
-            {project.due ? <span>마감 {project.due}</span> : null}
+            {project.due ? <span className="tabular-nums">마감 {formatPeriod(project.due, null, null, null)}</span> : null}
             {project.hidden ? <span className="chip bg-paper-200 text-ink-500">숨김</span> : null}
             {project.history ? <span className="chip bg-paper-200 text-ink-500">기록</span> : null}
           </div>

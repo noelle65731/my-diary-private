@@ -21,7 +21,7 @@ import { useUi } from "@/state/ui";
 import { cardBodyLines, cardTextFit, editedLabel, linkHost, toggleChecklist } from "@/lib/archive-card";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { useArchiveSend } from "@/components/archive/use-archive-send";
-import { formatShort, weekdayKo } from "@/lib/date";
+import { formatPeriod, formatShort } from "@/lib/date";
 
 /** 잘린 본문 아래에 `…` 을 붙일지 — 실제로 넘치는지 재서 판단합니다(폭이 바뀌면 다시 잽니다). */
 function useOverflow(ref: React.RefObject<HTMLDivElement | null>, deps: unknown[]): boolean {
@@ -317,7 +317,7 @@ export function ArchiveCard({
               {item.kind}
             </span>
             <span className="min-w-0 flex-1 truncate text-[calc(12px*var(--fs))] text-ink-400" title={item.date ? formatShort(item.date) : undefined}>
-              {edited || (item.date ? `${formatShort(item.date)} ${weekdayKo(item.date)}` : "")}
+              {edited || (item.date ? formatPeriod(item.date, null, null, null, { weekday: false }) : "")}
             </span>
             {showRating ? (
               <span className="flex-none" onClick={(event) => event.stopPropagation()}>

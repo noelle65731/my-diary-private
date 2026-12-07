@@ -5,7 +5,7 @@ import { useData } from "@/state/store";
 import { useUi } from "@/state/ui";
 import { ConfirmDialog, EmptyState, Modal } from "@/components/common/primitives";
 import { cn } from "@/lib/utils";
-import { formatShort, weekdayKo } from "@/lib/date";
+import { formatPeriod, taskPeriodLabel } from "@/lib/date";
 import type { AnyItem, Resource } from "@/lib/types";
 import { TrashIcon } from "@/components/icons";
 
@@ -38,6 +38,25 @@ function dateOf(resource: Resource, item: AnyItem): string | null {
     return task.date ?? task.due ?? null;
   }
   return (item as { date?: string | null }).date ?? null;
+}
+
+/** A63: 휴지통 줄의 날짜도 일정·할 일은 기간으로 적습니다. */
+function periodOf(resource: Resource, item: AnyItem): string {
+  if (resource === "calendar") {
+    const event = item as { date?: string | null; endDate?: string | null; startTime?: string | null; endTime?: string | null; allDay?: boolean };
+    return formatPeriod(
+      event.date,
+      event.endDate,
+      event.allDay ? null : event.startTime,
+      event.allDay ? null : event.endTime,
+      { weekday: false },
+    );
+  }
+  if (resource === "projects") {
+    const task = item as { date?: string | null; due?: string | null; startTime?: string | null; endTime?: string | null };
+    return taskPeriodLabel(task, { weekday: false });
+  }
+  return formatPeriod(dateOf(resource, item), null, null, null, { weekday: false });
 }
 
 export function TrashDialog() {
@@ -129,7 +148,7 @@ export function TrashDialog() {
             <ul className="divide-y divide-paper-300/60">
               {groups.map(({ resource, item }) => {
                 const busyRow = busy === `${resource}:${item.id}`;
-                const date = dateOf(resource, item);
+                const period = periodOf(resource, item);
                 return (
                   <li key={`${resource}-${item.id}`} className="flex items-center gap-2.5 px-4 py-2.5">
                     <span className="flex-none rounded-md border border-paper-300 bg-white/80 px-1.5 py-0.5 text-[calc(13px*var(--fs))] font-medium text-ink-500">
@@ -137,10 +156,8 @@ export function TrashDialog() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[calc(15.5px*var(--fs))] font-medium text-ink-900">{item.title}</span>
-                      {date ? (
-                        <span className="block text-[calc(14px*var(--fs))] text-ink-400">
-                          {formatShort(date)} {weekdayKo(date)}
-                        </span>
+                      {period ? (
+                        <span className="block text-[calc(14px*var(--fs))] tabular-nums text-ink-400">{period}</span>
                       ) : null}
                     </span>
                     <button

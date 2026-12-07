@@ -12,7 +12,7 @@ import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryOptions } from "@/state/categories";
-import { addDaysISO, formatShort, memoTitle, startOfWeekISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
+import { addDaysISO, formatClock, formatPeriod, formatShort, memoTitle, startOfWeekISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { type CalendarCategory, type CalendarEvent, type CalendarKind, currentCalendarCategory } from "@/lib/types";
 
@@ -161,10 +161,17 @@ function EventEditorInner({
     patch("endDate", addDaysISO(form.date || todayISO(), 1));
   };
 
-  /** 저장 본문 — 색만 바뀌었는지 비교하려고 따로 만들어 둡니다. */
+  /**
+   * A63(B4): 종료 시각이 시작보다 빠르고 하루짜리면 자정을 넘긴 일정으로 봅니다 —
+   * 22:00~01:00 을 적으면 15분짜리로 보이거나 종료가 사라지지 않게, 끝일을 다음 날로 저장합니다.
+   */
+  const crossesMidnight =
+    form.kind === "일정" && !form.allDay && !!form.startTime && !!form.endTime && form.endTime <= form.startTime && !multiDayDraft;
+
   const buildPayload = (state: FormState): Record<string, unknown> => {
     const weekStart = startOfWeekISO(state.date, settings.weekStartsOn);
     const multi = state.kind === "일정" && !!state.endDate && state.endDate > state.date;
+    const midnight = state.kind === "일정" && !state.allDay && !!state.startTime && !!state.endTime && state.endTime <= state.startTime && !multi;
     const spans = spansFromMarkdown(state.memo);
     return {
       title: state.title.trim(),
@@ -174,7 +181,14 @@ function EventEditorInner({
       startTime: state.allDay ? null : state.startTime,
       endTime: state.allDay || state.kind !== "일정" ? null : state.endTime || null,
       // Bug fix: an all-day multi-day event used to lose its end date here.
-      endDate: state.kind === "일정" ? (multi && multiMode === "range" ? state.endDate : state.date) : state.date,
+      endDate:
+        state.kind === "일정"
+          ? multi && multiMode === "range"
+            ? state.endDate
+            : midnight
+              ? addDaysISO(state.date, 1)
+              : state.date
+          : state.date,
       memo: plainOfSpans(spans),
       memoRich: spans,
       done: state.done,
@@ -262,7 +276,16 @@ function EventEditorInner({
       open
       onClose={closeWithSave}
       title={existing ? "일정 수정" : form.kind === "일정" ? "새 일정" : `${form.kind} 추가`}
-      subtitle={form.date ? `${formatShort(form.date)} ${weekdayKo(form.date)}요일` : undefined}
+      subtitle={
+        form.date
+          ? formatPeriod(
+              form.date,
+              multiDayDraft ? form.endDate : null,
+              form.allDay ? null : form.startTime,
+              form.allDay ? null : form.endTime,
+            )
+          : undefined
+      }
       size="md"
       footer={
         <EditorFooter
@@ -430,6 +453,11 @@ function EventEditorInner({
                     </label>
                   </div>
                 )}
+                {crossesMidnight ? (
+                  <p data-crosses-midnight="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-amber-700">
+                    종료가 시작보다 빠르니 자정을 넘기는 일정으로 보고, {formatShort(form.date)} 다음 날 {formatClock(form.endTime)}에 끝나는 것으로 저장합니다.
+                  </p>
+                ) : null}
                 {/* A44: `여러 날`을 켜면 바로 아래에 종료 날짜가 펼쳐지고, 끄면 하루짜리로 접힙니다. */}
                 {multiDayDraft ? (
                   <div className="space-y-1">

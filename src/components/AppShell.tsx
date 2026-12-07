@@ -56,6 +56,8 @@ const QUICK_ITEMS: { key: QuickKind; label: string; hint: string; icon: typeof P
   { key: "task", label: "할 일", hint: "프로젝트·index", icon: CheckIcon },
   { key: "routine", label: "루틴", hint: "매일 반복", icon: RepeatIcon },
   { key: "diary", label: "일기", hint: "오늘 기록", icon: BookIcon },
+  /* A63(B14): BinderEditor 의 `노트` 분기를 실제로 고를 수 있게 메뉴에 넣었습니다(예전엔 죽은 코드). */
+  { key: "note", label: "노트", hint: "바인더 노트", icon: BookIcon },
   { key: "memo", label: "아카이브", hint: "메모·리뷰", icon: ArchiveIcon },
 ];
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { addDaysISO, formatShort, timeRangeLabel, toISO, todayISO, weekKeyOf } from "@/lib/date";
+import { addDaysISO, formatPeriod, taskPeriodLabel, toISO, todayISO, weekKeyOf } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { ArrowUpRightIcon, CheckIcon, PencilIcon, TrashIcon } from "@/components/icons";
@@ -295,11 +295,16 @@ export function WeekPanel({
           >
             {favorites.map(({ kind, item }) => {
               const done = kind === "event" ? (item as CalendarEvent).done : (item as ProjectTask).status === "완료";
-              const date = kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).due ?? (item as ProjectTask).date);
-              const time =
-                kind === "task" && date && date === (item as ProjectTask).date
-                  ? timeRangeLabel((item as ProjectTask).startTime, (item as ProjectTask).endTime)
-                  : "";
+              /* A63: 일정은 date~endDate, 할 일은 date~due 를 한 기간으로 적습니다. */
+              const period =
+                kind === "event"
+                  ? (() => {
+                      const event = item as CalendarEvent;
+                      return formatPeriod(event.date, event.endDate, event.allDay ? null : event.startTime, event.allDay ? null : event.endTime, {
+                        weekday: false,
+                      });
+                    })()
+                  : taskPeriodLabel(item as ProjectTask, { weekday: false });
               return (
                 <li key={`${kind}-${item.id}`} className="flex items-center gap-2 py-[3px]">
                   <button
@@ -323,10 +328,9 @@ export function WeekPanel({
                   >
                     {item.title}
                   </button>
-                  {date ? (
+                  {period ? (
                     <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-                      {formatShort(date)} {["일", "월", "화", "수", "목", "금", "토"][new Date(`${date}T12:00:00`).getDay()]}
-                      {time ? ` ${time}` : ""}
+                      {period}
                     </span>
                   ) : (
                     <span className="flex-none text-[calc(13px*var(--fs))] text-ink-300">index</span>

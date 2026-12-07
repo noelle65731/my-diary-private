@@ -8,7 +8,7 @@ import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
-import { formatShort, startOfWeekISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { formatPeriod, formatShort, startOfWeekISO, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
@@ -127,25 +127,26 @@ function buildSlots(cells: Record<string, number>, rows: number, cols: number, k
   return slots;
 }
 
-function dateLabel(date: string | null): string {
-  if (!date) return "";
-  return `${formatShort(date)} ${weekdayKo(date)}`;
+/**
+ * A63: 할 일은 `date`(시작일)~`due`(마감일)을 한 기간으로 읽습니다.
+ * 예전에는 `due ?? date` 로 한쪽만 골라, 같은 할 일이 카드에서는 마감일, 서랍에서는 시작일로
+ * 보였습니다. 좁은 줄이라 요일은 뺍니다.
+ */
+function taskPeriod(task: Pick<ProjectTask, "date" | "due" | "startTime" | "endTime">): string {
+  return taskPeriodLabel(task, { weekday: false });
 }
 
 /** A26: 완료한 할 일의 기록 줄 — 끝낸 날(없으면 잡아 둔 날)에 시간이 있으면 시간까지 붙입니다. */
 function recordDateLabel(task: ProjectTask): string {
-  const day = dateLabel(task.doneAt?.slice(0, 10) ?? task.date);
-  const time = timeRangeLabel(task.startTime, task.endTime);
-  return time ? `${day} ${time}` : day;
+  const day = task.doneAt?.slice(0, 10) ?? task.date ?? task.due;
+  if (!day) return "";
+  const sameDay = !!task.date && day === task.date.slice(0, 10);
+  return formatPeriod(day, null, sameDay ? task.startTime : null, sameDay ? task.endTime : null, { weekday: false });
 }
 
-/** The date a task row shows, plus its 시작~종료 when that date is the task's own day. */
+/** A63: 카드·우선순위 줄의 날짜 — 기간 표기 하나로 통일합니다. */
 function taskDateLabel(task: ProjectTask): string {
-  const shown = task.due ?? task.date;
-  if (!shown) return "";
-  const day = dateLabel(shown);
-  const time = shown === task.date ? timeRangeLabel(task.startTime, task.endTime) : "";
-  return time ? `${day} ${time}` : day;
+  return taskPeriod(task);
 }
 
 /** A40: 카드의 '기록' 순서 — 완료한 날, 취소한 날, 마지막으로 고친 때 순. */
@@ -875,12 +876,13 @@ export function ProjectsTab() {
             ))}
           </div>
 
+          {/* A63(B16): 켜면 `완료한 할 일만` 보이는 스위치라, 이름도 실제 동작에 맞춥니다. */}
           <Switch
             checked={settings.showCompletedTasks}
             onChange={(next) => setSetting("showCompletedTasks", next)}
-            label="완료한 일도 함께 보기"
+            label="완료한 할 일만 보기"
           >
-            완료 보기
+            완료한 일만
           </Switch>
 
           {/* A16: NOW 전용 토글 — 켜면 NOW 숨김 항목만 가립니다. */}
@@ -1302,10 +1304,15 @@ function ProjectCard({
               </span>
             </span>
           </span>
-          {/* A45: 제목 밑의 `~ 기록`(시작일) 문구를 지우고, 그 자리에 완료율 막대를 둘니다. */}
+          {/* A45: 제목 밑의 `~ 기록`(시작일) 문구를 지우고, 그 자리에 완료율 막대를 둡니다. */}
           {mode === "history" ? (
             <p className="truncate text-[calc(14px*var(--fs))] text-ink-500">
               {`${project.category} · ${project.history ? "기록" : project.status}`}
+            </p>
+          ) : project.date || project.due ? (
+            /* A63(C5): 프로젝트 자체의 기간도 카드에서 바로 — 카드끼리 일정을 견주기 좋게. */
+            <p data-project-period={project.id} className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90">
+              {formatPeriod(project.date, project.due, null, null, { weekday: false })}
             </p>
           ) : null}
         </button>
@@ -2122,20 +2129,22 @@ function PriorityView({
         </p>
       ) : null}
 
-      <div className="mt-3 overflow-x-auto">
-        <div className="min-w-[42rem]">
-          <div className="grid grid-cols-[2.2rem_1fr_1fr] items-center gap-2 pb-1.5 text-center text-[calc(14px*var(--fs))] text-ink-400">
+      {/* A63(B8): 폰(390px)에서는 사분면을 세로 한 줄로 — 가로로 밀지 않아도 네 칸이 다 보입니다.
+          md 이상에서만 예전처럼 급함/안 급함 2×2 로 놓습니다. */}
+      <div className="mt-3 md:overflow-x-auto">
+        <div className="md:min-w-[42rem]">
+          <div className="hidden grid-cols-[2.2rem_1fr_1fr] items-center gap-2 pb-1.5 text-center text-[calc(14px*var(--fs))] text-ink-400 md:grid">
             <span />
             <span>급함</span>
             <span>안 급함</span>
           </div>
-          <div className="grid grid-cols-[2.2rem_1fr_1fr] gap-2">
-            <div className="flex items-center justify-center text-[calc(14px*var(--fs))] text-ink-400">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[2.2rem_1fr_1fr]">
+            <div className="hidden items-center justify-center text-[calc(14px*var(--fs))] text-ink-400 md:flex">
               <span className="writing-vertical">중요</span>
             </div>
             {card(quadrants[0])}
             {card(quadrants[1])}
-            <div className="flex items-center justify-center text-[calc(14px*var(--fs))] text-ink-400">
+            <div className="hidden items-center justify-center text-[calc(14px*var(--fs))] text-ink-400 md:flex">
               <span className="writing-vertical">안 중요</span>
             </div>
             {card(quadrants[2])}

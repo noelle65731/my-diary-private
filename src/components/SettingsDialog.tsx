@@ -426,11 +426,12 @@ export function SettingsDialog() {
                   프로젝트 카드마다 ‘남은 할 일’과 ‘완료한 할 일’을 이 개수까지만 보여 줍니다. 아래 ‘최근 기록’은 최근 완료한 두 개를 늘 보여 줍니다.
                 </p>
               </div>
+              {/* A63(B16): 이 스위치는 카드에서 `남은 할 일` 대신 `완료한 할 일만` 보여 줍니다. */}
               <Toggle
                 checked={settings.showCompletedTasks}
                 onChange={(value) => set("showCompletedTasks", value)}
-                label="완료한 일도 기본으로 보기"
-                description="프로젝트 서랍에서 완료 항목을 접지 않습니다"
+                label="완료한 할 일만 보기"
+                description="프로젝트 카드에서 남은 할 일 대신 완료한 할 일만 보여 줍니다"
               />
               {/* A41: 프로젝트 탭 맨 앞 `일정` 카드를 보일지 — 일정 서랍 맨 위의 스위치와 같은 값입니다. */}
               <div data-project-schedule-card="true">

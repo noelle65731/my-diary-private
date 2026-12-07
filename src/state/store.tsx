@@ -481,11 +481,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [notify, syncHistoryMeta]);
 
-  const reportError = useCallback((message: string) => {
-    setSaveError(message);
-    if (errorTimer.current) clearTimeout(errorTimer.current);
-    errorTimer.current = setTimeout(() => setSaveError(null), 6000);
-  }, []);
+  /**
+   * A63(B13): 저장 실패는 위쪽 크롬 안의 `SaveIndicator` 에만 보여 드래그·체크·인라인 수정이
+   * 조용히 되돌아간 것처럼 보였습니다. 같은 안내를 토스트로도 띄우되, 같은 문구가 1.5초 안에
+   * 겹치지 않게 한 번만 보여 줍니다.
+   */
+  const lastErrorToast = useRef<{ message: string; at: number }>({ message: "", at: 0 });
+  const reportError = useCallback(
+    (message: string) => {
+      setSaveError(message);
+      if (errorTimer.current) clearTimeout(errorTimer.current);
+      errorTimer.current = setTimeout(() => setSaveError(null), 6000);
+      const now = Date.now();
+      if (lastErrorToast.current.message === message && now - lastErrorToast.current.at < 1500) return;
+      lastErrorToast.current = { message, at: now };
+      notify(message, "error");
+    },
+    [notify],
+  );
 
   /**
    * A database whose ID is missing is not writable — the server would answer

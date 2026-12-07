@@ -40,7 +40,7 @@ import {
   type ReviewSortBy,
   type ReviewTaskSummary,
 } from "@/lib/review";
-import { formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { formatShort, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { cn, uid } from "@/lib/utils";
 
 type QuadKey = "completed" | "inProgress" | "improved" | "nextSteps";
@@ -500,7 +500,8 @@ export function ReviewTab() {
     const pinned = record.pinnedTaskIds.includes(item.id);
     const exists = item.isEvent ? existingEventIds.has(item.id) : existingTaskIds.has(item.id);
     const tone = categoryColor.toneOf(item.category, taskTone(item.category));
-    const displayDate = item.date ?? item.due;
+    /* A63: 할 일은 시작일~마감일을 기간으로 적습니다(회고 요약에는 시각이 없습니다). */
+    const displayPeriod = taskPeriodLabel(item, { weekday: false });
 
     return (
       <li
@@ -570,11 +571,7 @@ export function ReviewTab() {
               <span className="rounded bg-paper-200/80 px-1.5 py-[0.5px] text-ink-600">{item.projectTitle}</span>
             ) : null}
             <span className={cn("rounded px-1.5 py-[0.5px]", tone.soft, tone.text)}>{item.category}</span>
-            {displayDate ? (
-              <span className="tabular-nums">
-                {formatShort(displayDate)} {weekdayKo(displayDate)}
-              </span>
-            ) : null}
+            {displayPeriod ? <span className="tabular-nums">{displayPeriod}</span> : null}
             {section === "completed" && item.doneAt && item.doneAt !== item.date ? (
               <span className="tabular-nums text-sage-600">완료 {formatShort(item.doneAt)}</span>
             ) : null}
@@ -1029,7 +1026,7 @@ export function ReviewTab() {
       ) : null}
       {isFinalized && record.finalizedAt ? (
         <p className="rounded-xl border border-sage-200 bg-sage-50/70 px-3 py-2 text-[calc(13px*var(--fs))] text-sage-700">
-          확정된 스냅샷 회고입니다 ({record.finalizedAt.slice(0, 10)} 확정). 원본 업무가 바뀌어도 이 기록은 그대로 보존됩니다.
+          확정된 스냅샷 회고입니다 ({formatShort(record.finalizedAt.slice(0, 10))} 확정). 원본 업무가 바뀌어도 이 기록은 그대로 보존됩니다.
         </p>
       ) : null}
 

@@ -6,7 +6,7 @@ import { useSettings } from "@/state/settings";
 import { Modal, Segmented, TextInput, Toggle } from "@/components/common/primitives";
 import { EditorFooter, ErrorNote, TagInput } from "@/components/editors/shared";
 import { RichDocEditor } from "@/components/editors/RichDocEditor";
-import { diaryTitle, todayISO } from "@/lib/date";
+import { diaryTitle, formatPeriod, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { BINDER_KINDS, type BinderEntry, type BinderKind } from "@/lib/types";
 import { docEqual, docFromMarkdown, docToMarkdown, emptyDoc, type Doc } from "@/lib/doc";
@@ -170,7 +170,7 @@ function BinderEditorInner({
       open
       onClose={closeWithSave}
       title={existing ? "기록 수정" : form.kind === "일기" ? "새 일기" : "새 노트"}
-      subtitle={`${form.date} · ${form.kind}`}
+      subtitle={`${formatPeriod(form.date, null, null, null)} · ${form.kind}`}
       size="lg"
       footer={
         <EditorFooter

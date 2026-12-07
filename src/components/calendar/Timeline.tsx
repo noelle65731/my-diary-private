@@ -11,6 +11,7 @@ import {
   eventCoversDay,
   eventEndMinutes,
   eventStartMinutes,
+  eventTimeLabelForDay,
   layoutDayEvents,
   timedEventsForDay,
 } from "@/components/calendar/calendar-utils";
@@ -48,11 +49,15 @@ export interface TimelineProps {
   compact?: boolean;
 }
 
+/**
+ * A63(A5): 시간표 왼쪽 눈금도 설정한 시간 표기(24시간제 / 오전·오후)를 따릅니다.
+ * 오전·오후 모드에서는 예전처럼 `오전 9` 처럼 분이 0이면 시만 적습니다.
+ */
 function hourLabel(minutes: number): string {
   const h = Math.floor(minutes / 60);
-  const suffix = h < 12 ? "오전" : "오후";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${suffix} ${h12}`;
+  const label = formatClock(toTime(h * 60));
+  if (label.endsWith(":00")) return label.slice(0, -3);
+  return label;
 }
 
 function toTime(minutes: number): string {
@@ -305,7 +310,7 @@ export function Timeline({
 
         {days.map((day, dayIndex) => {
           const timed = timedEventsForDay(active, day);
-          const laidOut = layoutDayEvents(timed);
+          const laidOut = layoutDayEvents(timed, day);
           const isToday = day === today;
           return (
             <div
@@ -376,7 +381,10 @@ export function Timeline({
                 const tone = toneFor(event);
                 const width = `calc(${100 / lanes}% - 4px)`;
                 const left = `calc(${(lane * 100) / lanes}% + 2px)`;
-                const timeLabel = event.startTime ? `${toTime(shownStart)}${event.endTime || live ? `–${toTime(shownEnd)}` : ""}` : "";
+                /* A63(A7): 여러 날 일정은 그 날의 몫만 적습니다 — 시작일 `14:00~`, 마지막 날 `~18:00`. */
+                const timeLabel = live
+                  ? `${toTime(shownStart)}${event.endTime || live ? `–${toTime(shownEnd)}` : ""}`
+                  : eventTimeLabelForDay(event, day);
                 const compactCard = height < 34;
                 return (
                   <button

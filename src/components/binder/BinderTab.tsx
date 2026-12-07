@@ -6,11 +6,13 @@ import { useSettings } from "@/state/settings";
 import { useTabReset, useUi } from "@/state/ui";
 import {
   addDaysISO,
+  addMonthsISO,
   diaryTitle,
   formatClock,
   formatFullKo,
   isoWeekNumber,
   formatMonthKo,
+  formatPeriod,
   formatShort,
   isSameISO,
   monthOptions,
@@ -168,30 +170,27 @@ export function BinderTab() {
     <div className="pb-24 md:pb-28">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
+          {/* A63(B11): 영어 제목을 한글로, 부제와 제목에 같은 문구가 두 번 나오지 않게 정리합니다. */}
           <p className="text-[calc(13.5px*var(--fs))] text-ink-400">
             {view === "notes"
               ? `노트 ${notes.length}개 · ${formatMonthKo(cursor)}`
               : view === "weekly"
-                ? `${weekStart.slice(0, 4)}년 ${isoWeekNumber(weekStart)}주차`
+                ? `일기 ${diaries.length}편 · ${formatMonthKo(weekStart)}`
                 : `${formatFullKo(cursor)}`}
           </p>
           <h1 className="mt-1.5 text-[calc(20px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900 md:text-[calc(21px*var(--fs))]">
-            {view === "notes"
-              ? "Notes"
-              : view === "weekly"
-                ? `${weekStart.slice(0, 4)}년 ${isoWeekNumber(weekStart)}주차`
-                : `Daily`}
+            {view === "notes" ? "노트" : view === "weekly" ? "주간" : "일간"}
           </h1>
-          {view === "weekly" ? <p className="mt-1 text-[calc(14px*var(--fs))] text-ink-400">일기 {diaries.length}편</p> : null}
+          {view === "weekly" ? <p className="mt-1 text-[calc(14px*var(--fs))] text-ink-400">{weekStart.slice(0, 4)}년 {isoWeekNumber(weekStart)}주차</p> : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="seg-track">
             {(
               [
-                { value: "weekly", label: "Weekly" },
-                { value: "daily", label: "Daily" },
-                { value: "notes", label: "Notes" },
+                { value: "weekly", label: "주간" },
+                { value: "daily", label: "일간" },
+                { value: "notes", label: "노트" },
               ] as { value: BinderView; label: string }[]
             ).map((item) => (
               <button
@@ -209,7 +208,9 @@ export function BinderTab() {
             <button
               type="button"
               className="icon-btn h-7 w-7"
-              onClick={() => setCursor((current) => (view === "weekly" ? addDaysISO(current, -7) : addDaysISO(current, -1)))}
+              onClick={() =>
+                setCursor((current) => (view === "weekly" ? addDaysISO(current, -7) : view === "notes" ? addMonthsISO(current, -1) : addDaysISO(current, -1)))
+              }
               aria-label="이전"
             >
               <ChevronLeftIcon size={14} />
@@ -220,7 +221,9 @@ export function BinderTab() {
             <button
               type="button"
               className="icon-btn h-7 w-7"
-              onClick={() => setCursor((current) => (view === "weekly" ? addDaysISO(current, 7) : addDaysISO(current, 1)))}
+              onClick={() =>
+                setCursor((current) => (view === "weekly" ? addDaysISO(current, 7) : view === "notes" ? addMonthsISO(current, 1) : addDaysISO(current, 1)))
+              }
               aria-label="다음"
             >
               <ChevronRightIcon size={14} />
@@ -1212,7 +1215,7 @@ function DailyView({
                 <button type="button" onClick={() => void onUpdateField({ archiveFlag: !entry.archiveFlag })} className="chip border border-paper-300">
                   {entry.archiveFlag ? "아카이브 표시 켜짐" : "아카이브에 표시"}
                 </button>
-                <span>작성 {entry.createdAt.slice(0, 10)}</span>
+                <span className="tabular-nums">작성 {formatPeriod(entry.createdAt.slice(0, 10), null, null, null, { weekday: false })}</span>
               </div>
             </div>
           ) : null}
