@@ -1,43 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSettings } from "@/state/settings";
+import { useEffect, useMemo, useState } from "react";
 import { useUi } from "@/state/ui";
-import { Segmented } from "@/components/common/primitives";
-import { cn } from "@/lib/utils";
+import { buildScriptableCode } from "@/lib/scriptable-template";
 
-type WallpaperMode = "month" | "week-strip" | "priority-today" | "priority-week" | "split" | "week-board" | "habits";
-type WallpaperTheme = "dark" | "light";
-type WallpaperBg = "transparent" | "solid";
-
-const MODES: { key: WallpaperMode; label: string; desc: string }[] = [
-  { key: "month", label: "월간 캘린더", desc: "올해 진행률 + 4~5주 달력" },
-  { key: "week-strip", label: "이번 주 1줄 (접기)", desc: "올해 진행률 + 이번 주 7칸만" },
-  { key: "priority-today", label: "우선순위 (오늘)", desc: "오늘 기준 4분면" },
-  { key: "priority-week", label: "우선순위 (이번 주)", desc: "상단 7일 + 주간 4분면" },
-  { key: "split", label: "오늘 + 미니달력", desc: "좌측 오늘 일정·할일 / 우측 달력·루틴" },
-  { key: "week-board", label: "주간 진행 보드", desc: "시작 전 · 진행 중 · 완료" },
-  { key: "habits", label: "주간 해빗 (6개)", desc: "활성 루틴 상위 6개 × 월~일" },
-];
-
-const SHORTCUT_LINKS: { label: string; path: string }[] = [
-  { label: "주간 캘린더", path: "/?tab=calendar&view=week" },
-  { label: "월간 캘린더", path: "/?tab=calendar&view=month" },
-  { label: "프로젝트 목록", path: "/?tab=projects&view=tracks" },
-  { label: "우선순위 4분면", path: "/?tab=projects&view=priority" },
-  { label: "회고 탭", path: "/?tab=review" },
+const PARAM_GUIDE: { param: string; place: string; desc: string }[] = [
+  { param: "today", place: "잠금 1 · 바탕화면 1", desc: "잠금: 오늘 일정·할 일만 / 바탕화면: 오늘 일정·할 일 + 하단 루틴 1줄" },
+  { param: "upcoming", place: "잠금 2 · 바탕화면", desc: "앞으로 7일간 미완료 일정·할 일 날짜순으로 공간 끝까지 채우기" },
+  { param: "week", place: "잠금 3 · 바탕화면 2", desc: "이번 주 7일 표 (일/월 시작 다이어리 자동 동기화, 일자별 최대 5개)" },
+  { param: "month", place: "바탕화면 3 (대 추천)", desc: "이번 달 일정·할 일 달력 표 (4~5주 자동 조절)" },
+  { param: "priority", place: "보너스 (바탕화면 대/중)", desc: "우선순위 4분면 (실행 · 계획 · 위임 · 기타)" },
+  { param: "habits", place: "보너스 (바탕화면 대/중)", desc: "주간 해빗 (활성 루틴 상위 6개 × 7일 + N/7)" },
 ];
 
 export function WallpaperSettingsSection() {
-  const { settings } = useSettings();
   const { notify } = useUi();
 
-  const [mode, setMode] = useState<WallpaperMode>("split");
-  const [theme, setTheme] = useState<WallpaperTheme>("dark");
-  const [bg, setBg] = useState<WallpaperBg>("transparent");
   const [token, setToken] = useState<string>("");
   const [origin, setOrigin] = useState<string>("https://my-diary-private.vercel.app");
-  const [previewTick, setPreviewTick] = useState(0);
+  const [showCode, setShowCode] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") setOrigin(window.location.origin);
@@ -55,173 +36,103 @@ export function WallpaperSettingsSection() {
     };
   }, []);
 
-  const weekStart = settings.weekStartsOn;
-  const bgParam = bg === "transparent" ? "&bg=transparent" : "";
-  const previewSrc = `/api/wallpaper?mode=${mode}&theme=${theme}${bgParam}&weekStart=${weekStart}&t=${previewTick}`;
-  const shortcutUrl = `${origin}/api/wallpaper?mode=${mode}&theme=${theme}${bgParam}&weekStart=${weekStart}${token ? `&secret=${token}` : ""}`;
+  const scriptCode = useMemo(() => buildScriptableCode({ origin, token }), [origin, token]);
 
-  const copyText = async (text: string, label: string) => {
+  const copyScript = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      notify(`${label} 주소를 복사했습니다!`, "success");
+      await navigator.clipboard.writeText(scriptCode);
+      notify("Scriptable 완성 코드를 복사했습니다! 앱에 그대로 붙여넣기 하세요.", "success");
     } catch {
-      notify("복사에 실패했습니다. 직접 길게 눌러 복사해 주세요.", "error");
+      notify("복사에 실패했습니다. 아래 '코드 펼쳐보기'에서 직접 복사해 주세요.", "error");
     }
   };
 
   return (
-    <div className="space-y-4" data-wallpaper-settings="true">
+    <div className="space-y-4" data-widget-settings="true">
       <div>
-        <p className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">아이폰 잠금화면 위젯 (Pretendard · 100% 무료)</p>
+        <p className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
+          아이폰 진짜 네이티브 위젯 (Scriptable · 100% 무료)
+        </p>
         <p className="mt-0.5 text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-500">
-          <strong>배경 투명(내 사진 위 얹기)</strong>을 고르면 내 아이폰 배경화면 사진(셔플 포함) 위에 반투명 위젯만 깔끔하게 올라갑니다!
+          내 기존 배경화면(사진 셔플)은 <strong>1도 건드리지 않고</strong>, 잠금화면과 홈 화면에 진짜 iOS 위젯을 띄워 노션과 자동 동기화합니다. <strong>NOW 숨김 항목은 자동 제외</strong>되어 회사에서도 안심하고 쓸 수 있어요!
         </p>
       </div>
 
-      {/* 7가지 보기 선택 */}
-      <div className="space-y-1.5">
-        <p className="label">보기 선택 (7종)</p>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-          {MODES.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => setMode(m.key)}
-              className={cn(
-                "rounded-xl border px-2.5 py-2 text-left transition",
-                mode === m.key
-                  ? "border-ink-900 bg-ink-900 text-white"
-                  : "border-paper-300 bg-white text-ink-800 hover:border-ink-400",
-              )}
-            >
-              <span className="block text-[calc(13.5px*var(--fs))] font-semibold">{m.label}</span>
-              <span className={cn("mt-0.5 block text-[calc(11.5px*var(--fs))]", mode === m.key ? "text-white/75" : "text-ink-400")}>
-                {m.desc}
-              </span>
-            </button>
-          ))}
+      {/* 1클릭 스크립트 복사 카드 */}
+      <div className="space-y-2.5 rounded-2xl border border-paper-300 bg-paper-50/80 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">1. 완성 위젯 코드 복사 (비밀 키 자동 포함)</p>
+            <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
+              주 시작 요일(일/월)도 노션 설정과 자동으로 맞춰집니다.
+            </p>
+          </div>
+          <button type="button" onClick={() => void copyScript()} className="btn-primary btn-xs">
+            완성 코드 1클릭 복사
+          </button>
         </div>
-      </div>
-
-      {/* 테마 & 배경 투명 선택 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented<WallpaperTheme>
-          value={theme}
-          onChange={setTheme}
-          size="sm"
-          options={[
-            { value: "dark", label: "다크 글래스" },
-            { value: "light", label: "라이트 글래스" },
-          ]}
-        />
-        <Segmented<WallpaperBg>
-          value={bg}
-          onChange={setBg}
-          size="sm"
-          options={[
-            { value: "transparent", label: "내 사진 위 투명" },
-            { value: "solid", label: "단색 배경" },
-          ]}
-        />
-        <button
-          type="button"
-          onClick={() => setPreviewTick((n) => n + 1)}
-          className="btn-outline btn-xs ml-auto bg-white"
-        >
-          새로고침
-        </button>
-      </div>
-
-      {/* 실시간 미리보기 + 단축어 URL 복사 */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[195px_minmax(0,1fr)]">
-        <div
-          className="mx-auto w-[195px] overflow-hidden rounded-[26px] border-4 border-ink-900 shadow-soft"
-          style={{
-            background:
-              bg === "transparent"
-                ? "linear-gradient(155deg, #2563EB 0%, #1E40AF 45%, #3B82F6 100%)"
-                : "#0B1120",
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={previewSrc}
-            alt="잠금화면 위젯 미리보기"
-            className="block aspect-[1170/2532] w-full object-cover"
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCode((v) => !v)}
+            className="btn-ghost btn-xs text-ink-500"
+          >
+            {showCode ? "코드 접기" : "코드 미리보기 / 수동 복사"}
+          </button>
+        </div>
+        {showCode ? (
+          <textarea
+            readOnly
+            value={scriptCode}
+            rows={8}
+            className="w-full rounded-xl border border-paper-300 bg-white p-2 font-mono text-[11px] text-ink-700"
           />
-        </div>
-
-        <div className="space-y-3">
-          <div className="space-y-1.5 rounded-2xl border border-paper-300 bg-paper-50/80 p-3">
-            <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">1. 이 보기의 위젯 이미지 주소</p>
-            <p className="break-all rounded-lg bg-white px-2 py-1.5 font-mono text-[11px] text-ink-600">
-              {shortcutUrl}
-            </p>
-            <button
-              type="button"
-              onClick={() => void copyText(shortcutUrl, "위젯 이미지")}
-              className="btn-primary btn-xs w-full justify-center"
-            >
-              위젯 이미지 주소 복사
-            </button>
-          </div>
-
-          <div className="space-y-1.5 rounded-2xl border border-paper-300 bg-white p-3">
-            <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">
-              2. 아이폰 단축어 설정 ({bg === "transparent" ? "내 사진 위 얹기" : "단색 배경"})
-            </p>
-            {bg === "transparent" ? (
-              <ol className="space-y-1 text-[calc(12.5px*var(--fs))] leading-relaxed text-ink-600">
-                <li>
-                  <b>① 사진 찾기</b>: 앨범 = 내 <b>배경화면</b> 앨범, 정렬 = <b>임의</b>, 제한 켜고 <b>1개</b> (매번 다른 배경사진 자동 회전!)
-                </li>
-                <li>
-                  <b>② URL 콘텐츠 가져오기</b>: 위 주소 붙여넣기
-                </li>
-                <li>
-                  <b>③ 이미지 오버레이</b>: <b>URL의 콘텐츠</b>를 <b>사진</b> 위에 오버레이 (<code>&gt;</code> 눌러 <b>이미지 편집기 보기</b> 끄기)
-                </li>
-                <li>
-                  <b>④ 배경화면 사진 설정</b>: <b>오버레이된 이미지</b>로 잠금화면 설정 (<code>&gt;</code> 눌러 <b>미리보기 보기</b> 끄기)
-                </li>
-                <li>
-                  <b>⑤ 자동화</b>: 단축어 하단 <b>자동화 → 특정 시간</b>으로 하루 4~5회 등록 + 잠금화면 단축어 버튼으로 언제든 1초 새로고침!
-                </li>
-              </ol>
-            ) : (
-              <ol className="space-y-1 text-[calc(12.5px*var(--fs))] leading-relaxed text-ink-600">
-                <li>
-                  <b>① URL 콘텐츠 가져오기</b>: 위 주소 붙여넣기
-                </li>
-                <li>
-                  <b>② 배경화면 사진 설정</b>: <b>URL의 콘텐츠</b>로 잠금화면 설정 (<code>&gt;</code> 눌러 <b>미리보기 보기</b> 끄기)
-                </li>
-                <li>
-                  <b>③ 자동화</b>: 단축어 하단 <b>자동화 → 특정 시간</b>으로 하루 4~5회 등록 + 잠금화면 단축어 버튼으로 언제든 1초 새로고침!
-                </li>
-              </ol>
-            )}
-          </div>
-        </div>
+        ) : null}
       </div>
 
-      {/* 화면별 바로가기 주소 */}
-      <div className="space-y-1.5 rounded-2xl border border-paper-300 bg-paper-50/70 p-3">
-        <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">3. 잠금화면 바로가기 아이콘 주소 (화면별)</p>
-        <p className="text-[calc(12px*var(--fs))] text-ink-500">
-          단축어에서 <b>URL 열기</b> 동작에 아래 주소를 넣으면 잠금화면에서 원하는 화면으로 바로 열립니다.
+      {/* 3단계 1분 설치 가이드 */}
+      <div className="space-y-2 rounded-2xl border border-paper-300 bg-white p-3.5">
+        <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">2. 아이폰 1분 설치 방법</p>
+        <ol className="space-y-1.5 text-[calc(13px*var(--fs))] leading-relaxed text-ink-600">
+          <li>
+            <b>① 앱 설치</b>: App Store에서 무료 앱 <b>Scriptable</b> 설치 후 실행.
+          </li>
+          <li>
+            <b>② 코드 붙여넣기</b>: 오른쪽 위 <code>+</code> → 위에서 복사한 코드 붙여넣기 → 상단 제목 눌러 <b>나의 다이어리</b>로 이름 저장 → <b>Done</b>.
+          </li>
+          <li>
+            <b>③ 잠금화면·홈 화면에 위젯 추가</b>:
+            <br />• <b>잠금화면</b>: 배경화면 길게 누르기 → 사용자화 → 시계 아래 위젯 추가 → <b>Scriptable</b> 직사각형(최대 2개 나란히 가능!) → 위젯 탭해서 스크립트 <b>나의 다이어리</b> 선택.
+            <br />• <b>홈 화면</b>: 빈 공간 길게 누르기 → <code>+</code> → <b>Scriptable</b>(소/중/대 선택) → 위젯 길게 눌러 <b>위젯 편집</b> → 스크립트 <b>나의 다이어리</b> 선택 후 아래 <b>매개변수(Parameter)</b>에 원하는 보기 입력!
+          </li>
+        </ol>
+      </div>
+
+      {/* 매개변수(보기) 표 */}
+      <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/70 p-3.5">
+        <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 위젯 편집 → 매개변수(Parameter) 종류</p>
+        <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
+          같은 스크립트 하나로 위젯마다 매개변수만 다르게 적으면 여러 종류를 동시에 띄울 수 있어요!
         </p>
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {SHORTCUT_LINKS.map((item) => (
-            <button
-              key={item.path}
-              type="button"
-              onClick={() => void copyText(`${origin}${item.path}`, item.label)}
-              className="btn-outline btn-xs bg-white"
-            >
-              {item.label} 주소 복사
-            </button>
-          ))}
+        <div className="overflow-hidden rounded-xl border border-paper-200 bg-white">
+          <table className="w-full text-left text-[calc(12.5px*var(--fs))]">
+            <thead className="bg-paper-100 text-ink-600">
+              <tr>
+                <th className="px-2.5 py-1.5 font-semibold">매개변수</th>
+                <th className="px-2.5 py-1.5 font-semibold">추천 위치</th>
+                <th className="px-2.5 py-1.5 font-semibold">표시 내용</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-paper-200 text-ink-700">
+              {PARAM_GUIDE.map((row) => (
+                <tr key={row.param}>
+                  <td className="px-2.5 py-1.5 font-mono font-semibold text-ink-900">{row.param}</td>
+                  <td className="px-2.5 py-1.5 text-ink-500">{row.place}</td>
+                  <td className="px-2.5 py-1.5">{row.desc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

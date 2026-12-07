@@ -33,7 +33,7 @@ const SECTIONS = [
   { key: "projects", label: "프로젝트" },
   { key: "binder", label: "바인더" },
   { key: "archive", label: "아카이브" },
-  { key: "widget", label: "잠금위젯" },
+  { key: "widget", label: "위젯" },
   { key: "connect", label: "연결" },
 ] as const;
 
