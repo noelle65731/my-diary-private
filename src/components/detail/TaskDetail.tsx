@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useEventColors } from "@/state/event-colors";
 import { EVENT_COLORS } from "@/components/common/event-colors";
+import { ReminderField } from "@/components/common/ReminderField";
 import {
   DetailSection,
   DetailShell,
@@ -815,6 +816,17 @@ function TaskDetailInner({
           </FieldRow>
         ) : null}
       </DetailSection>
+
+      {!isProject ? (
+        <DetailSection title="알림">
+          <ReminderField
+            resource="projects"
+            targetId={task.id}
+            targetTitle={draft.title || task.title}
+            baseDate={draft.date || draft.due || task.date || task.due}
+          />
+        </DetailSection>
+      ) : null}
 
       {!isProject ? (
         <DetailSection title="프로젝트">

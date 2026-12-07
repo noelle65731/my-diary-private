@@ -1,0 +1,329 @@
+"use client";
+
+import { useState } from "react";
+import { useReminders } from "@/state/reminders";
+import { useUi } from "@/state/ui";
+import { Drawer, Segmented } from "@/components/common/primitives";
+import { BellIcon, CheckIcon, ClockIcon, TrashIcon, XIcon } from "@/components/icons";
+import { formatRemindAt } from "@/lib/reminders";
+import { cn } from "@/lib/utils";
+
+type FilterTab = "triggered" | "pending" | "dismissed";
+
+export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const {
+    reminders,
+    dismissReminder,
+    removeReminder,
+    snoozeReminder,
+    clearDismissed,
+    pushSupported,
+    isIosNonStandalone,
+    pushConfigured,
+    pushSubscribed,
+    deviceCount,
+    pushBusy,
+    enablePush,
+    disablePush,
+    sendTestPush,
+  } = useReminders();
+  const { openItem } = useUi();
+  const [tab, setTab] = useState<FilterTab>("pending");
+
+  const triggered = reminders
+    .filter((r) => r.status === "triggered")
+    .sort((a, b) => b.remindAt.localeCompare(a.remindAt));
+  const pending = reminders
+    .filter((r) => r.status === "pending")
+    .sort((a, b) => a.remindAt.localeCompare(b.remindAt));
+  const dismissed = reminders
+    .filter((r) => r.status === "dismissed")
+    .sort((a, b) => b.remindAt.localeCompare(a.remindAt));
+
+  const currentList = tab === "triggered" ? triggered : tab === "pending" ? pending : dismissed;
+
+  const jumpTo = (resource: "calendar" | "projects", id: string) => {
+    onClose();
+    openItem(resource, id);
+  };
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={
+        <span className="flex items-center gap-2">
+          <BellIcon size={17} />
+          알림함
+        </span>
+      }
+      subtitle="예정된 리마인더와 울린 알림을 한눈에 모아봅니다"
+      width="md"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          {tab === "dismissed" && dismissed.length > 0 ? (
+            <button
+              type="button"
+              onClick={clearDismissed}
+              className="btn-ghost btn-xs inline-flex items-center gap-1 text-rose-500 hover:bg-rose-50"
+            >
+              <TrashIcon size={12} /> 지난 알림 비우기
+            </button>
+          ) : (
+            <span className="text-[calc(12.5px*var(--fs))] text-ink-400">
+              일정·할 일 상세에서 알림 일시를 추가할 수 있어요
+            </span>
+          )}
+          <button type="button" onClick={onClose} className="btn-primary btn-xs">
+            닫기
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-4" data-notification-drawer="true">
+        {/* 기기 푸시 알림 설정 카드 (iPhone · iPad · Android · PC 공통) */}
+        <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/80 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">기기 푸시 알림</p>
+              <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
+                {pushSubscribed
+                  ? `이 기기에서 알림을 받습니다 (연결된 기기 ${Math.max(1, deviceCount)}대)`
+                  : "켜두면 다른 앱을 쓰거나 화면이 꺼져 있어도 알림이 옵니다"}
+              </p>
+            </div>
+            {pushSupported && !isIosNonStandalone ? (
+              <button
+                type="button"
+                data-push-toggle="true"
+                disabled={pushBusy || (!pushSubscribed && !pushConfigured)}
+                onClick={() => void (pushSubscribed ? disablePush() : enablePush())}
+                className={cn(
+                  "flex-none rounded-full px-3 py-1 text-[calc(12.5px*var(--fs))] font-medium transition disabled:opacity-45",
+                  pushSubscribed
+                    ? "bg-paper-200 text-ink-700 hover:bg-paper-300"
+                    : "bg-ink-900 text-white hover:bg-ink-800",
+                )}
+              >
+                {pushBusy ? "처리 중…" : pushSubscribed ? "푸시 끄기" : "푸시 켜기"}
+              </button>
+            ) : null}
+          </div>
+
+          {isIosNonStandalone ? (
+            <p className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[calc(12px*var(--fs))] text-amber-800">
+              아이폰·아이패드에서는 Safari 공유 버튼(↑) → <strong>홈 화면에 추가</strong>로 연 앱에서 푸시 알림을 켤 수 있습니다.
+            </p>
+          ) : !pushConfigured ? (
+            <p className="rounded-xl bg-white px-2.5 py-1.5 text-[calc(12px*var(--fs))] text-ink-500">
+              모바일 백그라운드 푸시를 쓰려면 Vercel에 무료 VAPID 키를 1회 등록해 주세요. (PC 화면 팝업과 알림함은 지금도 바로 동작합니다!)
+            </p>
+          ) : pushSubscribed ? (
+            <div className="flex items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                data-push-test="true"
+                disabled={pushBusy}
+                onClick={() => void sendTestPush()}
+                className="btn-outline btn-xs bg-white"
+              >
+                테스트 알림 보내기
+              </button>
+              <span className="text-[calc(11.5px*var(--fs))] text-ink-400">
+                아이폰·아이패드·갤럭시·PC 모두 지원
+              </span>
+            </div>
+          ) : null}
+        </div>
+
+        {/* 탭 전환: 울린 알림 / 예정 알림 / 지난 알림 */}
+        <Segmented<FilterTab>
+          value={tab}
+          onChange={setTab}
+          size="sm"
+          options={[
+            { value: "triggered", label: `울린 알림 ${triggered.length}` },
+            { value: "pending", label: `예정 ${pending.length}` },
+            { value: "dismissed", label: `완료 ${dismissed.length}` },
+          ]}
+        />
+
+        {currentList.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-paper-300 px-4 py-10 text-center">
+            <p className="text-[calc(14px*var(--fs))] text-ink-500">
+              {tab === "triggered"
+                ? "아직 울린 알림이 없습니다."
+                : tab === "pending"
+                  ? "예정된 알림이 없습니다."
+                  : "확인 완료한 알림이 없습니다."}
+            </p>
+            <p className="mt-1 text-[calc(12.5px*var(--fs))] text-ink-400">
+              일정이나 할 일을 눌러 <strong>알림</strong> 항목에서 원하는 날짜·시간을 추가해 보세요.
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {currentList.map((item) => (
+              <li
+                key={item.id}
+                className={cn(
+                  "rounded-2xl border p-3 transition",
+                  item.status === "triggered"
+                    ? "border-amber-200 bg-amber-50/50"
+                    : "border-paper-300 bg-white",
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  <span className="mt-0.5 flex-none rounded bg-paper-200 px-1.5 py-0.5 text-[calc(11px*var(--fs))] font-medium text-ink-600">
+                    {item.targetResource === "calendar" ? "일정" : "할 일"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(item.targetResource, item.targetId)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-[calc(14.5px*var(--fs))] font-semibold text-ink-900 hover:underline">
+                      {item.targetTitle}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1 text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500">
+                      <ClockIcon size={11} />
+                      {formatRemindAt(item.remindAt)}
+                    </p>
+                    {item.note ? (
+                      <p className="mt-1 text-[calc(13px*var(--fs))] text-ink-600">{item.note}</p>
+                    ) : null}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeReminder(item.id)}
+                    aria-label="알림 삭제"
+                    className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-ink-400 hover:bg-paper-200 hover:text-rose-600"
+                  >
+                    <XIcon size={12} />
+                  </button>
+                </div>
+
+                {item.status !== "dismissed" ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-paper-200 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => jumpTo(item.targetResource, item.targetId)}
+                      className="btn-outline btn-xs bg-white"
+                    >
+                      바로 열기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => snoozeReminder(item.id, 10)}
+                      className="btn-ghost btn-xs"
+                    >
+                      10분 뒤
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => snoozeReminder(item.id, 60)}
+                      className="btn-ghost btn-xs"
+                    >
+                      1시간 뒤
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dismissReminder(item.id)}
+                      className="btn-primary btn-xs ml-auto inline-flex items-center gap-1"
+                    >
+                      <CheckIcon size={11} /> 확인
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Drawer>
+  );
+}
+
+/** Floating alarm popup shown on PC/mobile when a reminder rings while the app is open. */
+export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }) {
+  const { activePopup, dismissReminder, snoozeReminder, closePopup } = useReminders();
+  const { openItem } = useUi();
+
+  if (!activePopup) return null;
+
+  return (
+    <div
+      role="alertdialog"
+      aria-label="리마인더 알림"
+      data-reminder-popup="true"
+      className="fixed right-3 top-3 z-[60] w-[min(92vw,23rem)] animate-pop-in rounded-2xl border border-ink-900/15 bg-white p-3.5 shadow-lift md:right-6 md:top-6 print:hidden"
+    >
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-ink-900 text-white">
+          <BellIcon size={15} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-amber-100 px-1.5 py-[1px] text-[11px] font-semibold text-amber-800">
+              {activePopup.targetResource === "calendar" ? "일정 알림" : "할 일 알림"}
+            </span>
+            <span className="text-[11.5px] tabular-nums text-ink-400">
+              {formatRemindAt(activePopup.remindAt)}
+            </span>
+          </div>
+          <p className="mt-1 truncate text-[calc(15px*var(--fs))] font-semibold text-ink-900">
+            {activePopup.targetTitle}
+          </p>
+          {activePopup.note ? (
+            <p className="mt-0.5 text-[calc(13px*var(--fs))] text-ink-600">{activePopup.note}</p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={closePopup}
+          aria-label="팝업 닫기"
+          className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-ink-400 hover:bg-paper-200 hover:text-ink-800"
+        >
+          <XIcon size={13} />
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            const target = activePopup;
+            dismissReminder(target.id);
+            openItem(target.targetResource, target.targetId);
+          }}
+          className="btn-primary btn-xs"
+        >
+          바로 열기
+        </button>
+        <button
+          type="button"
+          onClick={() => snoozeReminder(activePopup.id, 10)}
+          className="btn-outline btn-xs"
+        >
+          10분 뒤
+        </button>
+        <button
+          type="button"
+          onClick={() => snoozeReminder(activePopup.id, 60)}
+          className="btn-outline btn-xs"
+        >
+          1시간 뒤
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            closePopup();
+            onOpenDrawer();
+          }}
+          className="btn-ghost btn-xs ml-auto"
+        >
+          알림함
+        </button>
+      </div>
+    </div>
+  );
+}

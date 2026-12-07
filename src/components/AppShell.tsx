@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/date";
 import {
   ArchiveIcon,
+  BellIcon,
   BookIcon,
   CalendarIcon,
   CheckIcon,
@@ -30,6 +31,8 @@ import { SearchDialog } from "@/components/SearchDialog";
 import { BulkManageDialog } from "@/components/BulkManageDialog";
 import { TrashDialog } from "@/components/TrashDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { NotificationDrawer, NotificationPopup } from "@/components/NotificationDrawer";
+import { useReminders } from "@/state/reminders";
 import { CalendarTab } from "@/components/calendar/CalendarTab";
 import { ProjectsTab } from "@/components/projects/ProjectsTab";
 import { BinderTab } from "@/components/binder/BinderTab";
@@ -74,7 +77,9 @@ function Splash() {
 
 export function AppShell() {
   const { status, loading, fatalError, demo, resourceErrors, refresh, data, canUndo, canRedo, undoLabel, redoLabel, undo, redo } = useData();
-  const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, taskDraft, openTaskDraft, closeTaskDraft } = useUi();
+  const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, taskDraft, openTaskDraft, closeTaskDraft, openItem } = useUi();
+  const { triggeredCount, pendingCount } = useReminders();
+  const [notifOpen, setNotifOpen] = useState(false);
   const [today, setToday] = useState(todayISO());
   const [quickOpen, setQuickOpen] = useState(false);
   const [quick, setQuick] = useState<QuickKind | null>(null);
@@ -141,6 +146,21 @@ export function AppShell() {
     const timer = setInterval(() => setToday(todayISO()), 60_000);
     return () => clearInterval(timer);
   }, []);
+
+  /** Open target item when launched from a Web Push notification click (`?openResource=...&openId=...`). */
+  useEffect(() => {
+    if (typeof window === "undefined" || loading) return;
+    const params = new URLSearchParams(window.location.search);
+    const res = params.get("openResource");
+    const id = params.get("openId");
+    if ((res === "calendar" || res === "projects") && id) {
+      openItem(res, id);
+      params.delete("openResource");
+      params.delete("openId");
+      const qs = params.toString();
+      window.history.replaceState(window.history.state, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    }
+  }, [loading, openItem]);
 
   useEffect(() => {
     const isEditable = (target: EventTarget | null): boolean => {
@@ -282,6 +302,20 @@ export function AppShell() {
               <button type="button" className="icon-btn" onClick={() => openTrash("all")} aria-label="휴지통">
                 <TrashIcon size={16} />
               </button>
+              <button
+                type="button"
+                className="icon-btn relative"
+                onClick={() => setNotifOpen(true)}
+                aria-label="알림함"
+                title="알림함 열기"
+              >
+                <BellIcon size={16} />
+                {triggeredCount > 0 ? (
+                  <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                    {triggeredCount}
+                  </span>
+                ) : null}
+              </button>
               <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="설정">
                 <SettingsIcon size={16} />
               </button>
@@ -357,7 +391,7 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-1 px-1.5 pr-[6.6rem] md:px-6 md:pr-[10rem] lg:px-8">
+        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-1 px-1.5 pr-[8.6rem] md:px-6 md:pr-[12.4rem] lg:px-8">
           <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-between gap-0.5 overflow-x-auto md:flex-none md:justify-start md:gap-0.5 md:overflow-visible">
             {TABS.map((item) => {
               const active = tab === item.key;
@@ -381,6 +415,29 @@ export function AppShell() {
           </div>
 
           <div ref={quickRef} className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 md:right-6 md:gap-1.5">
+            <button
+              type="button"
+              data-notification-open="true"
+              onClick={() => setNotifOpen(true)}
+              aria-label="알림함"
+              title={
+                triggeredCount > 0
+                  ? `울린 알림 ${triggeredCount}개`
+                  : pendingCount > 0
+                    ? `예정된 알림 ${pendingCount}개`
+                    : "알림함 열기"
+              }
+              className="relative flex h-8 w-8 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 md:h-9 md:w-9"
+            >
+              <BellIcon size={15} />
+              {triggeredCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {triggeredCount}
+                </span>
+              ) : pendingCount > 0 ? (
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
+              ) : null}
+            </button>
             <button
               type="button"
               data-global-undo="true"
@@ -445,6 +502,8 @@ export function AppShell() {
       <BulkManageDialog />
       <TrashDialog />
       <SettingsDialog />
+      <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
+      <NotificationPopup onOpenDrawer={() => setNotifOpen(true)} />
 
       <EventEditor open={quick === "event"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
       <RoutineEditor open={quick === "routine"} onClose={() => setQuick(null)} routineId={null} />

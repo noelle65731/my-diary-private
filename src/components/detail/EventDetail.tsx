@@ -5,6 +5,7 @@ import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useEventColors } from "@/state/event-colors";
+import { ReminderField } from "@/components/common/ReminderField";
 import { cn } from "@/lib/utils";
 import { EVENT_COLORS } from "@/components/common/event-colors";
 import {
@@ -390,6 +391,16 @@ function EventDetailInner({
           </>
         ) : null}
 
+      </DetailSection>
+
+      {/* 리마인드 알림 — 일정 날짜와 별도로 원하는 날짜·시각 설정 */}
+      <DetailSection title="알림">
+        <ReminderField
+          resource="calendar"
+          targetId={event.id}
+          targetTitle={draft.title || event.title}
+          baseDate={draft.date || event.date}
+        />
       </DetailSection>
 
       {/* ③ 분류 — 분류 · 색 · 연결 프로젝트 */}

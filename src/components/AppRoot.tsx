@@ -7,6 +7,7 @@ import { ProjectColorProvider } from "@/state/project-colors";
 import { ArchiveLookProvider } from "@/state/archive-look";
 import { SettingsProvider } from "@/state/settings";
 import { UiProvider } from "@/state/ui";
+import { ReminderProvider } from "@/state/reminders";
 import { AppShell } from "@/components/AppShell";
 import { DndProvider } from "@/components/common/dnd";
 
@@ -20,7 +21,9 @@ export function AppRoot() {
               <ProjectColorProvider>
                 <ArchiveLookProvider>
                   <DndProvider>
-                    <AppShell />
+                    <ReminderProvider>
+                      <AppShell />
+                    </ReminderProvider>
                   </DndProvider>
                 </ArchiveLookProvider>
               </ProjectColorProvider>

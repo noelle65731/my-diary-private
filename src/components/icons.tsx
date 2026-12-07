@@ -378,3 +378,12 @@ export function ClipboardCheckIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function BellIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6.2 15.5h11.6l-1.3-2.2V10a4.5 4.5 0 1 0-9 0v3.3l-1.3 2.2Z" />
+      <path d="M10 18.2a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
