@@ -14,6 +14,7 @@ import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { DayListPanel, type DayListItem } from "@/components/calendar/DayListPanel";
 import { spanSegments, isSpanned } from "@/components/calendar/span-bars";
 import { useDnd } from "@/components/common/dnd";
+import { ReminderBell } from "@/components/common/ReminderBell";
 import {
   applyGroupOrder,
   buildDayItems,
@@ -573,6 +574,7 @@ export function MonthView({
                           <span className={cn("min-w-0 flex-1 truncate", onResizeSpan && "pl-1.5")}>
                             {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
                             {segment.event.title}
+                            <ReminderBell resource="calendar" targetId={segment.event.id} size={11} className="ml-1" />
                           </span>
                           {segment.cutEnd ? <span className="flex-none opacity-70">›</span> : null}
                           {onResizeSpan ? (
@@ -645,6 +647,7 @@ export function MonthView({
                                 >
                                   {item.event.startTime ? <span className="hidden flex-none tabular-nums opacity-80 md:inline">{formatClock(item.event.startTime)}</span> : null}
                                   <span className="line-clamp-2 md:line-clamp-1">{item.event.title}</span>
+                                  <ReminderBell resource="calendar" targetId={item.event.id} size={11} className="mt-[2px]" />
                                 </button>
                               );
                             }
@@ -706,6 +709,7 @@ export function MonthView({
                                       </span>
                                     ) : null}
                                     {item.task.title}
+                                    <ReminderBell resource="projects" targetId={item.task.id} size={11} className="ml-0.5" />
                                   </span>
                                 </button>
                                 {/* A63(B7): 마감일 칸에만 작은 `마감` 배지 — 시작일 칸과 구분됩니다.

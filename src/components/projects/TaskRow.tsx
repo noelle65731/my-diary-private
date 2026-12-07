@@ -7,6 +7,7 @@ import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, FlagIcon } from "@/components/icons";
 import { RichText } from "@/components/common/rich";
+import { ReminderBell } from "@/components/common/ReminderBell";
 
 export function TaskRow({
   task,
@@ -103,6 +104,7 @@ export function TaskRow({
         <span className={cn("flex items-center gap-1 truncate text-[calc(15px*var(--fs))] text-ink-800", (done || task.status === "취소") && "text-ink-400 line-through")}>
           {task.urgent ? <FlagIcon size={11} className="flex-none text-rose-400" /> : null}
           <span className="truncate">{task.title}</span>
+          <ReminderBell resource="projects" targetId={task.id} size={12} />
         </span>
         {/* A5: '기타' keeps its own line breaks and partial links in the project list. */}
         {!compact && task.memo ? (

@@ -29,6 +29,7 @@ import { writeRoutineNow } from "@/lib/routine-now";
 import { sortProjectTaskList, sortTasksByDate } from "@/lib/order";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
+import { ReminderBell } from "@/components/common/ReminderBell";
 
 /** A52: `기록`과 `히스토리`를 하나로 합쳤습니다 — 진행 · 우선순위 · 기록 세 탭입니다. */
 type ProjectView = "tracks" | "priority" | "history";
@@ -1541,6 +1542,7 @@ function TaskLine({
           >
             {task.title}
           </span>
+          <ReminderBell resource="projects" targetId={task.id} size={12} />
           {priority !== "기타" ? (
             <span className={cn("flex-none rounded px-1 text-[calc(12.5px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
               {PRIORITY_TONES[priority].label}
@@ -1968,6 +1970,7 @@ function PriorityView({
                 >
                   <span className="flex items-baseline gap-1.5">
                     <span className="truncate text-[calc(15px*var(--fs))] text-ink-800">{task.title}</span>
+                    <ReminderBell resource="projects" targetId={task.id} size={11} />
                     {unclassified ? (
                       <span className="flex-none text-[calc(12px*var(--fs))] font-normal leading-4 tracking-tight text-ink-300">분류 전</span>
                     ) : null}

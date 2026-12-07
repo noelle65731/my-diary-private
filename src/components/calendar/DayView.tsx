@@ -19,6 +19,7 @@ import {
 } from "@/components/calendar/calendar-utils";
 import { Timeline, minutesFromDrop } from "@/components/calendar/Timeline";
 import { useDnd } from "@/components/common/dnd";
+import { ReminderBell } from "@/components/common/ReminderBell";
 
 interface DayViewProps {
   day: string;
@@ -152,6 +153,7 @@ export function DayView({
                   )}
                 >
                   {event.title}
+                  <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
                 </button>
               );
             })}
@@ -235,6 +237,7 @@ export function DayView({
                             <span className="mr-1 text-[calc(14px*var(--fs))] tabular-nums text-ink-400">{timeRangeLabel(task.startTime, task.endTime)}</span>
                           ) : null}
                           {task.title}
+                          <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                           {task.status === "취소" ? (
                             <span className="ml-1 rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] not-italic text-ink-500">취소</span>
                           ) : null}

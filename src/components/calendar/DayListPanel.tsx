@@ -13,6 +13,7 @@ import { useDnd } from "@/components/common/dnd";
 import { useOverlay } from "@/components/common/primitives";
 import { dayItemGroup, dayItemKey, dayItemLevel, type DayOrderItem } from "@/lib/day-order";
 import { eventTimeLabelForDay } from "@/components/calendar/calendar-utils";
+import { ReminderBell } from "@/components/common/ReminderBell";
 
 /**
  * A3 · A32: 한 날짜의 정리 목록.
@@ -253,6 +254,7 @@ export function DayListPanel({
                         )}
                       >
                         {event.title}
+                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
                       </button>
                       <OrderButtons item={{ type: "event", event }} />
                     </li>
@@ -292,6 +294,7 @@ export function DayListPanel({
                           )}
                         >
                           {event.title}
+                          <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
                         </button>
                         <OrderButtons item={item} />
                       </li>
@@ -331,6 +334,7 @@ export function DayListPanel({
                         )}
                       >
                         {task.title}
+                        <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                       </button>
                       {waiting ? <span className="mt-[3px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
                       {dayRoleOf(task, day) === "due" ? (
@@ -383,6 +387,7 @@ export function DayListPanel({
                         )}
                       >
                         {task.title}
+                        <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                       </button>
                       {waiting ? <span className="mt-[1px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
                       {dayRoleOf(task, day) === "due" ? (

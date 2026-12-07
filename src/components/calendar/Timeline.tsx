@@ -7,6 +7,7 @@ import { todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { useEventColors } from "@/state/event-colors";
 import { useDnd, type DropTarget } from "@/components/common/dnd";
+import { ReminderBell } from "@/components/common/ReminderBell";
 import {
   eventCoversDay,
   eventEndMinutes,
@@ -491,11 +492,13 @@ export function Timeline({
                             {event.title}
                           </span>
                         ) : null}
+                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-0.5 flex-none" />
                       </span>
                     ) : null}
                     {compactCard && !timeLabel ? (
                       <span className={cn("block truncate text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.solidText, (event.canceled || event.done) && "line-through")}>
                         {event.title}
+                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
                       </span>
                     ) : null}
                     {compactCard ? null : (
@@ -507,6 +510,7 @@ export function Timeline({
                         )}
                       >
                         {event.title}
+                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
                       </span>
                     )}
                   </button>

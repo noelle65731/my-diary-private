@@ -10,6 +10,7 @@ import { BASE_CATEGORIES } from "@/lib/types";
 import { useCategoryColors } from "@/state/category-colors";
 import { useSettings } from "@/state/settings";
 import { taskTone } from "@/components/common/tone";
+import { ReminderBell } from "@/components/common/ReminderBell";
 
 /** A39: 일정 카드가 보여 주는 개수 — 프로젝트 카드와 같은 규격(5개)입니다. */
 export const SCHEDULE_PREVIEW = 5;
@@ -225,6 +226,7 @@ export function ScheduleCard({
                   >
                     {event.title}
                   </span>
+                  <ReminderBell resource="calendar" targetId={event.id} size={11} />
                   {event.canceled ? <CancelPill /> : null}
                   <span
                     data-schedule-date={event.id}
@@ -506,7 +508,10 @@ export function ScheduleDrawer({
                         {event.title}
                       </span>
                     </span>
-                    <span className="mt-0.5 block truncate text-[calc(13px*var(--fs))] text-ink-400">{scheduleDateLabel(event)}</span>
+                    <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
+                      <ReminderBell resource="calendar" targetId={event.id} size={11} />
+                      <span className="truncate">{scheduleDateLabel(event)}</span>
+                    </span>
                   </button>
                   {event.canceled ? <CancelPill /> : null}
                 </li>

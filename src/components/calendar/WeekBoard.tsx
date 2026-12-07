@@ -17,6 +17,7 @@ import { useProjectColors } from "@/state/project-colors";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { useCategoryColors } from "@/state/category-colors";
 import { useSettings } from "@/state/settings";
+import { ReminderBell } from "@/components/common/ReminderBell";
 import {
   applyGroupOrder,
   buildDayItems,
@@ -646,6 +647,7 @@ export function WeekBoard({
         >
           {event.title}
         </span>
+        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-0.5 self-center" />
       </button>
     );
   };
@@ -958,6 +960,7 @@ export function WeekBoard({
                       />
                     ) : null}
                     <span className={cn("line-clamp-1", onResizeSpan && "px-1.5")}>{event.title}</span>
+                    <ReminderBell resource="calendar" targetId={event.id} size={11} />
                     {timeText ? (
                       /* A42: 좁은 폰에서는 제목 자리를 지키도록 시각을 숨깁니다(막대를 누르면 상세에 보입니다). */
                       <span className="ml-auto hidden flex-none text-[calc(11px*var(--fs))] tabular-nums opacity-80 md:inline">{timeText}</span>
@@ -1248,6 +1251,7 @@ export function WeekBoard({
                                 >
                                   {task.title}
                                 </span>
+                                <ReminderBell resource="projects" targetId={task.id} size={11} className="mt-[1px]" />
                                 {canceled ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(11px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
                                 ) : null}
@@ -1514,6 +1518,7 @@ export function WeekBoard({
                             )}
                           >
                             {task.title}
+                            <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                           </span>
                           {memoLine ? <span className="mt-0.5 block truncate text-[calc(13px*var(--fs))] text-ink-400">{memoLine}</span> : null}
                         </button>
