@@ -1371,6 +1371,33 @@ html[data-density="compact"] [data-week-event] {
     @apply border border-paper-400 bg-white text-ink-900 shadow-[0_1px_2px_rgba(17,24,39,0.08)];
   }
 
+  /* 선택된 하단 탭마다 메인 테마의 서로 다른 팔레트 색으로 은은하게 채움 */
+  [data-tab="calendar"].nav-pill-active {
+    background-color: var(--pal-1-soft);
+    border-color: var(--pal-1-line);
+    color: var(--pal-1-text);
+  }
+  [data-tab="projects"].nav-pill-active {
+    background-color: var(--pal-7-soft);
+    border-color: var(--pal-7-line);
+    color: var(--pal-7-text);
+  }
+  [data-tab="binder"].nav-pill-active {
+    background-color: var(--pal-4-soft);
+    border-color: var(--pal-4-line);
+    color: var(--pal-4-text);
+  }
+  [data-tab="archive"].nav-pill-active {
+    background-color: var(--pal-2-soft);
+    border-color: var(--pal-2-line);
+    color: var(--pal-2-text);
+  }
+  [data-tab="review"].nav-pill-active {
+    background-color: var(--pal-9-soft);
+    border-color: var(--pal-9-line);
+    color: var(--pal-9-text);
+  }
+
   .side-panel {
     @apply border-l border-paper-300;
   }
