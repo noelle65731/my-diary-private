@@ -25,6 +25,7 @@ import { CATEGORY_COLOR_CHOICES, useCategoryColors } from "@/state/category-colo
 import { useCategoryOptions } from "@/state/categories";
 import { DB_ENV_KEYS, DB_LABELS, DB_ORDER, DB_PURPOSES, DB_SETUP_STEPS, KIT_VERSION } from "@/lib/db-meta";
 import { TASK_DATE_ORDER_LABELS, type TaskDateOrder } from "@/lib/order";
+import { WallpaperSettingsSection } from "@/components/WallpaperSettingsSection";
 
 const SECTIONS = [
   { key: "look", label: "모양" },
@@ -32,6 +33,7 @@ const SECTIONS = [
   { key: "projects", label: "프로젝트" },
   { key: "binder", label: "바인더" },
   { key: "archive", label: "아카이브" },
+  { key: "widget", label: "잠금위젯" },
   { key: "connect", label: "연결" },
 ] as const;
 
@@ -563,6 +565,8 @@ export function SettingsDialog() {
               />
             </div>
           ) : null}
+
+          {section === "widget" ? <WallpaperSettingsSection /> : null}
 
           {section === "connect" ? (
             <>

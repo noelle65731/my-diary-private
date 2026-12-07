@@ -106,8 +106,29 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const fromHistory = useRef(false);
 
   // A4: a layer unwind can re-render the shell; the tab the user was on is kept.
+  // Deep-link support: `/?tab=calendar&view=month`, `/?tab=projects&view=priority`, etc.
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const qTab = params.get("tab");
+      const qView = params.get("view");
+      const validTab =
+        qTab === "calendar" || qTab === "projects" || qTab === "binder" || qTab === "archive" || qTab === "review"
+          ? qTab
+          : null;
+      if (validTab) {
+        setTabState(validTab);
+        window.localStorage.setItem("my-diary:tab", validTab);
+        if (qView) {
+          setViews((cur) => ({ ...cur, [validTab]: qView }));
+        }
+        params.delete("tab");
+        params.delete("view");
+        const rest = params.toString();
+        const nextUrl = `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`;
+        window.history.replaceState(window.history.state, "", nextUrl);
+        return;
+      }
       const stored = window.localStorage.getItem("my-diary:tab");
       if (stored === "calendar" || stored === "projects" || stored === "binder" || stored === "archive" || stored === "review") {
         setTabState(stored);
