@@ -258,10 +258,31 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       if (due.length === 0) return;
 
       const dueIds = new Set(due.map((d) => d.id));
+      const stamp = new Date().toISOString();
       const updated = current.map((item) =>
         dueIds.has(item.id) ? { ...item, status: "triggered" as const } : item,
       );
-      persistReminders(updated);
+      setReminders(updated);
+      writeLocal(updated);
+
+      // Immediately dispatch real server Web Push to ALL registered devices (iPhone/iPad/Galaxy/PC).
+      // Server writes `pushedAt` + `status: "triggered"` directly to Notion (race-free).
+      if (authenticated) {
+        void fetch("/api/push/dispatch", { method: "POST" })
+          .then((res) => {
+            if (!res.ok) throw new Error("dispatch_failed");
+            const marked = remindersRef.current.map((item) =>
+              dueIds.has(item.id) ? { ...item, status: "triggered" as const, pushedAt: stamp } : item,
+            );
+            setReminders(marked);
+            writeLocal(marked);
+          })
+          .catch(() => {
+            persistReminders(updated);
+          });
+      } else {
+        persistReminders(updated);
+      }
 
       const first = due[0]!;
       if (!notifiedIdsRef.current.has(first.id)) {
@@ -290,7 +311,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     checkDue();
     const timer = setInterval(checkDue, 15_000);
     return () => clearInterval(timer);
-  }, [persistReminders]);
+  }, [authenticated, persistReminders]);
 
   const forTarget = useCallback(
     (resource: ReminderTargetResource, targetId: string) =>

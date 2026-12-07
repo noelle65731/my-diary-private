@@ -42,7 +42,9 @@ async function handleDispatch(request: NextRequest) {
   try {
     const now = nowKST();
     const [{ items }, { subs }] = await Promise.all([loadRemindersFromNotion(), loadPushSubsFromNotion()]);
-    const due = items.filter((item) => item.status === "pending" && !item.pushedAt && item.remindAt <= now);
+    // Send push for any non-dismissed due reminder that hasn't been pushed yet
+    // (even if PC already marked it `triggered` locally).
+    const due = items.filter((item) => item.status !== "dismissed" && !item.pushedAt && item.remindAt <= now);
 
     if (due.length === 0 || subs.length === 0) {
       return NextResponse.json({ ok: true, now, due: due.length, devices: subs.length, sent: 0 });

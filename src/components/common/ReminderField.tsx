@@ -110,20 +110,20 @@ export function ReminderField({
 
       {customOpen ? (
         <div className="space-y-1.5 rounded-xl border border-paper-300 bg-paper-50/80 p-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="date"
               aria-label="알림 날짜"
               value={date}
               onChange={(event) => setDate(event.target.value)}
-              className="input h-8 w-[9.2rem] py-0 text-[calc(13px*var(--fs))]"
+              className="input h-8 w-[10rem] py-0 text-[calc(13px*var(--fs))]"
             />
             <input
               type="time"
               aria-label="알림 시각"
               value={time}
               onChange={(event) => setTime(event.target.value)}
-              className="input h-8 w-[7.2rem] py-0 text-[calc(13px*var(--fs))]"
+              className="input h-8 w-[10rem] py-0 text-[calc(13px*var(--fs))]"
             />
           </div>
           <div className="flex items-center gap-1.5">
