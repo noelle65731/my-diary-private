@@ -472,6 +472,22 @@ export function MonthView({
                 className="group/row relative flex min-h-0 flex-1 flex-col border-b border-paper-300 transition-colors last:border-b-0 hover:bg-[#eef1f6]/70"
                 style={{ minHeight: cellMinHeight + barsHeight }}
               >
+                {/* 오늘 날짜 칸 강조 테두리 박스 — 날짜 숫자부터 항목 끝까지 한 번에 감쌉니다. */}
+                {(() => {
+                  const todayIdx = cells.findIndex((day) => isSameISO(day, today));
+                  if (todayIdx < 0) return null;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      data-month-today-box={today}
+                      className="pointer-events-none absolute inset-y-0 z-10 rounded-[6px] border-2 border-ink-900/75 bg-accent-50/25"
+                      style={{
+                        left: `${(todayIdx / cells.length) * 100}%`,
+                        width: `${(1 / cells.length) * 100}%`,
+                      }}
+                    />
+                  );
+                })()}
                 {/* 날짜 숫자 줄 — 폰에서는 여기를 눌러도 그 날 목록이 먼저 열립니다. */}
                 <div className="grid flex-none" style={columnStyle}>
                   {cells.map((day) => {

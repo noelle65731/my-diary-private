@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export function ReminderBell({
   resource,
   targetId,
-  size = 11,
+  size = 15,
   className,
 }: {
   resource: ReminderTargetResource;
@@ -30,6 +30,7 @@ export function ReminderBell({
   const list = forTarget(resource, targetId);
   if (list.length === 0) return null;
 
+  const displaySize = Math.max(14, size >= 14 ? size : size + 3);
   const next = list.find((item) => item.status === "pending") ?? list[0]!;
   const fired = next.status === "triggered";
   const label = `${list.length > 1 ? `알림 ${list.length}개 · ` : "알림 · "}${formatRemindAt(next.remindAt)}${fired ? " · 울림" : ""}`;
@@ -47,7 +48,7 @@ export function ReminderBell({
         className,
       )}
     >
-      <BellIcon size={size} fill="currentColor" strokeWidth={1.2} />
+      <BellIcon size={displaySize} fill="currentColor" strokeWidth={1.3} />
     </span>
   );
 }
