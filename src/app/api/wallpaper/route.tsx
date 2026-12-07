@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 type WallpaperMode =
   | "month"
+  | "week-strip"
   | "priority-today"
   | "priority-week"
   | "split"
@@ -23,40 +24,31 @@ type WallpaperTheme = "dark" | "light";
 const WIDTH = 1170;
 const HEIGHT = 2532;
 
-/* ───────────── Korean Font Loader (cached in serverless memory) ───────────── */
+/* ───────────── Pretendard Full Korean OTF Loader (cached in memory) ───────────── */
+const PRETENDARD_SEMIBOLD_URL =
+  "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/public/static/Pretendard-SemiBold.otf";
+const PRETENDARD_BOLD_URL =
+  "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/public/static/Pretendard-Bold.otf";
+
 let cachedRegularFont: ArrayBuffer | null = null;
 let cachedBoldFont: ArrayBuffer | null = null;
 
-async function fetchGoogleFontTtf(weight: 400 | 700): Promise<ArrayBuffer | null> {
+async function fetchOtf(url: string): Promise<ArrayBuffer | null> {
   try {
-    const cssRes = await fetch(
-      `https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@${weight}&display=swap`,
-      {
-        // Request TTF (satori does not support woff2)
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_6) AppleWebKit/537.36",
-        },
-        cache: "force-cache",
-      },
-    );
-    if (!cssRes.ok) return null;
-    const css = await cssRes.text();
-    const match = css.match(/src:\s*url\(([^)]+\.(?:ttf|otf|woff))\)/i);
-    if (!match?.[1]) return null;
-    const fontRes = await fetch(match[1], { cache: "force-cache" });
-    if (!fontRes.ok) return null;
-    return await fontRes.arrayBuffer();
+    const res = await fetch(url, { cache: "force-cache" });
+    if (!res.ok) return null;
+    return await res.arrayBuffer();
   } catch {
     return null;
   }
 }
 
 async function loadFonts() {
-  if (!cachedRegularFont) cachedRegularFont = await fetchGoogleFontTtf(400);
-  if (!cachedBoldFont) cachedBoldFont = await fetchGoogleFontTtf(700);
+  if (!cachedRegularFont) cachedRegularFont = await fetchOtf(PRETENDARD_SEMIBOLD_URL);
+  if (!cachedBoldFont) cachedBoldFont = await fetchOtf(PRETENDARD_BOLD_URL);
   const fonts: { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" }[] = [];
-  if (cachedRegularFont) fonts.push({ name: "NotoSansKR", data: cachedRegularFont, weight: 400, style: "normal" });
-  if (cachedBoldFont) fonts.push({ name: "NotoSansKR", data: cachedBoldFont, weight: 700, style: "normal" });
+  if (cachedRegularFont) fonts.push({ name: "Pretendard", data: cachedRegularFont, weight: 400, style: "normal" });
+  if (cachedBoldFont) fonts.push({ name: "Pretendard", data: cachedBoldFont, weight: 700, style: "normal" });
   return fonts;
 }
 
@@ -129,52 +121,52 @@ interface Palette {
   habitEmpty: string;
 }
 
-function paletteOf(theme: WallpaperTheme): Palette {
+function paletteOf(theme: WallpaperTheme, transparent: boolean): Palette {
   if (theme === "light") {
     return {
-      bg: "linear-gradient(180deg, #F6F8FB 0%, #FFFFFF 48%, #EEF2F7 100%)",
-      cardBg: "rgba(255, 255, 255, 0.94)",
-      cardBorder: "rgba(15, 23, 42, 0.11)",
-      subCardBg: "rgba(241, 245, 249, 0.85)",
+      bg: transparent ? "transparent" : "linear-gradient(180deg, #F6F8FB 0%, #FFFFFF 48%, #EEF2F7 100%)",
+      cardBg: transparent ? "rgba(255, 255, 255, 0.82)" : "rgba(255, 255, 255, 0.94)",
+      cardBorder: transparent ? "rgba(255, 255, 255, 0.65)" : "rgba(15, 23, 42, 0.11)",
+      subCardBg: transparent ? "rgba(241, 245, 249, 0.72)" : "rgba(241, 245, 249, 0.85)",
       text: "#0F172A",
-      subText: "#475569",
-      mutedText: "#94A3B8",
-      divider: "rgba(15, 23, 42, 0.08)",
+      subText: "#334155",
+      mutedText: "#64748B",
+      divider: "rgba(15, 23, 42, 0.10)",
       todayBg: "#0F172A",
       todayText: "#FFFFFF",
-      barTrack: "rgba(15, 23, 42, 0.10)",
+      barTrack: "rgba(15, 23, 42, 0.12)",
       barFill: "#0F172A",
       chipColors: ["#EF4444", "#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899"],
       chipText: "#FFFFFF",
-      q1: { accent: "#DC2626", soft: "rgba(254, 226, 226, 0.55)", border: "rgba(220, 38, 38, 0.25)" },
-      q2: { accent: "#2563EB", soft: "rgba(219, 234, 254, 0.55)", border: "rgba(37, 99, 235, 0.25)" },
-      q3: { accent: "#D97706", soft: "rgba(254, 243, 199, 0.65)", border: "rgba(217, 119, 6, 0.25)" },
-      q4: { accent: "#059669", soft: "rgba(209, 250, 229, 0.55)", border: "rgba(5, 150, 105, 0.25)" },
+      q1: { accent: "#DC2626", soft: "rgba(254, 226, 226, 0.70)", border: "rgba(220, 38, 38, 0.30)" },
+      q2: { accent: "#2563EB", soft: "rgba(219, 234, 254, 0.70)", border: "rgba(37, 99, 235, 0.30)" },
+      q3: { accent: "#D97706", soft: "rgba(254, 243, 199, 0.75)", border: "rgba(217, 119, 6, 0.30)" },
+      q4: { accent: "#059669", soft: "rgba(209, 250, 229, 0.70)", border: "rgba(5, 150, 105, 0.30)" },
       habitDone: "#10B981",
-      habitEmpty: "rgba(15, 23, 42, 0.10)",
+      habitEmpty: "rgba(15, 23, 42, 0.12)",
     };
   }
   return {
-    bg: "linear-gradient(180deg, #090E1A 0%, #131E33 48%, #0B1120 100%)",
-    cardBg: "rgba(18, 24, 38, 0.84)",
-    cardBorder: "rgba(255, 255, 255, 0.14)",
-    subCardBg: "rgba(30, 41, 59, 0.65)",
+    bg: transparent ? "transparent" : "linear-gradient(180deg, #090E1A 0%, #131E33 48%, #0B1120 100%)",
+    cardBg: transparent ? "rgba(14, 20, 34, 0.74)" : "rgba(18, 24, 38, 0.84)",
+    cardBorder: transparent ? "rgba(255, 255, 255, 0.24)" : "rgba(255, 255, 255, 0.14)",
+    subCardBg: transparent ? "rgba(255, 255, 255, 0.10)" : "rgba(30, 41, 59, 0.65)",
     text: "#F8FAFC",
     subText: "#CBD5E1",
-    mutedText: "#64748B",
-    divider: "rgba(255, 255, 255, 0.10)",
+    mutedText: "#94A3B8",
+    divider: "rgba(255, 255, 255, 0.14)",
     todayBg: "#FFFFFF",
     todayText: "#0F172A",
-    barTrack: "rgba(255, 255, 255, 0.16)",
+    barTrack: "rgba(255, 255, 255, 0.20)",
     barFill: "#FFFFFF",
     chipColors: ["#FB7185", "#60A5FA", "#34D399", "#FBBF24", "#A78BFA", "#F472B6"],
     chipText: "#0B1120",
-    q1: { accent: "#FB7185", soft: "rgba(244, 63, 94, 0.16)", border: "rgba(251, 113, 133, 0.35)" },
-    q2: { accent: "#60A5FA", soft: "rgba(59, 130, 246, 0.16)", border: "rgba(96, 165, 250, 0.35)" },
-    q3: { accent: "#FBBF24", soft: "rgba(245, 158, 11, 0.16)", border: "rgba(251, 191, 36, 0.35)" },
-    q4: { accent: "#34D399", soft: "rgba(16, 185, 129, 0.16)", border: "rgba(52, 211, 153, 0.35)" },
+    q1: { accent: "#FB7185", soft: "rgba(244, 63, 94, 0.22)", border: "rgba(251, 113, 133, 0.42)" },
+    q2: { accent: "#60A5FA", soft: "rgba(59, 130, 246, 0.22)", border: "rgba(96, 165, 250, 0.42)" },
+    q3: { accent: "#FBBF24", soft: "rgba(245, 158, 11, 0.22)", border: "rgba(251, 191, 36, 0.42)" },
+    q4: { accent: "#34D399", soft: "rgba(16, 185, 129, 0.22)", border: "rgba(52, 211, 153, 0.42)" },
     habitDone: "#34D399",
-    habitEmpty: "rgba(255, 255, 255, 0.13)",
+    habitEmpty: "rgba(255, 255, 255, 0.18)",
   };
 }
 
@@ -218,11 +210,23 @@ function renderMonthMode(
   events: CalendarEvent[],
   tasks: ProjectTask[],
   p: Palette,
+  weekOnly = false,
 ) {
   const prog = yearProgress(today);
   const firstOfMonth = `${today.slice(0, 7)}-01`;
-  const gridStart = startOfWeekISO(firstOfMonth, weekStart);
-  const days = Array.from({ length: 35 }, (_, i) => addDaysISO(gridStart, i));
+  const monthStart = startOfWeekISO(firstOfMonth, weekStart);
+  const thisWeekStart = startOfWeekISO(today, weekStart);
+
+  // Smart row count: 1 week (weekOnly) / 4 weeks (28 days) if month fits / 5 weeks (35 days)
+  let totalDays = 35;
+  if (weekOnly) {
+    totalDays = 7;
+  } else {
+    const day29 = addDaysISO(monthStart, 28);
+    if (day29.slice(0, 7) !== today.slice(0, 7)) totalDays = 28;
+  }
+  const gridStart = weekOnly ? thisWeekStart : monthStart;
+  const days = Array.from({ length: totalDays }, (_, i) => addDaysISO(gridStart, i));
   const headers = weekStart === 1 ? ["월", "화", "수", "목", "금", "토", "일"] : ["일", "월", "화", "수", "목", "금", "토"];
 
   // Group items by date
@@ -232,13 +236,15 @@ function renderMonthMode(
     list.push(item);
     byDay.set(day, list);
   };
+  const firstDay = days[0]!;
+  const lastDay = days[days.length - 1]!;
   for (const e of events) {
     if (!e.date) continue;
     const end = e.endDate && e.endDate > e.date ? e.endDate : e.date;
     let cur = e.date;
     let guard = 0;
     while (cur <= end && guard < 35) {
-      if (cur >= days[0]! && cur <= days[34]!) {
+      if (cur >= firstDay && cur <= lastDay) {
         push(cur, { title: e.title, color: colorForCategory(e.category, p), done: e.done });
       }
       cur = addDaysISO(cur, 1);
@@ -247,12 +253,12 @@ function renderMonthMode(
   }
   for (const t of tasks) {
     const d = t.date ?? t.due;
-    if (!d || d < days[0]! || d > days[34]!) continue;
+    if (!d || d < firstDay || d > lastDay) continue;
     push(d, { title: t.title, color: colorForCategory(t.category, p), done: t.status === "완료" });
   }
 
   const weeks: string[][] = [];
-  for (let w = 0; w < 5; w += 1) weeks.push(days.slice(w * 7, w * 7 + 7));
+  for (let w = 0; w < days.length / 7; w += 1) weeks.push(days.slice(w * 7, w * 7 + 7));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: "28px" }}>
@@ -630,28 +636,28 @@ function renderSplitMode(
       <div
         style={{
           display: "flex",
-          flex: 1.35,
+          flex: 1.38,
           flexDirection: "column",
           background: p.cardBg,
           border: `2px solid ${p.cardBorder}`,
           borderRadius: "36px",
-          padding: "32px 30px",
+          padding: "34px 32px",
           gap: "24px",
           minHeight: "1080px",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ fontSize: "36px", fontWeight: 700, color: p.text }}>오늘의 일정 · 할 일</span>
-          <span style={{ fontSize: "24px", color: p.subText }}>
+          <span style={{ fontSize: "40px", fontWeight: 700, color: p.text }}>오늘의 일정 · 할 일</span>
+          <span style={{ fontSize: "26px", color: p.subText }}>
             {formatMonthDayLabel(today)} ({weekdayKoOf(today)})
           </span>
         </div>
 
         {/* Today Events */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <span style={{ fontSize: "23px", fontWeight: 700, color: p.mutedText }}>일정 ({todayEvents.length})</span>
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <span style={{ fontSize: "26px", fontWeight: 700, color: p.mutedText }}>일정 ({todayEvents.length})</span>
           {todayEvents.length === 0 ? (
-            <span style={{ fontSize: "24px", color: p.mutedText }}>오늘 예정된 일정이 없습니다</span>
+            <span style={{ fontSize: "28px", color: p.mutedText }}>오늘 예정된 일정이 없습니다</span>
           ) : (
             todayEvents.slice(0, 6).map((e) => (
               <div
@@ -659,16 +665,16 @@ function renderSplitMode(
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "14px",
+                  gap: "16px",
                   background: p.subCardBg,
-                  borderRadius: "18px",
-                  padding: "14px 18px",
+                  borderRadius: "20px",
+                  padding: "16px 20px",
                 }}
               >
-                <div style={{ width: "10px", height: "34px", borderRadius: "999px", background: colorForCategory(e.category, p) }} />
-                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <span style={{ fontSize: "27px", fontWeight: 700, color: p.text }}>{truncate(e.title, 16)}</span>
-                  <span style={{ fontSize: "21px", color: p.subText }}>
+                <div style={{ width: "10px", height: "42px", borderRadius: "999px", background: colorForCategory(e.category, p) }} />
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <span style={{ fontSize: "32px", fontWeight: 700, color: p.text }}>{truncate(e.title, 14)}</span>
+                  <span style={{ fontSize: "25px", color: p.subText }}>
                     {e.startTime ? `${e.startTime}${e.endTime ? ` – ${e.endTime}` : ""}` : "종일"}
                   </span>
                 </div>
@@ -678,40 +684,41 @@ function renderSplitMode(
         </div>
 
         {/* Today Tasks */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px", borderTop: `2px solid ${p.divider}`, paddingTop: "20px" }}>
-          <span style={{ fontSize: "23px", fontWeight: 700, color: p.mutedText }}>할 일 ({todayTasks.length})</span>
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px", borderTop: `2px solid ${p.divider}`, paddingTop: "22px" }}>
+          <span style={{ fontSize: "26px", fontWeight: 700, color: p.mutedText }}>할 일 ({todayTasks.length})</span>
           {todayTasks.length === 0 ? (
-            <span style={{ fontSize: "24px", color: p.mutedText }}>오늘 예정된 할 일이 없습니다</span>
+            <span style={{ fontSize: "28px", color: p.mutedText }}>오늘 예정된 할 일이 없습니다</span>
           ) : (
-            todayTasks.slice(0, 9).map((t) => {
+            todayTasks.slice(0, 8).map((t) => {
               const st = taskStatusSymbol(t.status);
               return (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: "30px",
-                      height: "30px",
-                      borderRadius: "8px",
+                      width: "36px",
+                      height: "36px",
+                      borderRadius: "10px",
                       border: `2.5px solid ${st.done ? p.habitDone : st.inProgress ? "#38BDF8" : p.subText}`,
-                      background: st.done ? p.habitDone : st.inProgress ? "rgba(56,189,248,0.18)" : "transparent",
+                      background: st.done ? p.habitDone : st.inProgress ? "rgba(56,189,248,0.22)" : "transparent",
                       color: st.done ? "#FFFFFF" : "#38BDF8",
-                      fontSize: "20px",
+                      fontSize: "24px",
                       fontWeight: 700,
+                      flexShrink: 0,
                     }}
                   >
                     {st.mark}
                   </div>
                   <span
                     style={{
-                      fontSize: "27px",
+                      fontSize: "32px",
                       color: st.done ? p.mutedText : p.text,
                       textDecoration: st.done ? "line-through" : "none",
                     }}
                   >
-                    {truncate(t.title, 17)}
+                    {truncate(t.title, 15)}
                   </span>
                 </div>
               );
@@ -1092,16 +1099,17 @@ export async function GET(request: NextRequest) {
 
   const rawMode = (url.searchParams.get("mode") || "month") as WallpaperMode;
   const mode: WallpaperMode = (
-    ["month", "priority-today", "priority-week", "split", "week-board", "habits"] as const
+    ["month", "week-strip", "priority-today", "priority-week", "split", "week-board", "habits"] as const
   ).includes(rawMode)
     ? rawMode
     : "month";
 
   const theme: WallpaperTheme = url.searchParams.get("theme") === "light" ? "light" : "dark";
+  const transparent = url.searchParams.get("bg") === "transparent";
   const weekStart: 0 | 1 = url.searchParams.get("weekStart") === "0" ? 0 : 1;
 
   const today = kstTodayISO();
-  const p = paletteOf(theme);
+  const p = paletteOf(theme, transparent);
 
   const { events, tasks, routines } = hasNotionToken()
     ? await loadDiaryData()
@@ -1111,7 +1119,9 @@ export async function GET(request: NextRequest) {
 
   let content: React.ReactElement;
   if (mode === "month") {
-    content = renderMonthMode(today, weekStart, events, tasks, p);
+    content = renderMonthMode(today, weekStart, events, tasks, p, false);
+  } else if (mode === "week-strip") {
+    content = renderMonthMode(today, weekStart, events, tasks, p, true);
   } else if (mode === "priority-today") {
     const todayPriorityTasks = tasks.filter(
       (t) => t.date === today || t.due === today || (!t.date && !t.due && (t.urgent || t.important)),
@@ -1159,7 +1169,7 @@ export async function GET(request: NextRequest) {
           width: "100%",
           height: "100%",
           background: p.bg,
-          fontFamily: fonts.length > 0 ? "NotoSansKR, sans-serif" : "sans-serif",
+          fontFamily: fonts.length > 0 ? "Pretendard, sans-serif" : "sans-serif",
           paddingTop: "650px",
           paddingLeft: "46px",
           paddingRight: "46px",

@@ -6,11 +6,13 @@ import { useUi } from "@/state/ui";
 import { Segmented } from "@/components/common/primitives";
 import { cn } from "@/lib/utils";
 
-type WallpaperMode = "month" | "priority-today" | "priority-week" | "split" | "week-board" | "habits";
+type WallpaperMode = "month" | "week-strip" | "priority-today" | "priority-week" | "split" | "week-board" | "habits";
 type WallpaperTheme = "dark" | "light";
+type WallpaperBg = "transparent" | "solid";
 
 const MODES: { key: WallpaperMode; label: string; desc: string }[] = [
-  { key: "month", label: "월간 캘린더", desc: "올해 진행률 + 35칸 달력" },
+  { key: "month", label: "월간 캘린더", desc: "올해 진행률 + 4~5주 달력" },
+  { key: "week-strip", label: "이번 주 1줄 (접기)", desc: "올해 진행률 + 이번 주 7칸만" },
   { key: "priority-today", label: "우선순위 (오늘)", desc: "오늘 기준 4분면" },
   { key: "priority-week", label: "우선순위 (이번 주)", desc: "상단 7일 + 주간 4분면" },
   { key: "split", label: "오늘 + 미니달력", desc: "좌측 오늘 일정·할일 / 우측 달력·루틴" },
@@ -30,8 +32,9 @@ export function WallpaperSettingsSection() {
   const { settings } = useSettings();
   const { notify } = useUi();
 
-  const [mode, setMode] = useState<WallpaperMode>("priority-week");
+  const [mode, setMode] = useState<WallpaperMode>("split");
   const [theme, setTheme] = useState<WallpaperTheme>("dark");
+  const [bg, setBg] = useState<WallpaperBg>("transparent");
   const [token, setToken] = useState<string>("");
   const [origin, setOrigin] = useState<string>("https://my-diary-private.vercel.app");
   const [previewTick, setPreviewTick] = useState(0);
@@ -53,8 +56,9 @@ export function WallpaperSettingsSection() {
   }, []);
 
   const weekStart = settings.weekStartsOn;
-  const previewSrc = `/api/wallpaper?mode=${mode}&theme=${theme}&weekStart=${weekStart}&t=${previewTick}`;
-  const shortcutUrl = `${origin}/api/wallpaper?mode=${mode}&theme=${theme}&weekStart=${weekStart}${token ? `&secret=${token}` : ""}`;
+  const bgParam = bg === "transparent" ? "&bg=transparent" : "";
+  const previewSrc = `/api/wallpaper?mode=${mode}&theme=${theme}${bgParam}&weekStart=${weekStart}&t=${previewTick}`;
+  const shortcutUrl = `${origin}/api/wallpaper?mode=${mode}&theme=${theme}${bgParam}&weekStart=${weekStart}${token ? `&secret=${token}` : ""}`;
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -68,15 +72,15 @@ export function WallpaperSettingsSection() {
   return (
     <div className="space-y-4" data-wallpaper-settings="true">
       <div>
-        <p className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">아이폰 잠금화면 위젯 (100% 무료)</p>
+        <p className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">아이폰 잠금화면 위젯 (Pretendard · 100% 무료)</p>
         <p className="mt-0.5 text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-500">
-          내 노션 일정을 실시간 배경화면 이미지로 만들어 줍니다. 아이폰 기본 <strong>단축어</strong> 앱과 연결하면 다이어리를 닫을 때마다 또는 잠금화면 버튼 한 번으로 자동 갱신됩니다.
+          <strong>배경 투명(내 사진 위 얹기)</strong>을 고르면 내 아이폰 배경화면 사진(셔플 포함) 위에 반투명 위젯만 깔끔하게 올라갑니다!
         </p>
       </div>
 
-      {/* 6가지 보기 선택 */}
+      {/* 7가지 보기 선택 */}
       <div className="space-y-1.5">
-        <p className="label">보기 선택 (6종)</p>
+        <p className="label">보기 선택 (7종)</p>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           {MODES.map((m) => (
             <button
@@ -99,29 +103,46 @@ export function WallpaperSettingsSection() {
         </div>
       </div>
 
-      {/* 다크 / 라이트 테마 선택 */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* 테마 & 배경 투명 선택 */}
+      <div className="flex flex-wrap items-center gap-2">
         <Segmented<WallpaperTheme>
           value={theme}
           onChange={setTheme}
           size="sm"
           options={[
-            { value: "dark", label: "다크 반투명" },
-            { value: "light", label: "라이트 화이트" },
+            { value: "dark", label: "다크 글래스" },
+            { value: "light", label: "라이트 글래스" },
+          ]}
+        />
+        <Segmented<WallpaperBg>
+          value={bg}
+          onChange={setBg}
+          size="sm"
+          options={[
+            { value: "transparent", label: "내 사진 위 투명" },
+            { value: "solid", label: "단색 배경" },
           ]}
         />
         <button
           type="button"
           onClick={() => setPreviewTick((n) => n + 1)}
-          className="btn-outline btn-xs bg-white"
+          className="btn-outline btn-xs ml-auto bg-white"
         >
-          미리보기 새로고침
+          새로고침
         </button>
       </div>
 
       {/* 실시간 미리보기 + 단축어 URL 복사 */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[190px_minmax(0,1fr)]">
-        <div className="mx-auto w-[190px] overflow-hidden rounded-[26px] border-4 border-ink-900 bg-ink-900 shadow-soft">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[195px_minmax(0,1fr)]">
+        <div
+          className="mx-auto w-[195px] overflow-hidden rounded-[26px] border-4 border-ink-900 shadow-soft"
+          style={{
+            background:
+              bg === "transparent"
+                ? "linear-gradient(155deg, #2563EB 0%, #1E40AF 45%, #3B82F6 100%)"
+                : "#0B1120",
+          }}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={previewSrc}
@@ -146,18 +167,40 @@ export function WallpaperSettingsSection() {
           </div>
 
           <div className="space-y-1.5 rounded-2xl border border-paper-300 bg-white p-3">
-            <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">2. 아이폰 단축어 3단계 설정</p>
-            <ol className="space-y-1 text-[calc(12.5px*var(--fs))] leading-relaxed text-ink-600">
-              <li>
-                <b>① 단축어 생성</b>: 아이폰 <b>단축어</b> 앱 → <code>+</code> → <b>URL 내용 가져오기</b>(위 주소 붙여넣기) → <b>배경화면 사진 설정</b>(잠금 화면 선택, ‘미리보기 보기’ 끄기).
-              </li>
-              <li>
-                <b>② 자동 갱신</b>: 단축어 하단 <b>자동화</b> → <b>앱</b> → 다이어리 앱 <b>닫힐 때</b> → 방금 만든 단축어 실행 (즉시 실행).
-              </li>
-              <li>
-                <b>③ 원클릭 새로고침</b>: 잠금화면 꾸미기 → 하단 위젯에 방금 만든 단축어 아이콘을 놓으면 언제든 1초 만에 최신 노션 내용으로 갱신!
-              </li>
-            </ol>
+            <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">
+              2. 아이폰 단축어 설정 ({bg === "transparent" ? "내 사진 위 얹기" : "단색 배경"})
+            </p>
+            {bg === "transparent" ? (
+              <ol className="space-y-1 text-[calc(12.5px*var(--fs))] leading-relaxed text-ink-600">
+                <li>
+                  <b>① 사진 찾기</b>: 앨범 = 내 <b>배경화면</b> 앨범, 정렬 = <b>임의</b>, 제한 켜고 <b>1개</b> (매번 다른 배경사진 자동 회전!)
+                </li>
+                <li>
+                  <b>② URL 콘텐츠 가져오기</b>: 위 주소 붙여넣기
+                </li>
+                <li>
+                  <b>③ 이미지 오버레이</b>: <b>URL의 콘텐츠</b>를 <b>사진</b> 위에 오버레이 (<code>&gt;</code> 눌러 <b>이미지 편집기 보기</b> 끄기)
+                </li>
+                <li>
+                  <b>④ 배경화면 사진 설정</b>: <b>오버레이된 이미지</b>로 잠금화면 설정 (<code>&gt;</code> 눌러 <b>미리보기 보기</b> 끄기)
+                </li>
+                <li>
+                  <b>⑤ 자동화</b>: 단축어 하단 <b>자동화 → 특정 시간</b>으로 하루 4~5회 등록 + 잠금화면 단축어 버튼으로 언제든 1초 새로고침!
+                </li>
+              </ol>
+            ) : (
+              <ol className="space-y-1 text-[calc(12.5px*var(--fs))] leading-relaxed text-ink-600">
+                <li>
+                  <b>① URL 콘텐츠 가져오기</b>: 위 주소 붙여넣기
+                </li>
+                <li>
+                  <b>② 배경화면 사진 설정</b>: <b>URL의 콘텐츠</b>로 잠금화면 설정 (<code>&gt;</code> 눌러 <b>미리보기 보기</b> 끄기)
+                </li>
+                <li>
+                  <b>③ 자동화</b>: 단축어 하단 <b>자동화 → 특정 시간</b>으로 하루 4~5회 등록 + 잠금화면 단축어 버튼으로 언제든 1초 새로고침!
+                </li>
+              </ol>
+            )}
           </div>
         </div>
       </div>
