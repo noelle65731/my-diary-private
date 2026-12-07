@@ -913,7 +913,7 @@ export function ReviewTab() {
                 <div className="space-y-1.5 border-t border-paper-200 pt-2">
                   {(
                     [
-                      ["includeCarryover", "이전 기간 미완료 이월 업무 포함"],
+                      ["includeCarryover", "이전 기간 시작 전·진행 중 이월 업무 포함"],
                       ["excludeRoutines", "반복 업무(루틴) 제외"],
                       ["showNextCompleted", "다음 기간 완료된 업무도 표시"],
                     ] as const
@@ -1139,7 +1139,7 @@ export function ReviewTab() {
 
           {inProgressView.visible.length === 0 ? (
             <p className="rounded-xl bg-white/60 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-400">
-              미완료·진행 중인 업무가 없습니다.
+              시작 전·진행 중인 업무가 없습니다.
             </p>
           ) : (
             <ul className="space-y-1">

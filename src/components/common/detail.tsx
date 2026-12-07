@@ -666,22 +666,25 @@ export function InlineStatus<T extends string>({
   options,
   onChange,
   toneOf,
+  labelOf,
 }: {
   value: T;
   options: readonly T[];
   onChange: (value: T) => void;
   /** A10: 대기 중 and 취소 wear their own colour, so the state reads at a glance. */
   toneOf?: (value: T) => string;
+  labelOf?: (value: T) => string;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="상태">
       {options.map((option) => {
         const active = option === value;
+        const label = labelOf ? labelOf(option) : option;
         return (
           <button
             key={option}
             type="button"
-            aria-label={`상태: ${option}`}
+            aria-label={`상태: ${label}`}
             aria-pressed={active}
             onClick={() => onChange(option)}
             className={cn(
@@ -693,7 +696,7 @@ export function InlineStatus<T extends string>({
                 : "border-paper-300 bg-white text-ink-500 hover:border-ink-400 hover:text-ink-800",
             )}
           >
-            {option}
+            {label}
           </button>
         );
       })}

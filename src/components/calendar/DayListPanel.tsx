@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { taskTone } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "@/components/icons";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon, XIcon } from "@/components/icons";
 import { useDnd } from "@/components/common/dnd";
 import { useOverlay } from "@/components/common/primitives";
 import { dayItemGroup, dayItemKey, dayItemLevel, type DayOrderItem } from "@/lib/day-order";
@@ -312,14 +312,18 @@ export function DayListPanel({
                       <button
                         type="button"
                         onClick={() => onToggleTask?.(task)}
-                        aria-label={task.status === "완료" ? `${task.title} 완료 해제` : `${task.title} 완료`}
+                        aria-label={task.status === "완료" ? `${task.title} 완료 해제` : task.status === "진행 중" ? `${task.title} 진행 중 · 눌러서 완료` : `${task.title} 완료`}
                         aria-pressed={task.status === "완료"}
                         className={cn(
                           "mt-[5px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
-                          task.status === "완료" ? cn(tone.solid, tone.solidText, "border-transparent") : "border-ink-300 hover:border-ink-500",
+                          task.status === "완료"
+                            ? cn(tone.solid, tone.solidText, "border-transparent")
+                            : task.status === "진행 중"
+                              ? "border-sky-500 bg-sky-50 text-sky-600"
+                              : "border-ink-300 hover:border-ink-500",
                         )}
                       >
-                        {task.status === "완료" ? <CheckIcon size={9} /> : null}
+                        {task.status === "완료" ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
                       </button>
                       <button
                         type="button"
@@ -365,14 +369,18 @@ export function DayListPanel({
                       <button
                         type="button"
                         onClick={() => onToggleTask?.(task)}
-                        aria-label={task.status === "완료" ? `${task.title} 완료 해제` : `${task.title} 완료`}
+                        aria-label={task.status === "완료" ? `${task.title} 완료 해제` : task.status === "진행 중" ? `${task.title} 진행 중 · 눌러서 완료` : `${task.title} 완료`}
                         aria-pressed={task.status === "완료"}
                         className={cn(
                           "mt-[3px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
-                          task.status === "완료" ? cn(tone.solid, tone.solidText, "border-transparent") : "border-ink-300 hover:border-ink-500",
+                          task.status === "완료"
+                            ? cn(tone.solid, tone.solidText, "border-transparent")
+                            : task.status === "진행 중"
+                              ? "border-sky-500 bg-sky-50 text-sky-600"
+                              : "border-ink-300 hover:border-ink-500",
                         )}
                       >
-                        {task.status === "완료" ? <CheckIcon size={9} /> : null}
+                        {task.status === "완료" ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
                       </button>
                       <button
                         type="button"

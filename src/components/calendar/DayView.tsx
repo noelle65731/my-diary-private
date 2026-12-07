@@ -9,7 +9,7 @@ import { routineTone, taskTone } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
 import { ProjectIcon } from "@/components/common/ProjectIcon";
-import { CheckIcon, PencilIcon, PlusIcon } from "@/components/icons";
+import { CheckIcon, PencilIcon, PlayTriIcon, PlusIcon } from "@/components/icons";
 import {
   allDayEventsForDay,
   routineCountForDay,
@@ -218,18 +218,23 @@ export function DayView({
               <ul className="mt-1.5 space-y-1">
                 {items.map((task) => {
                   const done = task.status === "완료";
+                  const inProgress = task.status === "진행 중";
                   return (
                     <li key={task.id} className={cn("flex items-start gap-1.5", task.status === "취소" && "opacity-45")}>
                       <button
                         type="button"
                         onClick={() => onToggleTask(task)}
-                        aria-label="완료"
+                        aria-label={done ? "완료 취소" : inProgress ? "진행 중 · 눌러서 완료" : "완료"}
                         className={cn(
                           "mt-[2px] flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] border transition",
-                          done ? cn(tone.solid, tone.solidText, "border-transparent") : "border-paper-300 bg-white hover:border-ink-400",
+                          done
+                            ? cn(tone.solid, tone.solidText, "border-transparent")
+                            : inProgress
+                              ? "border-sky-500 bg-sky-50 text-sky-600"
+                              : "border-paper-300 bg-white hover:border-ink-400",
                         )}
                       >
-                        {done ? <CheckIcon size={10} /> : null}
+                        {done ? <CheckIcon size={10} /> : inProgress ? <PlayTriIcon size={9} /> : null}
                       </button>
                       <button type="button" onClick={() => onOpenTask(task.id)} className="min-w-0 flex-1 text-left">
                         <span className={cn("block text-[calc(15px*var(--fs))] leading-snug text-ink-800", (done || task.status === "취소") && "text-ink-400 line-through")}>

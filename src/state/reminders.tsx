@@ -288,7 +288,10 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       if (!notifiedIdsRef.current.has(first.id)) {
         notifiedIdsRef.current.add(first.id);
         setActivePopup(first);
+        // PUSH 구독 중이면 서비스워커 Web Push가 이미 시스템 알림을 띄우므로
+        // 브라우저 new Notification()을 중복 발송하지 않습니다.
         if (
+          !pushSubscribed &&
           typeof window !== "undefined" &&
           "Notification" in window &&
           Notification.permission === "granted" &&
@@ -311,7 +314,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     checkDue();
     const timer = setInterval(checkDue, 15_000);
     return () => clearInterval(timer);
-  }, [authenticated, persistReminders]);
+  }, [authenticated, persistReminders, pushSubscribed]);
 
   const forTarget = useCallback(
     (resource: ReminderTargetResource, targetId: string) =>
@@ -387,11 +390,11 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   const enablePush = useCallback(async () => {
     if (!pushSupported) {
-      notify("이 브라우저는 푸시 알림을 지원하지 않습니다.", "error");
+      notify("이 브라우저는 PUSH 알림을 지원하지 않습니다.", "error");
       return;
     }
     if (!pushConfigured || !vapidKey) {
-      notify("서버에 무료 VAPID 푸시 키가 아직 설정되지 않았습니다.", "error");
+      notify("서버에 무료 VAPID PUSH 키가 아직 설정되지 않았습니다.", "error");
       return;
     }
     setPushBusy(true);
@@ -428,9 +431,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       }
       setPushSubscribed(true);
       setDeviceCount(payload.deviceCount ?? 1);
-      notify("이 기기에서 푸시 알림을 받도록 설정했습니다!", "success");
+      notify("이 기기에서 PUSH 알림을 받도록 설정했습니다!", "success");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "푸시 알림 설정에 실패했습니다.", "error");
+      notify(error instanceof Error ? error.message : "PUSH 알림 설정에 실패했습니다.", "error");
     } finally {
       setPushBusy(false);
     }
@@ -454,9 +457,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
         if (typeof payload.deviceCount === "number") setDeviceCount(payload.deviceCount);
       }
       setPushSubscribed(false);
-      notify("이 기기의 푸시 알림을 껐습니다");
+      notify("이 기기의 PUSH 알림을 껐습니다");
     } catch {
-      notify("푸시 해제 중 오류가 발생했습니다.", "error");
+      notify("PUSH 해제 중 오류가 발생했습니다.", "error");
     } finally {
       setPushBusy(false);
     }
@@ -481,7 +484,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       if (!res.ok || !payload.ok) {
         throw new Error(payload.error?.message ?? "테스트 알림 발송에 실패했습니다.");
       }
-      notify(`테스트 푸시를 보냈습니다 (${payload.sent ?? 1}대)`, "success");
+      notify(`테스트 PUSH를 보냈습니다 (${payload.sent ?? 1}대)`, "success");
     } catch (error) {
       notify(error instanceof Error ? error.message : "테스트 알림 발송에 실패했습니다.", "error");
     } finally {

@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useData } from "@/state/store";
 import { useReminders } from "@/state/reminders";
 import { useUi } from "@/state/ui";
 import { Drawer, Segmented } from "@/components/common/primitives";
 import { BellIcon, CheckIcon, ClockIcon, TrashIcon, XIcon } from "@/components/icons";
-import { formatRemindAt } from "@/lib/reminders";
+import { formatRemindAt, type ReminderItem } from "@/lib/reminders";
+import { todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 type FilterTab = "triggered" | "pending" | "dismissed";
@@ -27,8 +29,18 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
     disablePush,
     sendTestPush,
   } = useReminders();
+  const { update } = useData();
   const { openItem } = useUi();
   const [tab, setTab] = useState<FilterTab>("pending");
+
+  const completeTarget = (item: ReminderItem) => {
+    if (item.targetResource === "projects") {
+      void update("projects", item.targetId, { status: "완료", doneAt: todayISO() });
+    } else {
+      void update("calendar", item.targetId, { done: true });
+    }
+    dismissReminder(item.id);
+  };
 
   const triggered = reminders
     .filter((r) => r.status === "triggered")
@@ -228,10 +240,17 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                     </button>
                     <button
                       type="button"
-                      onClick={() => dismissReminder(item.id)}
-                      className="btn-primary btn-xs ml-auto inline-flex items-center gap-1"
+                      onClick={() => completeTarget(item)}
+                      className="btn-xs ml-auto inline-flex items-center gap-1 rounded-full border border-sage-400 bg-sage-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-white transition hover:brightness-95"
                     >
-                      <CheckIcon size={11} /> 확인
+                      <CheckIcon size={11} /> 완료
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dismissReminder(item.id)}
+                      className="btn-outline btn-xs inline-flex items-center gap-1 bg-white"
+                    >
+                      확인
                     </button>
                   </div>
                 ) : null}
@@ -246,10 +265,21 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
 
 /** Floating alarm popup shown on PC/mobile when a reminder rings while the app is open. */
 export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }) {
+  const { update } = useData();
   const { activePopup, dismissReminder, snoozeReminder, closePopup } = useReminders();
   const { openItem } = useUi();
 
   if (!activePopup) return null;
+
+  const completePopupTarget = () => {
+    const target = activePopup;
+    if (target.targetResource === "projects") {
+      void update("projects", target.targetId, { status: "완료", doneAt: todayISO() });
+    } else {
+      void update("calendar", target.targetId, { done: true });
+    }
+    dismissReminder(target.id);
+  };
 
   return (
     <div
@@ -288,6 +318,13 @@ export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }
         </button>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={completePopupTarget}
+          className="btn-xs inline-flex items-center gap-1 rounded-full border border-sage-400 bg-sage-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-white transition hover:brightness-95"
+        >
+          <CheckIcon size={11} /> 완료
+        </button>
         <button
           type="button"
           onClick={() => {

@@ -31,6 +31,7 @@ import { cloneDoc, docFromMarkdown, docToMarkdown, trimDoc, type Doc } from "@/l
 import { differingKeys } from "@/lib/diff";
 import { applyRoutineNow } from "@/lib/routine-now";
 import { isTaskCategoryOverridden, setTaskCategoryOverridden } from "@/lib/task-category-override";
+import { isTaskInProgressLocal, markTaskInProgressLocal } from "@/lib/in-progress";
 
 type Patch = Record<string, unknown>;
 
@@ -155,9 +156,10 @@ function describeUpdate(previous: AnyItem, patch: Patch): string {
   if (changed("status")) {
     const status = String(patch["status"] ?? "");
     if (status === "완료") return "완료로 바꿨습니다";
+    if (status === "진행 중") return "진행 중으로 바꿨습니다";
     if (status === "취소") return "취소로 바꿨습니다";
     if (status === "대기 중") return "대기 중으로 바꿨습니다";
-    return "미완료로 되돌렸습니다";
+    return "시작 전으로 되돌렸습니다";
   }
   if (changed("history")) return patch["history"] ? "기록으로 보냈습니다" : "기록에서 꺼냈습니다";
   if (changed("hidden")) return patch["hidden"] ? "NOW 숨김을 켰습니다" : "NOW 숨김을 껐습니다";
@@ -234,7 +236,11 @@ function replaceIn<T extends AnyItem>(items: T[], item: T): T[] {
  * back as `undefined`: the three flags are read as plain booleans everywhere.
  */
 function normalize<T extends AnyItem>(item: T): T {
-  return { ...item, trash: item.trash === true, hidden: item.hidden === true, favorite: item.favorite === true };
+  const base = { ...item, trash: item.trash === true, hidden: item.hidden === true, favorite: item.favorite === true };
+  if ("status" in base && (base as unknown as ProjectTask).status === "미완료" && isTaskInProgressLocal(base.id)) {
+    return { ...base, status: "진행 중" } as T;
+  }
+  return base;
 }
 
 function normalizeList<T extends AnyItem>(items: T[]): T[] {
@@ -792,6 +798,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
           prevPatch[key] = (previous as unknown as Record<string, unknown>)[key];
           nextPatch[key] = patch[key];
         }
+      }
+
+      if (resource === "projects" && Object.prototype.hasOwnProperty.call(patch, "status")) {
+        markTaskInProgressLocal(id, patch["status"] === "진행 중");
       }
 
       const optimistic = { ...previous, ...patch } as AnyItem;

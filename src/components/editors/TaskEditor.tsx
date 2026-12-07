@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
+import { useReminders } from "@/state/reminders";
 import { useCategoryOptions } from "@/state/categories";
 import { Segmented, TextInput } from "@/components/common/primitives";
 import { FloatingPanel } from "@/components/common/FloatingPanel";
 import { EditorFooter, ErrorNote, ProjectPicker } from "@/components/editors/shared";
 import { ProjectIconPicker } from "@/components/common/ProjectIcon";
+import { DraftReminderField, ReminderField, type DraftReminder } from "@/components/common/ReminderField";
 import { MemoEditor } from "@/components/editors/MemoField";
 import { DetailShell, FieldRow, InlineChoice, MoreOptions, ToggleRow } from "@/components/common/detail";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
@@ -16,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { StarIcon } from "@/components/icons";
 import {
   TASK_STATUSES,
+  taskStatusLabel,
   type ItemIcon,
   type ProjectTask,
   type TaskCategory,
@@ -136,8 +139,10 @@ function TaskEditorInner({
 }) {
   const { data, create, update, remove } = useData();
   const { addCategory } = useSettings();
+  const { addReminder } = useReminders();
   const existing = taskId ? data.projects.find((item) => item.id === taskId) ?? null : null;
   const [form, setForm] = useState<FormState>(existing ? formFromTask(existing) : formFromDraft(draft));
+  const [draftReminders, setDraftReminders] = useState<DraftReminder[]>([]);
   /** A16: 자동 저장은 무엇이 바뀌었는지 비교할 수 있게 처음 상태를 기억합니다. */
   const initialForm = useRef<FormState | null>(null);
   if (initialForm.current === null) initialForm.current = existing ? formFromTask(existing) : formFromDraft(draft);
@@ -187,6 +192,7 @@ function TaskEditorInner({
   const statuses = TASK_STATUSES.filter((status) => status !== "대기 중" || !isProject || form.status === "대기 중");
   const weeklyMust = form.urgent && form.important;
   const statusChip = (status: TaskStatus) => {
+    if (status === "진행 중") return "border-sky-300 bg-sky-50 text-sky-700";
     if (status === "대기 중") return "border-amber-300 bg-amber-100 text-amber-800";
     if (status === "취소") return "border-rose-200 bg-rose-50 text-rose-600";
     if (status === "완료") return "border-sage-400 bg-sage-400 text-white";
@@ -247,6 +253,18 @@ function TaskEditorInner({
       if (!created) {
         setError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return false;
+      }
+      if (created.id && draftReminders.length > 0) {
+        for (const rem of draftReminders) {
+          addReminder({
+            targetResource: "projects",
+            targetId: created.id,
+            targetTitle: form.title.trim(),
+            remindAt: rem.remindAt,
+            note: rem.note,
+          });
+        }
+        setDraftReminders([]);
       }
     }
     return true;
@@ -376,7 +394,7 @@ function TaskEditorInner({
                       : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
                   )}
                 >
-                  {status}
+                  {taskStatusLabel(status)}
                 </button>
               ))}
             </div>
@@ -556,6 +574,25 @@ function TaskEditorInner({
               </div>
             </FieldRow>
           ) : null}
+
+          <FieldRow label="알림" align="start">
+            <div className="pt-[3px]">
+              {existing ? (
+                <ReminderField
+                  resource="projects"
+                  targetId={existing.id}
+                  targetTitle={form.title.trim() || existing.title}
+                  baseDate={form.date || form.due}
+                />
+              ) : (
+                <DraftReminderField
+                  value={draftReminders}
+                  onChange={setDraftReminders}
+                  baseDate={form.date || form.due}
+                />
+              )}
+            </div>
+          </FieldRow>
         </div>
 
         <div className="mt-3 border-t border-paper-200 pt-2.5">

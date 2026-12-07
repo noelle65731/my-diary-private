@@ -54,6 +54,8 @@ export interface Settings {
   /** A39: 프로젝트 탭 맨 앞 `일정` 카드를 보여 줄지 — 설정과 일정 서랍 양쪽에서 켜고 끕니다. */
   showScheduleCard: boolean;
   showCompletedTasks: boolean;
+  /** 할 일 체크박스 완료 방식 — true: 2번 클릭(시작 전→진행 중→완료), false: 1번 클릭(바로 완료). */
+  taskTwoClickDone: boolean;
   binderPreviewLines: number;
   binderShowSchedule: boolean;
   /** A45: 속지 배경 — 무지 / 줄노트 / 모눈. 모든 일기에 공통입니다(localStorage). */
@@ -95,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   /** A41: 일정 카드는 기본으로 보입니다. */
   showScheduleCard: true,
   showCompletedTasks: false,
+  taskTwoClickDone: true,
   binderPreviewLines: 3,
   /** A45: 기본은 줄노트 — 예전 일기 화면의 줄과 같습니다. */
   binderPaper: "ruled",
@@ -140,6 +143,8 @@ function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): st
       return value ? "일정 카드를 표시합니다" : "일정 카드를 숨겼습니다";
     case "showCompletedTasks":
       return value ? "완료한 일도 함께 보기로 했습니다" : "남은 일만 보기로 했습니다";
+    case "taskTwoClickDone":
+      return value ? "할 일을 2번 클릭(진행 중→완료)으로 바꿨습니다" : "할 일을 1번 클릭(바로 완료)으로 바꿨습니다";
     case "nowOnly":
       return value ? "NOW 숨김만 보기로 했습니다" : "NOW 숨김을 다시 보이게 했습니다";
     case "projectTaskPreview":

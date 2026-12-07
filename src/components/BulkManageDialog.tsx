@@ -21,7 +21,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
  */
 
 type RowKind = "일정" | "할 일";
-type RowStatus = "미완료" | "완료" | "취소" | "대기 중";
+type RowStatus = "미완료" | "진행 중" | "완료" | "취소" | "대기 중";
 
 interface Row {
   key: string;
@@ -196,7 +196,7 @@ export function BulkManageDialog() {
 
   const applyDone = (done: boolean) =>
     apply(
-      `일괄 ${done ? "완료" : "미완료"} (${selectedRows.length}개)`,
+      `일괄 ${done ? "완료" : "시작 전"} (${selectedRows.length}개)`,
       async (row) => {
         if (row.status === "취소") return;
         if (row.resource === "calendar") {
@@ -213,7 +213,7 @@ export function BulkManageDialog() {
           );
         }
       },
-      () => notify(`${selectedRows.length}개 항목을 ${done ? "완료" : "미완료"}로 바꿨습니다.`, "success"),
+      () => notify(`${selectedRows.length}개 항목을 ${done ? "완료" : "시작 전"}으로 바꿨습니다.`, "success"),
     );
 
   const applyDate = () =>
@@ -328,7 +328,7 @@ export function BulkManageDialog() {
               완료
             </button>
             <button type="button" data-bulk-action="undone" onClick={() => void applyDone(false)} disabled={busy || selectedRows.length === 0} className="btn-outline btn-xs">
-              미완료
+              시작 전
             </button>
             <span className="mx-0.5 h-4 w-px bg-paper-300" aria-hidden />
             <input
@@ -398,7 +398,8 @@ export function BulkManageDialog() {
               size="sm"
               options={[
                 { value: "all", label: "상태 전체" },
-                { value: "미완료", label: "미완료" },
+                { value: "미완료", label: "시작 전" },
+                { value: "진행 중", label: "진행 중" },
                 { value: "완료", label: "완료" },
                 { value: "대기 중", label: "대기" },
                 { value: "취소", label: "취소" },

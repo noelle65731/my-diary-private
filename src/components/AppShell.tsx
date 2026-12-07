@@ -286,6 +286,25 @@ export function AppShell() {
             <div className="flex flex-none items-center gap-0.5">
               <SaveIndicator compact />
               <ConflictDialog />
+              {/* 모바일에서는 하단 바 과밀화를 막기 위해 되돌리기·다시 실행을 상단 메뉴에 배치 */}
+              <button
+                type="button"
+                onClick={() => void undo()}
+                disabled={!canUndo}
+                aria-label="되돌리기"
+                className="icon-btn disabled:opacity-35 md:hidden"
+              >
+                <UndoIcon size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void redo()}
+                disabled={!canRedo}
+                aria-label="다시 실행"
+                className="icon-btn disabled:opacity-35 md:hidden"
+              >
+                <RedoIcon size={15} />
+              </button>
               <button type="button" className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="검색">
                 <SearchIcon size={16} />
               </button>
@@ -391,8 +410,8 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        <div className="relative mx-auto flex h-[3.4rem] w-full max-w-[1680px] items-center gap-1 px-1.5 pr-[9.2rem] md:px-6 md:pr-[15.2rem] lg:px-8">
-          <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-between gap-0.5 overflow-x-auto md:flex-none md:justify-start md:gap-0.5 md:overflow-visible">
+        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[5.8rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
+          <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-1.5 overflow-x-auto pr-2 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
             {TABS.map((item) => {
               const active = tab === item.key;
               return (
@@ -401,11 +420,14 @@ export function AppShell() {
                   type="button"
                   data-tab={item.key}
                   onClick={() => handleTabPress(item.key)}
-                  className={cn("nav-pill tap-highlight-none", active && "nav-pill-active")}
+                  className={cn(
+                    "nav-pill tap-highlight-none flex-none whitespace-nowrap px-3.5 py-2 text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
+                    active && "nav-pill-active",
+                  )}
                 >
                   {item.label}
                   {item.key === "projects" && openProjectCount > 0 ? (
-                    <span className={cn("text-[clamp(10.5px,calc(11.5px*var(--fs)),13.5px)] font-semibold md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
+                    <span className={cn("text-[calc(12.5px*var(--fs))] font-semibold md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
                       {openProjectCount}
                     </span>
                   ) : null}
@@ -414,7 +436,7 @@ export function AppShell() {
             })}
           </div>
 
-          <div ref={quickRef} className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
+          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 md:right-6">
             <button
               type="button"
               data-notification-open="true"
@@ -446,7 +468,7 @@ export function AppShell() {
               disabled={!canUndo}
               aria-label="되돌리기 (Ctrl+Z)"
               title={undoLabel ? `되돌리기: ${undoLabel} (Ctrl+Z)` : "되돌리기 (Ctrl+Z)"}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:flex"
             >
               <UndoIcon size={14} />
             </button>
@@ -457,7 +479,7 @@ export function AppShell() {
               disabled={!canRedo}
               aria-label="다시 실행 (Ctrl+Y)"
               title={redoLabel ? `다시 실행: ${redoLabel} (Ctrl+Y)` : "다시 실행 (Ctrl+Y)"}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:h-9 md:w-9"
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition hover:bg-paper-200 hover:text-ink-900 active:scale-95 disabled:opacity-35 disabled:hover:bg-white md:flex"
             >
               <RedoIcon size={14} />
             </button>

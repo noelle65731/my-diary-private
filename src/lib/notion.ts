@@ -510,21 +510,27 @@ export async function readDocBlocks(pageId: string): Promise<{ blocks: NotionBlo
  * 400 으로 거절되어 저장 자체가 실패했습니다. 지금은 DB 스키마를 잠시(10분) 기억해 두고,
  * 스키마에 없는 속성만 조용히 빼고 보냅니다. 스키마를 읽지 못하면 하나도 빼지 않습니다(안전한 쪽).
  */
-const schemaCache = new Map<string, { at: number; names: Set<string> }>();
+const schemaCache = new Map<string, { at: number; props: Map<string, DatabaseSchemaProperty> }>();
 const SCHEMA_TTL = 10 * 60 * 1000;
 
-export async function existingProperties(databaseId: string): Promise<Set<string> | null> {
+async function cachedSchemaMap(databaseId: string): Promise<Map<string, DatabaseSchemaProperty> | null> {
   const cached = schemaCache.get(databaseId);
-  if (cached && Date.now() - cached.at < SCHEMA_TTL) return cached.names;
+  if (cached && Date.now() - cached.at < SCHEMA_TTL) return cached.props;
   try {
     const schema = await retrieveDatabaseSchema(databaseId);
-    const names = new Set(schema.map((property) => property.name));
-    if (names.size === 0) return null;
-    schemaCache.set(databaseId, { at: Date.now(), names });
-    return names;
+    const props = new Map<string, DatabaseSchemaProperty>();
+    for (const property of schema) props.set(property.name, property);
+    if (props.size === 0) return null;
+    schemaCache.set(databaseId, { at: Date.now(), props });
+    return props;
   } catch {
-    return cached?.names ?? null;
+    return cached?.props ?? null;
   }
+}
+
+export async function existingProperties(databaseId: string): Promise<Set<string> | null> {
+  const props = await cachedSchemaMap(databaseId);
+  return props ? new Set(props.keys()) : null;
 }
 
 /** 스키마를 다시 읽게 합니다 — 노션에서 열을 지운 직후처럼 기억이 낡았을 때. */
@@ -532,13 +538,44 @@ export function clearSchemaCache(databaseId: string): void {
   schemaCache.delete(databaseId);
 }
 
-/** 보낼 속성에서 지금 스키마에 없는 것만 빼냅니다. */
+/** 보낼 속성에서 지금 스키마에 없는 것만 빼내고, status 속성에 없는 선택지면 안전하게 대체합니다. */
 export async function prunedProperties(databaseId: string, properties: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const names = await existingProperties(databaseId);
-  if (!names) return properties;
+  const props = await cachedSchemaMap(databaseId);
+  if (!props) return properties;
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(properties)) {
-    if (names.has(name)) out[name] = value;
+    const def = props.get(name);
+    if (!def) continue;
+    // Notion status properties reject unknown option names with 400 (cannot auto-create via API).
+    if (
+      def.type === "status" &&
+      def.options &&
+      def.options.length > 0 &&
+      value &&
+      typeof value === "object" &&
+      "status" in (value as Record<string, unknown>)
+    ) {
+      const statusObj = (value as { status?: { name?: string } }).status;
+      const wanted = statusObj?.name;
+      if (wanted && !def.options.includes(wanted)) {
+        if (wanted === "진행 중") {
+          const fallback = def.options.includes("미완료")
+            ? "미완료"
+            : def.options.includes("시작 전")
+              ? "시작 전"
+              : null;
+          if (fallback) {
+            out[name] = { status: { name: fallback } };
+          }
+          continue;
+        }
+        if (wanted === "미완료" && def.options.includes("시작 전")) {
+          out[name] = { status: { name: "시작 전" } };
+          continue;
+        }
+      }
+    }
+    out[name] = value;
   }
   return out;
 }

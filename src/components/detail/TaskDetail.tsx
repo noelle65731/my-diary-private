@@ -28,6 +28,7 @@ import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { addDaysISO, formatShort, formatTimeKo, todayISO, weekdayKo } from "@/lib/date";
 import {
   TASK_STATUSES,
+  taskStatusLabel,
   type ExtraProperty,
   type ItemIcon,
   type ProjectTask,
@@ -513,6 +514,7 @@ function TaskDetailInner({
           value={draft.status}
           options={statusOptions}
           toneOf={statusPill}
+          labelOf={taskStatusLabel}
           onChange={(value) => {
             set("status", value);
             /* A52: 프로젝트를 완료로 바꾸면 기록으로도 함께 넘어갑니다. */

@@ -387,6 +387,21 @@ export function SettingsDialog() {
 
           {section === "projects" ? (
             <>
+              <div data-task-two-click="true">
+                <p className="label">할 일 완료 클릭 방식</p>
+                <Segmented<"2" | "1">
+                  value={settings.taskTwoClickDone ? "2" : "1"}
+                  onChange={(value) => set("taskTwoClickDone", value === "2")}
+                  size="sm"
+                  options={[
+                    { value: "2", label: "2번 클릭 (진행 중 → 완료)" },
+                    { value: "1", label: "1번 클릭 (바로 완료)" },
+                  ]}
+                />
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                  2번 클릭은 첫 클릭에 ‘진행 중(▶)’ 표시, 두 번째 클릭에 ‘완료(✓)’로 바뀝니다. 빠르고 단순하게 쓰고 싶을 땐 1번 클릭으로 바꿀 수 있어요.
+                </p>
+              </div>
               {/* A28: 남은 할 일의 날짜 정렬 방향 — 완료된 기록은 늘 최근 것이 위입니다. */}
               <div data-project-task-order="true">
                 <p className="label">할 일 날짜 정렬</p>

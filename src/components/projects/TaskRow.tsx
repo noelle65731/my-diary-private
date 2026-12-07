@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { dueBadge, taskPeriodLabel, todayISO } from "@/lib/date";
 import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
-import { CheckIcon, FlagIcon } from "@/components/icons";
+import { CheckIcon, FlagIcon, PlayTriIcon } from "@/components/icons";
 import { RichText } from "@/components/common/rich";
 import { ReminderBell } from "@/components/common/ReminderBell";
 
@@ -47,6 +47,7 @@ export function TaskRow({
 }) {
   const categoryColor = useCategoryColors();
   const done = task.status === "완료";
+  const inProgress = task.status === "진행 중";
   const overdue = task.due && task.due < todayISO() && !done && task.status !== "취소";
   /* A63: 시작일~마감일을 기간으로. 기간이면 `마감` 배지는 겹치므로 생략합니다. */
   const ranged = Boolean(task.date && task.due && task.due > task.date);
@@ -91,14 +92,19 @@ export function TaskRow({
       <button
         type="button"
         onClick={onToggle}
-        aria-label={done ? "완료 취소" : "완료"}
+        aria-label={done ? "완료 취소" : inProgress ? "진행 중 · 눌러서 완료" : "완료"}
         data-on={done ? "true" : undefined}
+        data-in-progress={inProgress ? "true" : undefined}
         className={cn(
           "chk mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-[4px] border",
-          done ? "border-sage-400 bg-sage-400 text-white" : "border-paper-400 hover:border-ink-600",
+          done
+            ? "border-sage-400 bg-sage-400 text-white"
+            : inProgress
+              ? "border-sky-500 bg-sky-50 text-sky-600"
+              : "border-paper-400 hover:border-ink-600",
         )}
       >
-        {done ? <CheckIcon size={10} /> : null}
+        {done ? <CheckIcon size={10} /> : inProgress ? <PlayTriIcon size={9} /> : null}
       </button>
       <button type="button" onClick={onOpen} onPointerDown={onPointerDragStart} className="min-w-0 flex-1 text-left">
         <span className={cn("flex items-center gap-1 truncate text-[calc(15px*var(--fs))] text-ink-800", (done || task.status === "취소") && "text-ink-400 line-through")}>

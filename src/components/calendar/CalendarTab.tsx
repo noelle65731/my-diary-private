@@ -24,7 +24,7 @@ import {
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
-import { currentCalendarCategory, isLegacyCalendarCategory } from "@/lib/types";
+import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, ListIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
 import { WeekBoard } from "@/components/calendar/WeekBoard";
@@ -351,10 +351,11 @@ export function CalendarTab() {
   };
 
   const toggleTask = (task: ProjectTask) => {
-    const done = task.status === "완료";
+    if (task.status === "취소") return;
+    const next = nextTaskStatus(task.status, settings.taskTwoClickDone);
     void update("projects", task.id, {
-      status: done ? "미완료" : "완료",
-      doneAt: done ? null : todayISO(),
+      status: next,
+      doneAt: next === "완료" ? todayISO() : null,
     });
   };
 

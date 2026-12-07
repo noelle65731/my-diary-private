@@ -9,11 +9,11 @@ import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
 import { formatPeriod, formatShort, startOfWeekISO, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
-import { type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
+import { nextTaskStatus, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { ProjectIcon } from "@/components/common/ProjectIcon";
-import { CheckIcon, ChevronRightIcon, EyeIcon, InboxIcon, PencilIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, ChevronRightIcon, EyeIcon, InboxIcon, PencilIcon, PlayTriIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
 import { Switch } from "@/components/common/primitives";
 import { INDEX_DRAWER_ID, ProjectDrawer } from "@/components/projects/ProjectDrawer";
@@ -420,9 +420,10 @@ export function ProjectsTab() {
    */
   const toggleTask = (task: ProjectTask) => {
     if (task.status === "취소") return;
+    const next = nextTaskStatus(task.status, settings.taskTwoClickDone);
     void update("projects", task.id, {
-      status: task.status === "완료" ? "미완료" : "완료",
-      doneAt: task.status === "완료" ? null : todayISO(),
+      status: next,
+      doneAt: next === "완료" ? todayISO() : null,
     });
   };
 
@@ -1516,14 +1517,19 @@ function TaskLine({
       <button
         type="button"
         onClick={onToggle}
-        aria-label={done ? "완료 취소" : "완료"}
+        aria-label={done ? "완료 취소" : task.status === "진행 중" ? "진행 중 · 눌러서 완료" : "완료"}
         data-on={done ? "true" : undefined}
+        data-in-progress={task.status === "진행 중" ? "true" : undefined}
         className={cn(
           "chk mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border",
-          done ? cn(tone.solid, tone.solidText, "border-transparent") : "border-paper-400 hover:border-ink-500",
+          done
+            ? cn(tone.solid, tone.solidText, "border-transparent")
+            : task.status === "진행 중"
+              ? "border-sky-500 bg-sky-50 text-sky-600"
+              : "border-paper-400 hover:border-ink-500",
         )}
       >
-        {done ? <CheckIcon size={9} /> : null}
+        {done ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
       </button>
       <button
         type="button"
@@ -1955,10 +1961,17 @@ function PriorityView({
                 <button
                   type="button"
                   onClick={() => onToggle(task)}
-                  aria-label="완료"
-                  className="mt-[2px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full border border-paper-400 hover:border-ink-500"
+                  aria-label={task.status === "완료" ? "완료 취소" : task.status === "진행 중" ? "진행 중 · 눌러서 완료" : "완료"}
+                  className={cn(
+                    "mt-[2px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
+                    task.status === "완료"
+                      ? "border-sage-400 bg-sage-400 text-white"
+                      : task.status === "진행 중"
+                        ? "border-sky-500 bg-sky-50 text-sky-600"
+                        : "border-paper-400 hover:border-ink-500",
+                  )}
                 >
-                  {task.status === "완료" ? <CheckIcon size={9} /> : null}
+                  {task.status === "완료" ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
                 </button>
                 <button
                   type="button"

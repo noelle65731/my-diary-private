@@ -9,7 +9,7 @@ import { routineTone, taskTone } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
 import { useProjectColors } from "@/state/project-colors";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, PlayTriIcon } from "@/components/icons";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { DayListPanel, type DayListItem } from "@/components/calendar/DayListPanel";
 import { spanSegments, isSpanned } from "@/components/calendar/span-bars";
@@ -692,15 +692,31 @@ export function MonthView({
                                     event.stopPropagation();
                                     onToggleTask?.(item.task);
                                   }}
-                                  aria-label={taskDone ? `${item.task.title} 완료 해제` : `${item.task.title} 완료`}
+                                  aria-label={
+                                    taskDone
+                                      ? `${item.task.title} 완료 해제`
+                                      : item.task.status === "진행 중"
+                                        ? `${item.task.title} 진행 중 · 눌러서 완료`
+                                        : `${item.task.title} 완료`
+                                  }
                                   aria-pressed={taskDone}
-                                  title={taskDone ? "다시 누르면 완료 해제" : "누르면 완료"}
+                                  title={
+                                    taskDone
+                                      ? "다시 누르면 시작 전"
+                                      : item.task.status === "진행 중"
+                                        ? "진행 중 · 누르면 완료"
+                                        : "누르면 진행 중/완료"
+                                  }
                                   className={cn(
                                     "flex h-[10px] w-[10px] flex-none items-center justify-center rounded-[2px] border transition md:h-[11px] md:w-[11px] md:rounded-[3px]",
-                                    taskDone ? cn(taskColor.solid, taskColor.solidText, "border-transparent") : "border-ink-300 hover:border-ink-500",
+                                    taskDone
+                                      ? cn(taskColor.solid, taskColor.solidText, "border-transparent")
+                                      : item.task.status === "진행 중"
+                                        ? "border-sky-500 bg-sky-50 text-sky-600"
+                                        : "border-ink-300 hover:border-ink-500",
                                   )}
                                 >
-                                  {taskDone ? <CheckIcon size={7} /> : null}
+                                  {taskDone ? <CheckIcon size={7} /> : item.task.status === "진행 중" ? <PlayTriIcon size={7} /> : null}
                                 </button>
                                 <button
                                   type="button"

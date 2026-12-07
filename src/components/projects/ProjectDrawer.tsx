@@ -13,7 +13,7 @@ import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn, matchesMode } from "@/lib/utils";
 import { formatPeriod, todayISO } from "@/lib/date";
-import type { ModeFilter, ProjectTask, TaskCategory, TaskDraft } from "@/lib/types";
+import { nextTaskStatus, taskStatusLabel, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft, type TaskStatus } from "@/lib/types";
 import { TaskRow } from "@/components/projects/TaskRow";
 import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { RichText } from "@/components/common/rich";
@@ -142,9 +142,10 @@ export function ProjectDrawer({
   const toggle = (task: ProjectTask) => {
     // A40: 취소한 일은 누르면 완료로 바뀌지 않습니다 — 상태 그대로, 되돌리기는 상세에서.
     if (task.status === "취소") return;
+    const next = nextTaskStatus(task.status, settings.taskTwoClickDone);
     void update("projects", task.id, {
-      status: task.status === "완료" ? "미완료" : "완료",
-      doneAt: task.status === "완료" ? null : todayISO(),
+      status: next,
+      doneAt: next === "완료" ? todayISO() : null,
     });
   };
 
@@ -233,7 +234,7 @@ export function ProjectDrawer({
    * A52: 프로젝트의 `완료`와 `기록(히스토리)`은 함께 움직입니다 — 완료로 바꾸면 기록으로
    * 넘어가고, 기록으로 보내면 완료가 됩니다(따로 두 번 누를 일이 없습니다).
    */
-  const setProjectStatus = (status: "미완료" | "대기 중" | "완료" | "취소") => {
+  const setProjectStatus = (status: TaskStatus) => {
     if (!project) return;
     const done = status === "완료";
     void update("projects", project.id, {
@@ -632,7 +633,7 @@ export function ProjectDrawer({
           <div className="space-y-1.5 rounded-xl border border-paper-300/80 bg-paper-50/60 px-2.5 py-2">
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-1 text-[calc(13px*var(--fs))] text-ink-400">상태</span>
-              {(["미완료", "대기 중", "완료", "취소"] as const).map((status) => (
+              {(["미완료", "진행 중", "대기 중", "완료", "취소"] as const).map((status) => (
                 <button
                   key={status}
                   type="button"
@@ -644,7 +645,7 @@ export function ProjectDrawer({
                   )}
                   aria-pressed={project.status === status}
                 >
-                  {status}
+                  {taskStatusLabel(status)}
                 </button>
               ))}
             </div>

@@ -127,6 +127,24 @@ export function CheckIcon(props: IconProps) {
   );
 }
 
+/** 진행 중 체크박스 아이콘 — 네모칸 안의 오른쪽 삼각형(▶). */
+export function PlayTriIcon({ size = 10, className, strokeWidth }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      fill="currentColor"
+      stroke="none"
+      strokeWidth={strokeWidth}
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3.2 2.2 9.8 6 3.2 9.8Z" />
+    </svg>
+  );
+}
+
 export function StarIcon({ filled, ...props }: IconProps & { filled?: boolean }) {
   return (
     <svg {...base(props)} fill={filled ? "currentColor" : "none"}>

@@ -3,8 +3,10 @@
 import { useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
+import { useReminders } from "@/state/reminders";
 import { Modal, Segmented, TextInput } from "@/components/common/primitives";
 import { EditorFooter, ErrorNote, ProjectPicker } from "@/components/editors/shared";
+import { DraftReminderField, ReminderField, type DraftReminder } from "@/components/common/ReminderField";
 import { MemoEditor } from "@/components/editors/MemoField";
 import { FieldRow, InlineChoice, MoreOptions } from "@/components/common/detail";
 import { StarIcon } from "@/components/icons";
@@ -124,7 +126,9 @@ function EventEditorInner({
   const { data, create, update, remove } = useData();
   /** A40: 주간 키·기준일을 설정의 주 시작(일요일/월요일)에 맞춥니다. */
   const { settings } = useSettings();
+  const { addReminder } = useReminders();
   const existing = eventId ? data.calendar.find((item) => item.id === eventId) ?? null : null;
+  const [draftReminders, setDraftReminders] = useState<DraftReminder[]>([]);
   const { colorOf, setColor } = useEventColors();
   const categories = useCategoryOptions();
   /** A16: what the window opened with, so closing saves only when something changed. */
@@ -244,7 +248,21 @@ function EventEditorInner({
         setError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return false;
       }
-      if (created.id) setColor(created.id, colorKey);
+      if (created.id) {
+        setColor(created.id, colorKey);
+        if (draftReminders.length > 0) {
+          for (const rem of draftReminders) {
+            addReminder({
+              targetResource: "calendar",
+              targetId: created.id,
+              targetTitle: form.title.trim(),
+              remindAt: rem.remindAt,
+              note: rem.note,
+            });
+          }
+          setDraftReminders([]);
+        }
+      }
     }
     return true;
   };
@@ -542,6 +560,27 @@ function EventEditorInner({
               <ProjectPicker projects={projects} value={form.projectIds} onChange={(ids) => patch("projectIds", ids)} />
             </div>
           </FieldRow>
+
+          {form.kind === "일정" ? (
+            <FieldRow label="알림" align="start">
+              <div className="pt-[3px]">
+                {existing ? (
+                  <ReminderField
+                    resource="calendar"
+                    targetId={existing.id}
+                    targetTitle={form.title.trim() || existing.title}
+                    baseDate={form.date}
+                  />
+                ) : (
+                  <DraftReminderField
+                    value={draftReminders}
+                    onChange={setDraftReminders}
+                    baseDate={form.date}
+                  />
+                )}
+              </div>
+            </FieldRow>
+          ) : null}
         </div>
 
         {/* ④ 메모 */}

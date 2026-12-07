@@ -5,7 +5,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { addDaysISO, formatPeriod, taskPeriodLabel, toISO, todayISO, weekKeyOf } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
-import { ArrowUpRightIcon, CheckIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import { ArrowUpRightIcon, CheckIcon, PencilIcon, PlayTriIcon, TrashIcon } from "@/components/icons";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 
 interface WeekPanelProps {
@@ -312,11 +312,19 @@ export function WeekPanel({
                     onClick={() => (kind === "event" ? onToggleEventDone(item as CalendarEvent) : onToggleTask(item as ProjectTask))}
                     aria-label={done ? "완료 해제" : "완료"}
                     className={cn(
-                      "flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full border transition",
-                      done ? "border-ink-900 bg-ink-900 text-white" : "border-ink-300 hover:border-ink-500",
+                      "flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
+                      done
+                        ? "border-ink-900 bg-ink-900 text-white"
+                        : kind === "task" && (item as ProjectTask).status === "진행 중"
+                          ? "border-sky-500 bg-sky-50 text-sky-600"
+                          : "border-ink-300 hover:border-ink-500",
                     )}
                   >
-                    {done ? <CheckIcon size={9} /> : null}
+                    {done ? (
+                      <CheckIcon size={9} />
+                    ) : kind === "task" && (item as ProjectTask).status === "진행 중" ? (
+                      <PlayTriIcon size={8} />
+                    ) : null}
                   </button>
                   <button
                     type="button"

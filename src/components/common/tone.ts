@@ -95,6 +95,15 @@ export const STATUS_TONES: Record<TaskStatus, Tone> = {
     solid: "bg-ink-500",
     solidText: "text-white",
   },
+  "진행 중": {
+    text: "text-sky-700",
+    bg: "bg-sky-50",
+    border: "border-sky-300",
+    dot: "bg-sky-500",
+    soft: "bg-sky-50/70",
+    solid: "bg-sky-500",
+    solidText: "text-white",
+  },
   "대기 중": {
     text: "text-amber-700",
     bg: "bg-amber-100",

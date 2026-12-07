@@ -8,7 +8,8 @@ import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone } from "@/components/common/tone";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon, XIcon } from "@/components/icons";
+import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
 import { pushToast } from "@/lib/toast-bus";
 import { useDnd, type DropTarget } from "@/components/common/dnd";
@@ -158,6 +159,7 @@ export function WeekBoard({
   const todayCell = "bg-[#f4f6fa]";
   /** A6: the first project row carries the collapse-all control for the whole project area. */
   const [projectsCollapsed, setProjectsCollapsed] = useState(false);
+  const [postponeOpen, setPostponeOpen] = useState(false);
   /** A40: 프로젝트 행·루틴 행을 끌어 올리고 내리는 순서. */
   const [rowOrder, setRowOrder] = useState<RowOrder>(() => readRowOrder());
   const saveRowOrder = (kind: keyof RowOrder, ids: string[]) => {
@@ -1017,23 +1019,34 @@ export function WeekBoard({
               <span data-week-task-count="true" className="font-normal text-ink-300">할 일 {weekTasks.length}개</span>
             ) : null}
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              /* A44: `할 일` 토글이 꺼져 있으면 이 버튼이 그 토글을 켜서 프로젝트를 보여 줍니다. */
-              if (!showTasks) {
-                onShowTasks?.();
-                return;
-              }
-              setProjectsCollapsed((open) => !open);
-            }}
-            aria-expanded={showTasks && !projectsCollapsed}
-            data-week-projects-toggle="true"
-            className="inline-flex items-center gap-1 rounded-full bg-paper-200 px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900"
-          >
-            {!showTasks || projectsCollapsed ? "프로젝트 영역 펴기" : "프로젝트 영역 접기"}
-            <ChevronDownIcon size={10} className={cn("transition", (!showTasks || projectsCollapsed) && "rotate-180")} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPostponeOpen(true)}
+              data-week-postpone-open="true"
+              className="inline-flex items-center gap-1 rounded-full border border-paper-300 bg-white px-2.5 py-[2px] text-[calc(13px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900"
+              title="오늘·이전 남은 할 일을 내일이나 원하는 날짜로 옮기기"
+            >
+              내일로 미루기
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                /* A44: `할 일` 토글이 꺼져 있으면 이 버튼이 그 토글을 켜서 프로젝트를 보여 줍니다. */
+                if (!showTasks) {
+                  onShowTasks?.();
+                  return;
+                }
+                setProjectsCollapsed((open) => !open);
+              }}
+              aria-expanded={showTasks && !projectsCollapsed}
+              data-week-projects-toggle="true"
+              className="inline-flex items-center gap-1 rounded-full bg-paper-200 px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900"
+            >
+              {!showTasks || projectsCollapsed ? "프로젝트 영역 펴기" : "프로젝트 영역 접기"}
+              <ChevronDownIcon size={10} className={cn("transition", (!showTasks || projectsCollapsed) && "rotate-180")} />
+            </button>
+          </div>
         </div>
         {!showTasks ? null : projectsCollapsed ? null : rows.length === 0 ? (
           <div className="flex items-center justify-center py-4 text-[calc(14px*var(--fs))] text-ink-400">이번 주에 예정된 할 일이 없습니다.</div>
@@ -1193,13 +1206,17 @@ export function WeekBoard({
                               <button
                                 type="button"
                                 onClick={() => onToggleTask(task)}
-                                aria-label={done ? "완료 취소" : "완료"}
+                                aria-label={done ? "완료 취소" : task.status === "진행 중" ? "진행 중 · 눌러서 완료" : "완료"}
                                 className={cn(
                                   "mt-[1px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
-                                  done ? cn(taskColor.solid, taskColor.solidText, "border-transparent") : "border-dashed border-ink-300 hover:border-ink-500",
+                                  done
+                                    ? cn(taskColor.solid, taskColor.solidText, "border-transparent")
+                                    : task.status === "진행 중"
+                                      ? "border-sky-500 bg-sky-50 text-sky-600"
+                                      : "border-dashed border-ink-300 hover:border-ink-500",
                                 )}
                               >
-                                {done ? <CheckIcon size={9} /> : null}
+                                {done ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
                               </button>
                             )}
                             <button
@@ -1491,14 +1508,18 @@ export function WeekBoard({
                         <button
                           type="button"
                           onClick={() => onToggleTask(task)}
-                          aria-label={done ? `${task.title} 완료 해제` : `${task.title} 완료`}
+                          aria-label={done ? `${task.title} 완료 해제` : task.status === "진행 중" ? `${task.title} 진행 중 · 눌러서 완료` : `${task.title} 완료`}
                           aria-pressed={done}
                           className={cn(
                             "mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
-                            done ? cn(tone.solid, tone.solidText, "border-transparent") : "border-dashed border-ink-300 hover:border-ink-500",
+                            done
+                              ? cn(tone.solid, tone.solidText, "border-transparent")
+                              : task.status === "진행 중"
+                                ? "border-sky-500 bg-sky-50 text-sky-600"
+                                : "border-dashed border-ink-300 hover:border-ink-500",
                           )}
                         >
-                          {done ? <CheckIcon size={9} /> : null}
+                          {done ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
                         </button>
                         <button
                           type="button"
@@ -1591,6 +1612,7 @@ export function WeekBoard({
           </div>
         </div>
       ) : null}
+      <PostponeModal open={postponeOpen} onClose={() => setPostponeOpen(false)} />
     </div>
   );
 }

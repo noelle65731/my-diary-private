@@ -13,7 +13,20 @@ export type CalendarCategory = "업무" | "개인" | "공부" | "외부일정" |
 export type TaskKind = "프로젝트" | "할 일";
 /** A16: 업무·개인·공부 plus any 분류 the user made (Notion select keeps the name). */
 export type TaskCategory = "업무" | "개인" | "공부" | (string & {});
-export type TaskStatus = "미완료" | "대기 중" | "완료" | "취소";
+export type TaskStatus = "미완료" | "진행 중" | "대기 중" | "완료" | "취소";
+
+/** 화면 표기용 상태 라벨 — 노션 내부값 `미완료`를 사용자에게 직관적인 `시작 전`으로 보여 줍니다. */
+export function taskStatusLabel(status: TaskStatus | string | null | undefined): string {
+  if (!status || status === "미완료" || status === "시작 전") return "시작 전";
+  return status;
+}
+
+/** 체크박스 클릭 시 다음 상태 — 2번 클릭 모드: 시작 전 → 진행 중 → 완료 → 시작 전, 1번 클릭 모드: 시작 전/진행 중 → 완료 → 시작 전. */
+export function nextTaskStatus(current: TaskStatus, twoClick: boolean): TaskStatus {
+  if (current === "완료") return "미완료";
+  if (twoClick && current !== "진행 중") return "진행 중";
+  return "완료";
+}
 
 /**
  * A30: 새 할 일·프로젝트를 어느 화면에서 열든 같은 플로팅 창으로 띄우기 위한 초안 값입니다.
@@ -239,7 +252,7 @@ export const TASK_KINDS: TaskKind[] = ["프로젝트", "할 일"];
 export const TASK_CATEGORIES: TaskCategory[] = ["업무", "개인", "공부"];
 /** A16: the built-in 분류 shown first in every picker and filter. */
 export const BASE_CATEGORIES: string[] = ["업무", "개인", "공부"];
-export const TASK_STATUSES: TaskStatus[] = ["미완료", "대기 중", "완료", "취소"];
+export const TASK_STATUSES: TaskStatus[] = ["미완료", "진행 중", "대기 중", "완료", "취소"];
 export const ROUTINE_DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 export const BINDER_KINDS: BinderKind[] = ["일기", "노트"];
 export const ARCHIVE_KINDS: ArchiveKind[] = ["메모", "책", "영화", "레퍼런스", "읽을거리"];

@@ -472,7 +472,7 @@ export function mapTask(page: NotionPage): ProjectTask {
     ...baseOf(page, props, "projects"),
     kind: (readSelect(props, "유형") ?? "할 일") as TaskKind,
     category: (readSelect(props, "분류") ?? "개인") as TaskCategory,
-    status: (readStatus(props, "상태") ?? "미완료") as TaskStatus,
+    status: ((rawStatus) => (rawStatus === "시작 전" ? "미완료" : rawStatus ?? "미완료"))(readStatus(props, "상태")) as TaskStatus,
     date: when.date,
     // 시간 지정: the day sits in `date`, the clock in these two; an end that fell on
     // another day (edited in Notion) is not shown as this day's end time.
