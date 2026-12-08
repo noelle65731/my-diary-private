@@ -28,7 +28,6 @@ export function scheduleDateLabel(event: CalendarEvent): string {
     event.endDate,
     event.allDay ? null : event.startTime,
     event.allDay ? null : event.endTime,
-    { weekday: false },
   );
 }
 

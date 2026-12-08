@@ -309,7 +309,7 @@ export function taskPeriodLabel(
 export function dueBadge(task: { date?: string | null; due?: string | null }): string {
   if (!task.due) return "";
   if (task.date && task.due.slice(0, 10) <= task.date.slice(0, 10)) return "";
-  return `마감 ${periodStamp(task.due, false)}`;
+  return `마감 ${periodStamp(task.due, false)} ${weekdayKo(task.due)}`;
 }
 
 /** A63: 그 날이 할 일의 시작일인지 마감일인지 — 캘린더 칸의 `마감` 배지에 씁니다. */

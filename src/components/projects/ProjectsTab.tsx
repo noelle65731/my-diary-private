@@ -134,7 +134,7 @@ function buildSlots(cells: Record<string, number>, rows: number, cols: number, k
  * 보였습니다. 좁은 줄이라 요일은 뺍니다.
  */
 function taskPeriod(task: Pick<ProjectTask, "date" | "due" | "startTime" | "endTime">): string {
-  return taskPeriodLabel(task, { weekday: false });
+  return taskPeriodLabel(task);
 }
 
 /** A26: 완료한 할 일의 기록 줄 — 끝낸 날(없으면 잡아 둔 날)에 시간이 있으면 시간까지 붙입니다. */
@@ -142,7 +142,7 @@ function recordDateLabel(task: ProjectTask): string {
   const day = task.doneAt?.slice(0, 10) ?? task.date ?? task.due;
   if (!day) return "";
   const sameDay = !!task.date && day === task.date.slice(0, 10);
-  return formatPeriod(day, null, sameDay ? task.startTime : null, sameDay ? task.endTime : null, { weekday: false });
+  return formatPeriod(day, null, sameDay ? task.startTime : null, sameDay ? task.endTime : null);
 }
 
 /** A63: 카드·우선순위 줄의 날짜 — 기간 표기 하나로 통일합니다. */
@@ -1314,7 +1314,7 @@ function ProjectCard({
           ) : project.date || project.due ? (
             /* A63(C5): 프로젝트 자체의 기간도 카드에서 바로 — 카드끼리 일정을 견주기 좋게. */
             <p data-project-period={project.id} className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90">
-              {formatPeriod(project.date, project.due, null, null, { weekday: false })}
+              {formatPeriod(project.date, project.due, null, null)}
             </p>
           ) : null}
         </button>

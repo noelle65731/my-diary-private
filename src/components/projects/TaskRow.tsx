@@ -51,7 +51,7 @@ export function TaskRow({
   const overdue = task.due && task.due < todayISO() && !done && task.status !== "취소";
   /* A63: 시작일~마감일을 기간으로. 기간이면 `마감` 배지는 겹치므로 생략합니다. */
   const ranged = Boolean(task.date && task.due && task.due > task.date);
-  const period = taskPeriodLabel(task, { weekday: false });
+  const period = taskPeriodLabel(task);
   const badge = ranged ? "" : dueBadge(task);
   return (
     <li
