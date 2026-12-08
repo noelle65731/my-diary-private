@@ -59,6 +59,7 @@ export async function GET(request: NextRequest) {
       todayTasks: [],
       todayRoutines: { done: 0, total: 0, items: [] },
       upcoming7Days: [],
+      rolling7Days: [],
       weekGrid: [],
       monthGrid: [],
       priority: { q1: [], q2: [], q3: [], q4: [] },
@@ -139,8 +140,9 @@ export async function GET(request: NextRequest) {
       important: t.important,
     }));
 
-  // 1b. Upcoming 7 days (today .. today+6) incomplete events & tasks sorted chronologically
-  const upcomingEnd = addDaysISO(today, 6);
+  // 1b. Upcoming 7 days (TOMORROW .. today+7) incomplete events & tasks — zero overlap with `today`!
+  const tomorrow = addDaysISO(today, 1);
+  const upcomingEnd = addDaysISO(today, 7);
   const upcoming7Days: {
     date: string;
     dayNum: number;
@@ -153,7 +155,7 @@ export async function GET(request: NextRequest) {
   }[] = [];
   for (const e of events) {
     if (e.done || !e.date) continue;
-    if (e.date >= today && e.date <= upcomingEnd) {
+    if (e.date >= tomorrow && e.date <= upcomingEnd) {
       upcoming7Days.push({
         date: e.date,
         dayNum: Number(e.date.slice(8, 10)),
@@ -168,7 +170,7 @@ export async function GET(request: NextRequest) {
   for (const t of tasks) {
     if (t.status === "완료") continue;
     const d = t.date ?? t.due;
-    if (d && d >= today && d <= upcomingEnd) {
+    if (d && d >= tomorrow && d <= upcomingEnd) {
       upcoming7Days.push({
         date: d,
         dayNum: Number(d.slice(8, 10)),
@@ -184,6 +186,37 @@ export async function GET(request: NextRequest) {
   upcoming7Days.sort(
     (a, b) => a.date.localeCompare(b.date) || (a.startTime ?? "99:99").localeCompare(b.startTime ?? "99:99"),
   );
+
+  // 1c. Rolling 7-day window centered on TODAY: [D-3, D-2, D-1, today, D+1, D+2, D+3]
+  const rollingDays = Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 3));
+  const rolling7Days = rollingDays.map((day) => {
+    const isPast = day < today;
+    const items: { title: string; type: "event" | "task"; category: string; done: boolean; status?: string }[] = [];
+    for (const e of events) {
+      if (e.date === day || (e.date <= day && (e.endDate ?? e.date) >= day)) {
+        items.push({ title: e.title, type: "event", category: e.category, done: e.done });
+      }
+    }
+    for (const t of tasks) {
+      if ((t.date ?? t.due) === day) {
+        items.push({ title: t.title, type: "task", category: t.category, done: t.status === "완료", status: t.status });
+      }
+    }
+    // Past 3 days: keep completed items visible for retro; Today & Future 3 days: incomplete first
+    if (!isPast) {
+      items.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+    }
+    return {
+      date: day,
+      dayNum: Number(day.slice(8, 10)),
+      weekday: weekdayKoOf(day),
+      isToday: day === today,
+      isPast,
+      isWeekend: weekdayKoOf(day) === "토" || weekdayKoOf(day) === "일",
+      total: items.length,
+      items: items.slice(0, 6),
+    };
+  });
 
   // 2. This week 7-day grid (up to 5 items per day)
   const wStart = startOfWeekISO(today, weekStart);
@@ -207,8 +240,9 @@ export async function GET(request: NextRequest) {
       dayNum: Number(day.slice(8, 10)),
       weekday: weekdayKoOf(day),
       isToday: day === today,
+      isWeekend: weekdayKoOf(day) === "토" || weekdayKoOf(day) === "일",
       total: items.length,
-      items: items.slice(0, 5),
+      items: items.slice(0, 8),
     };
   });
 
@@ -232,24 +266,27 @@ export async function GET(request: NextRequest) {
   const totalMonthDays = addDaysISO(mStart, 28).slice(0, 7) !== today.slice(0, 7) ? 28 : 35;
   const mDays = Array.from({ length: totalMonthDays }, (_, i) => addDaysISO(mStart, i));
   const monthGrid = mDays.map((day) => {
-    const items: { title: string; category: string }[] = [];
+    const items: { title: string; category: string; done: boolean }[] = [];
     for (const e of events) {
       if (e.date === day || (e.date <= day && (e.endDate ?? e.date) >= day)) {
-        items.push({ title: e.title, category: e.category });
+        items.push({ title: e.title, category: e.category, done: e.done });
       }
     }
     for (const t of tasks) {
       if ((t.date ?? t.due) === day) {
-        items.push({ title: t.title, category: t.category });
+        items.push({ title: t.title, category: t.category, done: t.status === "완료" });
       }
     }
+    items.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+    const wd = weekdayKoOf(day);
     return {
       date: day,
       dayNum: Number(day.slice(8, 10)),
+      weekday: wd,
       inMonth: day.slice(0, 7) === today.slice(0, 7),
       isToday: day === today,
       count: items.length,
-      items: items.slice(0, 2),
+      items: items.slice(0, 5),
     };
   });
 
@@ -291,6 +328,7 @@ export async function GET(request: NextRequest) {
       todayTasks,
       todayRoutines,
       upcoming7Days: upcoming7Days.slice(0, 30),
+      rolling7Days,
       weekGrid,
       monthGrid,
       priority,

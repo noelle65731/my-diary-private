@@ -5,13 +5,16 @@ import { useUi } from "@/state/ui";
 import { buildScriptableCode } from "@/lib/scriptable-template";
 
 const PARAM_GUIDE: { param: string; place: string; desc: string }[] = [
-  { param: "today", place: "잠금 1 · 바탕화면 1", desc: "잠금: 오늘 일정·할 일만 / 바탕화면: 오늘 일정·할 일 + 하단 루틴 1줄" },
-  { param: "upcoming", place: "잠금 2 (왼쪽 추천)", desc: "앞으로 7일간 미완료 일정·할 일 1~3번 (날짜+제목)" },
-  { param: "upcoming2", place: "잠금 2 (오른쪽 추천)", desc: "앞으로 7일간 미완료 일정·할 일 4~6번 (왼쪽과 나란히 6개 꽉 채우기!)" },
-  { param: "week", place: "바탕화면 2 (중/대 추천)", desc: "이번 주 7일 가로 표 (일/월 시작 자동 동기화, 일자별 최대 5개)" },
-  { param: "month", place: "바탕화면 3 (대 추천)", desc: "이번 달 일정·할 일 달력 표 (4~5주 자동 조절)" },
-  { param: "priority", place: "보너스 (바탕화면 대/중)", desc: "우선순위 4분면 (실행 · 계획 · 위임 · 기타)" },
-  { param: "habits", place: "보너스 (바탕화면 대/중)", desc: "주간 해빗 (활성 루틴 상위 6개 × 7일 + N/7)" },
+  { param: "flow1", place: "잠금 왼쪽 (추천)", desc: "오늘 중심 롤링 — 지난 3일(3등분) + 오늘(넓게 강조, +N 표기)" },
+  { param: "flow2", place: "잠금 오른쪽 (추천)", desc: "오늘 중심 롤링 — 다음 3일(내일·모레·글피, 오늘과 동일 크기)" },
+  { param: "week1", place: "잠금 왼쪽", desc: "이번 주 앞 3일 (평일 넓게 / 토·일 살짝 좁게, 일·월 시작 자동 동기화)" },
+  { param: "week2", place: "잠금 오른쪽", desc: "이번 주 뒤 4일 (평일 넓게 / 토·일 살짝 좁게, +N 표기)" },
+  { param: "today", place: "잠금 · 바탕화면", desc: "오늘 일정·할 일 (바탕화면에서는 하단 루틴 1줄 포함)" },
+  { param: "upcoming", place: "잠금 · 바탕화면", desc: "내일부터 7일간 미완료 일정·할 일 (today와 중복 없음)" },
+  { param: "month", place: "바탕화면 (4×4 · 4×6)", desc: "이번 달 달력 (세로 컬러 바 + 4~5글자 선명, 4×6 초대형 꽉 채움)" },
+  { param: "week / flow", place: "바탕화면 (중 · 대 · 4×6)", desc: "이번 주 7일 표(week) 또는 오늘 중심 7일 표(flow)" },
+  { param: "priority", place: "바탕화면 (4×4 · 4×6)", desc: "우선순위 4분면 (빈 칸이어도 꽉 채움 2×2)" },
+  { param: "habits", place: "바탕화면 (중 · 대 · 4×6)", desc: "주간 해빗 (활성 루틴 상위 6개 × 7일 + N/7)" },
 ];
 
 export function WallpaperSettingsSection() {
@@ -113,7 +116,7 @@ export function WallpaperSettingsSection() {
       <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/70 p-3.5">
         <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 위젯 편집 → 매개변수(Parameter) 종류</p>
         <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
-          같은 스크립트 하나로 위젯마다 매개변수만 다르게 적으면 여러 종류를 동시에 띄울 수 있어요!
+          뒤에 <code>-sun</code>(일요일 시작), <code>-mon</code>(월요일 시작), <code>-dark</code>, <code>-light</code>를 붙일 수 있어요! (예: <code>month-mon</code>, <code>priority-dark</code>) · 위젯 터치 시 해당 다이어리 화면으로 열리려면 <b>When Interacting = Open App</b>으로 두세요.
         </p>
         <div className="overflow-hidden rounded-xl border border-paper-200 bg-white">
           <table className="w-full text-left text-[calc(12.5px*var(--fs))]">
