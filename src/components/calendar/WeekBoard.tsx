@@ -750,7 +750,7 @@ export function WeekBoard({
         style={grid}
         data-week-header="true"
       >
-        <div className="sticky left-0 z-40 flex flex-col items-start justify-center self-stretch border-r border-paper-300 bg-white px-2 pb-1 pt-1">
+        <div className="sticky left-0 z-40 flex flex-col items-center justify-center self-stretch border-r border-paper-300 bg-white px-1 pb-1 pt-1 text-center">
           {(() => {
             const first = days[0];
             const last = days[days.length - 1];
@@ -765,14 +765,14 @@ export function WeekBoard({
               <>
                 <span
                   className={cn(
-                    "whitespace-nowrap font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink-900",
+                    "whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink-900",
                     narrow
                       ? crossMonth
-                        ? "text-[calc(12.5px*var(--fs))]"
-                        : "text-[calc(15px*var(--fs))]"
+                        ? "text-[calc(13px*var(--fs))]"
+                        : "text-[calc(16.5px*var(--fs))]"
                       : crossMonth
-                        ? "text-[calc(17px*var(--fs))]"
-                        : "text-[calc(22px*var(--fs))]",
+                        ? "text-[calc(19px*var(--fs))]"
+                        : "text-[calc(27px*var(--fs))]",
                   )}
                 >
                   {rangeText}
