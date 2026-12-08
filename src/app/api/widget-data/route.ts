@@ -187,7 +187,7 @@ export async function GET(request: NextRequest) {
 
   // 2. This week 7-day grid (up to 5 items per day)
   const wStart = startOfWeekISO(today, weekStart);
-  const wDays = weekDays(wStart);
+  const wDays = weekDays(wStart, weekStart);
   const wEnd = wDays[6]!;
 
   const weekGrid = wDays.map((day) => {

@@ -6,8 +6,9 @@ import { buildScriptableCode } from "@/lib/scriptable-template";
 
 const PARAM_GUIDE: { param: string; place: string; desc: string }[] = [
   { param: "today", place: "잠금 1 · 바탕화면 1", desc: "잠금: 오늘 일정·할 일만 / 바탕화면: 오늘 일정·할 일 + 하단 루틴 1줄" },
-  { param: "upcoming", place: "잠금 2 · 바탕화면", desc: "앞으로 7일간 미완료 일정·할 일 날짜순으로 공간 끝까지 채우기" },
-  { param: "week", place: "잠금 3 · 바탕화면 2", desc: "이번 주 7일 표 (일/월 시작 다이어리 자동 동기화, 일자별 최대 5개)" },
+  { param: "upcoming", place: "잠금 2 (왼쪽 추천)", desc: "앞으로 7일간 미완료 일정·할 일 1~3번 (날짜+제목)" },
+  { param: "upcoming2", place: "잠금 2 (오른쪽 추천)", desc: "앞으로 7일간 미완료 일정·할 일 4~6번 (왼쪽과 나란히 6개 꽉 채우기!)" },
+  { param: "week", place: "바탕화면 2 (중/대 추천)", desc: "이번 주 7일 가로 표 (일/월 시작 자동 동기화, 일자별 최대 5개)" },
   { param: "month", place: "바탕화면 3 (대 추천)", desc: "이번 달 일정·할 일 달력 표 (4~5주 자동 조절)" },
   { param: "priority", place: "보너스 (바탕화면 대/중)", desc: "우선순위 4분면 (실행 · 계획 · 위임 · 기타)" },
   { param: "habits", place: "보너스 (바탕화면 대/중)", desc: "주간 해빗 (활성 루틴 상위 6개 × 7일 + N/7)" },

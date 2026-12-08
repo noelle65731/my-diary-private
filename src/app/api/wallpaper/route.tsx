@@ -957,7 +957,7 @@ function renderWeekBoardMode(today: string, weekStart: 0 | 1, tasks: ProjectTask
 
 function renderHabitsMode(today: string, weekStart: 0 | 1, routines: Routine[], p: Palette) {
   const start = startOfWeekISO(today, weekStart);
-  const days = weekDays(start);
+  const days = weekDays(start, weekStart);
   const activeRoutines = routines
     .filter((r) => r.kind === "루틴" && !r.hidden)
     .sort((a, b) => (a.sort ?? 999) - (b.sort ?? 999))
@@ -1129,7 +1129,7 @@ export async function GET(request: NextRequest) {
     content = renderPriorityMatrix("오늘의 우선순위", `${formatMonthDayLabel(today)} (${weekdayKoOf(today)})`, todayPriorityTasks, p);
   } else if (mode === "priority-week") {
     const start = startOfWeekISO(today, weekStart);
-    const days = weekDays(start);
+    const days = weekDays(start, weekStart);
     const end = days[6]!;
     const weekTasks = tasks.filter((t) => {
       const d = t.date ?? t.due;

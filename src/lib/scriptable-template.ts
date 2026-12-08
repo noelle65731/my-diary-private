@@ -11,10 +11,11 @@ export function buildScriptableCode(options: {
   const diaryOrigin = options.origin;
 
   return `// 나의 다이어리 — iOS 네이티브 위젯 (Scriptable 100% 무료)
-// [잠금화면 매개변수 3종]
-//   today    : 오늘 일정 · 남은 할 일만 (잠금화면 기본값)
-//   upcoming : 앞으로 7일간 미완료 일정·할 일 (날짜순 꽉 채우기)
-//   week     : 이번 주 7일 미니 표 (월/일 시작 다이어리 자동 동기화)
+// [잠금화면 매개변수]
+//   today     : 오늘 일정 · 남은 할 일 1~3번 (잠금화면 기본값)
+//   upcoming  : 앞으로 7일간 미완료 일정·할 일 1~3번 (날짜+제목)
+//   upcoming2 : 앞으로 7일간 미완료 일정·할 일 4~6번 (오른쪽 칸에 나란히 배치해 총 6개 표시!)
+//   week      : 이번 주 7일 미니 표 (월/일 시작 다이어리 자동 동기화)
 // [홈 화면(바탕화면) 매개변수 3종 + 보너스]
 //   today    : 오늘 일정 · 할 일 + 하단 루틴 컴팩트 요약
 //   week     : 이번 주 7일 가로 표 (일자별 최대 5개 컬러 칩, 홈 화면 기본값)
@@ -68,17 +69,18 @@ function buildLockWidget(w, data, m) {
   stack.layoutVertically();
   stack.spacing = 2;
 
-  // 2. upcoming: 앞으로 7일간 미완료 일정·할 일 날짜순으로 공간 끝까지 채우기
-  if (m === "upcoming") {
+  // 2. upcoming / upcoming2: 앞으로 7일간 미완료 일정·할 일 (1~3번 / 4~6번)
+  if (m === "upcoming" || m === "upcoming2") {
     const list = data.upcoming7Days || [];
-    if (list.length === 0) {
-      const h = stack.addText("앞으로 7일");
+    const slice = m === "upcoming2" ? list.slice(3, 6) : list.slice(0, 3);
+    if (slice.length === 0) {
+      const h = stack.addText(m === "upcoming2" ? "앞으로 7일 (계속)" : "앞으로 7일");
       h.font = Font.boldSystemFont(11);
-      const t = stack.addText("남은 일정·할 일 모두 완료!");
+      const t = stack.addText(m === "upcoming2" ? "추가 예정 없음" : "남은 일정·할 일 모두 완료!");
       t.font = Font.systemFont(11);
       return;
     }
-    for (const it of list.slice(0, 3)) {
+    for (const it of slice) {
       const prefix = it.date === data.today ? "오늘 " : it.dayNum + "(" + it.weekday + ") ";
       const mark = it.type === "task" && it.status === "진행 중" ? "▶" : "";
       const line = stack.addText(cut(prefix + mark + it.title, 19));
