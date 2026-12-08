@@ -1323,19 +1323,19 @@ function ProjectCard({
           <button
             type="button"
             onClick={(event) => {
-              // A16: 카드에서 바로 NOW 숨김 켜기/끄기 — 카드가 열리지 않게 합니다.
+              // A16: 카드에서 바로 숨김 켜기/끄기 — 카드가 열리지 않게 합니다.
               event.stopPropagation();
               void update("projects", project.id, { hidden: !project.hidden });
             }}
             className={cn(
-              "flex-none rounded-full px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6] transition",
+              "inline-flex h-[22px] w-[26px] flex-none items-center justify-center rounded-full transition",
               project.hidden ? "bg-ink-900 text-white" : "bg-white/70 text-ink-400 hover:bg-paper-200 hover:text-ink-700",
             )}
-            aria-label={project.hidden ? `${project.title} NOW 숨김 해제` : `${project.title} NOW 숨기기`}
+            aria-label={project.hidden ? `${project.title} 숨김 해제` : `${project.title} 숨기기`}
             aria-pressed={!!project.hidden}
-            title={project.hidden ? "NOW 숨김 켜짐 — 누르면 다시 보입니다" : "NOW 숨김 켜기"}
+            title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 켜기 (일코 모드 시 가림)"}
           >
-            NOW
+            <EyeIcon off={!!project.hidden} size={13} />
           </button>
         ) : (
           <span className="flex-none rounded-full bg-white/70 px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6] text-ink-500">
@@ -1655,14 +1655,14 @@ function RoutineWeekRow({
             onToggleNow();
           }}
           aria-pressed={!!routine.hidden}
-          aria-label={routine.hidden ? `${routine.title} NOW 숨김 해제` : `${routine.title} NOW 숨기기`}
-          title={routine.hidden ? "NOW 숨김 켜짐 — 누르면 다시 보입니다" : "NOW 숨김 켜기"}
+          aria-label={routine.hidden ? `${routine.title} 숨김 해제` : `${routine.title} 숨기기`}
+          title={routine.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 켜기 (일코 모드 시 가림)"}
           className={cn(
-            "flex-none rounded-full px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6] transition",
+            "inline-flex h-[22px] w-[26px] flex-none items-center justify-center rounded-full transition",
             routine.hidden ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-400 hover:bg-paper-300/70 hover:text-ink-700",
           )}
         >
-          NOW
+          <EyeIcon off={!!routine.hidden} size={13} />
         </button>
       </div>
       <div className="mt-1.5 flex items-center gap-1">
@@ -2240,7 +2240,7 @@ function HistoryEventRow({
       </button>
       {canceled ? <CancelBadge /> : null}
       <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-  <DateStampText text={scheduleDateLabel(event)} isToday={event.date?.slice(0, 10) === todayISO()} />
+  <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={event.date?.slice(0, 10) === todayISO()} />
 </span>
     </li>
   );
@@ -2406,13 +2406,15 @@ function HistoryView({
       {/* A52: NOW 숨김만 켜 둔 프로젝트 — 기록과 섞이지 않게 따로. */}
       <section data-record-hidden="true">
         <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
-          NOW 숨김 프로젝트
+          <span className="inline-flex items-center gap-1.5">
+            <EyeIcon off size={14} /> 숨김 프로젝트
+          </span>
           <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{hiddenProjects.length}</span>
           <span className="text-[calc(13px*var(--fs))] font-normal text-ink-400">진행 중 · NOW 에서만 감춤</span>
         </h3>
         {hiddenProjects.length === 0 ? (
           <p className="text-[calc(14.5px*var(--fs))] text-ink-400">
-            {q ? "검색과 맞는 NOW 숨김 프로젝트가 없습니다." : "NOW 숨김으로 감춘 진행 중 프로젝트가 없습니다."}
+            {q ? "검색과 맞는 숨김 프로젝트가 없습니다." : "숨김으로 감춘 진행 중 프로젝트가 없습니다."}
           </p>
         ) : (
           <div className="cards-grid" style={{ "--proj-cols": 3 } as React.CSSProperties}>

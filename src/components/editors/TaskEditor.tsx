@@ -724,7 +724,7 @@ function TaskEditorInner({
               ]}
             />
           </FieldRow>
-          <ToggleRow checked={form.hidden} onChange={(value) => patch("hidden", value)} label="NOW 숨김" description="NOW 화면과 기본 보기에서 감춥니다" />
+          <ToggleRow checked={form.hidden} onChange={(value) => patch("hidden", value)} label="숨김 (일코 모드)" description="상단 눈 아이콘을 감았을 때 이 항목을 가립니다" />
           <ToggleRow
             checked={form.history}
             onChange={(value) => {

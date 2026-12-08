@@ -10,7 +10,7 @@ import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { PASTELS } from "@/components/common/pastels";
 import { useProjectColors } from "@/state/project-colors";
-import { CheckIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, EyeIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn, matchesMode } from "@/lib/utils";
 import { formatPeriod, todayISO } from "@/lib/date";
 import { nextTaskStatus, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft } from "@/lib/types";
@@ -655,25 +655,33 @@ export function ProjectDrawer({
           <div className="space-y-1.5 rounded-xl border border-paper-300/80 bg-paper-50/60 px-2.5 py-2">
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-1 text-[calc(13px*var(--fs))] text-ink-400">표시</span>
-              {/* A41: 긴급·중요는 개별 할 일에만 — 프로젝트 서랍에서는 NOW 숨김·히스토리만 둡니다. */}
-              {([
-                { key: "hidden", label: "NOW 숨김", on: project.hidden },
-                { key: "history", label: "기록", on: project.history },
-              ] as const).map((flag) => (
-                <button
-                  key={flag.key}
-                  type="button"
-                  data-project-flag={flag.key}
-                  onClick={() => (flag.key === "history" ? toggleProjectHistory() : void update("projects", project.id, { hidden: !flag.on }))}
-                  className={cn(
-                    "rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium transition",
-                    flag.on ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
-                  )}
-                  aria-pressed={flag.on}
-                >
-                  {flag.label}
-                </button>
-              ))}
+              {/* A41: 긴급·중요는 개별 할 일에만 — 프로젝트 서랍에서는 숨김(눈)·기록만 둡니다. */}
+              <button
+                type="button"
+                data-project-flag="hidden"
+                onClick={() => void update("projects", project.id, { hidden: !project.hidden })}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium transition",
+                  project.hidden ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
+                )}
+                aria-pressed={project.hidden}
+                title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 켜기 (일코 모드 시 가림)"}
+              >
+                <EyeIcon off={project.hidden} size={13} />
+                숨김
+              </button>
+              <button
+                type="button"
+                data-project-flag="history"
+                onClick={toggleProjectHistory}
+                className={cn(
+                  "rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium transition",
+                  project.history ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
+                )}
+                aria-pressed={project.history}
+              >
+                기록
+              </button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[calc(13px*var(--fs))] text-ink-400">날짜</span>

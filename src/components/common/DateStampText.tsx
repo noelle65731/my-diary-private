@@ -1,27 +1,33 @@
 "use client";
 
+import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 
 /**
  * Renders formatted date strings like `12/9(수)`, `12/12(토) ~ 12/13(일)`, `마감 12/11(금)`
- * with subtle weekend color accents (`(토)` blue, `(일)` rose) and optional today highlight.
+ * with weekend/holiday color accents (`(토)` blue, `(일)` or Korean public holiday rose) and optional today highlight.
  */
 export function DateStampText({
   text,
+  iso,
   isToday = false,
   className,
 }: {
   text: string;
+  iso?: string | null;
   isToday?: boolean;
   className?: string;
 }) {
   if (!text) return null;
+  const holiday = iso ? holidayName(iso) : null;
   const parts = text.split(/(\(토\)|\(일\))/g);
   return (
     <span
+      title={holiday ?? undefined}
       className={cn(
         "tabular-nums",
-        isToday && "font-semibold text-ink-900",
+        holiday && "font-medium text-rose-500",
+        isToday && !holiday && "font-semibold text-ink-900",
         className,
       )}
     >

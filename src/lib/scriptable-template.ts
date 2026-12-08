@@ -390,7 +390,7 @@ function buildMonthHome(w, data) {
         ? SAT_COLOR
         : !cell.inMonth
           ? SUB
-          : cell.weekday === "일"
+          : cell.isHoliday || cell.weekday === "일"
             ? SUN_COLOR
             : cell.weekday === "토"
               ? SAT_COLOR
@@ -538,7 +538,7 @@ function buildWeekTableHome(w, data, useRolling) {
     head.addSpacer();
     const wd = head.addText(d.weekday + " " + d.dayNum);
     wd.font = d.isToday ? Font.boldSystemFont(10) : Font.semiboldSystemFont(9.5);
-    wd.textColor = d.isToday ? SAT_COLOR : d.weekday === "일" ? SUN_COLOR : d.weekday === "토" ? SAT_COLOR : TEXT;
+    wd.textColor = d.isToday ? SAT_COLOR : d.isHoliday || d.weekday === "일" ? SUN_COLOR : d.weekday === "토" ? SAT_COLOR : TEXT;
     wd.lineLimit = 1;
     head.addSpacer();
 

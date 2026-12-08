@@ -232,7 +232,7 @@ export function ScheduleCard({
                     data-schedule-date={event.id}
                     className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400"
                   >
-                    <DateStampText text={scheduleDateLabel(event)} isToday={event.date?.slice(0, 10) === todayISO()} />
+                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={event.date?.slice(0, 10) === todayISO()} />
                   </span>
                 </span>
               </button>
@@ -511,7 +511,7 @@ export function ScheduleDrawer({
                     <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
                       <ReminderBell resource="calendar" targetId={event.id} size={11} />
                       <span className="truncate">
-                        <DateStampText text={scheduleDateLabel(event)} isToday={event.date?.slice(0, 10) === todayISO()} />
+                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={event.date?.slice(0, 10) === todayISO()} />
                       </span>
                     </span>
                   </button>

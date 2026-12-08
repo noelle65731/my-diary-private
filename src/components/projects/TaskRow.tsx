@@ -129,12 +129,13 @@ export function TaskRow({
             {period ? (
               <DateStampText
                 text={period}
+                iso={task.date ?? task.due}
                 isToday={Boolean((task.date ?? task.due)?.slice(0, 10) === todayISO())}
               />
             ) : null}
             {badge ? (
               <span data-due-badge="true" className={cn("tabular-nums", overdue && "font-medium text-rose-500")}>
-                <DateStampText text={badge} isToday={Boolean(task.due?.slice(0, 10) === todayISO())} />
+                <DateStampText text={badge} iso={task.due} isToday={Boolean(task.due?.slice(0, 10) === todayISO())} />
               </span>
             ) : null}
             {task.status === "대기 중" ? (

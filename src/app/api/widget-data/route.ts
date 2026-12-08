@@ -7,6 +7,7 @@ import { mapCalendar, mapRoutine, mapTask } from "@/lib/notion-map";
 import { extractJsonFence } from "@/lib/reminders";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { addDaysISO, startOfWeekISO, weekDays } from "@/lib/date";
+import { holidayName } from "@/lib/holidays";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -210,6 +211,7 @@ export async function GET(request: NextRequest) {
       date: day,
       dayNum: Number(day.slice(8, 10)),
       weekday: weekdayKoOf(day),
+      isHoliday: Boolean(holidayName(day)),
       isToday: day === today,
       isPast,
       isWeekend: weekdayKoOf(day) === "토" || weekdayKoOf(day) === "일",
@@ -239,6 +241,7 @@ export async function GET(request: NextRequest) {
       date: day,
       dayNum: Number(day.slice(8, 10)),
       weekday: weekdayKoOf(day),
+      isHoliday: Boolean(holidayName(day)),
       isToday: day === today,
       isWeekend: weekdayKoOf(day) === "토" || weekdayKoOf(day) === "일",
       total: items.length,
@@ -283,6 +286,7 @@ export async function GET(request: NextRequest) {
       date: day,
       dayNum: Number(day.slice(8, 10)),
       weekday: wd,
+      isHoliday: Boolean(holidayName(day)),
       inMonth: day.slice(0, 7) === today.slice(0, 7),
       isToday: day === today,
       count: items.length,

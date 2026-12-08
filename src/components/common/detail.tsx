@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Portal, useOverlay } from "@/components/common/primitives";
 import { addDaysISO, todayISO, weekdayKo } from "@/lib/date";
+import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronLeftIcon, TrashIcon, XIcon } from "@/components/icons";
 
@@ -632,6 +633,7 @@ export function DateInputWithDay({
   inputClassName?: string;
 }) {
   const day = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? weekdayKo(value) : "";
+  const holiday = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? holidayName(value) : null;
   return (
     <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap">
       <input
@@ -654,10 +656,10 @@ export function DateInputWithDay({
           aria-hidden="true"
           className={cn(
             "select-none whitespace-nowrap text-[calc(13px*var(--fs))] font-medium",
-            day === "토" ? "text-sky-600" : day === "일" ? "text-rose-500" : "text-ink-500",
+            holiday || day === "일" ? "text-rose-500" : day === "토" ? "text-sky-600" : "text-ink-500",
           )}
         >
-          ({day})
+          ({day}){holiday ? ` ${holiday}` : ""}
         </span>
       ) : null}
     </span>

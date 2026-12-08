@@ -275,11 +275,11 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
         </label>
 
         <div className="rounded-xl border border-paper-300/80 bg-paper-50/60 px-3 py-1">
-          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="NOW 숨김" />
+          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="숨김 (일코 모드 시 가림)" />
           <Toggle checked={form.history} onChange={(value) => patch("history", value)} label="지난 루틴으로 보내기" />
         </div>
         <p className="text-[calc(13px*var(--fs))] leading-[1.5] text-ink-400">
-          NOW 숨김을 켜면 프로젝트 탭의 NOW 스위치를 켰을 때 이 루틴이 프로젝트처럼 가려집니다.
+          숨김을 켜면 상단 눈 아이콘(일코 모드)을 감았을 때 이 루틴이 함께 가려집니다.
         </p>
 
         <ErrorNote message={error} />

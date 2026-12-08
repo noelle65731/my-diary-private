@@ -271,10 +271,13 @@ export function WeekPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <MiniMonth cursor={todayISO()} weekStart={weekStart} marks={marks} onPick={onPickDay} onMonth={onMonth} />
+    <div className="flex h-full min-h-0 flex-col gap-3 md:grid md:grid-cols-[270px_minmax(0,1fr)] md:items-start md:gap-5">
+      <div className="min-w-0 md:border-r md:border-paper-300/70 md:pr-4">
+        <MiniMonth cursor={todayISO()} weekStart={weekStart} marks={marks} onPick={onPickDay} onMonth={onMonth} />
+      </div>
 
-      <section className="border-t border-paper-300 pt-2.5">
+      <div className="flex min-h-0 min-w-0 flex-col gap-3">
+        <section className="border-t border-paper-300 pt-2.5 md:border-t-0 md:pt-0">
         <header className="flex items-center justify-between">
           <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 주 꼭</h3>
         </header>
@@ -465,6 +468,7 @@ export function WeekPanel({
           onCommit={(text) => void commitMemo(text)}
         />
       </section>
+      </div>
     </div>
   );
 }
