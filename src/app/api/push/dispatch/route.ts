@@ -18,6 +18,8 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** 선점 확인 대기(약 3초) + 노션 쓰기가 길어질 수 있어 여유를 둔다. */
+export const maxDuration = 60;
 
 /**
  * A75 수정 요약
@@ -31,7 +33,7 @@ export const dynamic = "force-dynamic";
 /** 발송이 이 시간(분)보다 늦어지면 보내지 않는다. */
 const MAX_LATE_MINUTES = 6 * 60;
 /** 선점을 기록한 뒤 다른 실행이 덮어썼는지 확인하기 전 대기(ms). */
-const CLAIM_VERIFY_DELAY_MS = 700;
+const CLAIM_VERIFY_DELAY_MS = 2500;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
