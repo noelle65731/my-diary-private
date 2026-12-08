@@ -190,9 +190,14 @@ export function Modal({
               dragStart.current = null;
             }}
           >
-            <div className="min-w-0 flex-1">
-              {title ? <h2 className="truncate text-[calc(17px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
-              {subtitle ? <p className="mt-0.5 truncate text-[calc(15px*var(--fs))] text-ink-500">{subtitle}</p> : null}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {title ? <h2 className="flex-none whitespace-nowrap text-[calc(17px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
+              {subtitle ? (
+                <>
+                  <span aria-hidden="true" className="flex-none text-[calc(14px*var(--fs))] text-ink-300">·</span>
+                  <span className="min-w-0 truncate text-[calc(14px*var(--fs))] text-ink-500">{subtitle}</span>
+                </>
+              ) : null}
             </div>
             <button type="button" onClick={onClose} className="icon-btn -mr-1 -mt-1" aria-label="닫기">
               <XIcon size={18} />

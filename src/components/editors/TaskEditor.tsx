@@ -343,16 +343,37 @@ function TaskEditorInner({
           className="border-0 border-b border-paper-300 bg-transparent px-0 text-[calc(18px*var(--fs))] font-medium focus:ring-0"
         />
 
-        {/* A39: 할 일·프로젝트 창에서도 NOW 숨김을 바로 정합니다. */}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {/* 상태 + NOW + 긴급·중요·이번 주 꼭 — TaskDetail과 동일한 상단 빠른 줄 */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {statuses.map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={form.status === status}
+              onClick={() => {
+                patch("status", status);
+                /* A52: 프로젝트를 완료로 바꾸면 기록으로도 함께 넘어갑니다. */
+                if (isProject) patch("history", status === "완료");
+              }}
+              className={cn(
+                "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] font-medium leading-5 transition",
+                form.status === status
+                  ? statusChip(status)
+                  : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+              )}
+            >
+              {taskStatusLabel(status)}
+            </button>
+          ))}
           <button
             type="button"
             data-editor-now="true"
             aria-pressed={form.hidden}
             aria-label={form.hidden ? "NOW 숨김 해제" : "NOW 숨김"}
+            title="NOW 숨김 — 켜면 NOW 모드에서 이 항목을 가립니다"
             onClick={() => patch("hidden", !form.hidden)}
             className={cn(
-              "inline-flex h-[24px] items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
+              "inline-flex h-[26px] flex-none whitespace-nowrap items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
               form.hidden
                 ? "border-ink-900 bg-ink-900 text-white"
                 : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -360,7 +381,51 @@ function TaskEditorInner({
           >
             NOW
           </button>
-          <span className="text-[calc(12.5px*var(--fs))] text-ink-400">NOW 숨김 — 켜면 NOW 모드에서 이 항목을 가립니다</span>
+          {!isProject ? (
+            <>
+              <button
+                type="button"
+                aria-pressed={form.urgent}
+                aria-label={`긴급 ${form.urgent ? "끄기" : "켜기"}`}
+                onClick={() => patch("urgent", !form.urgent)}
+                className={cn(
+                  "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
+                  form.urgent ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+                )}
+              >
+                긴급
+              </button>
+              <button
+                type="button"
+                aria-pressed={form.important}
+                aria-label={`중요 ${form.important ? "끄기" : "켜기"}`}
+                onClick={() => patch("important", !form.important)}
+                className={cn(
+                  "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
+                  form.important ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+                )}
+              >
+                중요
+              </button>
+              <button
+                type="button"
+                aria-pressed={weeklyMust}
+                aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
+                title="이번 주 꼭 — 긴급과 중요를 함께 켭니다"
+                onClick={() => {
+                  patch("urgent", !weeklyMust);
+                  patch("important", !weeklyMust);
+                }}
+                className={cn(
+                  "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13px*var(--fs))] transition",
+                  weeklyMust ? "border-amber-300 bg-amber-50 text-amber-700" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+                )}
+              >
+                <StarIcon size={12} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
+                이번 주 꼭
+              </button>
+            </>
+          ) : null}
         </div>
 
         {isProject ? (
@@ -374,31 +439,7 @@ function TaskEditorInner({
           </div>
         ) : null}
 
-        <div className="mt-2">
-          <FieldRow label="상태">
-            <div className="flex flex-wrap gap-1">
-              {statuses.map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  aria-pressed={form.status === status}
-                  onClick={() => {
-                    patch("status", status);
-                    /* A52: 프로젝트를 완료로 바꾸면 기록으로도 함께 넘어갑니다. */
-                    if (isProject) patch("history", status === "완료");
-                  }}
-                  className={cn(
-                    "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                    form.status === status
-                      ? statusChip(status)
-                      : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-                  )}
-                >
-                  {taskStatusLabel(status)}
-                </button>
-              ))}
-            </div>
-          </FieldRow>
+        <div className="mt-2.5 border-t border-paper-200 pt-1.5">
 
           {form.status === "대기 중" && !isProject ? (
             <FieldRow label="대기" align="start">
@@ -452,7 +493,7 @@ function TaskEditorInner({
                   className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
                 />
                 <span aria-hidden="true" className="text-paper-400">|</span>
-                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">마감</span>
+                <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감</span>
                 <input
                   type="date"
                   aria-label="마감일"
@@ -469,7 +510,7 @@ function TaskEditorInner({
                     if (!form.timed && !form.date) patch("date", todayISO());
                   }}
                   className={cn(
-                    "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                    "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                     form.timed
                       ? "border-ink-900 bg-ink-900 text-paper-50"
                       : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -522,7 +563,7 @@ function TaskEditorInner({
                   aria-pressed={form.category === category}
                   onClick={() => patch("category", category as TaskCategory)}
                   className={cn(
-                    "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
+                    "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
                     form.category === category
                       ? "border-ink-900 bg-ink-900 text-paper-50"
                       : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -536,7 +577,7 @@ function TaskEditorInner({
                   type="button"
                   onClick={() => setNewCategory("")}
                   aria-label="분류 새로 추가"
-                  className="inline-flex h-[26px] items-center gap-0.5 rounded-full border border-dashed border-paper-300 px-2 text-[calc(13px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+                  className="inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-0.5 rounded-full border border-dashed border-paper-300 px-2 text-[calc(13px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
                 >
                   <span className="text-[calc(14px*var(--fs))] leading-none">+</span> 분류
                 </button>
@@ -601,53 +642,6 @@ function TaskEditorInner({
               ]}
             />
           </FieldRow>
-          {isProject ? null : (
-            <FieldRow label="표시">
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  aria-pressed={form.urgent}
-                  aria-label={`긴급 ${form.urgent ? "끄기" : "켜기"}`}
-                  onClick={() => patch("urgent", !form.urgent)}
-                  className={cn(
-                    "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                    form.urgent ? "border-rose-300 bg-rose-50 text-rose-600" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                  )}
-                >
-                  긴급
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={form.important}
-                  aria-label={`중요 ${form.important ? "끄기" : "켜기"}`}
-                  onClick={() => patch("important", !form.important)}
-                  className={cn(
-                    "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                    form.important ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                  )}
-                >
-                  중요
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={weeklyMust}
-                  aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
-                  title="이번 주 꼭 — 긴급과 중요를 함께 켭니다"
-                  onClick={() => {
-                    patch("urgent", !weeklyMust);
-                    patch("important", !weeklyMust);
-                  }}
-                  className={cn(
-                    "inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[calc(13px*var(--fs))] transition",
-                    weeklyMust ? "border-amber-300 bg-amber-50 text-amber-700" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                  )}
-                >
-                  <StarIcon size={12} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
-                  이번 주 꼭
-                </button>
-              </div>
-            </FieldRow>
-          )}
           <ToggleRow checked={form.hidden} onChange={(value) => patch("hidden", value)} label="NOW 숨김" description="NOW 화면과 기본 보기에서 감춥니다" />
           <ToggleRow
             checked={form.history}

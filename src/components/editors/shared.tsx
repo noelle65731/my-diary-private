@@ -98,7 +98,7 @@ export function ProjectPicker({
             onClick={() => onChange(active ? value.filter((id) => id !== project.id) : [...value, project.id])}
             aria-pressed={active}
             className={cn(
-              "chip border transition",
+              "chip flex-none whitespace-nowrap border transition",
               active ? "border-accent-300 bg-accent-100 text-accent-600" : "border-paper-400 bg-white/60 text-ink-500 hover:border-ink-400",
             )}
           >
@@ -133,7 +133,7 @@ export function ProjectPicker({
             type="button"
             onClick={() => setAdding(true)}
             aria-label="새 프로젝트 만들기"
-            className="inline-flex h-[26px] items-center gap-0.5 rounded-full border border-dashed border-paper-400 px-2 text-[calc(14px*var(--fs))] text-ink-500 transition hover:border-ink-500 hover:text-ink-900"
+            className="inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-0.5 rounded-full border border-dashed border-paper-400 px-2 text-[calc(14px*var(--fs))] text-ink-500 transition hover:border-ink-500 hover:text-ink-900"
           >
             <span className="text-[calc(15px*var(--fs))] leading-none">+</span> 새 프로젝트
           </button>

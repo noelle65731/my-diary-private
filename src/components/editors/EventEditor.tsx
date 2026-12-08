@@ -342,7 +342,7 @@ function EventEditorInner({
                 aria-pressed={active}
                 onClick={() => setStatus(s)}
                 className={cn(
-                  "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] font-medium leading-5 transition",
+                  "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] font-medium leading-5 transition",
                   active ? activeCls : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
                 )}
               >
@@ -358,7 +358,7 @@ function EventEditorInner({
             title="NOW 숨김 — 켜면 NOW 모드에서 이 일정을 가립니다"
             onClick={() => patch("hidden", !form.hidden)}
             className={cn(
-              "inline-flex h-[26px] items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
+              "inline-flex h-[26px] flex-none whitespace-nowrap items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
               form.hidden
                 ? "border-ink-900 bg-ink-900 text-white"
                 : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -374,7 +374,7 @@ function EventEditorInner({
             title="이번 주 꼭 — 주간 화면 위쪽에 고정합니다"
             onClick={() => patch("favorite", !form.favorite)}
             className={cn(
-              "inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[calc(13px*var(--fs))] transition",
+              "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13px*var(--fs))] transition",
               form.favorite
                 ? "border-amber-300 bg-amber-50 text-amber-700"
                 : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -433,7 +433,7 @@ function EventEditorInner({
                       aria-label={form.allDay ? "종일 (켜짐)" : "종일"}
                       onClick={() => patch("allDay", true)}
                       className={cn(
-                        "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                         form.allDay ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
                       )}
                     >
@@ -445,7 +445,7 @@ function EventEditorInner({
                       aria-label={!form.allDay ? "시간 지정 (켜짐)" : "시간 지정"}
                       onClick={() => patch("allDay", false)}
                       className={cn(
-                        "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                         !form.allDay ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
                       )}
                     >
@@ -458,7 +458,7 @@ function EventEditorInner({
                       aria-label={multiDayDraft ? "여러 날 (켜짐)" : "여러 날"}
                       onClick={toggleMultiDay}
                       className={cn(
-                        "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                         multiDayDraft ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
                       )}
                     >
@@ -500,7 +500,7 @@ function EventEditorInner({
               {form.kind === "일정" && multiDayDraft ? (
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
+                    <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
                     <input
                       type="date"
                       aria-label="종료 날짜"
@@ -523,7 +523,7 @@ function EventEditorInner({
                         onClick={() => setMultiMode(option.value)}
                         aria-pressed={multiMode === option.value}
                         className={cn(
-                          "rounded-full border px-2 py-[2px] text-[calc(13px*var(--fs))] transition",
+                          "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(13px*var(--fs))] transition",
                           multiMode === option.value
                             ? "border-ink-900 bg-ink-900 text-paper-50"
                             : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",

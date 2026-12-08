@@ -182,6 +182,7 @@ function ArchiveDetailInner({
         <InlineText
           label="제목"
           required
+          singleLine
           invalid={invalidField === "title"}
           value={draft.title}
           onChange={(value) => set("title", value)}
@@ -215,6 +216,7 @@ function ArchiveDetailInner({
           <div className="grid gap-2 sm:grid-cols-2">
             <InlineText
               label="날짜"
+              nowrap
               type="date"
               value={draft.date}
               onChange={(value) => set("date", value)}

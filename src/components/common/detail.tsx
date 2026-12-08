@@ -143,9 +143,14 @@ export function DetailShell({
             <button type="button" onClick={onBack} className="icon-btn" aria-label="이전">
               <ChevronLeftIcon size={18} />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[calc(13px*var(--fs))] text-ink-400">{label}</p>
-              {subtitle ? <p className="truncate text-[calc(12.5px*var(--fs))] text-ink-300">{subtitle}</p> : null}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] text-ink-400">{label}</span>
+              {subtitle ? (
+                <>
+                  <span aria-hidden="true" className="flex-none text-[calc(12px*var(--fs))] text-ink-300">·</span>
+                  <span className="min-w-0 truncate text-[calc(12.5px*var(--fs))] text-ink-400">{subtitle}</span>
+                </>
+              ) : null}
             </div>
             <button type="button" onClick={onClose} data-detail-close="true" className="icon-btn" aria-label="닫기" title="닫기">
               <XIcon size={18} />
@@ -194,7 +199,7 @@ export function FieldRow({
     >
       <span
         className={cn(
-          "text-[calc(13px*var(--fs))] leading-[1.7] text-ink-400",
+          "whitespace-nowrap text-[calc(13px*var(--fs))] leading-[1.7] text-ink-400",
           align === "start" && "pt-[3px]",
         )}
       >
@@ -277,6 +282,7 @@ export function InlineTitle({
       label="제목"
       required
       bare
+      singleLine
       invalid={invalid}
       value={value}
       onChange={onChange}
@@ -433,6 +439,7 @@ export function InlineText({
   onClear,
   bare = false,
   nowrap = false,
+  singleLine = false,
 }: {
   label: string;
   value: string;
@@ -457,12 +464,15 @@ export function InlineText({
   bare?: boolean;
   /** 시각처럼 중간에서 줄이 바뀌면 안 되는 값. */
   nowrap?: boolean;
+  /** 제목처럼 항상 1줄 말줄임(...)으로 표시하고 누르면 전체를 편집합니다. */
+  singleLine?: boolean;
 }) {
   const valueClass = bare
     ? "min-h-[1.6rem] rounded-md px-1 py-0.5 text-[calc(15.5px*var(--fs))] text-ink-800 hover:bg-paper-100"
     : "min-h-[1.9rem] rounded-lg border-b border-dashed border-paper-300 px-1 py-1 text-[calc(16px*var(--fs))] text-ink-800 hover:border-ink-400 hover:bg-paper-100/60";
+  const singleLineValue = singleLine ? value.replace(/\r?\n+/g, " ") : value;
   return (
-    <div className={bare ? "min-w-0 shrink-0" : "py-0.5"}>
+    <div className={singleLine ? "w-full min-w-0" : bare ? "min-w-0 shrink-0" : "py-0.5"}>
       {bare ? null : (
         <p className="flex items-center text-[calc(13px*var(--fs))] text-ink-400">
           {label}
@@ -509,29 +519,30 @@ export function InlineText({
           />
         )
       ) : (
-        <span className={cn("inline-flex items-center gap-1", nowrap && "flex-none whitespace-nowrap")}>
+        <span className={cn(singleLine ? "flex w-full min-w-0 items-center gap-1" : "inline-flex items-center gap-1", nowrap && "flex-none whitespace-nowrap")}>
           <button
             type="button"
             onClick={onActivate}
             aria-label={`${label} 수정`}
+            title={singleLine && singleLineValue.trim() ? singleLineValue : undefined}
             className={cn(
               "text-left transition",
-              bare ? "-ml-1 max-w-full" : "w-full",
+              singleLine ? "w-full min-w-0" : bare ? "-ml-1 max-w-full" : "w-full",
               nowrap && "whitespace-nowrap",
               valueClass,
               valueClassName,
             )}
           >
             {display !== undefined && display !== null ? (
-              <span className={cn(nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap break-words")}>{display}</span>
-            ) : value.trim() ? (
-              <span className={cn(nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap break-words")}>{value}</span>
+              <span className={cn(singleLine ? "block w-full truncate" : nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap break-words")}>{display}</span>
+            ) : singleLineValue.trim() ? (
+              <span className={cn(singleLine ? "block w-full truncate" : nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap break-words")}>{singleLineValue}</span>
             ) : (
               <span
                 className={cn(
                   "text-ink-300",
                   bare ? "text-[calc(14px*var(--fs))]" : "text-[calc(15px*var(--fs))]",
-                  nowrap && "whitespace-nowrap",
+                  singleLine ? "block w-full truncate" : nowrap && "whitespace-nowrap",
                 )}
               >
                 {placeholder ?? "눌러서 입력"}
@@ -565,7 +576,7 @@ export function InlineText({
 
 const choiceClass = (active: boolean) =>
   cn(
-    "inline-flex items-center rounded-full border px-2.5 py-[3px] text-[calc(14px*var(--fs))] leading-5 transition",
+    "inline-flex flex-none whitespace-nowrap items-center rounded-full border px-2.5 py-[3px] text-[calc(14px*var(--fs))] leading-5 transition",
     active ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-500 hover:border-ink-400 hover:text-ink-800",
   );
 
@@ -647,7 +658,7 @@ export function InlineChoice<T extends string>({
               type="button"
               onClick={() => setAdding(true)}
               aria-label={`${label} ${addLabel}`}
-              className="inline-flex h-[26px] items-center gap-0.5 rounded-full border border-dashed border-paper-300 px-2 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+              className="inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-0.5 rounded-full border border-dashed border-paper-300 px-2 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
             >
               <span className="text-[calc(14px*var(--fs))] leading-none">+</span> {addLabel}
             </button>
@@ -689,7 +700,7 @@ export function InlineStatus<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option)}
             className={cn(
-              "rounded-full border px-3 py-[3px] text-[calc(14.5px*var(--fs))] font-medium leading-5 transition",
+              "flex-none whitespace-nowrap rounded-full border px-3 py-[3px] text-[calc(14.5px*var(--fs))] font-medium leading-5 transition",
               active
                 ? toneOf
                   ? toneOf(option)

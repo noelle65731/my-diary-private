@@ -150,6 +150,7 @@ export function InlineMemo({
   required,
   rows = 3,
   showLabel = true,
+  bare = false,
 }: {
   label: string;
   value: string;
@@ -163,6 +164,8 @@ export function InlineMemo({
   rows?: number;
   /** The detail section already prints the heading, so the caption can be skipped. */
   showLabel?: boolean;
+  /** 바깥 테두리 카드 안에 넣을 때 안쪽 점선 밑줄을 생략합니다. */
+  bare?: boolean;
 }) {
   if (active) {
     return (
@@ -191,8 +194,10 @@ export function InlineMemo({
         onClick={onActivate}
         aria-label={`${label} 수정`}
         className={cn(
-          "mt-0.5 w-full rounded-lg border-b border-dashed border-paper-300 px-1 py-1.5 text-left text-[calc(15.5px*var(--fs))] leading-relaxed text-ink-700 transition hover:border-ink-400 hover:bg-paper-100/60",
-          !value.trim() && "text-[calc(15px*var(--fs))] text-ink-300",
+          bare
+            ? "w-full rounded-md py-0.5 text-left text-[calc(14.5px*var(--fs))] leading-relaxed text-ink-700 transition hover:text-ink-900"
+            : "mt-0.5 w-full rounded-lg border-b border-dashed border-paper-300 px-1 py-1.5 text-left text-[calc(15.5px*var(--fs))] leading-relaxed text-ink-700 transition hover:border-ink-400 hover:bg-paper-100/60",
+          !value.trim() && (bare ? "text-[calc(13.5px*var(--fs))] text-ink-400" : "text-[calc(15px*var(--fs))] text-ink-300"),
         )}
       >
         {value.trim() ? <RichText spans={spansFromMarkdown(value)} /> : placeholder ?? "눌러서 쓰기"}

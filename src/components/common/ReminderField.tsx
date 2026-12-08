@@ -93,7 +93,7 @@ export function ReminderField({
             key={preset.label}
             type="button"
             onClick={() => addPreset(preset.offset)}
-            className="rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+            className="flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
           >
             + {preset.label}
           </button>
@@ -102,7 +102,7 @@ export function ReminderField({
           type="button"
           data-reminder-custom-toggle="true"
           onClick={() => setCustomOpen((o) => !o)}
-          className="inline-flex items-center gap-0.5 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300"
+          className="inline-flex flex-none whitespace-nowrap items-center gap-0.5 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300"
         >
           <PlusIcon size={10} /> 직접 날짜·시간
         </button>
@@ -229,7 +229,7 @@ export function DraftReminderField({
             key={preset.label}
             type="button"
             onClick={() => addPreset(preset.offset)}
-            className="rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+            className="flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
           >
             + {preset.label}
           </button>
@@ -238,7 +238,7 @@ export function DraftReminderField({
           type="button"
           data-reminder-custom-toggle="true"
           onClick={() => setCustomOpen((o) => !o)}
-          className="inline-flex items-center gap-0.5 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300"
+          className="inline-flex flex-none whitespace-nowrap items-center gap-0.5 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300"
         >
           <PlusIcon size={10} /> 직접 날짜·시간
         </button>

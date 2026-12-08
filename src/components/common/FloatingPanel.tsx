@@ -122,13 +122,14 @@ function FloatingPanelInner({
             dragging && "sm:cursor-grabbing",
           )}
         >
-          <div className="min-w-0 flex-1">
-            {title ? <h2 className="truncate text-[calc(16.5px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            {title ? <h2 className="flex-none whitespace-nowrap text-[calc(16.5px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
             {subtitle ? (
-              <p className="mt-0.5 truncate text-[calc(14px*var(--fs))] text-ink-500">{subtitle}</p>
-            ) : (
-              <p className="mt-0.5 truncate text-[calc(14px*var(--fs))] text-ink-400">뒤 화면을 보면서 적을 수 있어요</p>
-            )}
+              <>
+                <span aria-hidden="true" className="flex-none text-[calc(13px*var(--fs))] text-ink-300">·</span>
+                <span className="min-w-0 truncate text-[calc(13.5px*var(--fs))] text-ink-500">{subtitle}</span>
+              </>
+            ) : null}
           </div>
           <div className="flex flex-none items-center gap-0.5" data-no-drag="true">
             <button

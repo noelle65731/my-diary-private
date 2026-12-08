@@ -509,7 +509,7 @@ function TaskDetailInner({
         </div>
       ) : null}
 
-      {/* 상태 — 한 번 눌러 바꿉니다. 대기 중이면 기다리는 내용이 바로 아래에 붙습니다. */}
+      {/* 상태 + NOW + 긴급·중요·이번 주 꼭 — PC에선 한 줄, 모바일에선 자연스럽게 줄바꿈 */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <InlineStatus
           value={draft.status}
@@ -532,7 +532,7 @@ function TaskDetailInner({
           title="NOW 숨김 — 켜면 NOW 모드에서 이 항목을 가립니다"
           onClick={() => set("hidden", !draft.hidden)}
           className={cn(
-            "inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] font-semibold transition",
+            "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] font-semibold transition",
             draft.hidden
               ? "border-ink-900 bg-ink-900 text-white"
               : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -540,41 +540,40 @@ function TaskDetailInner({
         >
           NOW
         </button>
+        {!isProject ? (
+          <>
+            <InlineFlags
+              flags={[
+                { key: "urgent", label: "긴급", on: draft.urgent },
+                { key: "important", label: "중요", on: draft.important },
+              ]}
+              onToggle={(key) => {
+                if (key === "urgent") set("urgent", !draft.urgent);
+                if (key === "important") set("important", !draft.important);
+              }}
+            />
+            <button
+              type="button"
+              aria-pressed={weeklyMust}
+              aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
+              title="이번 주 꼭 — 긴급과 중요를 함께 켭니다. 주간 화면 위쪽에 고정됩니다."
+              onClick={() => {
+                set("urgent", !weeklyMust);
+                set("important", !weeklyMust);
+              }}
+              className={cn(
+                "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
+                weeklyMust
+                  ? "border-amber-300 bg-amber-50 text-amber-700"
+                  : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+              )}
+            >
+              <StarIcon size={13} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
+              이번 주 꼭
+            </button>
+          </>
+        ) : null}
       </div>
-
-      {!isProject ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <InlineFlags
-            flags={[
-              { key: "urgent", label: "긴급", on: draft.urgent },
-              { key: "important", label: "중요", on: draft.important },
-            ]}
-            onToggle={(key) => {
-              if (key === "urgent") set("urgent", !draft.urgent);
-              if (key === "important") set("important", !draft.important);
-            }}
-          />
-          <button
-            type="button"
-            aria-pressed={weeklyMust}
-            aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
-            title="이번 주 꼭 — 긴급과 중요를 함께 켭니다. 주간 화면 위쪽에 고정됩니다."
-            onClick={() => {
-              set("urgent", !weeklyMust);
-              set("important", !weeklyMust);
-            }}
-            className={cn(
-              "inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
-              weeklyMust
-                ? "border-amber-300 bg-amber-50 text-amber-700"
-                : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-            )}
-          >
-            <StarIcon size={13} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
-            이번 주 꼭
-          </button>
-        </div>
-      ) : null}
 
       {draft.status === "대기 중" && !isProject ? (
         <DetailSection
@@ -614,23 +613,24 @@ function TaskDetailInner({
               <InlineText
                 label="확인일"
                 bare
+                nowrap
                 type="date"
                 value={draft.checkedAt}
                 onChange={(value) => set("checkedAt", value)}
                 active={field === "checkedAt"}
                 onActivate={() => setField("checkedAt")}
                 onDone={() => setField(null)}
-                display={draft.checkedAt ? `${formatShort(draft.checkedAt)} ${weekdayKo(draft.checkedAt)}` : undefined}
+                display={draft.checkedAt ? `${formatShort(draft.checkedAt)}(${weekdayKo(draft.checkedAt)})` : undefined}
                 placeholder="확인일 없음"
               />
-              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 3))} className="btn-outline btn-xs">
+              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 3))} className="btn-outline btn-xs whitespace-nowrap">
                 3일 뒤
               </button>
-              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 7))} className="btn-outline btn-xs">
+              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 7))} className="btn-outline btn-xs whitespace-nowrap">
                 1주 뒤
               </button>
               {draft.checkedAt ? (
-                <button type="button" onClick={() => set("checkedAt", "")} className="btn-ghost btn-xs">
+                <button type="button" onClick={() => set("checkedAt", "")} className="btn-ghost btn-xs whitespace-nowrap">
                   지우기
                 </button>
               ) : null}
@@ -849,7 +849,7 @@ function TaskDetailInner({
       <div className="mt-2 border-t border-paper-200 pt-1.5">
         <FieldRow label="메모" align="start">
           <div className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5">
-            <InlineMemo
+              <InlineMemo
               label="메모"
               value={draft.memo}
               onChange={(value) => set("memo", value)}
@@ -857,6 +857,7 @@ function TaskDetailInner({
               onActivate={() => setField("memo")}
               onDone={() => setField(null)}
               showLabel={false}
+              bare
               placeholder="눌러서 메모 · 링크 적기"
             />
           </div>

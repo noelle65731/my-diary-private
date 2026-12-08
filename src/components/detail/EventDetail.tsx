@@ -271,7 +271,7 @@ function EventDetailInner({
           title="이번 주 꼭 — 주간 화면 위쪽에 고정합니다"
           onClick={() => set("favorite", !draft.favorite)}
           className={cn(
-            "inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
+            "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
             draft.favorite
               ? "border-amber-300 bg-amber-50 text-amber-700"
               : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -289,7 +289,7 @@ function EventDetailInner({
           title="NOW 숨김 — 켜면 NOW 모드에서 이 일정을 가립니다"
           onClick={() => set("hidden", !draft.hidden)}
           className={cn(
-            "inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] font-semibold transition",
+            "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] font-semibold transition",
             draft.hidden
               ? "border-ink-900 bg-ink-900 text-white"
               : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -465,6 +465,7 @@ function EventDetailInner({
               onActivate={() => setField("memo")}
               onDone={() => setField(null)}
               showLabel={false}
+              bare
               placeholder="눌러서 메모 · 링크 적기"
             />
           </div>
