@@ -15,10 +15,12 @@ import { useUi } from "@/state/ui";
 import {
   REMINDERS_PAGE_TITLE,
   addMinutesKST,
-  extractJsonFence,
   formatRemindAt,
+  mergeForWrite,
+  mergeFromServer,
   nowKST,
-  serializeRemindersBody,
+  parseReminderState,
+  serializeStateBody,
   type ReminderItem,
   type ReminderTargetResource,
 } from "@/lib/reminders";
@@ -152,23 +154,40 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     return found?.id ?? null;
   }, [data.calendar]);
 
+  /** Notion `[알림목록]` 본문 → 로컬 목록에 합치기. */
+  const syncFromNotion = useCallback(async (): Promise<{ items: ReminderItem[]; meta: Record<string, unknown> } | null> => {
+    if (!authenticated || !remindersPageId) return null;
+    const payload = await fetchBody("calendar", remindersPageId);
+    if (!payload?.text) return null;
+    const { items: remote, meta } = parseReminderState(payload.text);
+    const merged = mergeFromServer(remindersRef.current, remote);
+    setReminders(merged);
+    writeLocal(merged);
+    return { items: merged, meta: meta as Record<string, unknown> };
+  }, [authenticated, fetchBody, remindersPageId]);
+
   /** Hydrate reminders from Notion once authenticated & calendar data loaded. */
   useEffect(() => {
-    if (!authenticated || !remindersPageId || syncedNotionRef.current) return;
+    if (!authenticated || !remindersPageId) return;
+    if (syncedNotionRef.current) return;
     syncedNotionRef.current = true;
-    void fetchBody("calendar", remindersPageId).then((payload) => {
-      if (!payload?.text) return;
-      const remote = extractJsonFence<ReminderItem[]>(payload.text);
-      if (!Array.isArray(remote)) return;
-      // Merge remote & local by ID (prefer triggered/dismissed or pushedAt from remote)
-      const map = new Map<string, ReminderItem>();
-      for (const item of remindersRef.current) map.set(item.id, item);
-      for (const item of remote) map.set(item.id, item);
-      const merged = Array.from(map.values()).sort((a, b) => a.remindAt.localeCompare(b.remindAt));
-      setReminders(merged);
-      writeLocal(merged);
-    });
-  }, [authenticated, fetchBody, remindersPageId]);
+    void syncFromNotion();
+  }, [authenticated, remindersPageId, syncFromNotion]);
+
+  /** 다른 기기에서 만든·울린 알림을 반영한다(화면이 보일 때 + 3분마다). */
+  useEffect(() => {
+    if (!authenticated || !remindersPageId) return;
+    const refresh = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void syncFromNotion();
+    };
+    const timer = setInterval(refresh, 180_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [authenticated, remindersPageId, syncFromNotion]);
 
   const persistReminders = useCallback(
     (next: ReminderItem[]) => {
@@ -196,12 +215,26 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
             pageId = created?.id ?? null;
           }
           if (pageId) {
-            await saveBody("calendar", pageId, serializeRemindersBody(next), { silent: true });
+            // A75: 저장 직전에 서버 목록을 다시 읽어, 서버가 찍은 발송 기록(pushedAt)을 지우지 않는다.
+            // (지우면 이미 울린 알림이 다음 크론에서 또 울렸다.)
+            let toWrite = next;
+            let meta: Record<string, unknown> = {};
+            try {
+              const payload = await fetchBody("calendar", pageId);
+              if (payload?.text) {
+                const remoteState = parseReminderState(payload.text);
+                toWrite = mergeForWrite(next, remoteState.items);
+                meta = remoteState.meta as Record<string, unknown>;
+              }
+            } catch {
+              /* 읽기 실패 시 그대로 저장 */
+            }
+            await saveBody("calendar", pageId, serializeStateBody({ items: toWrite, meta }), { silent: true });
           }
         })();
       }, 450);
     },
-    [authenticated, create, remindersPageId, saveBody],
+    [authenticated, create, fetchBody, remindersPageId, saveBody],
   );
 
   /** Register Service Worker + inspect server push config & existing subscription. */
@@ -249,7 +282,12 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     };
   }, [authenticated, openItem, pushSupported]);
 
-  /** Client-side 15-second alarm check for PC/mobile in-app popup + background tab notification. */
+  /**
+   * 앱이 열려 있을 때의 화면 안 알림(팝업) — 15초마다 확인.
+   * A75: 서버 PUSH 발송(/api/push/dispatch)은 앱에서 부르지 않는다.
+   * 앱·크론이 동시에 부르면 같은 알림이 폰에 두 번 오기 때문(중복 원인).
+   * 발송은 크론 한 곳이 담당하고, 여기서는 화면 팝업과 로컬 표시 상태만 다룬다.
+   */
   useEffect(() => {
     const checkDue = () => {
       const now = nowKST();
@@ -258,31 +296,13 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       if (due.length === 0) return;
 
       const dueIds = new Set(due.map((d) => d.id));
-      const stamp = new Date().toISOString();
       const updated = current.map((item) =>
         dueIds.has(item.id) ? { ...item, status: "triggered" as const } : item,
       );
+      // 로컬 표시만 바꾼다. 노션에는 쓰지 않는다 — pushedAt 기록은 서버(크론)의 몫이고,
+      // 여기서 덮어쓰면 이미 발송된 알림이 다시 울린다.
       setReminders(updated);
       writeLocal(updated);
-
-      // Immediately dispatch real server Web Push to ALL registered devices (iPhone/iPad/Galaxy/PC).
-      // Server writes `pushedAt` + `status: "triggered"` directly to Notion (race-free).
-      if (authenticated) {
-        void fetch("/api/push/dispatch", { method: "POST" })
-          .then((res) => {
-            if (!res.ok) throw new Error("dispatch_failed");
-            const marked = remindersRef.current.map((item) =>
-              dueIds.has(item.id) ? { ...item, status: "triggered" as const, pushedAt: stamp } : item,
-            );
-            setReminders(marked);
-            writeLocal(marked);
-          })
-          .catch(() => {
-            persistReminders(updated);
-          });
-      } else {
-        persistReminders(updated);
-      }
 
       const first = due[0]!;
       if (!notifiedIdsRef.current.has(first.id)) {
@@ -314,7 +334,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     checkDue();
     const timer = setInterval(checkDue, 15_000);
     return () => clearInterval(timer);
-  }, [authenticated, persistReminders, pushSubscribed]);
+  }, [pushSubscribed]);
 
   const forTarget = useCallback(
     (resource: ReminderTargetResource, targetId: string) =>
@@ -326,12 +346,25 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   const addReminder = useCallback<ReminderContextValue["addReminder"]>(
     (input) => {
+      const remindAt = input.remindAt.slice(0, 16);
+      // 같은 항목·같은 시각에 이미 알림이 있으면 하나만 유지한다(폰에 같은 알림이 2번 오던 원인).
+      const duplicate = remindersRef.current.find(
+        (item) =>
+          item.targetResource === input.targetResource &&
+          item.targetId === input.targetId &&
+          item.remindAt.slice(0, 16) === remindAt &&
+          item.status !== "dismissed",
+      );
+      if (duplicate) {
+        notify(`이미 같은 시각(${formatRemindAt(duplicate.remindAt)})에 알림이 있어요`);
+        return duplicate;
+      }
       const item: ReminderItem = {
         id: uid("rem"),
         targetResource: input.targetResource,
         targetId: input.targetId,
         targetTitle: input.targetTitle.trim() || "제목 없음",
-        remindAt: input.remindAt.slice(0, 16),
+        remindAt,
         note: input.note?.trim() || undefined,
         status: "pending",
         pushedAt: null,

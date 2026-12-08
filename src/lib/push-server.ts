@@ -13,9 +13,11 @@ import {
   PUSH_SUBS_PAGE_TITLE,
   REMINDERS_PAGE_TITLE,
   extractJsonFence,
+  parseReminderState,
   serializePushSubsBody,
-  serializeRemindersBody,
+  serializeStateBody,
   type ReminderItem,
+  type ReminderState,
   type StoredPushSubscription,
 } from "@/lib/reminders";
 
@@ -74,23 +76,47 @@ async function ensureSystemPage(title: string, initialBody: string): Promise<str
   return created.id;
 }
 
-export async function loadRemindersFromNotion(): Promise<{ pageId: string | null; items: ReminderItem[] }> {
+/* ------------------------------------------------------------------ */
+/* 알림 목록 (아이템 + 발송 메모)                                        */
+/* ------------------------------------------------------------------ */
+
+export async function loadReminderStateFromNotion(): Promise<{
+  pageId: string | null;
+  state: ReminderState;
+}> {
   const page = await findSystemPage(REMINDERS_PAGE_TITLE);
-  if (!page) return { pageId: null, items: [] };
+  if (!page) return { pageId: null, state: { items: [], meta: {} } };
   const body = await readPageBody(page.id);
-  const parsed = extractJsonFence<ReminderItem[]>(body.text);
-  return { pageId: page.id, items: Array.isArray(parsed) ? parsed : [] };
+  return { pageId: page.id, state: parseReminderState(body.text) };
 }
 
-export async function saveRemindersToNotion(items: ReminderItem[]): Promise<boolean> {
-  const body = serializeRemindersBody(items);
+export async function saveReminderStateToNotion(state: ReminderState): Promise<boolean> {
+  const body = serializeStateBody(state);
   const pageId = await ensureSystemPage(REMINDERS_PAGE_TITLE, body);
   if (!pageId) return false;
   await replacePageBody(pageId, body);
   return true;
 }
 
-export async function loadPushSubsFromNotion(): Promise<{ pageId: string | null; subs: StoredPushSubscription[] }> {
+/** 예전 시그니처 호환 */
+export async function loadRemindersFromNotion(): Promise<{ pageId: string | null; items: ReminderItem[] }> {
+  const { pageId, state } = await loadReminderStateFromNotion();
+  return { pageId, items: state.items };
+}
+
+/** 예전 시그니처 호환 */
+export async function saveRemindersToNotion(items: ReminderItem[]): Promise<boolean> {
+  return saveReminderStateToNotion({ items, meta: {} });
+}
+
+/* ------------------------------------------------------------------ */
+/* 푸시 구독                                                            */
+/* ------------------------------------------------------------------ */
+
+export async function loadPushSubsFromNotion(): Promise<{
+  pageId: string | null;
+  subs: StoredPushSubscription[];
+}> {
   const page = await findSystemPage(PUSH_SUBS_PAGE_TITLE);
   if (!page) return { pageId: null, subs: [] };
   const body = await readPageBody(page.id);
@@ -105,6 +131,10 @@ export async function savePushSubsToNotion(subs: StoredPushSubscription[]): Prom
   await replacePageBody(pageId, body);
   return true;
 }
+
+/* ------------------------------------------------------------------ */
+/* 발송                                                                 */
+/* ------------------------------------------------------------------ */
 
 export interface PushPayload {
   title: string;

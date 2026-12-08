@@ -41,3 +41,6 @@ yarn-error.log*
 # python
 __pycache__/
 *.pyc
+
+# A75 test build output
+/.test-build/

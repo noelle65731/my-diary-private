@@ -34,8 +34,10 @@ self.addEventListener("push", (event) => {
       body: payload.body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
+      // 같은 알림(reminder-<id>)이 두 번 도착해도 배너·소리로 다시 울리지 않고 교체만 되도록 한다.
+      // renotify: true 였을 때는 같은 알림이 두 번 울리는 원인이 됐다.
       tag: payload.tag || "diary-reminder",
-      renotify: true,
+      renotify: false,
       data: {
         url: payload.url || "/",
         resource: payload.resource || "",
