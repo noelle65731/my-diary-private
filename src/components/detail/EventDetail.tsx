@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useEventColors } from "@/state/event-colors";
+import { useUi } from "@/state/ui";
 import { ReminderField } from "@/components/common/ReminderField";
 import { cn } from "@/lib/utils";
 import { EVENT_COLORS } from "@/components/common/event-colors";
 import {
-  DetailSection,
   DetailShell,
   FieldRow,
   InlineChoice,
@@ -23,8 +23,11 @@ import {
   type SavePhase,
 } from "@/components/common/detail";
 import { InlineMemo } from "@/components/editors/MemoField";
+import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
+import { EventEditor, type EventDraft } from "@/components/editors/EventEditor";
 import { ProjectPicker } from "@/components/editors/shared";
-import { StarIcon } from "@/components/icons";
+import { CopyIcon, PencilIcon, StarIcon } from "@/components/icons";
+import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { addDaysISO, formatShort, startOfWeekISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { notionPageUrl } from "@/lib/utils";
@@ -165,13 +168,36 @@ function EventDetailInner({
   onBack: () => void;
   onCloseDetail: () => void;
 }) {
-  const { data, update, remove } = useData();
+  const { data, create, update, remove, fetchBody, saveBody } = useData();
   /** A40: 저장할 때 주간 키를 설정의 주 시작에 맞춥니다. */
   const { settings } = useSettings();
+  const { openItem, notify } = useUi();
   const { colorOf, setColor } = useEventColors();
   const { draft, set, markSaved, changedKeys, isDirty } = useDetailDraft(formFromEvent(event));
   const [field, setField] = useState<string | null>(null);
   const [phase, setPhase] = useState<SavePhase>("idle");
+  const [copying, setCopying] = useState(false);
+  const [copyDraft, setCopyDraft] = useState<EventDraft | null>(null);
+  const [bodyDoc, setBodyDoc] = useState<Doc | null>(null);
+  const [bodySaved, setBodySaved] = useState("");
+  const [preserved, setPreserved] = useState<string[]>([]);
+  const [bodyEditing, setBodyEditing] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchBody("calendar", event.id).then((payload) => {
+      if (!alive) return;
+      const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
+      setBodyDoc(loaded);
+      setBodySaved(docToMarkdown(loaded));
+      setPreserved(payload?.preserved ?? []);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [event.id, fetchBody]);
+
+  const bodyDirty = bodyDoc !== null && docToMarkdown(bodyDoc) !== bodySaved;
   /** A10/A16: 업무 · 개인 · 공부 and the categories the user added — nothing older. */
   const categoryOptions = useCategoryOptions() as CalendarCategory[];
   const legacyCategory = isLegacyCalendarCategory(event.category) ? event.category : null;
@@ -183,14 +209,21 @@ function EventDetailInner({
 
   const commit = async (): Promise<boolean> => {
     const patch = buildPatch(event, draft, changedKeys as string[], settings.weekStartsOn);
-    if (Object.keys(patch).length === 0) return true;
-    const ok = await update("calendar", event.id, patch);
-    if (ok) markSaved();
-    return ok;
+    if (Object.keys(patch).length > 0) {
+      const ok = await update("calendar", event.id, patch);
+      if (!ok) return false;
+      markSaved();
+    }
+    if (bodyDirty && bodyDoc !== null) {
+      const ok = await saveBody("calendar", event.id, bodyDoc);
+      if (!ok) return false;
+      setBodySaved(docToMarkdown(bodyDoc));
+    }
+    return true;
   };
 
   const run = useCommitOnLeave({
-    isDirty,
+    isDirty: isDirty || bodyDirty,
     invalid: invalidField,
     onInvalid: () => setField(invalidField ?? "title"),
     commit,
@@ -202,6 +235,87 @@ function EventDetailInner({
       if (ok) action();
     });
   };
+
+  /** 바로 복사 — 원본 날짜·메모·내용 그대로 복제 후 새 일정 상세로 이동 */
+  const handleQuickCopy = async () => {
+    if (copying) return;
+    setCopying(true);
+    try {
+      const ok = await run();
+      if (!ok) return;
+      const spans = spansFromMarkdown(draft.memo);
+      const timed = draft.kind === "일정" && !draft.allDay;
+      const isMulti = draft.kind === "일정" && !!draft.endDate && draft.endDate > draft.date;
+      const weekStart = startOfWeekISO(draft.date, settings.weekStartsOn);
+      const created = await create("calendar", {
+        title: draft.title.trim() || "제목 없음",
+        kind: draft.kind,
+        category: draft.category,
+        date: draft.date,
+        endDate: draft.kind === "일정" ? (isMulti ? draft.endDate : draft.date) : draft.date,
+        startTime: timed ? draft.startTime || "09:00" : null,
+        endTime: timed ? draft.endTime || null : null,
+        weekKey: draft.kind === "일정" ? "" : weekKeyOf(weekStart, settings.weekStartsOn),
+        baseDate: draft.kind === "일정" ? null : weekStart,
+        memo: plainOfSpans(spans),
+        memoRich: spans,
+        done: false,
+        favorite: draft.favorite,
+        hidden: draft.hidden,
+        canceled: false,
+        cancelReason: "",
+        cancelAt: null,
+        projectIds: [...draft.projectIds],
+      });
+      if (!created) return;
+      const currentColor = colorOf(event.id);
+      if (currentColor && currentColor !== "default") setColor(created.id, currentColor);
+      if (bodyDoc && !isEmptyDoc(bodyDoc)) {
+        void saveBody("calendar", created.id, bodyDoc);
+      }
+      notify(`‘${created.title}’을(를) 복사했습니다`, "success");
+      openItem("calendar", created.id);
+    } finally {
+      setCopying(false);
+    }
+  };
+
+  /** 수정해서 복사 — 원본 날짜·메모·내용을 채운 새 일정 창 열기 */
+  const handleEditCopy = async () => {
+    if (copying) return;
+    const ok = await run();
+    if (!ok) return;
+    setCopyDraft({
+      kind: draft.kind,
+      title: draft.title,
+      category: draft.category,
+      date: draft.date,
+      allDay: draft.allDay,
+      startTime: draft.allDay ? null : draft.startTime || "09:00",
+      endTime: draft.allDay ? null : draft.endTime || null,
+      endDate: multiDay ? draft.endDate : "",
+      memo: draft.memo,
+      bodyMarkdown: bodyDoc && !isEmptyDoc(bodyDoc) ? docToMarkdown(bodyDoc) : "",
+      favorite: draft.favorite,
+      hidden: draft.hidden,
+      projectIds: [...draft.projectIds],
+      color: colorOf(event.id) ?? "default",
+      isCopy: true,
+    });
+  };
+
+  if (copyDraft) {
+    return (
+      <EventEditor
+        open
+        draft={copyDraft}
+        onClose={() => {
+          setCopyDraft(null);
+          onCloseDetail();
+        }}
+      />
+    );
+  }
 
   /** A44: 시작일을 미룬 뒤에도 `여러 날`이 접히지 않게 종료 날짜를 같이 밀어 줍니다. */
   const setDate = (value: string) => {
@@ -242,8 +356,40 @@ function EventDetailInner({
       label={`일정`}
       ariaLabel={`${draft.kind} · ${draft.category}`}
       notionUrl={notionPageUrl(event)}
-      status={<SaveState dirty={isDirty} saving={phase === "saving"} saved={phase === "saved"} error={invalidField === "title" && field !== "title" ? "제목을 입력해 주세요" : null} />}
+      status={<SaveState dirty={isDirty || bodyDirty} saving={phase === "saving"} saved={phase === "saved"} error={invalidField === "title" && field !== "title" ? "제목을 입력해 주세요" : null} />}
       trashed={event.trash}
+      extraActions={
+        !event.trash ? (
+          <>
+            <button
+              type="button"
+              data-event-detail-copy="quick"
+              disabled={copying}
+              onClick={() => void handleQuickCopy()}
+              aria-label="바로 복사"
+              title="같은 내용으로 즉시 복사하고 새 일정으로 이동"
+              className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
+            >
+              <CopyIcon size={13} />
+              <span className="sm:hidden">바로복사</span>
+              <span className="hidden sm:inline">바로 복사</span>
+            </button>
+            <button
+              type="button"
+              data-event-detail-copy="edit"
+              disabled={copying}
+              onClick={() => void handleEditCopy()}
+              aria-label="수정해서 복사"
+              title="내용·날짜를 수정해서 복사"
+              className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
+            >
+              <PencilIcon size={13} />
+              <span className="sm:hidden">수정복사</span>
+              <span className="hidden sm:inline">수정해서 복사</span>
+            </button>
+          </>
+        ) : null
+      }
       onRestore={() => void update("calendar", event.id, { trash: false })}
       onTrash={() => {
         void remove("calendar", event.id);
@@ -261,26 +407,11 @@ function EventDetailInner({
         />
       </div>
 
-      {/* 상태 — 한 번 눌러 예정 · 완료 · 취소. 오른쪽 별은 이번 주 꼭. */}
+      {/* 상태 | NOW · 이번 주 꼭 */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <InlineStatus value={status} options={STATUSES} onChange={setStatus} toneOf={statusTone} />
-        <button
-          type="button"
-          aria-pressed={draft.favorite}
-          aria-label={`이번 주 꼭 ${draft.favorite ? "끄기" : "켜기"}`}
-          title="이번 주 꼭 — 주간 화면 위쪽에 고정합니다"
-          onClick={() => set("favorite", !draft.favorite)}
-          className={cn(
-            "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
-            draft.favorite
-              ? "border-amber-300 bg-amber-50 text-amber-700"
-              : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-          )}
-        >
-          <StarIcon size={13} filled={draft.favorite} className={draft.favorite ? "text-amber-400" : undefined} />
-          이번 주 꼭
-        </button>
-        {/* A39: 개별 일정도 NOW 숨김을 바로 켜고 끌니다(켜진 NOW 모드에서만 가려집니다). */}
+        <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
+        {/* A39: 개별 일정도 NOW 숨김을 바로 켜고 끕니다(켜진 NOW 모드에서만 가려집니다). */}
         <button
           type="button"
           data-event-now="true"
@@ -296,6 +427,22 @@ function EventDetailInner({
           )}
         >
           NOW
+        </button>
+        <button
+          type="button"
+          aria-pressed={draft.favorite}
+          aria-label={`이번 주 꼭 ${draft.favorite ? "끄기" : "켜기"}`}
+          title="이번 주 꼭 — 주간 화면 위쪽에 고정합니다"
+          onClick={() => set("favorite", !draft.favorite)}
+          className={cn(
+            "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
+            draft.favorite
+              ? "border-amber-300 bg-amber-50 text-amber-700"
+              : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+          )}
+        >
+          <StarIcon size={13} filled={draft.favorite} className={draft.favorite ? "text-amber-400" : undefined} />
+          이번 주 꼭
         </button>
       </div>
 
@@ -453,7 +600,7 @@ function EventDetailInner({
         </FieldRow>
       </div>
 
-      {/* 메모 — 왼쪽 라벨 + 오른쪽 입력칸(비어 있으면 1줄, 작성 시 내용만큼 확장) */}
+      {/* 메모(위) · 내용(아래) — 할 일 상세와 동일한 구조 */}
       <div className="mt-2 border-t border-paper-200 pt-1.5">
         <FieldRow label="메모" align="start">
           <div className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5">
@@ -468,6 +615,56 @@ function EventDetailInner({
               bare
               placeholder="눌러서 메모 · 링크 적기"
             />
+          </div>
+        </FieldRow>
+
+        <FieldRow label="내용" align="start">
+          <div className="w-full">
+            {bodyDoc === null ? (
+              <p className="rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-[calc(13px*var(--fs))] text-ink-300">
+                불러오는 중…
+              </p>
+            ) : bodyEditing ? (
+              <div>
+                <RichDocEditor
+                  doc={bodyDoc}
+                  onChange={setBodyDoc}
+                  paper="plain"
+                  compact
+                  showStamp={false}
+                  toolbarOnFocus={false}
+                  autoFocus
+                  minHeight={96}
+                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  onBlurOutside={() => setBodyEditing(false)}
+                />
+                {preserved.length > 0 ? (
+                  <p className="mt-1 text-[calc(12px*var(--fs))] text-ink-400">
+                    보존된 노션 블록: {preserved.slice(0, 3).join(", ")}
+                  </p>
+                ) : null}
+              </div>
+            ) : !isEmptyDoc(bodyDoc) ? (
+              <button
+                type="button"
+                onClick={() => setBodyEditing(true)}
+                aria-label="내용 수정"
+                className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
+              >
+                <DocView doc={bodyDoc} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!bodyDoc) setBodyDoc(emptyDoc());
+                  setBodyEditing(true);
+                }}
+                className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+              >
+                눌러서 내용 적기 (Notion 본문)
+              </button>
+            )}
           </div>
         </FieldRow>
       </div>

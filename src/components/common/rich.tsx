@@ -29,13 +29,14 @@ export function RichText({
   return (
     <span className={cn("whitespace-pre-wrap break-words", className)}>
       {list.map((span, index) => {
-        const inner = span.bold ? (
-          <strong className="font-semibold">{span.text}</strong>
-        ) : span.italic ? (
-          <em className="italic">{span.text}</em>
-        ) : (
-          span.text
-        );
+        let inner: React.ReactNode = span.text;
+        if (span.code) {
+          inner = <code className="rounded bg-paper-200/80 px-1 py-[1px] font-mono text-[0.9em] text-rose-600">{inner}</code>;
+        }
+        if (span.strike) inner = <s className="line-through opacity-75">{inner}</s>;
+        if (span.underline) inner = <u className="underline underline-offset-2">{inner}</u>;
+        if (span.italic) inner = <em className="italic">{inner}</em>;
+        if (span.bold) inner = <strong className="font-semibold">{inner}</strong>;
         if (!span.href) return <Fragment key={index}>{inner}</Fragment>;
         return links ? (
           <a

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Portal, useOverlay } from "@/components/common/primitives";
+import { addDaysISO, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronLeftIcon, TrashIcon, XIcon } from "@/components/icons";
 
@@ -77,7 +78,7 @@ export function DetailShell({
   if (!open) return null;
 
   const actionBar = (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+    <div className="flex flex-nowrap items-center gap-x-1 overflow-x-auto">
       {notionUrl ? (
         <a
           href={notionUrl}
@@ -85,16 +86,17 @@ export function DetailShell({
           rel="noopener noreferrer"
           aria-label="노션에서 열기"
           title="이 항목의 노션 페이지를 새 탭에서 열기"
-          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900"
+          className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 sm:text-[calc(13.5px*var(--fs))]"
         >
-          <ArrowUpRightIcon size={14} />
-          노션에서 열기
+          <ArrowUpRightIcon size={13} />
+          <span className="sm:hidden">노션</span>
+          <span className="hidden sm:inline">노션에서 열기</span>
         </a>
       ) : null}
       {extraActions}
-      <span className="ml-auto min-w-0 truncate text-right text-[calc(12.5px*var(--fs))] text-ink-400">{status}</span>
+      <span className="ml-auto min-w-0 truncate text-right text-[calc(12px*var(--fs))] text-ink-400">{status}</span>
       {trashed && onRestore ? (
-        <button type="button" onClick={onRestore} className="btn-outline btn-xs flex-none">
+        <button type="button" onClick={onRestore} className="btn-outline btn-xs flex-none whitespace-nowrap">
           휴지통에서 복원
         </button>
       ) : onTrash ? (
@@ -102,9 +104,9 @@ export function DetailShell({
           type="button"
           onClick={onTrash}
           aria-label={`${trashLabel} (휴지통으로)`}
-          className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] text-rose-400 transition hover:bg-rose-50 hover:text-rose-600"
+          className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 sm:text-[calc(13.5px*var(--fs))]"
         >
-          <TrashIcon size={14} />
+          <TrashIcon size={13} />
           {trashLabel}
         </button>
       ) : null}
@@ -494,6 +496,44 @@ export function InlineText({
             aria-label={`${label} 입력`}
             className={cn("input mt-0.5 min-h-[62px] resize-y leading-relaxed", invalid && "border-rose-400", inputClassName)}
           />
+        ) : type === "date" ? (
+          <div
+            className="mt-0.5 space-y-1.5 rounded-xl border border-paper-300 bg-paper-50/90 p-2"
+            onBlur={(event) => {
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              onDone();
+            }}
+          >
+            <QuickDateBar
+              allowClear={!required}
+              onPick={(iso) => {
+                onChange(iso);
+                onDone();
+              }}
+            />
+            <input
+              autoFocus
+              type="date"
+              value={value}
+              onChange={(event) => {
+                onChange(event.target.value);
+                onDone();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === "Escape") {
+                  event.preventDefault();
+                  onDone();
+                }
+              }}
+              placeholder={placeholder}
+              aria-label={`${label} 입력`}
+              className={cn(
+                "input h-8 bg-white py-0.5 text-[calc(14px*var(--fs))]",
+                invalid && "border-rose-400",
+                inputClassName,
+              )}
+            />
+          </div>
         ) : (
           <input
             autoFocus
@@ -569,6 +609,51 @@ export function InlineText({
         </p>
       ) : hint ? (
         <p className="mt-0.5 text-[calc(12.5px*var(--fs))] text-ink-400">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** 날짜 빠른 선택 1줄 바 — 오늘 · 내일 · +2일 · +3일 · +1주 · 지우기 */
+export function QuickDateBar({
+  onPick,
+  allowClear = true,
+  className,
+}: {
+  onPick: (iso: string) => void;
+  allowClear?: boolean;
+  className?: string;
+}) {
+  const today = todayISO();
+  const presets = [
+    { label: "오늘", iso: today },
+    { label: "내일", iso: addDaysISO(today, 1) },
+    { label: "+2일", iso: addDaysISO(today, 2) },
+    { label: "+3일", iso: addDaysISO(today, 3) },
+    { label: "+1주", iso: addDaysISO(today, 7) },
+  ];
+  return (
+    <div className={cn("flex flex-nowrap items-center gap-1 overflow-x-auto", className)} data-quick-date-bar="true">
+      {presets.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPick(item.iso)}
+          className="flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-500 hover:bg-paper-100"
+        >
+          {item.label}
+        </button>
+      ))}
+      {allowClear ? (
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPick("")}
+          className="flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-400 transition hover:border-rose-300 hover:text-rose-500"
+        >
+          지우기
+        </button>
       ) : null}
     </div>
   );

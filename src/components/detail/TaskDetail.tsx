@@ -23,7 +23,9 @@ import {
   type SavePhase,
 } from "@/components/common/detail";
 import { InlineMemo } from "@/components/editors/MemoField";
+import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { ProjectPicker } from "@/components/editors/shared";
+import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { addDaysISO, formatShort, formatTimeKo, todayISO, weekdayKo } from "@/lib/date";
 import {
@@ -249,7 +251,7 @@ function TaskDetailInner({
   const [field, setField] = useState<string | null>(null);
   const [phase, setPhase] = useState<SavePhase>("idle");
 
-  const [bodyText, setBodyText] = useState<string | null>(null);
+  const [bodyDoc, setBodyDoc] = useState<Doc | null>(null);
   const [bodySaved, setBodySaved] = useState("");
   const [preserved, setPreserved] = useState<string[]>([]);
   const [bodyEditing, setBodyEditing] = useState(false);
@@ -261,7 +263,8 @@ function TaskDetailInner({
     loadedId.current = task.id;
     reset(formFromTask(task));
     setField(null);
-    setBodyText(null);
+    setBodyDoc(null);
+    setBodyEditing(false);
   }, [task, reset]);
 
   useEffect(() => {
@@ -278,8 +281,9 @@ function TaskDetailInner({
     let alive = true;
     void fetchBody("projects", task.id).then((payload) => {
       if (!alive) return;
-      setBodyText(payload?.text ?? "");
-      setBodySaved(payload?.text ?? "");
+      const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
+      setBodyDoc(loaded);
+      setBodySaved(docToMarkdown(loaded));
       setPreserved(payload?.preserved ?? []);
     });
     return () => {
@@ -287,7 +291,7 @@ function TaskDetailInner({
     };
   }, [task.id, fetchBody]);
 
-  const bodyDirty = bodyText !== null && bodyText !== bodySaved;
+  const bodyDirty = bodyDoc !== null && docToMarkdown(bodyDoc) !== bodySaved;
   const invalidField = requiredField(draft);
 
   const commit = async (): Promise<boolean> => {
@@ -297,10 +301,10 @@ function TaskDetailInner({
       if (!ok) return false;
       markSaved();
     }
-    if (bodyDirty && bodyText !== null) {
-      const ok = await saveBody("projects", task.id, bodyText);
+    if (bodyDirty && bodyDoc !== null) {
+      const ok = await saveBody("projects", task.id, bodyDoc);
       if (!ok) return false;
-      setBodySaved(bodyText);
+      setBodySaved(docToMarkdown(bodyDoc));
     }
     return true;
   };
@@ -360,8 +364,8 @@ function TaskDetailInner({
         icon: null,
       });
       if (!created) return;
-      if (bodyText && bodyText.trim()) {
-        void saveBody("projects", created.id, bodyText);
+      if (bodyDoc && !isEmptyDoc(bodyDoc)) {
+        void saveBody("projects", created.id, bodyDoc);
       }
       notify(`‘${created.title}’을(를) 복사했습니다`, "success");
       if (onSelectTask) onSelectTask(created.id);
@@ -390,6 +394,7 @@ function TaskDetailInner({
       important: draft.important,
       hidden: draft.hidden,
       memo: draft.memo,
+      bodyMarkdown: bodyDoc && !isEmptyDoc(bodyDoc) ? docToMarkdown(bodyDoc) : "",
       isCopy: true,
     };
     if (onCopyEdit) {
@@ -460,10 +465,11 @@ function TaskDetailInner({
               onClick={() => void handleQuickCopy()}
               aria-label="바로 복사"
               title="같은 내용으로 즉시 복사하고 새 할 일로 이동"
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40"
+              className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
             >
               <CopyIcon size={13} />
-              바로 복사
+              <span className="sm:hidden">바로복사</span>
+              <span className="hidden sm:inline">바로 복사</span>
             </button>
             <button
               type="button"
@@ -472,10 +478,11 @@ function TaskDetailInner({
               onClick={() => void handleEditCopy()}
               aria-label="수정해서 복사"
               title="내용·프로젝트를 수정해서 복사"
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40"
+              className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
             >
               <PencilIcon size={13} />
-              수정해서 복사
+              <span className="sm:hidden">수정복사</span>
+              <span className="hidden sm:inline">수정해서 복사</span>
             </button>
           </>
         ) : null
@@ -509,7 +516,7 @@ function TaskDetailInner({
         </div>
       ) : null}
 
-      {/* 상태 + NOW + 긴급·중요·이번 주 꼭 — PC에선 한 줄, 모바일에선 자연스럽게 줄바꿈 */}
+      {/* 상태 | 긴급·중요 | NOW·이번 주 꼭 */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <InlineStatus
           value={draft.status}
@@ -523,7 +530,23 @@ function TaskDetailInner({
             setField(null);
           }}
         />
-        {/* A39: 개별 할 일·프로젝트도 NOW 숨김을 바로 켜고 끌니다. */}
+        {!isProject ? (
+          <>
+            <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
+            <InlineFlags
+              flags={[
+                { key: "urgent", label: "긴급", on: draft.urgent },
+                { key: "important", label: "중요", on: draft.important },
+              ]}
+              onToggle={(key) => {
+                if (key === "urgent") set("urgent", !draft.urgent);
+                if (key === "important") set("important", !draft.important);
+              }}
+            />
+          </>
+        ) : null}
+        <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
+        {/* A39: 개별 할 일·프로젝트도 NOW 숨김을 바로 켜고 끕니다. */}
         <button
           type="button"
           data-task-now="true"
@@ -541,37 +564,25 @@ function TaskDetailInner({
           NOW
         </button>
         {!isProject ? (
-          <>
-            <InlineFlags
-              flags={[
-                { key: "urgent", label: "긴급", on: draft.urgent },
-                { key: "important", label: "중요", on: draft.important },
-              ]}
-              onToggle={(key) => {
-                if (key === "urgent") set("urgent", !draft.urgent);
-                if (key === "important") set("important", !draft.important);
-              }}
-            />
-            <button
-              type="button"
-              aria-pressed={weeklyMust}
-              aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
-              title="이번 주 꼭 — 긴급과 중요를 함께 켭니다. 주간 화면 위쪽에 고정됩니다."
-              onClick={() => {
-                set("urgent", !weeklyMust);
-                set("important", !weeklyMust);
-              }}
-              className={cn(
-                "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
-                weeklyMust
-                  ? "border-amber-300 bg-amber-50 text-amber-700"
-                  : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-              )}
-            >
-              <StarIcon size={13} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
-              이번 주 꼭
-            </button>
-          </>
+          <button
+            type="button"
+            aria-pressed={weeklyMust}
+            aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
+            title="이번 주 꼭 — 긴급과 중요를 함께 켭니다. 주간 화면 위쪽에 고정됩니다."
+            onClick={() => {
+              set("urgent", !weeklyMust);
+              set("important", !weeklyMust);
+            }}
+            className={cn(
+              "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
+              weeklyMust
+                ? "border-amber-300 bg-amber-50 text-amber-700"
+                : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+            )}
+          >
+            <StarIcon size={13} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
+            이번 주 꼭
+          </button>
         ) : null}
       </div>
 
@@ -865,48 +876,46 @@ function TaskDetailInner({
 
         <FieldRow label="내용" align="start">
           <div className="w-full">
-            {bodyText === null ? (
+            {bodyDoc === null ? (
               <p className="rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-[calc(13px*var(--fs))] text-ink-300">
                 불러오는 중…
               </p>
             ) : bodyEditing ? (
               <div>
-                <textarea
+                <RichDocEditor
+                  doc={bodyDoc}
+                  onChange={setBodyDoc}
+                  paper="plain"
+                  compact
+                  showStamp={false}
+                  toolbarOnFocus={false}
                   autoFocus
-                  value={bodyText}
-                  onChange={(event) => setBodyText(event.target.value)}
-                  rows={4}
-                  aria-label="내용 입력"
-                  placeholder="Notion 페이지 본문에 적을 내용"
-                  className="input min-h-[92px] resize-y leading-relaxed"
+                  minHeight={96}
+                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  onBlurOutside={() => setBodyEditing(false)}
                 />
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <p className="text-[calc(12px*var(--fs))] text-ink-400">
-                    줄바꿈이 Notion 본문에 그대로 저장됩니다.
-                    {preserved.length > 0 ? ` (보존: ${preserved.slice(0, 3).join(", ")})` : ""}
+                {preserved.length > 0 ? (
+                  <p className="mt-1 text-[calc(12px*var(--fs))] text-ink-400">
+                    보존된 노션 블록: {preserved.slice(0, 3).join(", ")}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setBodyEditing(false)}
-                    className="btn-ghost btn-xs text-ink-600"
-                  >
-                    입력 마침
-                  </button>
-                </div>
+                ) : null}
               </div>
-            ) : bodyText.trim() ? (
+            ) : !isEmptyDoc(bodyDoc) ? (
               <button
                 type="button"
                 onClick={() => setBodyEditing(true)}
                 aria-label="내용 수정"
-                className="w-full whitespace-pre-wrap rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
+                className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
               >
-                {bodyText}
+                <DocView doc={bodyDoc} />
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => setBodyEditing(true)}
+                onClick={() => {
+                  if (!bodyDoc) setBodyDoc(emptyDoc());
+                  setBodyEditing(true);
+                }}
                 className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
               >
                 눌러서 내용 적기 (Notion 본문)

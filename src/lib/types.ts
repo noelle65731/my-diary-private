@@ -47,6 +47,8 @@ export interface TaskDraft {
   important?: boolean;
   hidden?: boolean;
   memo?: string;
+  /** 수정해서 복사하기로 열었을 때 원본 본문 마크다운/서식 이어받기 */
+  bodyMarkdown?: string;
   /** 수정해서 복사하기로 열었을 때 헤더 구분용 */
   isCopy?: boolean;
 }
@@ -59,6 +61,9 @@ export interface RichTextSpan {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
   /** 부분 링크 */
   href?: string | null;
 }

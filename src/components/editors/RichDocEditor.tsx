@@ -55,6 +55,7 @@ export function spansToHtml(spans: DocSpan[]): string {
       const background = highlightHex(span.background);
       if (background) styles.push(`background-color:${background}`);
       if (styles.length > 0) html = `<span style="${styles.join(";")}">${html}</span>`;
+      if (span.code) html = `<code class="rounded bg-paper-200/80 px-1 py-[1px] font-mono text-[0.9em] text-rose-600">${html}</code>`;
       if (span.strike) html = `<s>${html}</s>`;
       if (span.underline) html = `<u>${html}</u>`;
       if (span.italic) html = `<em>${html}</em>`;
@@ -85,6 +86,7 @@ export function spansFromHtml(node: HTMLElement | null): DocSpan[] {
     if (tag === "i" || tag === "em") next.italic = true;
     if (tag === "u" || tag === "ins") next.underline = true;
     if (tag === "s" || tag === "strike" || tag === "del") next.strike = true;
+    if (tag === "code") next.code = true;
     if (tag === "a") {
       const href = el.getAttribute("href");
       if (href) next.href = href;
@@ -194,6 +196,10 @@ export function RichDocEditor({
   minHeight = 260,
   className,
   compact = false,
+  showStamp = true,
+  toolbarOnFocus = false,
+  autoFocus = false,
+  onBlurOutside,
 }: {
   doc: Doc;
   onChange: (next: Doc) => void;
@@ -202,11 +208,26 @@ export function RichDocEditor({
   minHeight?: number;
   className?: string;
   compact?: boolean;
+  showStamp?: boolean;
+  toolbarOnFocus?: boolean;
+  autoFocus?: boolean;
+  onBlurOutside?: () => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(doc.blocks[0]?.id ?? null);
+  const [focused, setFocused] = useState(autoFocus);
   const [selectionBusy, setSelectionBusy] = useState(false);
+  const promptingRef = useRef(false);
   const nodes = useRef<Map<string, HTMLDivElement | null>>(new Map());
   const pendingCaret = useRef<{ id: string; offset: number | null } | null>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const firstId = doc.blocks[0]?.id;
+    if (!firstId) return;
+    const node = nodes.current.get(firstId);
+    if (node) placeCaret(node, null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFocus]);
 
   const blockOfId = (id: string | null) => doc.blocks.find((block) => block.id === id) ?? null;
   const activeBlock = blockOfId(activeId) ?? doc.blocks[0] ?? null;
@@ -261,9 +282,36 @@ export function RichDocEditor({
   };
   /** A48: 고른 글자에 링크를 겁니다 — 주소는 한 번만 물어봅니다. */
   const addLink = () => {
+    promptingRef.current = true;
     const url = window.prompt("링크 주소를 넣어 주세요", "https://");
+    promptingRef.current = false;
     if (!url || url.trim() === "https://") return;
     command("createLink", url.trim());
+  };
+
+  /** 선택한 글자를 인라인 코드(<code>)로 감싸거나 풉니다. */
+  const toggleCode = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || !activeId) return;
+    const range = selection.getRangeAt(0);
+    const node = nodes.current.get(activeId);
+    if (!node || !node.contains(range.commonAncestorContainer)) return;
+    const existingCode = (range.commonAncestorContainer.nodeType === 1
+      ? (range.commonAncestorContainer as HTMLElement)
+      : range.commonAncestorContainer.parentElement
+    )?.closest("code");
+    if (existingCode && node.contains(existingCode)) {
+      const textNode = document.createTextNode(existingCode.textContent ?? "");
+      existingCode.replaceWith(textNode);
+    } else if (!range.collapsed) {
+      const codeEl = document.createElement("code");
+      codeEl.className = "rounded bg-paper-200/80 px-1 py-[1px] font-mono text-[0.9em] text-rose-600";
+      codeEl.textContent = range.toString();
+      range.deleteContents();
+      range.insertNode(codeEl);
+    }
+    patchBlock(activeId, { spans: spansFromHtml(node) });
+    node.focus({ preventScroll: true });
   };
 
   const setBlockType = (type: DocBlockType) => {
@@ -375,9 +423,22 @@ export function RichDocEditor({
   };
 
   const paperStyle = paperBackground(paper);
+  const showToolbar = !toolbarOnFocus || focused;
   return (
-    <div className={cn("doc-editor", className)} data-doc-editor data-paper={paper}>
+    <div
+      className={cn("doc-editor", className)}
+      data-doc-editor
+      data-paper={paper}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (promptingRef.current) return;
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setFocused(false);
+        onBlurOutside?.();
+      }}
+    >
       {/* 스탬프 — 한 번 탭으로 기분·날씨를 찍습니다. */}
+      {showStamp ? (
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5" data-doc-stamp>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="mr-0.5 flex-none whitespace-nowrap text-[calc(14px*var(--fs))] font-medium text-ink-400">날씨</span>
@@ -420,79 +481,84 @@ export function RichDocEditor({
           ))}
         </div>
       </div>
+      ) : null}
 
       {/* 툴바 */}
+      {showToolbar ? (
       <div
         data-doc-toolbar
-        className="sticky top-0 z-10 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-paper-300 bg-white/95 px-2 py-1.5 backdrop-blur"
+        className={cn(
+          "sticky top-0 z-10 mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-paper-300 bg-white/95 backdrop-blur",
+          compact ? "px-1.5 py-1" : "mb-2 gap-x-2 gap-y-1.5 px-2 py-1.5",
+        )}
       >
-        <div className="flex items-center gap-1">
-          <ToolButton label="굵게" onClick={() => command("bold")} active={false} bold>
+        <div className="flex items-center gap-0.5" data-doc-headings>
+          {(
+            [
+              { type: "heading1", label: "H1", tip: "대제목" },
+              { type: "heading2", label: "H2", tip: "중제목" },
+              { type: "heading3", label: "H3", tip: "소제목" },
+            ] as { type: DocBlockType; label: string; tip: string }[]
+          ).map((item) => {
+            const isActive =
+              activeBlock?.type === item.type || (item.type === "heading2" && activeBlock?.type === "heading");
+            return (
+              <button
+                key={item.type}
+                type="button"
+                onMouseDown={keepSelection}
+                onClick={() => setBlockType(isActive ? "paragraph" : item.type)}
+                aria-pressed={isActive}
+                title={item.tip}
+                data-block-type={item.type}
+                className={cn(
+                  "flex-none whitespace-nowrap rounded-md font-semibold transition active:scale-95",
+                  compact ? "h-7 px-1.5 text-[calc(12.5px*var(--fs))]" : "h-8 px-2 text-[calc(13.5px*var(--fs))]",
+                  isActive ? "bg-ink-900 text-white" : "text-ink-600 hover:bg-paper-200",
+                )}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
+
+        <div className="flex items-center gap-0.5">
+          <ToolButton label="굵게" onClick={() => command("bold")} active={false} bold compact={compact}>
             B
           </ToolButton>
-          <ToolButton label="밑줄" onClick={() => command("underline")} active={false} underline>
+          <ToolButton label="기울임" onClick={() => command("italic")} active={false} italic compact={compact}>
+            I
+          </ToolButton>
+          <ToolButton label="밑줄" onClick={() => command("underline")} active={false} underline compact={compact}>
             U
           </ToolButton>
-          <ToolButton label="취소선" onClick={() => command("strikeThrough")} active={false} strike>
+          <ToolButton label="취소선" onClick={() => command("strikeThrough")} active={false} strike compact={compact}>
             S
           </ToolButton>
-          <ToolButton label="링크" onClick={addLink} active={false}>
+          <ToolButton label="코드" onClick={toggleCode} active={false} compact={compact}>
+            <span className="font-mono text-[0.82em]">&lt;/&gt;</span>
+          </ToolButton>
+          <ToolButton label="링크" onClick={addLink} active={false} compact={compact}>
             🔗
           </ToolButton>
-          <ToolButton label="서식 지우기" onClick={() => command("removeFormat")} active={false}>
+          <ToolButton label="서식 지우기" onClick={() => command("removeFormat")} active={false} compact={compact}>
             ⌫
           </ToolButton>
         </div>
 
-        <span className="h-6 w-px bg-paper-300" aria-hidden />
-
-        <div className="flex items-center gap-1.5" data-doc-text-colors>
-          <span className="mr-1 text-[calc(13px*var(--fs))] text-ink-400">글자</span>
-          {TEXT_COLORS.map((item) => (
-            <button
-              key={item.name}
-              type="button"
-              onMouseDown={keepSelection}
-              onClick={() => (item.name === "default" ? clearColor() : applyTextColor(item.name))}
-              aria-label={`글자색 ${item.label}`}
-              data-tip={`글자색 ${item.label}`}
-              data-text-color={item.name}
-              title={`글자색 ${item.label}`}
-              className="h-6 w-6 rounded-full border border-black/10 transition hover:scale-110 active:scale-95"
-              style={{ backgroundColor: item.name === "default" ? "#ffffff" : item.hex }}
-            />
-          ))}
-        </div>
-
-        <span className="h-6 w-px bg-paper-300" aria-hidden />
-
-        <div className="flex items-center gap-1.5" data-doc-highlights>
-          <span className="mr-1 text-[calc(13px*var(--fs))] text-ink-400">형광펜</span>
-          {HIGHLIGHT_COLORS.map((item) => (
-            <button
-              key={item.name}
-              type="button"
-              onMouseDown={keepSelection}
-              onClick={() => applyHighlight(item.name)}
-              aria-label={`형광펜 ${item.label}`}
-              data-tip={`형광펜 ${item.label}`}
-              data-highlight={item.name}
-              title={`형광펜 ${item.label}`}
-              className="h-6 w-6 rounded-[6px] border border-black/10 transition hover:scale-110 active:scale-95"
-              style={{ backgroundColor: item.hex }}
-            />
-          ))}
-        </div>
-
-        <span className="h-6 w-px bg-paper-300" aria-hidden />
+        <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
 
         <div className="flex items-center gap-1" data-doc-block-types>
           {(
             [
               { type: "paragraph", label: "본문" },
+              { type: "todo", label: "체크" },
+              { type: "bullet", label: "목록" },
               { type: "quote", label: "인용" },
               { type: "callout", label: "강조" },
-              { type: "todo", label: "체크" },
             ] as { type: DocBlockType; label: string }[]
           ).map((item) => (
             <button
@@ -504,7 +570,8 @@ export function RichDocEditor({
               data-tip={item.label}
               data-block-type={item.type}
               className={cn(
-                "rounded-full px-3 py-1.5 text-[calc(14px*var(--fs))] font-medium transition active:scale-95",
+                "flex-none whitespace-nowrap rounded-full font-medium transition active:scale-95",
+                compact ? "px-2 py-0.5 text-[calc(12.5px*var(--fs))]" : "px-3 py-1.5 text-[calc(14px*var(--fs))]",
                 activeBlock?.type === item.type ? "bg-ink-900 text-white" : "text-ink-500 hover:bg-paper-200",
               )}
             >
@@ -513,11 +580,57 @@ export function RichDocEditor({
           ))}
         </div>
 
+        <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
+
+        <div className="flex items-center gap-1" data-doc-text-colors>
+          <span className="mr-0.5 whitespace-nowrap text-[calc(12px*var(--fs))] text-ink-400">글자</span>
+          {TEXT_COLORS.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              onMouseDown={keepSelection}
+              onClick={() => (item.name === "default" ? clearColor() : applyTextColor(item.name))}
+              aria-label={`글자색 ${item.label}`}
+              data-tip={`글자색 ${item.label}`}
+              data-text-color={item.name}
+              title={`글자색 ${item.label}`}
+              className={cn(
+                "rounded-full border border-black/10 transition hover:scale-110 active:scale-95",
+                compact ? "h-5 w-5" : "h-6 w-6",
+              )}
+              style={{ backgroundColor: item.name === "default" ? "#ffffff" : item.hex }}
+            />
+          ))}
+        </div>
+
+        <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
+
+        <div className="flex items-center gap-1" data-doc-highlights>
+          <span className="mr-0.5 whitespace-nowrap text-[calc(12px*var(--fs))] text-ink-400">형광펜</span>
+          {HIGHLIGHT_COLORS.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              onMouseDown={keepSelection}
+              onClick={() => applyHighlight(item.name)}
+              aria-label={`형광펜 ${item.label}`}
+              data-tip={`형광펜 ${item.label}`}
+              data-highlight={item.name}
+              title={`형광펜 ${item.label}`}
+              className={cn(
+                "rounded-[5px] border border-black/10 transition hover:scale-110 active:scale-95",
+                compact ? "h-5 w-5" : "h-6 w-6",
+              )}
+              style={{ backgroundColor: item.hex }}
+            />
+          ))}
+        </div>
+
         {activeBlock && (activeBlock.type === "callout" || activeBlock.type === "quote") ? (
           <>
-            <span className="h-6 w-px bg-paper-300" aria-hidden />
-            <div className="flex items-center gap-1.5" data-doc-tones>
-              <span className="mr-1 text-[calc(13px*var(--fs))] text-ink-400">배경</span>
+            <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
+            <div className="flex items-center gap-1" data-doc-tones>
+              <span className="mr-0.5 whitespace-nowrap text-[calc(12px*var(--fs))] text-ink-400">배경</span>
               {TONE_COLORS.map((item) => (
                 <button
                   key={item.name}
@@ -528,7 +641,10 @@ export function RichDocEditor({
                   data-tip={`배경 ${item.label}`}
                   data-tone={item.name}
                   title={`배경 ${item.label}`}
-                  className="h-6 w-6 rounded-full border border-black/10 transition hover:scale-110 active:scale-95"
+                  className={cn(
+                    "rounded-full border border-black/10 transition hover:scale-110 active:scale-95",
+                    compact ? "h-5 w-5" : "h-6 w-6",
+                  )}
                   style={{ backgroundColor: item.hex }}
                 />
               ))}
@@ -536,6 +652,7 @@ export function RichDocEditor({
           </>
         ) : null}
       </div>
+      ) : null}
 
       {/* 블록 */}
       <div
@@ -579,16 +696,20 @@ function ToolButton({
   active,
   children,
   bold,
+  italic,
   underline,
   strike,
+  compact,
 }: {
   label: string;
   onClick: () => void;
   active: boolean;
   children: React.ReactNode;
   bold?: boolean;
+  italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  compact?: boolean;
 }) {
   return (
     <button
@@ -600,9 +721,11 @@ function ToolButton({
       data-tip={label}
       data-doc-command={label}
       className={cn(
-        "flex h-9 w-9 items-center justify-center rounded-lg text-[calc(16px*var(--fs))] text-ink-600 transition hover:bg-paper-200 active:scale-95",
+        "flex flex-none items-center justify-center rounded-lg text-ink-600 transition hover:bg-paper-200 active:scale-95",
+        compact ? "h-7 min-w-7 px-1 text-[calc(13.5px*var(--fs))]" : "h-9 w-9 text-[calc(16px*var(--fs))]",
         active && "bg-ink-900 text-white",
         bold && "font-bold",
+        italic && "italic",
         underline && "underline",
         strike && "line-through",
       )}
@@ -681,7 +804,7 @@ function BlockRow({
         block.type === "quote" && "border-l-[3px] pl-2.5",
         block.type === "quote" && !tone && "border-paper-400",
         block.type === "callout" && "rounded-md px-2",
-        block.type === "heading" && "pt-1",
+        (block.type === "heading" || block.type === "heading1" || block.type === "heading2" || block.type === "heading3") && "pt-1",
       )}
       style={
         block.type === "quote" && tone
@@ -745,7 +868,9 @@ function BlockRow({
         className={cn(
           "min-w-0 flex-1 whitespace-pre-wrap break-words outline-none",
           "empty:before:pointer-events-none empty:before:text-ink-300 empty:before:content-[attr(data-placeholder)]",
-          block.type === "heading" && "font-semibold",
+          block.type === "heading1" && "text-[calc(20px*var(--fs))] font-bold",
+          (block.type === "heading" || block.type === "heading2") && "text-[calc(17.5px*var(--fs))] font-semibold",
+          block.type === "heading3" && "text-[calc(15.5px*var(--fs))] font-semibold text-ink-700",
           block.type === "quote" && "text-ink-700",
           block.type === "todo" && block.checked && "text-ink-400 line-through",
         )}
@@ -818,9 +943,23 @@ export function DocView({ doc, className }: { doc: Doc; className?: string }) {
             </div>
           );
         }
-        if (block.type === "heading") {
+        if (block.type === "heading1") {
           return (
-            <p key={block.id} className="mt-3 text-[calc(17px*var(--fs))] font-semibold">
+            <p key={block.id} className="mt-2 text-[calc(19px*var(--fs))] font-bold text-ink-900">
+              {body}
+            </p>
+          );
+        }
+        if (block.type === "heading" || block.type === "heading2") {
+          return (
+            <p key={block.id} className="mt-2 text-[calc(16.5px*var(--fs))] font-semibold text-ink-900">
+              {body}
+            </p>
+          );
+        }
+        if (block.type === "heading3") {
+          return (
+            <p key={block.id} className="mt-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-700">
               {body}
             </p>
           );

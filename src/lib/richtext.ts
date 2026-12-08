@@ -11,7 +11,7 @@
 
 import type { RichTextSpan } from "./types";
 
-const TOKEN = /(\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
+const TOKEN = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
 
 export function plainOfSpans(spans: RichTextSpan[] | undefined | null): string {
   return (spans ?? []).map((span) => span.text).join("");
@@ -35,6 +35,9 @@ export function coerceSpans(value: unknown): RichTextSpan[] {
       text,
       ...(item.bold === true ? { bold: true } : {}),
       ...(item.italic === true ? { italic: true } : {}),
+      ...(item.underline === true ? { underline: true } : {}),
+      ...(item.strike === true ? { strike: true } : {}),
+      ...(item.code === true ? { code: true } : {}),
       ...(href ? { href } : {}),
     });
   }
@@ -50,10 +53,21 @@ export function normalizeSpans(spans: RichTextSpan[]): RichTextSpan[] {
       text: span.text,
       ...(span.bold ? { bold: true } : {}),
       ...(span.italic ? { italic: true } : {}),
+      ...(span.underline ? { underline: true } : {}),
+      ...(span.strike ? { strike: true } : {}),
+      ...(span.code ? { code: true } : {}),
       ...(span.href ? { href: span.href } : {}),
     };
     const last = out[out.length - 1];
-    if (last && !!last.bold === !!next.bold && !!last.italic === !!next.italic && (last.href ?? "") === (next.href ?? "")) {
+    if (
+      last &&
+      !!last.bold === !!next.bold &&
+      !!last.italic === !!next.italic &&
+      !!last.underline === !!next.underline &&
+      !!last.strike === !!next.strike &&
+      !!last.code === !!next.code &&
+      (last.href ?? "") === (next.href ?? "")
+    ) {
       last.text += next.text;
     } else {
       out.push(next);
@@ -76,6 +90,12 @@ export function spansFromMarkdown(text: string): RichTextSpan[] {
     const token = match[0];
     if (token.startsWith("**")) {
       push({ text: token.slice(2, -2), bold: true });
+    } else if (token.startsWith("__")) {
+      push({ text: token.slice(2, -2), underline: true });
+    } else if (token.startsWith("~~")) {
+      push({ text: token.slice(2, -2), strike: true });
+    } else if (token.startsWith("`")) {
+      push({ text: token.slice(1, -1), code: true });
     } else if (token.startsWith("[")) {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
       if (link) push({ text: link[1]!, href: link[2]! });
@@ -93,6 +113,9 @@ export function markdownOfSpans(spans: RichTextSpan[] | undefined | null): strin
   return (spans ?? [])
     .map((span) => {
       let text = span.text;
+      if (span.code && text.trim()) text = `\`${text}\``;
+      if (span.strike && text.trim()) text = `~~${text}~~`;
+      if (span.underline && text.trim()) text = `__${text}__`;
       if (span.italic && text.trim()) text = `*${text}*`;
       if (span.bold && text.trim()) text = `**${text}**`;
       if (span.href) text = `[${text}](${span.href})`;
@@ -117,6 +140,9 @@ export function spansEqual(a: RichTextSpan[] | undefined, b: RichTextSpan[] | un
       span.text === other.text &&
       !!span.bold === !!other.bold &&
       !!span.italic === !!other.italic &&
+      !!span.underline === !!other.underline &&
+      !!span.strike === !!other.strike &&
+      !!span.code === !!other.code &&
       (span.href ?? "") === (other.href ?? "")
     );
   });
@@ -127,13 +153,35 @@ export function wrapSelection(
   value: string,
   start: number,
   end: number,
-  kind: "bold" | "italic" | "link",
+  kind: "bold" | "italic" | "underline" | "strike" | "code" | "link",
   href?: string,
 ): { text: string; selectionStart: number; selectionEnd: number } {
   const selected = value.slice(start, end);
-  const body = selected || (kind === "link" ? "안내문" : "굵게");
+  const body =
+    selected ||
+    (kind === "link"
+      ? "안내문"
+      : kind === "code"
+        ? "코드"
+        : kind === "underline"
+          ? "밑줄"
+          : kind === "strike"
+            ? "취소선"
+            : kind === "italic"
+              ? "기울임"
+              : "굵게");
   const inserted =
-    kind === "bold" ? `**${body}**` : kind === "italic" ? `*${body}*` : `[${body}](${href || "https://"})`;
+    kind === "bold"
+      ? `**${body}**`
+      : kind === "italic"
+        ? `*${body}*`
+        : kind === "underline"
+          ? `__${body}__`
+          : kind === "strike"
+            ? `~~${body}~~`
+            : kind === "code"
+              ? `\`${body}\``
+              : `[${body}](${href || "https://"})`;
   return {
     text: value.slice(0, start) + inserted + value.slice(end),
     selectionStart: start,

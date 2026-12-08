@@ -15,25 +15,32 @@ export function MemoEditor({
   onChange,
   label = "기타",
   placeholder = "짧은 설명이나 메모",
-  rows = 3,
-  hint = true,
+  rows = 1,
   className,
   ariaLabel,
+  autoFocus = false,
+  toolbarOnFocus = true,
+  onBlurOutside,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
   placeholder?: string;
   rows?: number;
+  /** 이전 호환용(미사용) */
   hint?: boolean;
   className?: string;
   ariaLabel?: string;
+  autoFocus?: boolean;
+  toolbarOnFocus?: boolean;
+  onBlurOutside?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
+  const [focused, setFocused] = useState(autoFocus);
   const [linkOpen, setLinkOpen] = useState(false);
   const [href, setHref] = useState("https://");
 
-  const apply = (kind: "bold" | "italic" | "link", url?: string) => {
+  const apply = (kind: "bold" | "italic" | "underline" | "strike" | "code" | "link", url?: string) => {
     const node = ref.current;
     const start = node?.selectionStart ?? value.length;
     const end = node?.selectionEnd ?? value.length;
@@ -47,53 +54,103 @@ export function MemoEditor({
     });
   };
 
+  const showToolbar = !toolbarOnFocus || focused || linkOpen;
+  const lineCount = Math.max(rows, Math.min(10, value.split("\n").length));
+
   return (
-    <div className={className}>
-      <div className="flex flex-wrap items-center gap-1 pb-1">
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => apply("bold")}
-          aria-label="굵게"
-          title="선택한 글자를 굵게"
-          className="rounded border border-paper-300 px-1.5 py-0.5 text-[calc(14px*var(--fs))] font-bold text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
-        >
-          B
-        </button>
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => apply("italic")}
-          aria-label="기울임"
-          title="선택한 글자를 기울임"
-          className="rounded border border-paper-300 px-1.5 py-0.5 text-[calc(14px*var(--fs))] italic text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
-        >
-          I
-        </button>
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setLinkOpen((open) => !open)}
-          aria-label="부분 링크"
-          title="선택한 글자에만 링크 걸기"
-          className={cn(
-            "rounded border px-1.5 py-0.5 text-[calc(14px*var(--fs))] transition",
-            linkOpen ? "border-accent-400 bg-accent-100 text-accent-700" : "border-paper-300 text-ink-700 hover:border-ink-400 hover:bg-paper-100",
-          )}
-        >
-          링크
-        </button>
-        <span className="ml-auto text-[calc(13px*var(--fs))] text-ink-300">Enter로 줄바꿈</span>
-      </div>
+    <div
+      className={className}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setFocused(false);
+        setLinkOpen(false);
+        onBlurOutside?.();
+      }}
+    >
+      {showToolbar ? (
+        <div className="flex flex-wrap items-center gap-1 pb-1">
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => apply("bold")}
+            aria-label="굵게"
+            title="굵게"
+            className="flex-none whitespace-nowrap rounded border border-paper-300 bg-white px-1.5 py-0.5 text-[calc(13px*var(--fs))] font-bold text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            B
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => apply("italic")}
+            aria-label="기울임"
+            title="기울임"
+            className="flex-none whitespace-nowrap rounded border border-paper-300 bg-white px-1.5 py-0.5 text-[calc(13px*var(--fs))] italic text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            I
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => apply("underline")}
+            aria-label="밑줄"
+            title="밑줄"
+            className="flex-none whitespace-nowrap rounded border border-paper-300 bg-white px-1.5 py-0.5 text-[calc(13px*var(--fs))] underline text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            U
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => apply("strike")}
+            aria-label="취소선"
+            title="취소선"
+            className="flex-none whitespace-nowrap rounded border border-paper-300 bg-white px-1.5 py-0.5 text-[calc(13px*var(--fs))] line-through text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            S
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => apply("code")}
+            aria-label="코드"
+            title="인라인 코드"
+            className="flex-none whitespace-nowrap rounded border border-paper-300 bg-white px-1.5 py-0.5 font-mono text-[calc(12.5px*var(--fs))] text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            &lt;/&gt;
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setLinkOpen((open) => !open)}
+            aria-label="부분 링크"
+            title="선택한 글자에 링크 걸기"
+            className={cn(
+              "flex-none whitespace-nowrap rounded border px-1.5 py-0.5 text-[calc(13px*var(--fs))] transition",
+              linkOpen ? "border-accent-400 bg-accent-100 text-accent-700" : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+            )}
+          >
+            링크
+          </button>
+        </div>
+      ) : null}
 
       {linkOpen ? (
         <div className="mb-1 flex items-center gap-1">
           <input
             value={href}
             onChange={(event) => setHref(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                apply("link", href.trim() || "https://");
+                setLinkOpen(false);
+              }
+            }}
             aria-label="링크 주소"
             placeholder="https://"
-            className="input h-8 flex-1 py-1 text-[calc(15px*var(--fs))]"
+            className="input h-8 flex-1 py-1 text-[calc(14px*var(--fs))]"
           />
           <button
             type="button"
@@ -102,7 +159,7 @@ export function MemoEditor({
               apply("link", href.trim() || "https://");
               setLinkOpen(false);
             }}
-            className="btn-primary btn-xs"
+            className="btn-primary btn-xs flex-none whitespace-nowrap"
           >
             넣기
           </button>
@@ -111,28 +168,21 @@ export function MemoEditor({
 
       <textarea
         ref={ref}
-        rows={rows}
+        autoFocus={autoFocus}
+        rows={lineCount}
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setFocused(false);
+            setLinkOpen(false);
+            onBlurOutside?.();
+          }
+        }}
         placeholder={placeholder}
         aria-label={ariaLabel ?? `${label} 입력`}
-        className="input min-h-[64px] resize-y leading-relaxed"
+        className="input min-h-[38px] resize-y py-1.5 leading-relaxed"
       />
-
-      {value.trim() ? (
-        <div
-          aria-label={`${label} 미리보기`}
-          className="mt-1 rounded-lg bg-paper-50 px-2 py-1 text-[calc(15px*var(--fs))] leading-relaxed text-ink-700"
-        >
-          <RichText spans={spansFromMarkdown(value)} />
-        </div>
-      ) : null}
-
-      {hint ? (
-        <p className="mt-1 text-[calc(13.5px*var(--fs))] text-ink-400">
-          글자를 골라 <span className="font-semibold">B</span>·링크를 누르면 그 부분만 서식이 들어갑니다. 줄바꿈도 그대로 저장됩니다.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -171,12 +221,16 @@ export function InlineMemo({
     return (
       <div>
         {showLabel ? <p className="mb-0.5 text-[calc(13.5px*var(--fs))] text-ink-400">{label}</p> : null}
-        <MemoEditor value={value} onChange={onChange} label={label} rows={rows} />
-        <div className="mt-1 flex justify-end">
-          <button type="button" onClick={onDone} aria-label={`${label} 입력 마침`} className="btn-outline btn-xs">
-            입력 마침
-          </button>
-        </div>
+        <MemoEditor
+          value={value}
+          onChange={onChange}
+          label={label}
+          rows={rows}
+          placeholder={placeholder}
+          autoFocus
+          toolbarOnFocus={false}
+          onBlurOutside={onDone}
+        />
       </div>
     );
   }

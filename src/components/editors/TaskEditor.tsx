@@ -11,7 +11,9 @@ import { EditorFooter, ErrorNote, ProjectPicker } from "@/components/editors/sha
 import { ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { DraftReminderField, ReminderField, type DraftReminder } from "@/components/common/ReminderField";
 import { MemoEditor } from "@/components/editors/MemoField";
-import { DetailShell, FieldRow, InlineChoice, MoreOptions, ToggleRow } from "@/components/common/detail";
+import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
+import { DetailShell, FieldRow, InlineChoice, MoreOptions, QuickDateBar, ToggleRow } from "@/components/common/detail";
+import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatTimeKo, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -137,12 +139,30 @@ function TaskEditorInner({
   sideBySide: boolean;
   onClose: () => void;
 }) {
-  const { data, create, update, remove } = useData();
+  const { data, create, update, remove, fetchBody, saveBody } = useData();
   const { addCategory } = useSettings();
   const { addReminder } = useReminders();
   const existing = taskId ? data.projects.find((item) => item.id === taskId) ?? null : null;
   const [form, setForm] = useState<FormState>(existing ? formFromTask(existing) : formFromDraft(draft));
   const [draftReminders, setDraftReminders] = useState<DraftReminder[]>([]);
+  const [bodyDoc, setBodyDoc] = useState<Doc>(() => (draft?.bodyMarkdown ? docFromMarkdown(draft.bodyMarkdown) : emptyDoc()));
+  const [bodySaved, setBodySaved] = useState<string>(() => (draft?.bodyMarkdown ? docToMarkdown(docFromMarkdown(draft.bodyMarkdown)) : ""));
+  const [bodyEditing, setBodyEditing] = useState(false);
+  const [quickDateFor, setQuickDateFor] = useState<"date" | "due" | null>(null);
+
+  useEffect(() => {
+    if (!existing) return;
+    let alive = true;
+    void fetchBody("projects", existing.id).then((payload) => {
+      if (!alive) return;
+      const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
+      setBodyDoc(loaded);
+      setBodySaved(docToMarkdown(loaded));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [existing, fetchBody]);
   /** A16: 자동 저장은 무엇이 바뀌었는지 비교할 수 있게 처음 상태를 기억합니다. */
   const initialForm = useRef<FormState | null>(null);
   if (initialForm.current === null) initialForm.current = existing ? formFromTask(existing) : formFromDraft(draft);
@@ -248,11 +268,18 @@ function TaskEditorInner({
         setError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return false;
       }
+      if (docToMarkdown(bodyDoc) !== bodySaved) {
+        await saveBody("projects", existing.id, bodyDoc);
+        setBodySaved(docToMarkdown(bodyDoc));
+      }
     } else {
       const created = await create("projects", payload);
       if (!created) {
         setError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return false;
+      }
+      if (created.id && !isEmptyDoc(bodyDoc)) {
+        void saveBody("projects", created.id, bodyDoc);
       }
       if (created.id && draftReminders.length > 0) {
         for (const rem of draftReminders) {
@@ -274,7 +301,7 @@ function TaskEditorInner({
   const closeWithSave = () => {
     if (closing.current) return;
     closing.current = true;
-    const changed = JSON.stringify(form) !== JSON.stringify(initialForm.current);
+    const changed = JSON.stringify(form) !== JSON.stringify(initialForm.current) || docToMarkdown(bodyDoc) !== bodySaved;
     void (async () => {
       try {
         if (changed && form.title.trim()) await save();
@@ -306,6 +333,9 @@ function TaskEditorInner({
     };
     setForm(nextForm);
     initialForm.current = nextForm;
+    setBodyDoc(emptyDoc());
+    setBodySaved("");
+    setBodyEditing(false);
   };
 
   const editorFooter = (
@@ -343,7 +373,7 @@ function TaskEditorInner({
           className="border-0 border-b border-paper-300 bg-transparent px-0 text-[calc(18px*var(--fs))] font-medium focus:ring-0"
         />
 
-        {/* 상태 + NOW + 긴급·중요·이번 주 꼭 — TaskDetail과 동일한 상단 빠른 줄 */}
+        {/* 상태 | 긴급·중요 | NOW·이번 주 꼭 — TaskDetail과 동일한 상단 빠른 줄 */}
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {statuses.map((status) => (
             <button
@@ -365,24 +395,9 @@ function TaskEditorInner({
               {taskStatusLabel(status)}
             </button>
           ))}
-          <button
-            type="button"
-            data-editor-now="true"
-            aria-pressed={form.hidden}
-            aria-label={form.hidden ? "NOW 숨김 해제" : "NOW 숨김"}
-            title="NOW 숨김 — 켜면 NOW 모드에서 이 항목을 가립니다"
-            onClick={() => patch("hidden", !form.hidden)}
-            className={cn(
-              "inline-flex h-[26px] flex-none whitespace-nowrap items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
-              form.hidden
-                ? "border-ink-900 bg-ink-900 text-white"
-                : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-            )}
-          >
-            NOW
-          </button>
           {!isProject ? (
             <>
+              <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
               <button
                 type="button"
                 aria-pressed={form.urgent}
@@ -407,24 +422,43 @@ function TaskEditorInner({
               >
                 중요
               </button>
-              <button
-                type="button"
-                aria-pressed={weeklyMust}
-                aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
-                title="이번 주 꼭 — 긴급과 중요를 함께 켭니다"
-                onClick={() => {
-                  patch("urgent", !weeklyMust);
-                  patch("important", !weeklyMust);
-                }}
-                className={cn(
-                  "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13px*var(--fs))] transition",
-                  weeklyMust ? "border-amber-300 bg-amber-50 text-amber-700" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-                )}
-              >
-                <StarIcon size={12} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
-                이번 주 꼭
-              </button>
             </>
+          ) : null}
+          <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
+          <button
+            type="button"
+            data-editor-now="true"
+            aria-pressed={form.hidden}
+            aria-label={form.hidden ? "NOW 숨김 해제" : "NOW 숨김"}
+            title="NOW 숨김 — 켜면 NOW 모드에서 이 항목을 가립니다"
+            onClick={() => patch("hidden", !form.hidden)}
+            className={cn(
+              "inline-flex h-[26px] flex-none whitespace-nowrap items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
+              form.hidden
+                ? "border-ink-900 bg-ink-900 text-white"
+                : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+            )}
+          >
+            NOW
+          </button>
+          {!isProject ? (
+            <button
+              type="button"
+              aria-pressed={weeklyMust}
+              aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
+              title="이번 주 꼭 — 긴급과 중요를 함께 켭니다"
+              onClick={() => {
+                patch("urgent", !weeklyMust);
+                patch("important", !weeklyMust);
+              }}
+              className={cn(
+                "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13px*var(--fs))] transition",
+                weeklyMust ? "border-amber-300 bg-amber-50 text-amber-700" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+              )}
+            >
+              <StarIcon size={12} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
+              이번 주 꼭
+            </button>
           ) : null}
         </div>
 
@@ -483,12 +517,19 @@ function TaskEditorInner({
           ) : null}
 
           <FieldRow label="일시" align="start">
-            <div className="space-y-1.5">
+            <div
+              className="space-y-1.5"
+              onBlur={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setQuickDateFor(null);
+              }}
+            >
               <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   type="date"
                   aria-label="날짜"
                   value={form.date}
+                  onFocus={() => setQuickDateFor("date")}
                   onChange={(event) => patch("date", event.target.value)}
                   className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
                 />
@@ -498,6 +539,7 @@ function TaskEditorInner({
                   type="date"
                   aria-label="마감일"
                   value={form.due}
+                  onFocus={() => setQuickDateFor("due")}
                   onChange={(event) => patch("due", event.target.value)}
                   className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
                 />
@@ -519,6 +561,14 @@ function TaskEditorInner({
                   시간 지정
                 </button>
               </div>
+              {quickDateFor ? (
+                <QuickDateBar
+                  onPick={(iso) => {
+                    patch(quickDateFor, iso);
+                    setQuickDateFor(null);
+                  }}
+                />
+              ) : null}
               {form.date && form.due && form.due < form.date ? (
                 <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
                   마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
@@ -625,7 +675,43 @@ function TaskEditorInner({
         <div className="mt-2 border-t border-paper-200 pt-1.5">
           <FieldRow label="메모" align="start">
             <div className="w-full">
-              <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={1} hint={false} placeholder="눌러서 메모 · 링크 적기 (줄바꿈 유지)" />
+              <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={1} placeholder="눌러서 메모 · 링크 적기 (줄바꿈 유지)" />
+            </div>
+          </FieldRow>
+
+          <FieldRow label="내용" align="start">
+            <div className="w-full">
+              {bodyEditing ? (
+                <RichDocEditor
+                  doc={bodyDoc}
+                  onChange={setBodyDoc}
+                  paper="plain"
+                  compact
+                  showStamp={false}
+                  toolbarOnFocus={false}
+                  autoFocus
+                  minHeight={88}
+                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  onBlurOutside={() => setBodyEditing(false)}
+                />
+              ) : !isEmptyDoc(bodyDoc) ? (
+                <button
+                  type="button"
+                  onClick={() => setBodyEditing(true)}
+                  aria-label="내용 수정"
+                  className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
+                >
+                  <DocView doc={bodyDoc} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setBodyEditing(true)}
+                  className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+                >
+                  눌러서 내용 적기 (Notion 본문)
+                </button>
+              )}
             </div>
           </FieldRow>
         </div>

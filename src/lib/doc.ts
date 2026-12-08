@@ -19,7 +19,17 @@ export type DocColor =
   | "pink"
   | "red";
 
-export type DocBlockType = "paragraph" | "heading" | "quote" | "callout" | "todo" | "bullet" | "divider";
+export type DocBlockType =
+  | "paragraph"
+  | "heading"
+  | "heading1"
+  | "heading2"
+  | "heading3"
+  | "quote"
+  | "callout"
+  | "todo"
+  | "bullet"
+  | "divider";
 
 export interface DocSpan {
   text: string;
@@ -27,6 +37,7 @@ export interface DocSpan {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  code?: boolean;
   /** 노션 글자색 이름 */
   color?: DocColor | null;
   /** 노션 형광펜(배경색) 이름 — 저장할 때 `_background` 가 붙습니다. */
@@ -254,6 +265,7 @@ export function normalizeSpans(spans: DocSpan[]): DocSpan[] {
       ...(span.italic ? { italic: true } : {}),
       ...(span.underline ? { underline: true } : {}),
       ...(span.strike ? { strike: true } : {}),
+      ...(span.code ? { code: true } : {}),
       ...(span.color && span.color !== "default" ? { color: span.color } : {}),
       ...(span.background && span.background !== "default" ? { background: span.background } : {}),
       ...(span.href ? { href: span.href } : {}),
@@ -265,6 +277,7 @@ export function normalizeSpans(spans: DocSpan[]): DocSpan[] {
       !!last.italic === !!next.italic &&
       !!last.underline === !!next.underline &&
       !!last.strike === !!next.strike &&
+      !!last.code === !!next.code &&
       (last.color ?? "") === (next.color ?? "") &&
       (last.background ?? "") === (next.background ?? "") &&
       (last.href ?? "") === (next.href ?? "")
@@ -287,6 +300,7 @@ interface NotionSpanLike {
     italic?: boolean;
     underline?: boolean;
     strikethrough?: boolean;
+    code?: boolean;
     color?: string;
   };
   text?: { content?: string; link?: { url?: string } | null };
@@ -313,6 +327,7 @@ function spansOfRichText(items: unknown): DocSpan[] {
       ...(raw.annotations?.italic ? { italic: true } : {}),
       ...(raw.annotations?.underline ? { underline: true } : {}),
       ...(raw.annotations?.strikethrough ? { strike: true } : {}),
+      ...(raw.annotations?.code ? { code: true } : {}),
       ...(foreground && foreground !== "default" ? { color: foreground } : {}),
       ...(background ? { background } : {}),
       ...(raw.href ?? raw.text?.link?.url ? { href: (raw.href ?? raw.text?.link?.url) as string } : {}),
@@ -340,9 +355,11 @@ export function blockFromNotion(raw: NotionBlockLike): DocBlock | null {
         return spansOfRichText(payload.rich_text);
       })() };
     case "heading_1":
+      return { id, type: "heading1", spans: spansOfRichText(payloadOf(type).rich_text) };
     case "heading_2":
+      return { id, type: "heading2", spans: spansOfRichText(payloadOf(type).rich_text) };
     case "heading_3":
-      return { id, type: "heading", spans: spansOfRichText(payloadOf(type).rich_text) };
+      return { id, type: "heading3", spans: spansOfRichText(payloadOf(type).rich_text) };
     case "quote": {
       const payload = payloadOf("quote");
       return { id, type: "quote", spans: spansOfRichText(payload.rich_text), tone: toneOf(payload.color) };
@@ -418,6 +435,7 @@ function notionSpans(spans: DocSpan[]): NotionPayload[] {
           italic: !!span.italic,
           underline: !!span.underline,
           strikethrough: !!span.strike,
+          code: !!span.code,
           color,
         },
       });
@@ -436,8 +454,13 @@ export function stampBlock(doc: Doc): DocBlock | null {
 export function blockPayload(block: DocBlock): NotionPayload {
   const rich = notionSpans(block.spans);
   switch (block.type) {
+    case "heading1":
+      return { object: "block", type: "heading_1", heading_1: { rich_text: rich } };
     case "heading":
+    case "heading2":
       return { object: "block", type: "heading_2", heading_2: { rich_text: rich } };
+    case "heading3":
+      return { object: "block", type: "heading_3", heading_3: { rich_text: rich } };
     case "quote":
       return { object: "block", type: "quote", quote: { rich_text: rich, color: `${block.tone ?? "gray"}_background` } };
     case "callout":
@@ -464,8 +487,13 @@ export function blockPayload(block: DocBlock): NotionPayload {
 /** 문서 블록 하나가 노션에서 어떤 종류가 되는지 — 같은 모양인지 비교할 때 씁니다. */
 export function notionTypeOf(block: DocBlock): string {
   switch (block.type) {
+    case "heading1":
+      return "heading_1";
     case "heading":
+    case "heading2":
       return "heading_2";
+    case "heading3":
+      return "heading_3";
     case "quote":
       return "quote";
     case "callout":
@@ -520,6 +548,7 @@ export function spansToMarkdown(spans: DocSpan[]): string {
       const core = span.text.slice(lead.length, span.text.length - tail.length);
       if (!core) return span.text;
       let marked = escapeMarkdown(core);
+      if (span.code) marked = `\`${marked}\``;
       if (span.strike) marked = `~~${marked}~~`;
       if (span.underline) marked = `__${marked}__`;
       if (span.italic) marked = `*${marked}*`;
@@ -536,8 +565,15 @@ export function docToMarkdown(doc: Doc): string {
   for (const block of doc.blocks) {
     const text = spansToMarkdown(block.spans);
     switch (block.type) {
+      case "heading1":
+        lines.push(`# ${text}`.trim());
+        break;
       case "heading":
+      case "heading2":
         lines.push(`## ${text}`.trim());
+        break;
+      case "heading3":
+        lines.push(`### ${text}`.trim());
         break;
       case "quote":
         lines.push(`> ${text}`.trimEnd());
@@ -561,7 +597,7 @@ export function docToMarkdown(doc: Doc): string {
   return lines.join("\n").replace(/\n+$/, "");
 }
 
-const INLINE = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
+const INLINE = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
 
 function spansFromInline(text: string): DocSpan[] {
   const out: DocSpan[] = [];
@@ -574,6 +610,7 @@ function spansFromInline(text: string): DocSpan[] {
     if (token.startsWith("**")) out.push({ text: token.slice(2, -2), bold: true });
     else if (token.startsWith("__")) out.push({ text: token.slice(2, -2), underline: true });
     else if (token.startsWith("~~")) out.push({ text: token.slice(2, -2), strike: true });
+    else if (token.startsWith("`")) out.push({ text: token.slice(1, -1), code: true });
     else if (token.startsWith("[")) {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
       if (link) out.push({ text: link[1]!, href: link[2]! });
@@ -617,7 +654,9 @@ export function docFromMarkdown(text: string): Doc {
     }
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
-      blocks.push({ id: newBlockId(), type: "heading", spans: unescapeMarkdown(heading[2] ?? "") });
+      const level = heading[1]!.length;
+      const type: DocBlockType = level === 1 ? "heading1" : level === 3 ? "heading3" : "heading2";
+      blocks.push({ id: newBlockId(), type, spans: unescapeMarkdown(heading[2] ?? "") });
       continue;
     }
     if (line.startsWith("> ")) {

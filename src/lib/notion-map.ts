@@ -56,6 +56,9 @@ function readRichSpans(props: Props, name: string): RichTextSpan[] {
       text: item.plain_text ?? item.text?.content ?? "",
       ...(item.annotations?.bold ? { bold: true } : {}),
       ...(item.annotations?.italic ? { italic: true } : {}),
+      ...(item.annotations?.underline ? { underline: true } : {}),
+      ...(item.annotations?.strikethrough ? { strike: true } : {}),
+      ...(item.annotations?.code ? { code: true } : {}),
       ...(item.href ?? item.text?.link?.url ? { href: item.href ?? item.text?.link?.url ?? null } : {}),
     })),
   );
@@ -255,6 +258,9 @@ const richTextFromSpans = (spans: RichTextSpan[] | undefined) => {
     const annotations = {
       ...(span.bold ? { bold: true } : {}),
       ...(span.italic ? { italic: true } : {}),
+      ...(span.underline ? { underline: true } : {}),
+      ...(span.strike ? { strikethrough: true } : {}),
+      ...(span.code ? { code: true } : {}),
     };
     for (let i = 0; i < span.text.length; i += 1900) {
       const content = span.text.slice(i, i + 1900);

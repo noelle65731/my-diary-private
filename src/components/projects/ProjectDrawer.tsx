@@ -79,7 +79,8 @@ export function ProjectDrawer({
     const created = await create("projects", duplicatePayloadFromTask(task));
     if (!created) return;
     void fetchBody("projects", task.id).then((body) => {
-      if (body?.text?.trim()) void saveBody("projects", created.id, body.text);
+      if (body?.doc) void saveBody("projects", created.id, body.doc);
+      else if (body?.text?.trim()) void saveBody("projects", created.id, body.text);
     });
     notify(`‘${created.title}’을(를) 복사했습니다`, "success");
   };
@@ -195,12 +196,25 @@ export function ProjectDrawer({
   };
 
   /**
-   * A45: 서랍 안 할 일을 꾸우거나 마우스로 끌기 시작하면 서랍과 어두운 배경이 비켜나고, 뒤의
-   * 프로젝트 카드·index 에 놓으면 그리로 옴깁니다. iOS 에서도 끊기지 않도록 dnd.tsx 의
-   * 터치·포인터 끌기를 그대로 씁니다(기존 HTML5 draggable 대신).
+   * 서랍 안에서 드래그하면 같은 날짜 할 일끼리 순서를 바꾸고,
+   * 서랍 바깥(뒤의 프로젝트 카드 쪽)으로 끌고 나가면 그때만 서랍을 비켜 다른 프로젝트로 옮깁니다.
    */
   const startTaskDrag = (event: React.PointerEvent<HTMLElement>, task: ProjectTask) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    let moveListener: ((ev: PointerEvent) => void) | null = null;
+    let hiddenNow = false;
+
+    const cleanupMove = () => {
+      if (moveListener) {
+        window.removeEventListener("pointermove", moveListener);
+        moveListener = null;
+      }
+      if (hiddenNow) {
+        hiddenNow = false;
+        restoreAfterDrag();
+      }
+    };
+
     dnd.start(
       event,
       { kind: "task", id: task.id, label: task.title },
@@ -214,8 +228,22 @@ export function ProjectDrawer({
         if (target.zone === "drawer-task" && target.data.task) moveWithinDate(task.id, target.data.task);
       },
       {
-        onStart: hideForDrag,
-        onEnd: restoreAfterDrag,
+        onStart: () => {
+          const rect = rootRef.current?.getBoundingClientRect();
+          if (!rect) return;
+          moveListener = (ev: PointerEvent) => {
+            const outside = ev.clientX < rect.left - 12 || ev.clientX > rect.right + 12 || ev.clientY < rect.top - 12 || ev.clientY > rect.bottom + 12;
+            if (outside && !hiddenNow) {
+              hiddenNow = true;
+              hideForDrag();
+            } else if (!outside && hiddenNow) {
+              hiddenNow = false;
+              restoreAfterDrag();
+            }
+          };
+          window.addEventListener("pointermove", moveListener);
+        },
+        onEnd: cleanupMove,
         getHint: (target) => {
           if (target.zone === "project-card") {
             const key = target.data.project;
@@ -223,7 +251,12 @@ export function ProjectDrawer({
             const name = key === "index" ? "index" : data.projects.find((item) => item.id === key)?.title ?? "프로젝트";
             return `${name}로 옮기기`;
           }
-          if (target.zone === "drawer-task") return "같은 날짜 안에서 순서 바꾸기";
+          if (target.zone === "drawer-task" && target.data.task) {
+            const other = tasks.find((item) => item.id === target.data.task);
+            if (other && other.id !== task.id && taskSortDate(other) === taskSortDate(task)) {
+              return "같은 날짜 안에서 순서 바꾸기";
+            }
+          }
           return null;
         },
       },

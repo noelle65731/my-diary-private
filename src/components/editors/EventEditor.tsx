@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { useReminders } from "@/state/reminders";
@@ -8,8 +8,10 @@ import { Modal, Segmented, TextInput } from "@/components/common/primitives";
 import { EditorFooter, ErrorNote, ProjectPicker } from "@/components/editors/shared";
 import { DraftReminderField, ReminderField, type DraftReminder } from "@/components/common/ReminderField";
 import { MemoEditor } from "@/components/editors/MemoField";
-import { FieldRow, InlineChoice, MoreOptions } from "@/components/common/detail";
+import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
+import { FieldRow, InlineChoice, MoreOptions, QuickDateBar } from "@/components/common/detail";
 import { StarIcon } from "@/components/icons";
+import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
 import { useEventColors } from "@/state/event-colors";
@@ -19,11 +21,22 @@ import { cn } from "@/lib/utils";
 import { type CalendarCategory, type CalendarEvent, type CalendarKind, currentCalendarCategory } from "@/lib/types";
 
 export interface EventDraft {
+  title?: string;
   date?: string;
+  endDate?: string;
+  allDay?: boolean;
   startTime?: string | null;
   /** B5: a dragged empty slot hands over the end of the range as well. */
   endTime?: string | null;
   kind?: CalendarKind;
+  category?: CalendarCategory;
+  memo?: string;
+  bodyMarkdown?: string;
+  favorite?: boolean;
+  hidden?: boolean;
+  projectIds?: string[];
+  color?: EventColorKey;
+  isCopy?: boolean;
 }
 
 /** 일정 상태 — 예정 · 완료 · 취소 (done/canceled 두 값으로 저장됩니다). */
@@ -78,24 +91,22 @@ function formFromDraft(draft?: EventDraft): FormState {
   const date = draft?.date ?? todayISO();
   return {
     // A8/A9: a new 주간·월간 메모 is named after the day it is written.
-    title: kind === "주간 메모" || kind === "월간 메모" ? memoTitle(todayISO(), kind) : "",
+    title: draft?.title ?? (kind === "주간 메모" || kind === "월간 메모" ? memoTitle(todayISO(), kind) : ""),
     kind,
-    // A10: the old 개인/외부일정/성과/휴먼네트워크 choice is gone from the form; new
-    // records keep the single current classification and old values stay untouched.
-    category: "개인",
+    category: draft?.category ?? "개인",
     date,
-    allDay: !draft?.startTime,
+    allDay: draft?.allDay ?? !draft?.startTime,
     startTime: draft?.startTime ?? "09:00",
     endTime: draft?.endTime ?? "",
-    endDate: "",
-    memo: "",
+    endDate: draft?.endDate ?? "",
+    memo: draft?.memo ?? "",
     done: false,
-    favorite: false,
-    hidden: false,
+    favorite: draft?.favorite ?? false,
+    hidden: draft?.hidden ?? false,
     canceled: false,
     cancelReason: "",
-    projectIds: [],
-    color: "default",
+    projectIds: draft?.projectIds ? [...draft.projectIds] : [],
+    color: draft?.color ?? "default",
   };
 }
 
@@ -123,12 +134,30 @@ function EventEditorInner({
   draft?: EventDraft;
   onClose: () => void;
 }) {
-  const { data, create, update, remove } = useData();
+  const { data, create, update, remove, fetchBody, saveBody } = useData();
   /** A40: 주간 키·기준일을 설정의 주 시작(일요일/월요일)에 맞춥니다. */
   const { settings } = useSettings();
   const { addReminder } = useReminders();
   const existing = eventId ? data.calendar.find((item) => item.id === eventId) ?? null : null;
   const [draftReminders, setDraftReminders] = useState<DraftReminder[]>([]);
+  const [bodyDoc, setBodyDoc] = useState<Doc>(() => (draft?.bodyMarkdown ? docFromMarkdown(draft.bodyMarkdown) : emptyDoc()));
+  const [bodySaved, setBodySaved] = useState<string>(() => (draft?.bodyMarkdown ? docToMarkdown(docFromMarkdown(draft.bodyMarkdown)) : ""));
+  const [bodyEditing, setBodyEditing] = useState(false);
+  const [quickDateFor, setQuickDateFor] = useState<"date" | "endDate" | null>(null);
+
+  useEffect(() => {
+    if (!existing) return;
+    let alive = true;
+    void fetchBody("calendar", existing.id).then((payload) => {
+      if (!alive) return;
+      const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
+      setBodyDoc(loaded);
+      setBodySaved(docToMarkdown(loaded));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [existing, fetchBody]);
   const { colorOf, setColor } = useEventColors();
   const categories = useCategoryOptions();
   /** A16: what the window opened with, so closing saves only when something changed. */
@@ -225,6 +254,10 @@ function EventEditorInner({
         }
       }
       setColor(existing.id, colorKey);
+      if (docToMarkdown(bodyDoc) !== bodySaved) {
+        await saveBody("calendar", existing.id, bodyDoc);
+        setBodySaved(docToMarkdown(bodyDoc));
+      }
     } else if (multiDayDraft && multiMode === "days") {
       // B6: '날짜마다' makes one record per day, each with the same time range.
       let cursor = form.date;
@@ -235,7 +268,10 @@ function EventEditorInner({
           ok = false;
           break;
         }
-        if (created.id) setColor(created.id, colorKey);
+        if (created.id) {
+          setColor(created.id, colorKey);
+          if (!isEmptyDoc(bodyDoc)) void saveBody("calendar", created.id, bodyDoc);
+        }
         cursor = addDaysISO(cursor, 1);
       }
       if (!ok) {
@@ -250,6 +286,7 @@ function EventEditorInner({
       }
       if (created.id) {
         setColor(created.id, colorKey);
+        if (!isEmptyDoc(bodyDoc)) void saveBody("calendar", created.id, bodyDoc);
         if (draftReminders.length > 0) {
           for (const rem of draftReminders) {
             addReminder({
@@ -271,7 +308,7 @@ function EventEditorInner({
   const closeWithSave = () => {
     if (closing.current) return;
     closing.current = true;
-    const changed = JSON.stringify(form) !== JSON.stringify(initialForm.current);
+    const changed = JSON.stringify(form) !== JSON.stringify(initialForm.current) || docToMarkdown(bodyDoc) !== bodySaved;
     void (async () => {
       try {
         if (changed && form.title.trim()) await save();
@@ -293,7 +330,7 @@ function EventEditorInner({
     <Modal
       open
       onClose={closeWithSave}
-      title={existing ? "일정 수정" : form.kind === "일정" ? "새 일정" : `${form.kind} 추가`}
+      title={existing ? "일정 수정" : draft?.isCopy ? "일정 복사" : form.kind === "일정" ? "새 일정" : `${form.kind} 추가`}
       subtitle={
         form.date
           ? formatPeriod(
@@ -350,6 +387,7 @@ function EventEditorInner({
               </button>
             );
           })}
+          <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
           <button
             type="button"
             data-editor-now="true"
@@ -407,12 +445,19 @@ function EventEditorInner({
           </FieldRow>
 
           <FieldRow label="일시" align="start">
-            <div className="space-y-1.5">
+            <div
+              className="space-y-1.5"
+              onBlur={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setQuickDateFor(null);
+              }}
+            >
               <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   type="date"
                   aria-label="날짜"
                   value={form.date}
+                  onFocus={() => setQuickDateFor("date")}
                   onChange={(event) => {
                     const value = event.target.value;
                     setForm((current) => ({
@@ -468,6 +513,25 @@ function EventEditorInner({
                 ) : null}
               </div>
 
+              {quickDateFor ? (
+                <QuickDateBar
+                  allowClear={quickDateFor === "endDate"}
+                  onPick={(iso) => {
+                    if (quickDateFor === "date") {
+                      if (!iso) return;
+                      setForm((current) => ({
+                        ...current,
+                        date: iso,
+                        endDate: current.endDate && current.endDate <= iso ? addDaysISO(iso, 1) : current.endDate,
+                      }));
+                    } else {
+                      patch("endDate", iso);
+                    }
+                    setQuickDateFor(null);
+                  }}
+                />
+              ) : null}
+
               {form.kind === "일정" && !form.allDay ? (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
@@ -506,6 +570,7 @@ function EventEditorInner({
                       aria-label="종료 날짜"
                       value={form.endDate}
                       min={form.date}
+                      onFocus={() => setQuickDateFor("endDate")}
                       onChange={(event) => patch("endDate", event.target.value)}
                       className="input h-8 w-[9.6rem] py-0 text-[calc(13.5px*var(--fs))]"
                     />
@@ -593,11 +658,47 @@ function EventEditorInner({
           ) : null}
         </div>
 
-        {/* ③ 메모 */}
+        {/* ③ 메모(위) · 내용(아래) */}
         <div className="mt-2 border-t border-paper-200 pt-1.5">
           <FieldRow label="메모" align="start">
             <div className="w-full">
-              <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={1} hint={false} placeholder="눌러서 메모 · 링크 적기 (줄바꿈 유지)" />
+              <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={1} placeholder="눌러서 메모 · 링크 적기 (줄바꿈 유지)" />
+            </div>
+          </FieldRow>
+
+          <FieldRow label="내용" align="start">
+            <div className="w-full">
+              {bodyEditing ? (
+                <RichDocEditor
+                  doc={bodyDoc}
+                  onChange={setBodyDoc}
+                  paper="plain"
+                  compact
+                  showStamp={false}
+                  toolbarOnFocus={false}
+                  autoFocus
+                  minHeight={88}
+                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  onBlurOutside={() => setBodyEditing(false)}
+                />
+              ) : !isEmptyDoc(bodyDoc) ? (
+                <button
+                  type="button"
+                  onClick={() => setBodyEditing(true)}
+                  aria-label="내용 수정"
+                  className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
+                >
+                  <DocView doc={bodyDoc} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setBodyEditing(true)}
+                  className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+                >
+                  눌러서 내용 적기 (Notion 본문)
+                </button>
+              )}
             </div>
           </FieldRow>
         </div>
