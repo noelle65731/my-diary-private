@@ -1,19 +1,9 @@
-name: PUSH 알림 자동 발송 (예비)
-
-# A75: 정각 발송은 외부 1분 크론(cron-job.org 등)이 담당한다.
-# GitHub Actions 의 schedule 은 무료 저장소에서 분 단위가 지켜지지 않아
-# (*/5 로 등록해도 실제로는 1시간에 한 번씩 실행됨 — 2026-12-07 실행 기록 11회 모두 약 60분 간격)
-# 이 워크플로는 외부 크론이 멈췄을 때를 위한 예비 경로로만 남긴다.
-# 같은 알림이 두 번 가지 않도록 서버가 선점(pushedAt)으로 중복을 막는다.
+name: PUSH 알림 5분 자동 발송
 
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
-
-concurrency:
-  group: push-dispatch
-  cancel-in-progress: false
 
 jobs:
   dispatch:
@@ -21,6 +11,4 @@ jobs:
     steps:
       - name: Call diary push dispatch endpoint
         run: |
-          curl -fsS --max-time 25 --retry 2 --retry-delay 3 \
-            -H "x-cron-source: github" \
-            "https://my-diary-private.vercel.app/api/push/dispatch?secret=${{ secrets.CRON_SECRET }}"
+          curl -fsS -X GET "https://my-diary-private.vercel.app/api/push/dispatch?secret=${{ secrets.CRON_SECRET }}"
