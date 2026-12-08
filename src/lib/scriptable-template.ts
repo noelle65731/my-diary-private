@@ -115,24 +115,26 @@ function renderLockColumns(w, days, colWidths, showRetroDone) {
     col.size = new Size(cw, D.h);
     col.spacing = 1;
 
-    // 상단: 요일 + 날짜 (오늘 강조)
+    // 상단: 요일 + 날짜 (가운데 정렬, 작고 깔끔하게 / 오늘 강조)
     const head = col.addStack();
+    head.size = new Size(cw, 11);
     head.centerAlignContent();
-    head.spacing = 1;
+    head.addSpacer();
     const labelStr = d.isToday ? "●" + d.dayNum + d.weekday : d.dayNum + d.weekday;
     const headTxt = head.addText(labelStr);
     headTxt.font = d.isToday ? Font.boldSystemFont(9) : Font.semiboldSystemFont(8.5);
     headTxt.lineLimit = 1;
     headTxt.minimumScaleFactor = 0.75;
+    head.addSpacer();
 
-    // 하단: 일정·할 일 최대 3줄 (넘치면 마지막 줄 맨 뒤에 +N)
+    // 하단: 일정·할 일 왼쪽 정렬, 내용 글씨 크게 (최대 3줄, 넘치면 마지막 줄 끝에 +N)
     const maxLines = 3;
     const allItems = (d.items || []).filter((it) => showRetroDone || !it.done);
     const chars = cw >= 46 ? 5 : cw >= 36 ? 4 : 3;
 
     if (allItems.length === 0) {
       const empty = col.addText("-");
-      empty.font = Font.systemFont(8.5);
+      empty.font = Font.systemFont(10);
       empty.textOpacity = 0.45;
     } else {
       const shown = allItems.slice(0, maxLines);
@@ -143,9 +145,9 @@ function renderLockColumns(w, days, colWidths, showRetroDone) {
         let text = prefix + cut(it.title, isLast && extra > 0 ? Math.max(2, chars - 1) : chars);
         if (isLast && extra > 0) text += "+" + extra;
         const line = col.addText(text);
-        line.font = d.isToday ? Font.semiboldSystemFont(8.5) : Font.systemFont(8.5);
+        line.font = d.isToday ? Font.semiboldSystemFont(11) : Font.mediumSystemFont(10.5);
         line.lineLimit = 1;
-        line.minimumScaleFactor = 0.75;
+        line.minimumScaleFactor = 0.85;
         if (it.done) line.textOpacity = 0.55;
       });
     }
