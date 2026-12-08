@@ -283,10 +283,12 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   }, [authenticated, openItem, pushSupported]);
 
   /**
-   * 앱이 열려 있을 때의 화면 안 알림(팝업) — 15초마다 확인.
-   * A75: 서버 PUSH 발송(/api/push/dispatch)은 앱에서 부르지 않는다.
-   * 앱·크론이 동시에 부르면 같은 알림이 폰에 두 번 오기 때문(중복 원인).
-   * 발송은 크론 한 곳이 담당하고, 여기서는 화면 팝업과 로컬 표시 상태만 다룬다.
+   * 앱이 열려 있을 때의 알림 확인 — 15초마다.
+   *  ① 화면 안 팝업을 띄운다
+   *  ② 앱이 켜져 있을 때는 서버 발송(/api/push/dispatch)을 한 번 불러, 크론을 기다리지 않고
+   *     정각에 폰 푸시가 가도록 한다. A75부터 서버가 '발송 전 선점'으로 중복을 막기 때문에
+   *     앱과 크론이 동시에 불려도 실제 발송은 한 번만 된다.
+   *  로컬 표시만 바꾸고 노션에는 쓰지 않는다(pushedAt 기록은 서버의 몫).
    */
   useEffect(() => {
     const checkDue = () => {
@@ -299,10 +301,13 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       const updated = current.map((item) =>
         dueIds.has(item.id) ? { ...item, status: "triggered" as const } : item,
       );
-      // 로컬 표시만 바꾼다. 노션에는 쓰지 않는다 — pushedAt 기록은 서버(크론)의 몫이고,
-      // 여기서 덮어쓰면 이미 발송된 알림이 다시 울린다.
       setReminders(updated);
       writeLocal(updated);
+
+      // 앱이 켜져 있으면 서버 발송을 바로 요청한다(같은 알림은 서버 선점으로 1회만 나간다).
+      if (authenticated) {
+        void fetch("/api/push/dispatch", { method: "POST", cache: "no-store" }).catch(() => undefined);
+      }
 
       const first = due[0]!;
       if (!notifiedIdsRef.current.has(first.id)) {
@@ -334,7 +339,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     checkDue();
     const timer = setInterval(checkDue, 15_000);
     return () => clearInterval(timer);
-  }, [pushSubscribed]);
+  }, [authenticated, pushSubscribed]);
 
   const forTarget = useCallback(
     (resource: ReminderTargetResource, targetId: string) =>
