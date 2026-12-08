@@ -4,17 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useUi } from "@/state/ui";
 import { buildScriptableCode } from "@/lib/scriptable-template";
 
-const PARAM_GUIDE: { param: string; place: string; desc: string }[] = [
-  { param: "flow1", place: "잠금 왼쪽 (추천)", desc: "오늘 중심 롤링 — 지난 3일(3등분) + 오늘(넓게 강조, +N 표기)" },
-  { param: "flow2", place: "잠금 오른쪽 (추천)", desc: "오늘 중심 롤링 — 다음 3일(내일·모레·글피, 오늘과 동일 크기)" },
-  { param: "week1", place: "잠금 왼쪽", desc: "이번 주 앞 3일 (평일 넓게 / 토·일 살짝 좁게, 일·월 시작 자동 동기화)" },
-  { param: "week2", place: "잠금 오른쪽", desc: "이번 주 뒤 4일 (평일 넓게 / 토·일 살짝 좁게, +N 표기)" },
-  { param: "today", place: "잠금 · 바탕화면", desc: "오늘 일정·할 일 (바탕화면에서는 하단 루틴 1줄 포함)" },
-  { param: "upcoming", place: "잠금 · 바탕화면", desc: "내일부터 7일간 미완료 일정·할 일 (today와 중복 없음)" },
-  { param: "month", place: "바탕화면 (4×4 · 4×6)", desc: "이번 달 달력 (세로 컬러 바 + 4~5글자 선명, 4×6 초대형 꽉 채움)" },
-  { param: "week / flow", place: "바탕화면 (중 · 대 · 4×6)", desc: "이번 주 7일 표(week) 또는 오늘 중심 7일 표(flow)" },
-  { param: "priority", place: "바탕화면 (4×4 · 4×6)", desc: "우선순위 4분면 (빈 칸이어도 꽉 채움 2×2)" },
-  { param: "habits", place: "바탕화면 (중 · 대 · 4×6)", desc: "주간 해빗 (활성 루틴 상위 6개 × 7일 + N/7)" },
+const CORE_PARAMS: { param: string; place: string; desc: string }[] = [
+  { param: "focus1 / focus2", place: "잠금 좌·우 (추천)", desc: "4일 집중 — 어제·오늘(✓ 포함) / 내일·모레 · 13pt 굵게 · 3개까지 표시, 4개+는 +N" },
+  { param: "month", place: "바탕화면 (4×4 · 4×6)", desc: "월간 달력 — 주간 가로선 + 세로 컬러 바 + 4×6 초대형 꽉 채움" },
+  { param: "priority", place: "바탕화면 (4×4 · 4×6)", desc: "우선순위 4분면 — 화이트 + 아이보리 굵은 테두리(2px) 4칸" },
+  { param: "week", place: "바탕화면 (중·대·4×6)", desc: "이번 주 7일 가로 표 (엑셀 스타일 · 일/월 시작 자동 연동)" },
+];
+
+const EXTRA_PARAMS: { param: string; place: string; desc: string }[] = [
+  { param: "flow1 / flow2", place: "잠금 좌·우", desc: "오늘 중심 7일 롤링 (지난 3일+오늘 / 다음 3일)" },
+  { param: "week1 / week2", place: "잠금 좌·우", desc: "이번 주 7일 고정 분할 (앞 3일 / 뒤 4일 · 평일 넓게)" },
+  { param: "today / upcoming", place: "잠금 · 바탕화면", desc: "오늘만(바탕화면은 루틴 1줄 포함) / 내일부터 7일 미완료 (중복 없음)" },
+  { param: "flow / habits", place: "바탕화면 (중·대·4×6)", desc: "오늘 중심 7일 가로 표 / 주간 해빗 상위 6개 × 7일" },
 ];
 
 export function WallpaperSettingsSection() {
@@ -23,6 +24,7 @@ export function WallpaperSettingsSection() {
   const [token, setToken] = useState<string>("");
   const [origin, setOrigin] = useState<string>("https://my-diary-private.vercel.app");
   const [showCode, setShowCode] = useState(false);
+  const [showExtra, setShowExtra] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") setOrigin(window.location.origin);
@@ -45,7 +47,7 @@ export function WallpaperSettingsSection() {
   const copyScript = async () => {
     try {
       await navigator.clipboard.writeText(scriptCode);
-      notify("Scriptable 완성 코드를 복사했습니다! 앱에 그대로 붙여넣기 하세요.", "success");
+      notify("Scriptable v3 완성 코드를 복사했습니다! 앱에 그대로 붙여넣기 하세요.", "success");
     } catch {
       notify("복사에 실패했습니다. 아래 '코드 펼쳐보기'에서 직접 복사해 주세요.", "error");
     }
@@ -55,10 +57,10 @@ export function WallpaperSettingsSection() {
     <div className="space-y-4" data-widget-settings="true">
       <div>
         <p className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
-          아이폰 진짜 네이티브 위젯 (Scriptable · 100% 무료)
+          아이폰 진짜 네이티브 위젯 (Scriptable v3 · 100% 무료)
         </p>
         <p className="mt-0.5 text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-500">
-          내 기존 배경화면(사진 셔플)은 <strong>1도 건드리지 않고</strong>, 잠금화면과 홈 화면에 진짜 iOS 위젯을 띄워 노션과 자동 동기화합니다. <strong>NOW 숨김 항목은 자동 제외</strong>되어 회사에서도 안심하고 쓸 수 있어요!
+          내 배경화면(사진 셔플)은 유지하면서 잠금화면·바탕화면에 자동 동기화됩니다. <strong>NOW 숨김 항목 자동 제외</strong> · <strong>오프라인 캐시 내장</strong> · <strong>라이트/다크 자동 전환</strong>.
         </p>
       </div>
 
@@ -102,33 +104,31 @@ export function WallpaperSettingsSection() {
             <b>① 앱 설치</b>: App Store에서 무료 앱 <b>Scriptable</b> 설치 후 실행.
           </li>
           <li>
-            <b>② 코드 붙여넣기</b>: 오른쪽 위 <code>+</code> → 위에서 복사한 코드 붙여넣기 → 상단 제목 눌러 <b>나의 다이어리</b>로 이름 저장 → <b>Done</b>.
+            <b>② 코드 붙여넣기</b>: 오른쪽 위 <code>+</code> → 복사한 코드 붙여넣기 → 이름 <b>나의 다이어리</b> 저장 → <b>Done</b>.
           </li>
           <li>
-            <b>③ 잠금화면·홈 화면에 위젯 추가</b>:
-            <br />• <b>잠금화면</b>: 배경화면 길게 누르기 → 사용자화 → 시계 아래 위젯 추가 → <b>Scriptable</b> 직사각형(최대 2개 나란히 가능!) → 위젯 탭해서 스크립트 <b>나의 다이어리</b> 선택.
-            <br />• <b>홈 화면</b>: 빈 공간 길게 누르기 → <code>+</code> → <b>Scriptable</b>(소/중/대 선택) → 위젯 길게 눌러 <b>위젯 편집</b> → 스크립트 <b>나의 다이어리</b> 선택 후 아래 <b>매개변수(Parameter)</b>에 원하는 보기 입력!
+            <b>③ 위젯 추가 &amp; 터치 설정</b>: 잠금화면(직사각형 2개) 또는 홈 화면(소·중·대·4×6)에 <b>Scriptable</b> 추가 → <b>위젯 편집</b> → 스크립트 선택, <b>When Interacting = Run Script</b>(터치 시 새로고침 후 바로 홈 복귀!), <b>Parameter</b>에 아래 단어 입력!
           </li>
         </ol>
       </div>
 
-      {/* 매개변수(보기) 표 */}
+      {/* 추천 핵심 4종 + 보조 목록 */}
       <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/70 p-3.5">
-        <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 위젯 편집 → 매개변수(Parameter) 종류</p>
+        <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 자주 쓰는 핵심 Parameter 4종</p>
         <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
-          뒤에 <code>-sun</code>(일요일 시작), <code>-mon</code>(월요일 시작), <code>-dark</code>, <code>-light</code>, <code>-link</code>(터치 시 Safari 열기)를 붙일 수 있어요! 기본은 Safari 새 탭이 열리지 않습니다.
+          뒤에 <code>-sun</code>(일요일 시작), <code>-mon</code>(월요일 시작), <code>-dark</code>, <code>-light</code>, <code>-link</code>(Safari 열기)를 붙일 수 있어요!
         </p>
         <div className="overflow-hidden rounded-xl border border-paper-200 bg-white">
           <table className="w-full text-left text-[calc(12.5px*var(--fs))]">
             <thead className="bg-paper-100 text-ink-600">
               <tr>
-                <th className="px-2.5 py-1.5 font-semibold">매개변수</th>
+                <th className="px-2.5 py-1.5 font-semibold">Parameter</th>
                 <th className="px-2.5 py-1.5 font-semibold">추천 위치</th>
                 <th className="px-2.5 py-1.5 font-semibold">표시 내용</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-paper-200 text-ink-700">
-              {PARAM_GUIDE.map((row) => (
+              {CORE_PARAMS.map((row) => (
                 <tr key={row.param}>
                   <td className="px-2.5 py-1.5 font-mono font-semibold text-ink-900">{row.param}</td>
                   <td className="px-2.5 py-1.5 text-ink-500">{row.place}</td>
@@ -138,6 +138,30 @@ export function WallpaperSettingsSection() {
             </tbody>
           </table>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowExtra((v) => !v)}
+          className="btn-ghost btn-xs text-ink-500"
+        >
+          {showExtra ? "보조 매개변수 접기" : "보조 매개변수 4종 더 보기 (flow · week1/2 · today · habits)"}
+        </button>
+
+        {showExtra ? (
+          <div className="overflow-hidden rounded-xl border border-paper-200 bg-white">
+            <table className="w-full text-left text-[calc(12.5px*var(--fs))]">
+              <tbody className="divide-y divide-paper-200 text-ink-700">
+                {EXTRA_PARAMS.map((row) => (
+                  <tr key={row.param}>
+                    <td className="px-2.5 py-1.5 font-mono font-semibold text-ink-900">{row.param}</td>
+                    <td className="px-2.5 py-1.5 text-ink-500">{row.place}</td>
+                    <td className="px-2.5 py-1.5">{row.desc}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </div>
     </div>
   );

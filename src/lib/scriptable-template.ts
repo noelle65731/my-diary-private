@@ -1,7 +1,8 @@
 /**
- * Generates a single ready-to-paste iOS Scriptable JavaScript file
- * supporting Lock Screen (accessoryRectangular) and Home Screen (small/medium/large/extraLarge 4x6)
- * native widgets with full-bleed sizing, Notion weekStart sync, and NOW-hidden privacy filtering.
+ * Generates a single ready-to-paste iOS Scriptable JavaScript file (v3 final)
+ * supporting Lock Screen (focus1/2, flow1/2, week1/2, today, upcoming)
+ * and Home Screen (month, priority, week, flow, today, habits) across all sizes
+ * including 4x6 extraLarge, with offline local cache, safe App.close(), and NOW-hidden filter.
  */
 export function buildScriptableCode(options: {
   origin: string;
@@ -10,24 +11,20 @@ export function buildScriptableCode(options: {
   const baseApiUrl = `${options.origin}/api/widget-data?nowOnly=1${options.token ? `&secret=${options.token}` : ""}`;
   const diaryOrigin = options.origin;
 
-  return `// 나의 다이어리 — iOS 네이티브 위젯 v2 (Scriptable 100% 무료)
-// [잠금화면 매개변수 (직사각형 2개 나란히 추천)]
-//   flow1    : 오늘 포함 지난 3일 (3일전·2일전·어제 3등분 + 오늘 넓게!)
-//   flow2    : 앞으로 3일 (내일·모레·글피, 오늘과 같은 넉넉한 크기!)
-//   week1    : 이번 주 앞 3일 (평일 넓게 / 토·일 살짝 좁게)
-//   week2    : 이번 주 뒤 4일 (평일 넓게 / 토·일 살짝 좁게)
-//   today    : 오늘 일정 · 남은 할 일만
-//   upcoming : 내일부터 7일간 미완료 일정·할 일 (today와 중복 없음)
-// [바탕화면(홈 화면) 매개변수 — 4x4(대) · 4x6(초대형) 꽉 채움 지원!]
-//   month    : 이번 달 달력 (세로 컬러선 + 4~5글자 또렷한 스타일)
-//   week     : 이번 주 7일 가로 표 (엑셀 스타일)
-//   flow     : 오늘 중심 7일 가로 표 (과거 3일 · 오늘 · 미래 3일)
-//   today    : 오늘 일정·할 일 + 하단 루틴 1줄 요약
-//   priority : 우선순위 4분면 (꽉 채움 2x2)
-//   habits   : 주간 해빗 6개 × 7일
-// [선택 옵션] 뒤에 붙이기 가능: -sun(일요일 시작) / -mon(월요일 시작) / -dark / -light / -link(터치 시 Safari 열기)
-//   예) month-mon , week1-sun , priority-dark
-// * NOW 숨김 항목은 자동 제외되며, 기본값은 터치해도 Safari 새 탭이 열리지 않습니다.
+  return `// 나의 다이어리 — iOS 네이티브 위젯 v3 최종본 (Scriptable 100% 무료)
+// [추천 핵심 매개변수]
+//   focus1 / focus2 : 잠금화면 4일 집중 (어제·오늘 / 내일·모레, 13pt 굵게 · 딱 3개면 3줄, 4개+면 +N)
+//   month           : 바탕화면 월간 달력 (4x4 · 4x6 초대형 꽉 채움, 주간 가로선 + 세로 컬러 바)
+//   priority        : 바탕화면 우선순위 4분면 (화이트 + 아이보리 굵은 테두리 2px)
+//   week            : 바탕화면 이번 주 7일 가로 표 (엑셀 스타일)
+// [보조 매개변수]
+//   flow1 / flow2   : 잠금화면 오늘 중심 7일 롤링 (과거 3일+오늘 / 미래 3일)
+//   week1 / week2   : 잠금화면 이번 주 7일 고정 분할 (앞 3일 / 뒤 4일)
+//   today / upcoming: 잠금·바탕화면 오늘만 / 내일부터 7일 미완료 (중복 없음)
+//   flow / habits   : 바탕화면 오늘 중심 7일 표 / 주간 해빗 6개
+// [선택 옵션] 뒤에 붙이기: -sun / -mon / -dark / -light / -link
+// * 위젯 편집 -> When Interacting = Run Script 로 두면 터치 시 새로고침 후 바로 홈 화면 복귀!
+// * 지하철 등 오프라인 상태에서도 마지막 동기화 일정을 자동 유지합니다.
 
 const BASE_API_URL = "${baseApiUrl}";
 const DIARY_URL = "${diaryOrigin}";
@@ -44,7 +41,7 @@ const openLink = tokens.includes("link");
 const modeToken = tokens.find((t) => !["sun", "mon", "dark", "light", "link"].includes(t)) || "";
 
 const isLock = family === "accessoryRectangular" || family === "accessoryInline" || family === "accessoryCircular";
-const mode = modeToken || (isLock ? "flow1" : "month");
+const mode = modeToken || (isLock ? "focus1" : "month");
 
 const API_URL = BASE_API_URL + (forceSun ? "&weekStart=0" : forceMon ? "&weekStart=1" : "");
 
@@ -56,20 +53,20 @@ function dynColor(lightHex, darkHex, lightAlpha, darkAlpha) {
   return Color.dynamic(new Color(lightHex, la), new Color(darkHex, da));
 }
 
-// 부드러운 크림 / 차콜 톤 (랜덤 배경화면에도 이질감 최소화)
-const BG = dynColor("#F6F5F0", "#1B1F27", 0.94, 0.94);
-const CARD = dynColor("#ECEAE3", "#262C37", 0.72, 0.78);
-const CARD_TODAY = dynColor("#E3ECFA", "#23324A", 0.85, 0.85);
+// 깔끔한 화이트 <-> 시스템 다크모드 자동 전환
+const BG = dynColor("#FFFFFF", "#1C2028");
+const CARD = dynColor("#FAF9F6", "#232833");
+const CARD_TODAY = dynColor("#EEF4FF", "#23324A");
+const IVORY_BORDER = dynColor("#E5DFD3", "#3B3831");
+const LINE = dynColor("#ECEAE4", "#2C313D");
 const TEXT = dynColor("#181C24", "#F4F6FA");
 const SUB = dynColor("#6B7280", "#9CA3AF");
-const ACCENT = dynColor("#181C24", "#FFFFFF");
-const ACCENT_INV = dynColor("#FFFFFF", "#181C24");
 const SUN_COLOR = dynColor("#DC2626", "#F87171");
 const SAT_COLOR = dynColor("#2563EB", "#60A5FA");
 
 function dimsOf(fam) {
-  if (fam === "extraLarge") return { w: 326, h: 500, pad: 8 };
-  if (fam === "large") return { w: 326, h: 338, pad: 8 };
+  if (fam === "extraLarge") return { w: 326, h: 476, pad: 8 };
+  if (fam === "large") return { w: 326, h: 334, pad: 8 };
   if (fam === "medium") return { w: 326, h: 146, pad: 8 };
   if (fam === "small") return { w: 146, h: 146, pad: 8 };
   return { w: 158, h: 56, pad: 0 };
@@ -88,27 +85,43 @@ function cut(s, n) {
   return t.length > n ? t.slice(0, Math.max(1, n - 1)) + "…" : t;
 }
 
+/* ───────────────── 오프라인 캐시 포함 데이터 로더 ───────────────── */
 async function fetchData() {
-  const req = new Request(API_URL);
-  req.timeoutInterval = 15;
-  return await req.loadJSON();
-}
-
-function deepLinkFor(m) {
-  if (!openLink) return "";
-  if (m === "month") return DIARY_URL + "/?tab=calendar&view=month";
-  if (m === "priority") return DIARY_URL + "/?tab=projects&view=priority";
-  return DIARY_URL + "/?tab=calendar&view=week";
+  const fm = FileManager.local();
+  const cacheKey = "my-diary-widget-cache" + (forceSun ? "-sun" : forceMon ? "-mon" : "") + ".json";
+  const cachePath = fm.joinPath(fm.cacheDirectory(), cacheKey);
+  try {
+    const req = new Request(API_URL);
+    req.timeoutInterval = 12;
+    const json = await req.loadJSON();
+    if (json && json.ok) {
+      try { fm.writeString(cachePath, JSON.stringify(json)); } catch (_) {}
+      return json;
+    }
+    throw new Error("bad_payload");
+  } catch (err) {
+    if (fm.fileExists(cachePath)) {
+      return JSON.parse(fm.readString(cachePath));
+    }
+    throw err;
+  }
 }
 
 function applyLink(w, m) {
-  const link = deepLinkFor(m);
-  if (link) w.url = link;
+  if (!openLink) return;
+  if (m === "month") w.url = DIARY_URL + "/?tab=calendar&view=month";
+  else if (m === "priority") w.url = DIARY_URL + "/?tab=projects&view=priority";
+  else w.url = DIARY_URL + "/?tab=calendar&view=week";
 }
 
-/* ───────────────── 잠금화면 멀티-컬럼 헬퍼 (flow1/flow2, week1/week2) ───────────────── */
-function renderLockColumns(w, days, colWidths, showRetroDone) {
-  const gap = 3;
+/* ───────────────── 잠금화면 멀티-컬럼 (날짜 가운데 정렬 + 스마트 3줄 / 별도 +N 줄) ───────────────── */
+function renderLockColumns(w, days, colWidths, showDone, opts) {
+  const gap = opts && opts.gap ? opts.gap : 3;
+  const contentFont = opts && opts.font ? opts.font : 12.5;
+  const headerFont = opts && opts.headerFont ? opts.headerFont : 9.5;
+  const headerH = opts && opts.headerH ? opts.headerH : 12;
+  const longHeader = Boolean(opts && opts.longHeader);
+
   const row = w.addStack();
   row.layoutHorizontally();
   row.spacing = gap;
@@ -121,41 +134,55 @@ function renderLockColumns(w, days, colWidths, showRetroDone) {
     col.size = new Size(cw, D.h);
     col.spacing = 1;
 
-    // 상단: 요일 + 날짜 (가운데 정렬, 작고 깔끔하게 / 오늘 강조)
+    // 상단: 날짜 + 요일 (가운데 정렬 / 오늘 강조)
     const head = col.addStack();
-    head.size = new Size(cw, 11);
+    head.size = new Size(cw, headerH);
     head.centerAlignContent();
     head.addSpacer();
-    const labelStr = d.isToday ? "●" + d.dayNum + d.weekday : d.dayNum + d.weekday;
+    const baseLbl = longHeader ? d.dayNum + "(" + d.weekday + ")" : d.dayNum + d.weekday;
+    const labelStr = d.isToday ? "●" + baseLbl : baseLbl;
     const headTxt = head.addText(labelStr);
-    headTxt.font = d.isToday ? Font.boldSystemFont(9) : Font.semiboldSystemFont(8.5);
+    headTxt.font = d.isToday ? Font.boldSystemFont(headerFont) : Font.semiboldSystemFont(headerFont - 0.5);
     headTxt.lineLimit = 1;
-    headTxt.minimumScaleFactor = 0.75;
+    headTxt.minimumScaleFactor = 0.78;
     head.addSpacer();
 
-    // 하단: 일정·할 일 왼쪽 정렬, 내용 글씨 크게 (최대 3줄, 넘치면 마지막 줄 끝에 +N)
-    const maxLines = 3;
-    const allItems = (d.items || []).filter((it) => showRetroDone || !it.done);
-    const chars = cw >= 46 ? 5 : cw >= 36 ? 4 : 3;
+    // 하단: 왼쪽 정렬 — 1~2개 크게, 딱 3개면 3개 전부 표시, 4개 이상이면 2개 + 별도 3번째 줄에 +N
+    const allItems = (d.items || []).filter((it) => showDone || !it.done);
+    const totalCount = Math.max(allItems.length, showDone ? d.total || allItems.length : allItems.length);
+    const chars = cw >= 70 ? 7 : cw >= 46 ? 4 : 3;
 
     if (allItems.length === 0) {
       const empty = col.addText("-");
-      empty.font = Font.systemFont(10);
+      empty.font = Font.systemFont(contentFont);
       empty.textOpacity = 0.45;
-    } else {
-      const shown = allItems.slice(0, maxLines);
-      const extra = Math.max(0, (d.total || allItems.length) - maxLines);
-      shown.forEach((it, i) => {
-        const isLast = i === shown.length - 1;
+    } else if (totalCount === 3 && allItems.length === 3) {
+      const f3 = Math.min(11.5, contentFont - 1.5);
+      for (const it of allItems) {
         const prefix = it.done ? "✓" : "";
-        let text = prefix + cut(it.title, isLast && extra > 0 ? Math.max(2, chars - 1) : chars);
-        if (isLast && extra > 0) text += "+" + extra;
-        const line = col.addText(text);
-        line.font = d.isToday ? Font.semiboldSystemFont(11) : Font.mediumSystemFont(10.5);
+        const line = col.addText(prefix + cut(it.title, chars));
+        line.font = d.isToday ? Font.boldSystemFont(f3) : Font.semiboldSystemFont(f3 - 0.5);
         line.lineLimit = 1;
-        line.minimumScaleFactor = 0.85;
-        if (it.done) line.textOpacity = 0.55;
-      });
+        line.minimumScaleFactor = 0.8;
+        if (it.done) line.textOpacity = 0.58;
+      }
+    } else {
+      const shown = allItems.slice(0, 2);
+      const extra = Math.max(0, totalCount - 2);
+      for (const it of shown) {
+        const prefix = it.done ? "✓" : "";
+        const line = col.addText(prefix + cut(it.title, chars));
+        line.font = d.isToday ? Font.boldSystemFont(contentFont) : Font.semiboldSystemFont(contentFont - 0.5);
+        line.lineLimit = 1;
+        line.minimumScaleFactor = 0.8;
+        if (it.done) line.textOpacity = 0.58;
+      }
+      if (extra > 0) {
+        const more = col.addText("+" + extra);
+        more.font = Font.boldSystemFont(9);
+        more.textOpacity = 0.78;
+        more.lineLimit = 1;
+      }
     }
     col.addSpacer();
   });
@@ -164,25 +191,43 @@ function renderLockColumns(w, days, colWidths, showRetroDone) {
 function buildLockWidget(w, data, m) {
   applyLink(w, m);
 
-  // 1. flow1: 오늘 포함 이전 3일 (D-3, D-2, D-1 3등분 + 오늘 넓게!)
+  // 1. 4일 집중: focus1 (어제 + 오늘, 완료 포함 ✓ 표시, 상단 11.5pt + 내용 13pt!)
+  if (m === "focus1") {
+    const days = (data.rolling7Days || []).slice(2, 4);
+    if (days.length > 0) {
+      renderLockColumns(w, days, [72, 80], true, { gap: 6, font: 13, headerFont: 11.5, headerH: 14, longHeader: true });
+      return;
+    }
+  }
+
+  // 2. 4일 집중: focus2 (내일 + 모레, 상단 11.5pt + 내용 13pt!)
+  if (m === "focus2") {
+    const days = (data.rolling7Days || []).slice(4, 6);
+    if (days.length > 0) {
+      renderLockColumns(w, days, [76, 76], false, { gap: 6, font: 13, headerFont: 11.5, headerH: 14, longHeader: true });
+      return;
+    }
+  }
+
+  // 3. 7일 롤링: flow1 (D-3, D-2, D-1 3등분 + 오늘 넓게)
   if (m === "flow1") {
     const days = (data.rolling7Days || []).slice(0, 4);
     if (days.length > 0) {
-      renderLockColumns(w, days, [33, 33, 33, 50], true);
+      renderLockColumns(w, days, [33, 33, 33, 50], true, { gap: 3, font: 12.5, headerFont: 9.5, headerH: 12 });
       return;
     }
   }
 
-  // 2. flow2: 다음 3일 (내일, 모레, 글피 — 오늘과 같은 넉넉한 크기!)
+  // 4. 7일 롤링: flow2 (내일, 모레, 글피)
   if (m === "flow2") {
     const days = (data.rolling7Days || []).slice(4, 7);
     if (days.length > 0) {
-      renderLockColumns(w, days, [50, 50, 50], false);
+      renderLockColumns(w, days, [50, 50, 50], false, { gap: 3, font: 12.5, headerFont: 9.5, headerH: 12 });
       return;
     }
   }
 
-  // 3. week1 (앞 3일) / week2 (뒤 4일) — 평일 넓게, 토·일 살짝 좁게
+  // 5. week1 (앞 3일) / week2 (뒤 4일) — 평일 넓게, 토·일 좁게
   if (m === "week1" || m === "week2") {
     const all = data.weekGrid || [];
     const slice = m === "week1" ? all.slice(0, 3) : all.slice(3, 7);
@@ -191,7 +236,7 @@ function buildLockWidget(w, data, m) {
       const sum = weights.reduce((a, b) => a + b, 0);
       const avail = D.w - (slice.length - 1) * 3;
       const widths = weights.map((wt) => Math.floor((avail * wt) / sum));
-      renderLockColumns(w, slice, widths, true);
+      renderLockColumns(w, slice, widths, true, { gap: 3, font: 12.5, headerFont: 9.5, headerH: 12 });
       return;
     }
   }
@@ -201,26 +246,25 @@ function buildLockWidget(w, data, m) {
   stack.spacing = 2;
   stack.size = new Size(D.w, D.h);
 
-  // 4. upcoming: 내일부터 7일간 미완료 (today와 중복 0!)
+  // 6. upcoming: 내일부터 7일 미완료 (today와 중복 없음)
   if (m === "upcoming") {
     const list = data.upcoming7Days || [];
     if (list.length === 0) {
       const h = stack.addText("내일부터 7일");
-      h.font = Font.boldSystemFont(11);
+      h.font = Font.boldSystemFont(12);
       const t = stack.addText("예정된 미완료 일정 없음");
-      t.font = Font.systemFont(11);
+      t.font = Font.systemFont(12);
       return;
     }
     for (const it of list.slice(0, 3)) {
-      const prefix = it.dayNum + "(" + it.weekday + ") ";
-      const line = stack.addText(cut(prefix + it.title, 19));
-      line.font = Font.mediumSystemFont(11);
+      const line = stack.addText(cut(it.dayNum + "(" + it.weekday + ") " + it.title, 18));
+      line.font = Font.semiboldSystemFont(12);
       line.lineLimit = 1;
     }
     return;
   }
 
-  // 5. 기본(today): 오늘 일정 + 남은 할 일만 최대 3줄
+  // 7. today: 오늘 일정 + 남은 할 일만
   const lines = [];
   for (const e of data.todayEvents || []) {
     if (e.done) continue;
@@ -233,35 +277,35 @@ function buildLockWidget(w, data, m) {
   }
   if (lines.length === 0) {
     const h = stack.addText(data.todayLabel || "오늘");
-    h.font = Font.boldSystemFont(11);
+    h.font = Font.boldSystemFont(12);
     const empty = stack.addText("오늘 일정·할 일 완료!");
-    empty.font = Font.systemFont(11);
+    empty.font = Font.systemFont(12);
   } else {
     const extra = Math.max(0, lines.length - 3);
     lines.slice(0, 3).forEach((s, i) => {
-      const text = i === 2 && extra > 0 ? cut(s, 16) + " +" + extra : cut(s, 19);
+      const text = i === 2 && extra > 0 ? cut(s, 15) + " +" + extra : cut(s, 18);
       const line = stack.addText(text);
-      line.font = Font.mediumSystemFont(11);
+      line.font = Font.semiboldSystemFont(12);
       line.lineLimit = 1;
     });
   }
 }
 
-/* ───────────────── 홈 화면: 세로 컬러바 아이템 (예시 이미지 스타일!) ───────────────── */
+/* ───────────────── 홈 화면: 세로 컬러바 아이템 ───────────────── */
 function addBarItem(parent, title, category, done, width, fontSize) {
   const hex = catHex(category);
   const pill = parent.addStack();
   pill.layoutHorizontally();
   pill.centerAlignContent();
   pill.size = new Size(width, fontSize + 4);
-  pill.backgroundColor = new Color(hex, done ? 0.08 : 0.16);
+  pill.backgroundColor = new Color(hex, done ? 0.08 : 0.15);
   pill.cornerRadius = 3;
   pill.setPadding(0, 0, 0, 2);
   pill.spacing = 2;
 
   const bar = pill.addStack();
   bar.size = new Size(2.5, fontSize + 2);
-  bar.backgroundColor = new Color(hex, done ? 0.4 : 0.95);
+  bar.backgroundColor = new Color(hex, done ? 0.35 : 0.95);
   bar.cornerRadius = 1;
 
   const txt = pill.addText(cut(title, width >= 44 ? 5 : 4));
@@ -272,7 +316,7 @@ function addBarItem(parent, title, category, done, width, fontSize) {
   txt.minimumScaleFactor = 0.8;
 }
 
-/* ───────────────── 홈 화면: 월간 캘린더 (4x4 & 4x6 초대형 꽉 채움!) ───────────────── */
+/* ───────────────── 홈 화면: 월간 캘린더 (주간 가로 구분선 + 4x6 안전 높이) ───────────────── */
 function buildMonthHome(w, data) {
   applyLink(w, "month");
   const isXL = family === "extraLarge";
@@ -295,27 +339,31 @@ function buildMonthHome(w, data) {
   const colGap = 2;
   const colW = Math.floor((D.w - colGap * 6) / 7);
 
-  // 요일 헤더
   const headRow = w.addStack();
-  headRow.size = new Size(D.w, 15);
+  headRow.size = new Size(D.w, 14);
   headRow.spacing = colGap;
   for (const h of data.weekHeaders || ["일", "월", "화", "수", "목", "금", "토"]) {
     const c = headRow.addStack();
     c.centerAlignContent();
-    c.size = new Size(colW, 15);
+    c.size = new Size(colW, 14);
     const t = c.addText(h);
     t.font = Font.boldSystemFont(10);
     t.textColor = h === "일" ? SUN_COLOR : h === "토" ? SAT_COLOR : SUB;
   }
   w.addSpacer(3);
 
-  const rowGap = 3;
-  const availH = D.h - 44 - rowGap * (weeks - 1);
+  const sepH = 1;
+  const availH = D.h - 42 - weeks * (sepH + 3);
   const rowH = Math.floor(availH / weeks);
   const maxItems = isXL ? 4 : isLarge ? 3 : 0;
   const itemFont = isXL ? 9.5 : 8.5;
 
   for (let r = 0; r < weeks; r++) {
+    const sep = w.addStack();
+    sep.size = new Size(D.w, sepH);
+    sep.backgroundColor = LINE;
+    w.addSpacer(3);
+
     const row = w.addStack();
     row.size = new Size(D.w, rowH);
     row.spacing = colGap;
@@ -329,11 +377,10 @@ function buildMonthHome(w, data) {
       if (cell && cell.isToday) {
         box.backgroundColor = CARD_TODAY;
         box.cornerRadius = 6;
-        box.setPadding(2, 1, 2, 1);
+        box.setPadding(1, 1, 1, 1);
       }
       if (!cell) continue;
 
-      // 날짜 숫자 (중앙 정렬)
       const numRow = box.addStack();
       numRow.size = new Size(colW - (cell.isToday ? 2 : 0), 14);
       numRow.addSpacer();
@@ -348,7 +395,7 @@ function buildMonthHome(w, data) {
             : cell.weekday === "토"
               ? SAT_COLOR
               : TEXT;
-      if (!cell.inMonth) num.textOpacity = 0.45;
+      if (!cell.inMonth) num.textOpacity = 0.42;
       numRow.addSpacer();
 
       if (maxItems > 0) {
@@ -373,11 +420,80 @@ function buildMonthHome(w, data) {
       }
       box.addSpacer();
     }
-    if (r < weeks - 1) w.addSpacer(rowGap);
   }
 }
 
-/* ───────────────── 홈 화면: 주간 7일 표 (week / flow, 전 크기 꽉 채움!) ───────────────── */
+/* ───────────────── 홈 화면: 우선순위 4분면 (화이트 + 아이보리 굵은 선 2px!) ───────────────── */
+function buildPriorityHome(w, data) {
+  applyLink(w, "priority");
+  const isXL = family === "extraLarge";
+  const isLarge = family === "large";
+  const maxRows = isXL ? 10 : isLarge ? 6 : 2;
+  const pr = data.priority || { q1: [], q2: [], q3: [], q4: [] };
+  const quads = [
+    { label: "실행", color: new Color("#EF4444"), items: pr.q1 || [] },
+    { label: "계획", color: new Color("#3B82F6"), items: pr.q2 || [] },
+    { label: "위임", color: new Color("#F59E0B"), items: pr.q3 || [] },
+    { label: "기타", color: new Color("#10B981"), items: pr.q4 || [] },
+  ];
+
+  const gap = 8;
+  const boxW = Math.floor((D.w - gap) / 2);
+  const boxH = Math.floor((D.h - gap) / 2);
+
+  const makeRow = (a, b) => {
+    const row = w.addStack();
+    row.size = new Size(D.w, boxH);
+    row.spacing = gap;
+    for (const q of [a, b]) {
+      const box = row.addStack();
+      box.layoutVertically();
+      box.size = new Size(boxW, boxH);
+      box.backgroundColor = BG;
+      box.borderColor = IVORY_BORDER;
+      box.borderWidth = 2;
+      box.cornerRadius = 14;
+      box.setPadding(10, 10, 10, 10);
+      box.spacing = 4;
+
+      const head = box.addStack();
+      head.centerAlignContent();
+      head.spacing = 4;
+      const dot = head.addText("●");
+      dot.font = Font.boldSystemFont(9);
+      dot.textColor = q.color;
+      const hTxt = head.addText(q.label);
+      hTxt.font = Font.boldSystemFont(12.5);
+      hTxt.textColor = TEXT;
+      head.addSpacer();
+      const cnt = head.addText(String(q.items.length));
+      cnt.font = Font.boldSystemFont(11.5);
+      cnt.textColor = SUB;
+
+      if (q.items.length === 0) {
+        const e = box.addText("항목 없음");
+        e.font = Font.systemFont(11);
+        e.textColor = SUB;
+        e.textOpacity = 0.55;
+      } else {
+        for (const t of q.items.slice(0, maxRows)) {
+          const mark = t.status === "진행 중" ? "▶ " : "☐ ";
+          const line = box.addText(mark + cut(t.title, 12));
+          line.font = Font.mediumSystemFont(11.5);
+          line.textColor = TEXT;
+          line.lineLimit = 1;
+        }
+      }
+      box.addSpacer();
+    }
+  };
+
+  makeRow(quads[0], quads[1]);
+  w.addSpacer(gap);
+  makeRow(quads[2], quads[3]);
+}
+
+/* ───────────────── 홈 화면: 주간 7일 표 (week / flow, 엑셀 스타일) ───────────────── */
 function buildWeekTableHome(w, data, useRolling) {
   applyLink(w, "week");
   const isXL = family === "extraLarge";
@@ -411,6 +527,8 @@ function buildWeekTableHome(w, data, useRolling) {
     col.layoutVertically();
     col.size = new Size(colW, colH);
     col.backgroundColor = d.isToday ? CARD_TODAY : CARD;
+    col.borderColor = d.isToday ? new Color("#3B82F6", 0.35) : LINE;
+    col.borderWidth = 1;
     col.cornerRadius = 8;
     col.setPadding(4, 2, 4, 2);
     col.spacing = 3;
@@ -436,70 +554,6 @@ function buildWeekTableHome(w, data, useRolling) {
     }
     col.addSpacer();
   }
-}
-
-/* ───────────────── 홈 화면: 우선순위 4분면 (꽉 채움 2x2!) ───────────────── */
-function buildPriorityHome(w, data) {
-  applyLink(w, "priority");
-  const isXL = family === "extraLarge";
-  const isLarge = family === "large";
-  const maxRows = isXL ? 10 : isLarge ? 6 : 2;
-  const pr = data.priority || { q1: [], q2: [], q3: [], q4: [] };
-  const quads = [
-    { label: "실행", color: new Color("#EF4444"), items: pr.q1 || [] },
-    { label: "계획", color: new Color("#3B82F6"), items: pr.q2 || [] },
-    { label: "위임", color: new Color("#F59E0B"), items: pr.q3 || [] },
-    { label: "기타", color: new Color("#10B981"), items: pr.q4 || [] },
-  ];
-
-  const gap = 8;
-  const boxW = Math.floor((D.w - gap) / 2);
-  const boxH = Math.floor((D.h - gap) / 2);
-
-  const makeRow = (a, b) => {
-    const row = w.addStack();
-    row.size = new Size(D.w, boxH);
-    row.spacing = gap;
-    for (const q of [a, b]) {
-      const box = row.addStack();
-      box.layoutVertically();
-      box.size = new Size(boxW, boxH);
-      box.backgroundColor = CARD;
-      box.cornerRadius = 12;
-      box.setPadding(10, 10, 10, 10);
-      box.spacing = 4;
-
-      const head = box.addStack();
-      head.centerAlignContent();
-      const hTxt = head.addText(q.label);
-      hTxt.font = Font.boldSystemFont(12);
-      hTxt.textColor = q.color;
-      head.addSpacer();
-      const cnt = head.addText(String(q.items.length));
-      cnt.font = Font.boldSystemFont(11);
-      cnt.textColor = SUB;
-
-      if (q.items.length === 0) {
-        const e = box.addText("항목 없음");
-        e.font = Font.systemFont(11);
-        e.textColor = SUB;
-        e.textOpacity = 0.6;
-      } else {
-        for (const t of q.items.slice(0, maxRows)) {
-          const mark = t.status === "진행 중" ? "▶ " : "☐ ";
-          const line = box.addText(mark + cut(t.title, 12));
-          line.font = Font.mediumSystemFont(11.5);
-          line.textColor = TEXT;
-          line.lineLimit = 1;
-        }
-      }
-      box.addSpacer();
-    }
-  };
-
-  makeRow(quads[0], quads[1]);
-  w.addSpacer(gap);
-  makeRow(quads[2], quads[3]);
 }
 
 /* ───────────────── 홈 화면: 오늘 일정·할 일 + 하단 루틴 1줄 ───────────────── */
@@ -557,6 +611,8 @@ function buildTodayHome(w, data) {
     const foot = w.addStack();
     foot.size = new Size(D.w, 24);
     foot.backgroundColor = CARD;
+    foot.borderColor = LINE;
+    foot.borderWidth = 1;
     foot.cornerRadius = 8;
     foot.setPadding(4, 8, 4, 8);
     foot.centerAlignContent();
@@ -641,8 +697,10 @@ function buildHabitsHome(w, data) {
   } else {
     list.forEach((h, idx) => {
       const row = w.addStack();
-      row.size = new Size(D.w, family === "extraLarge" ? 48 : family === "large" ? 36 : 24);
+      row.size = new Size(D.w, family === "extraLarge" ? 46 : family === "large" ? 36 : 24);
       row.backgroundColor = CARD;
+      row.borderColor = LINE;
+      row.borderWidth = 1;
       row.cornerRadius = 10;
       row.setPadding(0, 10, 0, 10);
       row.centerAlignContent();
@@ -682,7 +740,7 @@ async function run() {
       buildMonthHome(w, data);
     } else if (mode === "week" || mode === "week1" || mode === "week2") {
       buildWeekTableHome(w, data, false);
-    } else if (mode === "flow" || mode === "flow1" || mode === "flow2") {
+    } else if (mode === "flow" || mode === "flow1" || mode === "flow2" || mode === "focus1" || mode === "focus2") {
       buildWeekTableHome(w, data, true);
     } else if (mode === "today") {
       buildTodayHome(w, data);
@@ -701,10 +759,14 @@ async function run() {
     t.textColor = SUB;
   }
 
-  if (config.runsInWidget) {
-    Script.setWidget(w);
-  } else {
-    await w.presentLarge();
+  Script.setWidget(w);
+  // 위젯에서 Run Script로 눌러 실행된 경우에만 즉시 홈으로 복귀 (앱 안에서 직접 ▶ 테스트 시엔 미리보기)
+  if (!config.runsInWidget) {
+    if (rawParam) {
+      App.close();
+    } else {
+      await w.presentLarge();
+    }
   }
   Script.complete();
 }
