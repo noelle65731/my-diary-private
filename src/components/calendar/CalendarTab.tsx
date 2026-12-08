@@ -25,7 +25,7 @@ import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, ListIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/icons";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, EyeIcon, ListIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
 import { WeekBoard } from "@/components/calendar/WeekBoard";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
@@ -678,7 +678,7 @@ export function CalendarTab() {
                 settings.nowOnly ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
               )}
             >
-              NOW
+              <EyeIcon off={settings.nowOnly} size={14} />
               <span
                 className={cn(
                   "relative h-[16px] w-[28px] rounded-full transition",

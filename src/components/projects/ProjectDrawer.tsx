@@ -229,16 +229,19 @@ export function ProjectDrawer({
       },
       {
         onStart: () => {
-          const rect = rootRef.current?.getBoundingClientRect();
+          const panel = rootRef.current?.querySelector<HTMLElement>("[role='dialog']") ?? rootRef.current;
+          const rect = panel?.getBoundingClientRect();
           if (!rect) return;
           moveListener = (ev: PointerEvent) => {
-            const outside = ev.clientX < rect.left - 12 || ev.clientX > rect.right + 12 || ev.clientY < rect.top - 12 || ev.clientY > rect.bottom + 12;
-            if (outside && !hiddenNow) {
+            if (hiddenNow) return;
+            const outside =
+              ev.clientX < rect.left - 12 ||
+              ev.clientX > rect.right + 12 ||
+              ev.clientY < rect.top - 12 ||
+              ev.clientY > rect.bottom + 12;
+            if (outside) {
               hiddenNow = true;
               hideForDrag();
-            } else if (!outside && hiddenNow) {
-              hiddenNow = false;
-              restoreAfterDrag();
             }
           };
           window.addEventListener("pointermove", moveListener);

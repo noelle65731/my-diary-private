@@ -12,12 +12,12 @@ import { ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { DraftReminderField, ReminderField, type DraftReminder } from "@/components/common/ReminderField";
 import { MemoEditor } from "@/components/editors/MemoField";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
-import { DetailShell, FieldRow, InlineChoice, MoreOptions, QuickDateBar, ToggleRow } from "@/components/common/detail";
+import { DateInputWithDay, DetailShell, FieldRow, InlineChoice, MoreOptions, QuickDateBar, ToggleRow } from "@/components/common/detail";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatTimeKo, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import { StarIcon } from "@/components/icons";
+import { EyeIcon, StarIcon } from "@/components/icons";
 import {
   TASK_STATUSES,
   taskStatusLabel,
@@ -429,17 +429,17 @@ function TaskEditorInner({
             type="button"
             data-editor-now="true"
             aria-pressed={form.hidden}
-            aria-label={form.hidden ? "NOW 숨김 해제" : "NOW 숨김"}
-            title="NOW 숨김 — 켜면 NOW 모드에서 이 항목을 가립니다"
+            aria-label={form.hidden ? "숨김 해제" : "숨김"}
+            title={form.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 일코 모드에서 이 항목을 가립니다"}
             onClick={() => patch("hidden", !form.hidden)}
             className={cn(
-              "inline-flex h-[26px] flex-none whitespace-nowrap items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
+              "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",
               form.hidden
                 ? "border-ink-900 bg-ink-900 text-white"
                 : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
             )}
           >
-            NOW
+            <EyeIcon off={form.hidden} size={14} />
           </button>
           {!isProject ? (
             <button
@@ -525,23 +525,19 @@ function TaskEditorInner({
               }}
             >
               <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="date"
-                  aria-label="날짜"
+                <DateInputWithDay
+                  ariaLabel="날짜"
                   value={form.date}
                   onFocus={() => setQuickDateFor("date")}
-                  onChange={(event) => patch("date", event.target.value)}
-                  className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
+                  onChange={(value) => patch("date", value)}
                 />
                 <span aria-hidden="true" className="text-paper-400">|</span>
                 <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감</span>
-                <input
-                  type="date"
-                  aria-label="마감일"
+                <DateInputWithDay
+                  ariaLabel="마감일"
                   value={form.due}
                   onFocus={() => setQuickDateFor("due")}
-                  onChange={(event) => patch("due", event.target.value)}
-                  className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
+                  onChange={(value) => patch("due", value)}
                 />
                 <button
                   type="button"

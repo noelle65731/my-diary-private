@@ -26,7 +26,7 @@ import { InlineMemo } from "@/components/editors/MemoField";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { EventEditor, type EventDraft } from "@/components/editors/EventEditor";
 import { ProjectPicker } from "@/components/editors/shared";
-import { CopyIcon, PencilIcon, StarIcon } from "@/components/icons";
+import { CopyIcon, EyeIcon, PencilIcon, StarIcon } from "@/components/icons";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { addDaysISO, formatShort, startOfWeekISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
@@ -411,22 +411,22 @@ function EventDetailInner({
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <InlineStatus value={status} options={STATUSES} onChange={setStatus} toneOf={statusTone} />
         <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
-        {/* A39: 개별 일정도 NOW 숨김을 바로 켜고 끕니다(켜진 NOW 모드에서만 가려집니다). */}
+        {/* 숨김 토글 — 눈 뜸(보임) / 눈 감김(일코 시 숨김) */}
         <button
           type="button"
           data-event-now="true"
           aria-pressed={draft.hidden}
-          aria-label={draft.hidden ? "NOW 숨김 해제" : "NOW 숨김"}
-          title="NOW 숨김 — 켜면 NOW 모드에서 이 일정을 가립니다"
+          aria-label={draft.hidden ? "숨김 해제" : "숨김"}
+          title={draft.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 일코 모드에서 이 일정을 가립니다"}
           onClick={() => set("hidden", !draft.hidden)}
           className={cn(
-            "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] font-semibold transition",
+            "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",
             draft.hidden
               ? "border-ink-900 bg-ink-900 text-white"
               : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
           )}
         >
-          NOW
+          <EyeIcon off={draft.hidden} size={14} />
         </button>
         <button
           type="button"

@@ -9,8 +9,8 @@ import { EditorFooter, ErrorNote, ProjectPicker } from "@/components/editors/sha
 import { DraftReminderField, ReminderField, type DraftReminder } from "@/components/common/ReminderField";
 import { MemoEditor } from "@/components/editors/MemoField";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
-import { FieldRow, InlineChoice, MoreOptions, QuickDateBar } from "@/components/common/detail";
-import { StarIcon } from "@/components/icons";
+import { DateInputWithDay, FieldRow, InlineChoice, MoreOptions, QuickDateBar } from "@/components/common/detail";
+import { EyeIcon, StarIcon } from "@/components/icons";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
@@ -392,17 +392,17 @@ function EventEditorInner({
             type="button"
             data-editor-now="true"
             aria-pressed={form.hidden}
-            aria-label={form.hidden ? "NOW 숨김 해제" : "NOW 숨김"}
-            title="NOW 숨김 — 켜면 NOW 모드에서 이 일정을 가립니다"
+            aria-label={form.hidden ? "숨김 해제" : "숨김"}
+            title={form.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 일코 모드에서 이 일정을 가립니다"}
             onClick={() => patch("hidden", !form.hidden)}
             className={cn(
-              "inline-flex h-[26px] flex-none whitespace-nowrap items-center rounded-full border px-2 text-[calc(13px*var(--fs))] font-semibold transition",
+              "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",
               form.hidden
                 ? "border-ink-900 bg-ink-900 text-white"
                 : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
             )}
           >
-            NOW
+            <EyeIcon off={form.hidden} size={14} />
           </button>
           <button
             type="button"
@@ -453,13 +453,11 @@ function EventEditorInner({
               }}
             >
               <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="date"
-                  aria-label="날짜"
+                <DateInputWithDay
+                  ariaLabel="날짜"
                   value={form.date}
                   onFocus={() => setQuickDateFor("date")}
-                  onChange={(event) => {
-                    const value = event.target.value;
+                  onChange={(value) => {
                     setForm((current) => ({
                       ...current,
                       date: value,
@@ -467,7 +465,6 @@ function EventEditorInner({
                       endDate: current.endDate && value && current.endDate <= value ? addDaysISO(value, 1) : current.endDate,
                     }));
                   }}
-                  className="input h-8 w-[9.6rem] py-0 text-[calc(13.5px*var(--fs))]"
                 />
                 {form.kind === "일정" ? (
                   <>
@@ -565,14 +562,12 @@ function EventEditorInner({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
-                    <input
-                      type="date"
-                      aria-label="종료 날짜"
+                    <DateInputWithDay
+                      ariaLabel="종료 날짜"
                       value={form.endDate}
                       min={form.date}
                       onFocus={() => setQuickDateFor("endDate")}
-                      onChange={(event) => patch("endDate", event.target.value)}
-                      className="input h-8 w-[9.6rem] py-0 text-[calc(13.5px*var(--fs))]"
+                      onChange={(value) => patch("endDate", value)}
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

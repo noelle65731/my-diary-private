@@ -888,14 +888,14 @@ export function ProjectsTab() {
             완료한 일만
           </Switch>
 
-          {/* A16: NOW 전용 토글 — 켜면 NOW 숨김 항목만 가립니다. */}
+          {/* A16: 숨김 모드 토글 — 눈 감으면 숨김 지정 항목을 가립니다. */}
           <Switch
             checked={settings.nowOnly}
             onChange={(next) => setSetting("nowOnly", next)}
-            label="NOW 숨김만 보기"
-            className="inline-flex items-center gap-2 text-[calc(14.5px*var(--fs))] text-ink-500"
+            label="숨김 항목 가리기"
+            className="inline-flex items-center gap-1.5 text-[calc(14.5px*var(--fs))] text-ink-500"
           >
-            NOW
+            <EyeIcon off={settings.nowOnly} size={15} />
           </Switch>
         </div>
       </div>

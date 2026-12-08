@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Portal, useOverlay } from "@/components/common/primitives";
-import { addDaysISO, todayISO } from "@/lib/date";
+import { addDaysISO, todayISO, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronLeftIcon, TrashIcon, XIcon } from "@/components/icons";
 
@@ -511,12 +511,11 @@ export function InlineText({
                 onDone();
               }}
             />
-            <input
+            <DateInputWithDay
               autoFocus
-              type="date"
               value={value}
-              onChange={(event) => {
-                onChange(event.target.value);
+              onChange={(next) => {
+                onChange(next);
                 onDone();
               }}
               onKeyDown={(event) => {
@@ -525,13 +524,9 @@ export function InlineText({
                   onDone();
                 }
               }}
-              placeholder={placeholder}
-              aria-label={`${label} 입력`}
-              className={cn(
-                "input h-8 bg-white py-0.5 text-[calc(14px*var(--fs))]",
-                invalid && "border-rose-400",
-                inputClassName,
-              )}
+              ariaLabel={`${label} 입력`}
+              invalid={invalid}
+              inputClassName={inputClassName}
             />
           </div>
         ) : (
@@ -611,6 +606,61 @@ export function InlineText({
         <p className="mt-0.5 text-[calc(12.5px*var(--fs))] text-ink-400">{hint}</p>
       ) : null}
     </div>
+  );
+}
+
+/** 날짜 입력 칸(달력 아이콘 가까이) + 읽기 전용 요일 자동 표시 — 예: [2026-12-16 📅] (수) */
+export function DateInputWithDay({
+  value,
+  onChange,
+  min,
+  ariaLabel,
+  autoFocus,
+  invalid,
+  onFocus,
+  onKeyDown,
+  inputClassName,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  min?: string;
+  ariaLabel: string;
+  autoFocus?: boolean;
+  invalid?: boolean;
+  onFocus?: () => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
+  inputClassName?: string;
+}) {
+  const day = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? weekdayKo(value) : "";
+  return (
+    <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap">
+      <input
+        autoFocus={autoFocus}
+        type="date"
+        value={value}
+        min={min}
+        onFocus={onFocus}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={onKeyDown}
+        aria-label={ariaLabel}
+        className={cn(
+          "input h-8 w-[8.8rem] flex-none bg-white px-2 py-0 text-[calc(13.5px*var(--fs))]",
+          invalid && "border-rose-400",
+          inputClassName,
+        )}
+      />
+      {day ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "select-none whitespace-nowrap text-[calc(13px*var(--fs))] font-medium",
+            day === "토" ? "text-sky-600" : day === "일" ? "text-rose-500" : "text-ink-500",
+          )}
+        >
+          ({day})
+        </span>
+      ) : null}
+    </span>
   );
 }
 
