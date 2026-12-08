@@ -251,10 +251,10 @@ export interface PeriodOptions {
   weekday?: boolean;
 }
 
-/** `MM/DD`, 해를 붙이면 `YYYY/MM/DD` — 기간 표기 안에서만 쓰는 두 자리 날짜. */
+/** `M/D`, 해를 붙이면 `YYYY/M/D` — 앞자리 0을 빼고 간결하게 적습니다. */
 function periodStamp(iso: string, withYear: boolean): string {
   const d = fromISO(iso);
-  const md = `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+  const md = `${d.getMonth() + 1}/${d.getDate()}`;
   return withYear ? `${d.getFullYear()}/${md}` : md;
 }
 
@@ -270,19 +270,21 @@ export function formatPeriod(
   const withWeekday = options.weekday !== false;
   const end = isValidISO(endDate) && endDate.slice(0, 10) > start ? endDate.slice(0, 10) : "";
 
-  // 하루
+  // 하루 — `12/9(수)`
   if (!end) {
-    const day = withWeekday ? `${periodStamp(start, false)} ${weekdayKo(start)}` : periodStamp(start, false);
+    const day = withWeekday ? `${periodStamp(start, false)}(${weekdayKo(start)})` : periodStamp(start, false);
     const head = startTime ? formatClock(startTime) : "";
     if (!head) return day;
     const tail = endTime && endTime > startTime! ? formatClock(endTime) : "";
     return tail ? `${day} ${head}~${tail}` : `${day} ${head}`;
   }
 
-  // 여러 날 — 해가 다르면 양쪽에 연도를 붙입니다.
+  // 여러 날 — 해가 다르면 양쪽에 연도를 붙입니다. `12/9(수) ~ 12/11(금)`
   const crossYear = start.slice(0, 4) !== end.slice(0, 4);
-  const head = startTime ? `${periodStamp(start, crossYear)} ${formatClock(startTime)}` : periodStamp(start, crossYear);
-  const tail = endTime ? `${periodStamp(end, crossYear)} ${formatClock(endTime)}` : periodStamp(end, crossYear);
+  const startDay = withWeekday ? `${periodStamp(start, crossYear)}(${weekdayKo(start)})` : periodStamp(start, crossYear);
+  const endDay = withWeekday ? `${periodStamp(end, crossYear)}(${weekdayKo(end)})` : periodStamp(end, crossYear);
+  const head = startTime ? `${startDay} ${formatClock(startTime)}` : startDay;
+  const tail = endTime ? `${endDay} ${formatClock(endTime)}` : endDay;
   return `${head} ~ ${tail}`;
 }
 
@@ -309,7 +311,7 @@ export function taskPeriodLabel(
 export function dueBadge(task: { date?: string | null; due?: string | null }): string {
   if (!task.due) return "";
   if (task.date && task.due.slice(0, 10) <= task.date.slice(0, 10)) return "";
-  return `마감 ${periodStamp(task.due, false)} ${weekdayKo(task.due)}`;
+  return `마감 ${periodStamp(task.due, false)}(${weekdayKo(task.due)})`;
 }
 
 /** A63: 그 날이 할 일의 시작일인지 마감일인지 — 캘린더 칸의 `마감` 배지에 씁니다. */

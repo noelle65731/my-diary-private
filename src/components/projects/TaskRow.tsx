@@ -8,6 +8,7 @@ import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, FlagIcon, PlayTriIcon } from "@/components/icons";
 import { RichText } from "@/components/common/rich";
 import { ReminderBell } from "@/components/common/ReminderBell";
+import { DateStampText } from "@/components/common/DateStampText";
 
 export function TaskRow({
   task,
@@ -125,10 +126,15 @@ export function TaskRow({
           <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[calc(13px*var(--fs))] text-ink-400">
             <span className={cn("chip py-0", categoryColor.toneOf(task.category, taskTone(task.category)).bg, categoryColor.toneOf(task.category, taskTone(task.category)).solidText)}>{task.category}</span>
             {showProjectName ? <span className="truncate">{showProjectName}</span> : null}
-            {period ? <span className="tabular-nums">{period}</span> : null}
+            {period ? (
+              <DateStampText
+                text={period}
+                isToday={Boolean((task.date ?? task.due)?.slice(0, 10) === todayISO())}
+              />
+            ) : null}
             {badge ? (
               <span data-due-badge="true" className={cn("tabular-nums", overdue && "font-medium text-rose-500")}>
-                {badge}
+                <DateStampText text={badge} isToday={Boolean(task.due?.slice(0, 10) === todayISO())} />
               </span>
             ) : null}
             {task.status === "대기 중" ? (

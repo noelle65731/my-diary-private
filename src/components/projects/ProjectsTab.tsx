@@ -30,6 +30,7 @@ import { sortProjectTaskList, sortTasksByDate } from "@/lib/order";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 import { ReminderBell } from "@/components/common/ReminderBell";
+import { DateStampText } from "@/components/common/DateStampText";
 
 /** A52: `기록`과 `히스토리`를 하나로 합쳤습니다 — 진행 · 우선순위 · 기록 세 탭입니다. */
 type ProjectView = "tracks" | "priority" | "history";
@@ -1556,7 +1557,12 @@ function TaskLine({
           ) : null}
         </span>
       </button>
-      <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">{taskDateLabel(task)}</span>
+      <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
+        <DateStampText
+          text={taskDateLabel(task)}
+          isToday={Boolean((task.date ?? task.due)?.slice(0, 10) === todayISO())}
+        />
+      </span>
       {/* A42: 연필 — 이 항목만 바로 수정 창으로 직행합니다. */}
       {onEdit ? (
         <button
@@ -2233,7 +2239,9 @@ function HistoryEventRow({
         ) : null}
       </button>
       {canceled ? <CancelBadge /> : null}
-      <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">{scheduleDateLabel(event)}</span>
+      <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
+  <DateStampText text={scheduleDateLabel(event)} isToday={event.date?.slice(0, 10) === todayISO()} />
+</span>
     </li>
   );
 }
