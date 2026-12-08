@@ -691,6 +691,7 @@ function TaskDetailInner({
               <InlineText
                 label="날짜"
                 bare
+                nowrap
                 type="date"
                 value={draft.date}
                 onChange={(value) => set("date", value)}
@@ -702,20 +703,23 @@ function TaskDetailInner({
                 onClear={() => set("date", "")}
               />
               <span aria-hidden="true" className="text-paper-400">|</span>
-              <span className="text-[calc(12.5px*var(--fs))] text-ink-400">마감일</span>
-              <InlineText
-                label="마감일"
-                bare
-                type="date"
-                value={draft.due}
-                onChange={(value) => set("due", value)}
-                active={field === "due"}
-                onActivate={() => setField("due")}
-                onDone={() => setField(null)}
-                display={draft.due ? `${formatShort(draft.due)}(${weekdayKo(draft.due)})` : undefined}
-                placeholder="없음"
-                onClear={() => set("due", "")}
-              />
+              <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap">
+                <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감일</span>
+                <InlineText
+                  label="마감일"
+                  bare
+                  nowrap
+                  type="date"
+                  value={draft.due}
+                  onChange={(value) => set("due", value)}
+                  active={field === "due"}
+                  onActivate={() => setField("due")}
+                  onDone={() => setField(null)}
+                  display={draft.due ? `${formatShort(draft.due)}(${weekdayKo(draft.due)})` : undefined}
+                  placeholder="없음"
+                  onClear={() => set("due", "")}
+                />
+              </span>
               <span aria-hidden="true" className="text-paper-400">|</span>
               <button
                 type="button"
@@ -726,7 +730,7 @@ function TaskDetailInner({
                   if (!draft.timed && !draft.date) set("date", todayISO());
                 }}
                 className={cn(
-                  "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                  "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                   draft.timed
                     ? "border-ink-900 bg-ink-900 text-paper-50"
                     : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",

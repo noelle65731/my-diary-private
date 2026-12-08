@@ -509,7 +509,7 @@ export function InlineText({
           />
         )
       ) : (
-        <span className="flex items-center gap-1">
+        <span className={cn("inline-flex items-center gap-1", nowrap && "flex-none whitespace-nowrap")}>
           <button
             type="button"
             onClick={onActivate}
@@ -517,6 +517,7 @@ export function InlineText({
             className={cn(
               "text-left transition",
               bare ? "-ml-1 max-w-full" : "w-full",
+              nowrap && "whitespace-nowrap",
               valueClass,
               valueClassName,
             )}

@@ -333,6 +333,7 @@ function EventDetailInner({
               <InlineText
                 label="날짜"
                 bare
+                nowrap
                 type="date"
                 required
                 invalid={invalidField === "date"}
@@ -382,11 +383,12 @@ function EventDetailInner({
               ) : null}
             </div>
             {draft.kind === "일정" && multiDay ? (
-              <div className="flex items-center gap-2">
-                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
                 <InlineText
                   label="종료 날짜"
                   bare
+                  nowrap
                   type="date"
                   value={draft.endDate}
                   onChange={(value) => set("endDate", value)}
@@ -494,7 +496,7 @@ function TimeMode({ pressed, onClick, label }: { pressed: boolean; onClick: () =
       aria-label={pressed ? `${label} (켜짐)` : label}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
+        "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
         pressed
           ? "border-ink-900 bg-ink-900 text-paper-50"
           : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
