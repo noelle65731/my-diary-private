@@ -236,19 +236,27 @@ export function CalendarTab() {
     () => data.projects.filter((project) => project.kind === "프로젝트" && project.hidden).map((project) => project.id),
     [data.projects],
   );
+  const hideHidden = settings.nowOnly || mode === "custom";
   const events = useMemo(
-    () => data.calendar.filter((event) => (!settings.nowOnly || !event.hidden) && matchesMode(mode, event, eventMode(event))),
-    [data.calendar, mode, settings.nowOnly],
+    () =>
+      data.calendar.filter(
+        (event) =>
+          (!hideHidden || (!event.hidden && !event.projectIds.some((id) => hiddenProjects.includes(id)))) &&
+          (mode !== "custom" || !event.projectIds.some((id) => customHidden.projects.includes(id))) &&
+          matchesMode(mode, event, eventMode(event)),
+      ),
+    [data.calendar, mode, hideHidden, hiddenProjects, customHidden.projects],
   );
   const tasks = useMemo(
     () =>
       data.projects.filter(
         (task) =>
           task.kind === "할 일" &&
-          (!settings.nowOnly || (!task.hidden && !task.projectIds.some((id) => hiddenProjects.includes(id)))) &&
+          (!hideHidden || (!task.hidden && !task.projectIds.some((id) => hiddenProjects.includes(id)))) &&
+          (mode !== "custom" || !task.projectIds.some((id) => customHidden.projects.includes(id))) &&
           matchesMode(mode, task, task.category),
       ),
-    [data.projects, mode, settings.nowOnly, hiddenProjects],
+    [data.projects, mode, hideHidden, hiddenProjects, customHidden.projects],
   );
   // A6: a project sent to History never appears in the week's project rows.
   // A39: 고른 분류가 프로젝트 행에도 걸립니다(업무·개인·공부·사용자 분류).
@@ -259,10 +267,10 @@ export function CalendarTab() {
           task.kind === "프로젝트" &&
           !task.trash &&
           !task.history &&
-          (!settings.nowOnly || !task.hidden) &&
+          (!hideHidden || !task.hidden) &&
           matchesMode(mode, task, task.category),
       ),
-    [data.projects, mode, settings.nowOnly],
+    [data.projects, mode, hideHidden],
   );
   // A6: routine rows follow the same mode filter as projects.
   const routines = useMemo(
@@ -593,13 +601,15 @@ export function CalendarTab() {
           data-calendar-header-rows="true"
           className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5", headerCollapsed && "hidden")}
         >
-          {/* A44: 폰에서는 제목이 자기 줄을 써서, 달 이름이 짧은 보기(월간·연간)에서도 아래 고정 줄이 같은 자리에 남습니다. */}
-          <div className="flex w-full min-w-0 items-baseline gap-2.5 md:w-auto md:flex-none">
-            <h1 className="truncate text-[calc(22px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
-              {title}
-            </h1>
-            <p className="truncate text-[calc(13px*var(--fs))] tracking-[0.02em] text-ink-500">{meta}</p>
-          </div>
+          {/* 주간·3일간은 보드 왼쪽 상단 칸에 기간·주차를 표시하므로 최상단 중복 제목을 숨깁니다. */}
+          {view !== "week" && view !== "three" ? (
+            <div className="flex w-full min-w-0 items-baseline gap-2.5 md:w-auto md:flex-none">
+              <h1 className="truncate text-[calc(22px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
+                {title}
+              </h1>
+              <p className="truncate text-[calc(13px*var(--fs))] tracking-[0.02em] text-ink-500">{meta}</p>
+            </div>
+          ) : null}
 
           <div data-mode-filter="true" className="flex min-w-0 items-center">
             <ModeChips
@@ -777,10 +787,10 @@ export function CalendarTab() {
       </div>
 
       <div className="flex min-h-0 flex-1 items-stretch gap-6 xl:gap-8">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", view === "week" && weekPanelOpen && "overflow-y-auto")}>
 
       {view === "week" ? (
-        <div className="mt-3 rounded-2xl border border-paper-300 bg-white/70 xl:hidden">
+        <div className="mt-3 flex-none rounded-2xl border-2 border-paper-300 bg-white/80 xl:hidden">
           <button
             type="button"
             onClick={() => setWeekPanelOpen((open) => !open)}
@@ -835,7 +845,7 @@ export function CalendarTab() {
         </>
       ) : null}
 
-      <div className="mt-2 min-h-0 flex-1">
+      <div className={cn("mt-2 min-h-0 flex-1", view === "week" && weekPanelOpen && "flex-none min-h-[78dvh]")}>
         <div
           className={cn(
             "min-w-0",
@@ -886,6 +896,7 @@ export function CalendarTab() {
           {view === "week" ? (
             <WeekBoard
               days={weekVisibleDays}
+              weekMeta={meta}
               events={events}
               tasks={tasks}
               projects={projects}

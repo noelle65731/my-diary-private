@@ -132,6 +132,9 @@ export function compareTasksByDate(a: ProjectTask, b: ProjectTask, order: TaskDa
   } else if (bDate) {
     return 1;
   } else {
+    const aSort = a.sort ?? Number.POSITIVE_INFINITY;
+    const bSort = b.sort ?? Number.POSITIVE_INFINITY;
+    if (aSort !== bSort) return aSort - bSort;
     const byCreated = taskCreatedKey(b).localeCompare(taskCreatedKey(a));
     if (byCreated !== 0) return byCreated;
   }

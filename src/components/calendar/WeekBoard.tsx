@@ -33,6 +33,8 @@ import {
 
 interface WeekBoardProps {
   days: string[];
+  /** 주간 보기 왼쪽 상단 칸 아래줄에 표시할 주차·연도 (예: 49주차 · 2026). 3일간에서는 생략. */
+  weekMeta?: string;
   events: CalendarEvent[];
   tasks: ProjectTask[];
   projects: ProjectTask[];
@@ -118,6 +120,7 @@ const rowKeyOf = (task: ProjectTask, projects: ProjectTask[]) =>
 
 export function WeekBoard({
   days,
+  weekMeta,
   events,
   tasks,
   projects,
@@ -328,10 +331,17 @@ export function WeekBoard({
     const map = new Map<string, { project: ProjectTask | null; tasks: ProjectTask[] }>();
     for (const task of weekTasks) {
       const projectId = task.projectIds[0] ?? "";
-      const project = projects.find((item) => item.id === projectId) ?? null;
-      const key = project?.id ?? "inbox";
-      if (!map.has(key)) map.set(key, { project, tasks: [] });
-      map.get(key)!.tasks.push(task);
+      if (projectId) {
+        const project = projects.find((item) => item.id === projectId) ?? null;
+        // 숨김(눈)·맞춤·기록·분류 필터로 가려진 프로젝트의 할 일은 절대 index로 새어나가지 않게 숨깁니다.
+        if (!project) continue;
+        if (mode === "custom" && hiddenProjectIds.includes(project.id)) continue;
+        if (!map.has(project.id)) map.set(project.id, { project, tasks: [] });
+        map.get(project.id)!.tasks.push(task);
+      } else {
+        if (!map.has("inbox")) map.set("inbox", { project: null, tasks: [] });
+        map.get("inbox")!.tasks.push(task);
+      }
     }
     /* A48: NOW가 꺼져 있으면 이번 창에 할 일이 하나도 없는 프로젝트도 행으로 남깁니다.
        (NOW가 켜져 있을 때는 예전처럼 이번 창에 할 일이 있는 프로젝트만 보입니다.) */
@@ -740,7 +750,47 @@ export function WeekBoard({
         style={grid}
         data-week-header="true"
       >
-        <div className="sticky left-0 z-40 self-stretch border-r border-paper-300 bg-white pb-1 text-right text-[calc(13px*var(--fs))] text-ink-400" />
+        <div className="sticky left-0 z-40 flex flex-col items-start justify-center self-stretch border-r border-paper-300 bg-white px-2 pb-1 pt-1">
+          {(() => {
+            const first = days[0];
+            const last = days[days.length - 1];
+            if (!first || !last) return null;
+            const sm = Number(first.slice(5, 7));
+            const sd = Number(first.slice(8, 10));
+            const em = Number(last.slice(5, 7));
+            const ed = Number(last.slice(8, 10));
+            const crossMonth = sm !== em;
+            const rangeText = crossMonth ? `${sm}/${sd}~${em}/${ed}` : `${sm}/${sd}~${ed}`;
+            return (
+              <>
+                <span
+                  className={cn(
+                    "whitespace-nowrap font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink-900",
+                    narrow
+                      ? crossMonth
+                        ? "text-[calc(12.5px*var(--fs))]"
+                        : "text-[calc(15px*var(--fs))]"
+                      : crossMonth
+                        ? "text-[calc(17px*var(--fs))]"
+                        : "text-[calc(22px*var(--fs))]",
+                  )}
+                >
+                  {rangeText}
+                </span>
+                {weekMeta ? (
+                  <span
+                    className={cn(
+                      "mt-1 whitespace-nowrap leading-none tracking-[0.01em] text-ink-500",
+                      narrow ? "text-[calc(10.5px*var(--fs))]" : "text-[calc(12px*var(--fs))]",
+                    )}
+                  >
+                    {weekMeta}
+                  </span>
+                ) : null}
+              </>
+            );
+          })()}
+        </div>
         {days.map((day) => {
           const isToday = isSameISO(day, today);
           const holiday = holidayName(day);

@@ -234,11 +234,23 @@ export function MonthView({
    * A39: 고른 분류(업무·개인·공부·사용자 분류)가 일정·할 일·루틴 모두에 똑같이 걸립니다.
    * 예전에는 `hidden` 만 보아 어떤 분류를 눌러도 같은 내용이 나왔습니다.
    */
+  const hiddenProjectIds = useMemo(
+    () => new Set(tasks.filter((item) => item.kind === "프로젝트" && item.hidden).map((item) => item.id)),
+    [tasks],
+  );
+  const hideHidden = nowOnly || mode === "custom";
   const activeEvents = events.filter(
-    (event) => event.kind === "일정" && matchesMode(mode, event, calendarEventMode(event.category)) && !(nowOnly && event.hidden),
+    (event) =>
+      event.kind === "일정" &&
+      matchesMode(mode, event, calendarEventMode(event.category)) &&
+      !(hideHidden && (event.hidden || event.projectIds.some((id) => hiddenProjectIds.has(id)))),
   );
   const activeTasks = tasks.filter(
-    (task) => matchesMode(mode, task, task.category) && task.status !== "취소" && !(nowOnly && task.hidden),
+    (task) =>
+      task.kind === "할 일" &&
+      matchesMode(mode, task, task.category) &&
+      task.status !== "취소" &&
+      !(hideHidden && (task.hidden || task.projectIds.some((id) => hiddenProjectIds.has(id)))),
   );
   const routineTemplates = useMemo(
     () =>
