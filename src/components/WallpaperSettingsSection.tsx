@@ -116,7 +116,7 @@ export function WallpaperSettingsSection() {
       <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/70 p-3.5">
         <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 위젯 편집 → 매개변수(Parameter) 종류</p>
         <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
-          뒤에 <code>-sun</code>(일요일 시작), <code>-mon</code>(월요일 시작), <code>-dark</code>, <code>-light</code>를 붙일 수 있어요! (예: <code>month-mon</code>, <code>priority-dark</code>) · 위젯 터치 시 해당 다이어리 화면으로 열리려면 <b>When Interacting = Open App</b>으로 두세요.
+          뒤에 <code>-sun</code>(일요일 시작), <code>-mon</code>(월요일 시작), <code>-dark</code>, <code>-light</code>, <code>-link</code>(터치 시 Safari 열기)를 붙일 수 있어요! 기본은 Safari 새 탭이 열리지 않습니다.
         </p>
         <div className="overflow-hidden rounded-xl border border-paper-200 bg-white">
           <table className="w-full text-left text-[calc(12.5px*var(--fs))]">

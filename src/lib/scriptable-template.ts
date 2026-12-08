@@ -25,10 +25,9 @@ export function buildScriptableCode(options: {
 //   today    : 오늘 일정·할 일 + 하단 루틴 1줄 요약
 //   priority : 우선순위 4분면 (꽉 채움 2x2)
 //   habits   : 주간 해빗 6개 × 7일
-// [선택 옵션] 뒤에 붙이기 가능: -sun(일요일 시작) / -mon(월요일 시작) / -dark / -light
+// [선택 옵션] 뒤에 붙이기 가능: -sun(일요일 시작) / -mon(월요일 시작) / -dark / -light / -link(터치 시 Safari 열기)
 //   예) month-mon , week1-sun , priority-dark
-// * NOW 숨김 항목은 자동 제외되며, 위젯 터치 시 해당 다이어리 화면으로 바로 열립니다.
-// * 위젯 편집에서 'When Interacting'은 기본값(Open App)으로 두세요.
+// * NOW 숨김 항목은 자동 제외되며, 기본값은 터치해도 Safari 새 탭이 열리지 않습니다.
 
 const BASE_API_URL = "${baseApiUrl}";
 const DIARY_URL = "${diaryOrigin}";
@@ -41,7 +40,8 @@ const forceSun = tokens.includes("sun");
 const forceMon = tokens.includes("mon");
 const forceDark = tokens.includes("dark");
 const forceLight = tokens.includes("light");
-const modeToken = tokens.find((t) => !["sun", "mon", "dark", "light"].includes(t)) || "";
+const openLink = tokens.includes("link");
+const modeToken = tokens.find((t) => !["sun", "mon", "dark", "light", "link"].includes(t)) || "";
 
 const isLock = family === "accessoryRectangular" || family === "accessoryInline" || family === "accessoryCircular";
 const mode = modeToken || (isLock ? "flow1" : "month");
@@ -95,9 +95,15 @@ async function fetchData() {
 }
 
 function deepLinkFor(m) {
+  if (!openLink) return "";
   if (m === "month") return DIARY_URL + "/?tab=calendar&view=month";
   if (m === "priority") return DIARY_URL + "/?tab=projects&view=priority";
   return DIARY_URL + "/?tab=calendar&view=week";
+}
+
+function applyLink(w, m) {
+  const link = deepLinkFor(m);
+  if (link) w.url = link;
 }
 
 /* ───────────────── 잠금화면 멀티-컬럼 헬퍼 (flow1/flow2, week1/week2) ───────────────── */
@@ -156,7 +162,7 @@ function renderLockColumns(w, days, colWidths, showRetroDone) {
 }
 
 function buildLockWidget(w, data, m) {
-  w.url = deepLinkFor(m);
+  applyLink(w, m);
 
   // 1. flow1: 오늘 포함 이전 3일 (D-3, D-2, D-1 3등분 + 오늘 넓게!)
   if (m === "flow1") {
@@ -268,7 +274,7 @@ function addBarItem(parent, title, category, done, width, fontSize) {
 
 /* ───────────────── 홈 화면: 월간 캘린더 (4x4 & 4x6 초대형 꽉 채움!) ───────────────── */
 function buildMonthHome(w, data) {
-  w.url = deepLinkFor("month");
+  applyLink(w, "month");
   const isXL = family === "extraLarge";
   const isLarge = family === "large" || isXL;
   const grid = data.monthGrid || [];
@@ -373,7 +379,7 @@ function buildMonthHome(w, data) {
 
 /* ───────────────── 홈 화면: 주간 7일 표 (week / flow, 전 크기 꽉 채움!) ───────────────── */
 function buildWeekTableHome(w, data, useRolling) {
-  w.url = deepLinkFor("week");
+  applyLink(w, "week");
   const isXL = family === "extraLarge";
   const isLarge = family === "large";
   const maxPerDay = isXL ? 12 : isLarge ? 8 : 4;
@@ -434,7 +440,7 @@ function buildWeekTableHome(w, data, useRolling) {
 
 /* ───────────────── 홈 화면: 우선순위 4분면 (꽉 채움 2x2!) ───────────────── */
 function buildPriorityHome(w, data) {
-  w.url = deepLinkFor("priority");
+  applyLink(w, "priority");
   const isXL = family === "extraLarge";
   const isLarge = family === "large";
   const maxRows = isXL ? 10 : isLarge ? 6 : 2;
@@ -498,7 +504,7 @@ function buildPriorityHome(w, data) {
 
 /* ───────────────── 홈 화면: 오늘 일정·할 일 + 하단 루틴 1줄 ───────────────── */
 function buildTodayHome(w, data) {
-  w.url = deepLinkFor("today");
+  applyLink(w, "today");
   const isXL = family === "extraLarge";
   const isLarge = family === "large";
   const top = w.addStack();
@@ -572,7 +578,7 @@ function buildTodayHome(w, data) {
 
 /* ───────────────── 홈 화면: 내일부터 7일 미완료 ───────────────── */
 function buildUpcomingHome(w, data) {
-  w.url = deepLinkFor("week");
+  applyLink(w, "week");
   const isXL = family === "extraLarge";
   const isLarge = family === "large";
   const top = w.addStack();
@@ -614,7 +620,7 @@ function buildUpcomingHome(w, data) {
 
 /* ───────────────── 홈 화면: 주간 해빗 6개 ───────────────── */
 function buildHabitsHome(w, data) {
-  w.url = deepLinkFor("habits");
+  applyLink(w, "habits");
   const top = w.addStack();
   top.size = new Size(D.w, 20);
   const title = top.addText("주간 해빗 (상위 6개)");
