@@ -433,28 +433,33 @@ function TaskEditorInner({
             </FieldRow>
           ) : null}
 
-          <FieldRow label="날짜">
-            <div className="space-y-1">
-              <input
-                type="date"
-                aria-label="날짜"
-                value={form.date}
-                onChange={(event) => patch("date", event.target.value)}
-                className="input h-9 w-[10.5rem] py-1"
-              />
-              {/* A63(B3): 시작일~마감일을 한 기간으로 읽으므로 역순은 바로 알려 줍니다. */}
-              {form.date && form.due && form.due < form.date ? (
-                <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-                  마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
-                </p>
-              ) : null}
-            </div>
-          </FieldRow>
+          {!isProject ? (
+            <FieldRow label="프로젝트" align="start">
+              <div className="pt-[2px]">
+                <ProjectPicker projects={projects} value={form.projectIds} onChange={(ids) => patch("projectIds", ids)} onCreate={createProject} />
+              </div>
+            </FieldRow>
+          ) : null}
 
-          {/* 시간 지정 — 기본은 시간 없이(날짜만). 켜면 시작·종료 시간을 함께 저장합니다. */}
-          <FieldRow label="시간" align="start">
-            <div className="space-y-1.5 pt-[3px]">
-              <div className="flex items-center gap-1.5">
+          <FieldRow label="일시" align="start">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="날짜"
+                  value={form.date}
+                  onChange={(event) => patch("date", event.target.value)}
+                  className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
+                />
+                <span aria-hidden="true" className="text-paper-400">|</span>
+                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">마감</span>
+                <input
+                  type="date"
+                  aria-label="마감일"
+                  value={form.due}
+                  onChange={(event) => patch("due", event.target.value)}
+                  className="input h-8 w-[9.4rem] py-0 text-[calc(13.5px*var(--fs))]"
+                />
                 <button
                   type="button"
                   aria-pressed={form.timed}
@@ -464,7 +469,7 @@ function TaskEditorInner({
                     if (!form.timed && !form.date) patch("date", todayISO());
                   }}
                   className={cn(
-                    "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
+                    "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                     form.timed
                       ? "border-ink-900 bg-ink-900 text-paper-50"
                       : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
@@ -472,13 +477,12 @@ function TaskEditorInner({
                 >
                   시간 지정
                 </button>
-                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">
-                  {form.timed
-                    ? `${formatTimeKo(form.startTime)}${form.endTime ? `–${formatTimeKo(form.endTime)}` : ""}`
-                    : "날짜만 저장"}
-                </span>
               </div>
-              {/* A63(B4): 자정을 넘는 시간은 할 일에 담기지 않으니 조용히 지우지 않고 알려 줍니다. */}
+              {form.date && form.due && form.due < form.date ? (
+                <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+                  마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
+                </p>
+              ) : null}
               {form.timed && form.endTime && form.endTime <= (form.startTime || "09:00") ? (
                 <p data-end-before-start="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
                   종료가 시작보다 빠릅니다. 할 일은 자정을 넘길 수 없어 종료 시간 없이 저장됩니다 — 자정을 넘는 일정은 캘린더에서 `여러 날`로 적어 주세요.
@@ -492,7 +496,7 @@ function TaskEditorInner({
                       type="time"
                       value={form.startTime}
                       onChange={(event) => patch("startTime", event.target.value)}
-                      className="input h-9 py-1"
+                      className="input h-8 py-0"
                     />
                   </label>
                   <label className="block">
@@ -501,22 +505,12 @@ function TaskEditorInner({
                       type="time"
                       value={form.endTime}
                       onChange={(event) => patch("endTime", event.target.value)}
-                      className="input h-9 py-1"
+                      className="input h-8 py-0"
                     />
                   </label>
                 </div>
               ) : null}
             </div>
-          </FieldRow>
-
-          <FieldRow label="마감일">
-            <input
-              type="date"
-              aria-label="마감일"
-              value={form.due}
-              onChange={(event) => patch("due", event.target.value)}
-              className="input h-9 w-[10.5rem] py-1"
-            />
           </FieldRow>
 
           <FieldRow label="분류">
@@ -567,16 +561,8 @@ function TaskEditorInner({
             </div>
           </FieldRow>
 
-          {!isProject ? (
-            <FieldRow label="프로젝트" align="start">
-              <div className="pt-[3px]">
-                <ProjectPicker projects={projects} value={form.projectIds} onChange={(ids) => patch("projectIds", ids)} onCreate={createProject} />
-              </div>
-            </FieldRow>
-          ) : null}
-
           <FieldRow label="알림" align="start">
-            <div className="pt-[3px]">
+            <div className="pt-[2px]">
               {existing ? (
                 <ReminderField
                   resource="projects"
@@ -595,9 +581,12 @@ function TaskEditorInner({
           </FieldRow>
         </div>
 
-        <div className="mt-3 border-t border-paper-200 pt-2.5">
-          <p className="mb-1 text-[calc(13px*var(--fs))] text-ink-400">메모</p>
-          <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={2} hint={false} placeholder="메모 (선택)" />
+        <div className="mt-2 border-t border-paper-200 pt-1.5">
+          <FieldRow label="메모" align="start">
+            <div className="w-full">
+              <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={1} hint={false} placeholder="눌러서 메모 · 링크 적기 (줄바꿈 유지)" />
+            </div>
+          </FieldRow>
         </div>
 
         <MoreOptions badges={badges} className="mt-1">

@@ -316,65 +316,74 @@ function EventDetailInner({
         </div>
       ) : null}
 
-      <DetailSection title="일정" className="mt-3">
-        <FieldRow label="날짜">
-          <InlineText
-            label="날짜"
-            bare
-            type="date"
-            required
-            invalid={invalidField === "date"}
-            value={draft.date}
-            onChange={setDate}
-            active={field === "date"}
-            onActivate={() => setField("date")}
-            onDone={() => setField(null)}
-            display={draft.date ? `${formatShort(draft.date)} ${weekdayKo(draft.date)}` : undefined}
-            placeholder="날짜를 정해 주세요"
-          />
+      <div className="mt-2.5 border-t border-paper-200 pt-1.5">
+        <FieldRow label="프로젝트" align="start">
+          <div className="pt-[2px]">
+            <ProjectPicker
+              projects={data.projects.filter((item) => item.kind === "프로젝트" && !item.trash)}
+              value={draft.projectIds}
+              onChange={(ids) => set("projectIds", ids)}
+            />
+          </div>
         </FieldRow>
 
-        {draft.kind === "일정" ? (
-          <>
-            <FieldRow label="시간">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <TimeMode pressed={draft.allDay} onClick={() => set("allDay", true)} label="종일" />
-                <TimeMode pressed={!draft.allDay} onClick={() => set("allDay", false)} label="시간 지정" />
-                {/* A44: 종일/시간 지정과 별개로 `여러 날`을 켜고 끕니다 — 둘 다 함께 고를 수 있습니다. */}
-                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-paper-300" />
-                <TimeMode pressed={multiDay} onClick={toggleMultiDay} label="여러 날" />
-                {draft.allDay ? null : (
-                  <span className="flex flex-nowrap items-center gap-0.5 text-[calc(13.5px*var(--fs))] text-ink-300">
-                    <InlineText
-                      label="시작"
-                      bare
-                      type="time"
-                      value={draft.startTime}
-                      onChange={(value) => set("startTime", value)}
-                      active={field === "startTime"}
-                      onActivate={() => setField("startTime")}
-                      onDone={() => setField(null)}
-                      nowrap
-                    />
-                    <span className="px-0.5">–</span>
-                    <InlineText
-                      label="종료"
-                      bare
-                      type="time"
-                      value={draft.endTime}
-                      onChange={(value) => set("endTime", value)}
-                      active={field === "endTime"}
-                      onActivate={() => setField("endTime")}
-                      onDone={() => setField(null)}
-                      placeholder="종료 시각"
-                      nowrap
-                    />
-                  </span>
-                )}
-              </div>
-            </FieldRow>
-            {multiDay ? (
-              <FieldRow label="종료 날짜">
+        <FieldRow label="일시" align="start">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <InlineText
+                label="날짜"
+                bare
+                type="date"
+                required
+                invalid={invalidField === "date"}
+                value={draft.date}
+                onChange={setDate}
+                active={field === "date"}
+                onActivate={() => setField("date")}
+                onDone={() => setField(null)}
+                display={draft.date ? `${formatShort(draft.date)}(${weekdayKo(draft.date)})` : undefined}
+                placeholder="날짜를 정해 주세요"
+              />
+              {draft.kind === "일정" ? (
+                <>
+                  <span aria-hidden="true" className="text-paper-400">|</span>
+                  <TimeMode pressed={draft.allDay} onClick={() => set("allDay", true)} label="종일" />
+                  <TimeMode pressed={!draft.allDay} onClick={() => set("allDay", false)} label="시간 지정" />
+                  <TimeMode pressed={multiDay} onClick={toggleMultiDay} label="여러 날" />
+                  {draft.allDay ? null : (
+                    <span className="flex flex-nowrap items-center gap-0.5 text-[calc(13.5px*var(--fs))] text-ink-300">
+                      <InlineText
+                        label="시작"
+                        bare
+                        type="time"
+                        value={draft.startTime}
+                        onChange={(value) => set("startTime", value)}
+                        active={field === "startTime"}
+                        onActivate={() => setField("startTime")}
+                        onDone={() => setField(null)}
+                        nowrap
+                      />
+                      <span className="px-0.5">–</span>
+                      <InlineText
+                        label="종료"
+                        bare
+                        type="time"
+                        value={draft.endTime}
+                        onChange={(value) => set("endTime", value)}
+                        active={field === "endTime"}
+                        onActivate={() => setField("endTime")}
+                        onDone={() => setField(null)}
+                        placeholder="종료 시각"
+                        nowrap
+                      />
+                    </span>
+                  )}
+                </>
+              ) : null}
+            </div>
+            {draft.kind === "일정" && multiDay ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
                 <InlineText
                   label="종료 날짜"
                   bare
@@ -386,25 +395,11 @@ function EventDetailInner({
                   onDone={() => setField(null)}
                   display={endDateLabel}
                 />
-              </FieldRow>
+              </div>
             ) : null}
-          </>
-        ) : null}
+          </div>
+        </FieldRow>
 
-      </DetailSection>
-
-      {/* 리마인드 알림 — 일정 날짜와 별도로 원하는 날짜·시각 설정 */}
-      <DetailSection title="알림">
-        <ReminderField
-          resource="calendar"
-          targetId={event.id}
-          targetTitle={draft.title || event.title}
-          baseDate={draft.date || event.date}
-        />
-      </DetailSection>
-
-      {/* ③ 분류 — 분류 · 색 · 연결 프로젝트 */}
-      <DetailSection title="분류">
         <FieldRow label="분류">
           <InlineChoice
             label="분류"
@@ -413,6 +408,11 @@ function EventDetailInner({
             options={categoryOptions}
             onChange={(value) => set("category", value)}
           />
+          {legacyCategory ? (
+            <p className="mt-1 text-[calc(12.5px*var(--fs))] text-ink-400">
+              옛 분류 ‘{legacyCategory}’은(는) ‘{currentCalendarCategory(legacyCategory)}’로 보입니다. 다른 분류를 고르면 그 값으로 저장됩니다.
+            </p>
+          ) : null}
         </FieldRow>
 
         <FieldRow label="색">
@@ -439,36 +439,35 @@ function EventDetailInner({
           </div>
         </FieldRow>
 
-        {legacyCategory ? (
-          <p className="mt-1 text-[calc(12.5px*var(--fs))] text-ink-400">
-            옛 분류 ‘{legacyCategory}’은(는) ‘{currentCalendarCategory(legacyCategory)}’로 보입니다. 다른 분류를 고르면 그 값으로 저장됩니다.
-          </p>
-        ) : null}
-
-        <FieldRow label="프로젝트" align="start">
-          <div className="pt-[3px]">
-            <ProjectPicker
-              projects={data.projects.filter((item) => item.kind === "프로젝트" && !item.trash)}
-              value={draft.projectIds}
-              onChange={(ids) => set("projectIds", ids)}
+        <FieldRow label="알림" align="start">
+          <div className="pt-[2px]">
+            <ReminderField
+              resource="calendar"
+              targetId={event.id}
+              targetTitle={draft.title || event.title}
+              baseDate={draft.date || event.date}
             />
           </div>
         </FieldRow>
-      </DetailSection>
+      </div>
 
-      {/* ④ 메모 */}
-      <DetailSection title="메모">
-        <InlineMemo
-          label="메모"
-          value={draft.memo}
-          onChange={(value) => set("memo", value)}
-          active={field === "memo"}
-          onActivate={() => setField("memo")}
-          onDone={() => setField(null)}
-          showLabel={false}
-          placeholder="눌러서 메모 · 링크 적기"
-        />
-      </DetailSection>
+      {/* 메모 — 왼쪽 라벨 + 오른쪽 입력칸(비어 있으면 1줄, 작성 시 내용만큼 확장) */}
+      <div className="mt-2 border-t border-paper-200 pt-1.5">
+        <FieldRow label="메모" align="start">
+          <div className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5">
+            <InlineMemo
+              label="메모"
+              value={draft.memo}
+              onChange={(value) => set("memo", value)}
+              active={field === "memo"}
+              onActivate={() => setField("memo")}
+              onDone={() => setField(null)}
+              showLabel={false}
+              placeholder="눌러서 메모 · 링크 적기"
+            />
+          </div>
+        </FieldRow>
+      </div>
 
       {/* ⑤ 세부 옵션 — 잘 안 쓰는 것만 (유형 변경). 종료 날짜는 위 `여러 날`이 맡습니다. */}
       <MoreOptions badges={badges}>
@@ -483,7 +482,7 @@ function EventDetailInner({
 function statusTone(status: EventStatus): string {
   if (status === "취소") return "border-rose-200 bg-rose-50 text-rose-600";
   if (status === "완료") return "border-sage-400 bg-sage-400 text-white";
-  return "border-ink-700 bg-white text-ink-800";
+  return "border-ink-900 bg-ink-900 text-white";
 }
 
 /** 종일 / 시간 지정 — 두 칩 중 하나가 켜져 있습니다. */

@@ -325,18 +325,31 @@ function EventEditorInner({
           className="border-0 border-b border-paper-300 bg-transparent px-0 text-[calc(18px*var(--fs))] font-medium focus:ring-0"
         />
 
-        {/* ① 상태·빠른 토글 — 제목 바로 아래: 예정 / 완료 / 취소 · NOW · 이번 주 꼭 */}
+        {/* ① 상태·빠른 토글 — 제목 바로 아래: 예정(검정) / 완료(초록) / 취소(빨강) · NOW · 이번 주 꼭 */}
         <div data-editor-quick-row="true" className="mt-2 flex flex-wrap items-center gap-1.5">
-          <Segmented<EventStatus>
-            value={status}
-            onChange={setStatus}
-            size="sm"
-            options={[
-              { value: "예정", label: "예정" },
-              { value: "완료", label: "완료" },
-              { value: "취소", label: "취소" },
-            ]}
-          />
+          {STATUSES.map((s) => {
+            const active = status === s;
+            const activeCls =
+              s === "취소"
+                ? "border-rose-200 bg-rose-50 text-rose-600"
+                : s === "완료"
+                  ? "border-sage-400 bg-sage-400 text-white"
+                  : "border-ink-900 bg-ink-900 text-white";
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatus(s)}
+                className={cn(
+                  "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] font-medium leading-5 transition",
+                  active ? activeCls : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+                )}
+              >
+                {s}
+              </button>
+            );
+          })}
           <button
             type="button"
             data-editor-now="true"
@@ -385,143 +398,146 @@ function EventEditorInner({
           </div>
         ) : null}
 
-        {/* ② 일시 — 날짜 · 시간(종일/시간 지정 + 여러 날) · 종료 날짜 */}
+        {/* ② 통합 정보 섹션 — 프로젝트 · 일시 · 분류 · 색 · 알림 */}
         <div className="mt-2.5 border-t border-paper-200 pt-1.5">
-          <FieldRow label="날짜">
-            <input
-              type="date"
-              aria-label="날짜"
-              value={form.date}
-              onChange={(event) => {
-                const value = event.target.value;
-                setForm((current) => ({
-                  ...current,
-                  date: value,
-                  /* A44: 시작일을 미룬 뒤에도 `여러 날`이 접히지 않게 종료 날짜를 같이 밀어 줍니다. */
-                  endDate: current.endDate && value && current.endDate <= value ? addDaysISO(value, 1) : current.endDate,
-                }));
-              }}
-              className="input h-9 w-[10.5rem] py-1"
-            />
+          <FieldRow label="프로젝트" align="start">
+            <div className="pt-[2px]">
+              <ProjectPicker projects={projects} value={form.projectIds} onChange={(ids) => patch("projectIds", ids)} />
+            </div>
           </FieldRow>
 
-          {form.kind === "일정" ? (
-            <FieldRow label="시간" align="start">
-              <div className="space-y-1.5 pt-[3px]">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={form.allDay}
-                    aria-label={form.allDay ? "종일 (켜짐)" : "종일"}
-                    onClick={() => patch("allDay", true)}
-                    className={cn(
-                      "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                      form.allDay ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                    )}
-                  >
-                    종일
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={!form.allDay}
-                    aria-label={!form.allDay ? "시간 지정 (켜짐)" : "시간 지정"}
-                    onClick={() => patch("allDay", false)}
-                    className={cn(
-                      "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                      !form.allDay ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                    )}
-                  >
-                    시간 지정
-                  </button>
-                  {/* A44: 종일/시간 지정과 별개로 켜고 끄는 `여러 날` — 종일 + 여러 날, 시간 지정 + 여러 날 둘 다 됩니다. */}
-                  <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-paper-300" />
-                  <button
-                    type="button"
-                    data-editor-multi-day="true"
-                    aria-pressed={multiDayDraft}
-                    aria-label={multiDayDraft ? "여러 날 (켜짐)" : "여러 날"}
-                    onClick={toggleMultiDay}
-                    className={cn(
-                      "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                      multiDayDraft ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                    )}
-                  >
-                    여러 날
-                  </button>
-                </div>
-                {form.allDay ? null : (
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block">
-                      <span className="label">시작 시각</span>
-                      <input
-                        type="time"
-                        value={form.startTime}
-                        onChange={(event) => patch("startTime", event.target.value)}
-                        className="input h-9 py-1"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="label">종료 시각</span>
-                      <input
-                        type="time"
-                        value={form.endTime}
-                        onChange={(event) => patch("endTime", event.target.value)}
-                        className="input h-9 py-1"
-                      />
-                    </label>
-                  </div>
-                )}
-                {crossesMidnight ? (
-                  <p data-crosses-midnight="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-amber-700">
-                    종료가 시작보다 빠르니 자정을 넘기는 일정으로 보고, {formatShort(form.date)} 다음 날 {formatClock(form.endTime)}에 끝나는 것으로 저장합니다.
-                  </p>
-                ) : null}
-                {/* A44: `여러 날`을 켜면 바로 아래에 종료 날짜가 펼쳐지고, 끄면 하루짜리로 접힙니다. */}
-                {multiDayDraft ? (
-                  <div className="space-y-1">
-                    <label className="block">
-                      <span className="label">종료 날짜</span>
-                      <input
-                        type="date"
-                        aria-label="종료 날짜"
-                        value={form.endDate}
-                        min={form.date}
-                        onChange={(event) => patch("endDate", event.target.value)}
-                        className="input h-9 w-[10.5rem] py-1"
-                      />
-                    </label>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {(
-                        [
-                          { value: "days", label: "날짜마다 따로" },
-                          { value: "range", label: "하나로 이어서" },
-                        ] as const
-                      ).map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => setMultiMode(option.value)}
-                          aria-pressed={multiMode === option.value}
-                          className={cn(
-                            "rounded-full border px-2 py-[2px] text-[calc(13px*var(--fs))] transition",
-                            multiMode === option.value
-                              ? "border-ink-900 bg-ink-900 text-paper-50"
-                              : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                          )}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+          <FieldRow label="일시" align="start">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="날짜"
+                  value={form.date}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setForm((current) => ({
+                      ...current,
+                      date: value,
+                      /* A44: 시작일을 미룬 뒤에도 `여러 날`이 접히지 않게 종료 날짜를 같이 밀어 줍니다. */
+                      endDate: current.endDate && value && current.endDate <= value ? addDaysISO(value, 1) : current.endDate,
+                    }));
+                  }}
+                  className="input h-8 w-[9.6rem] py-0 text-[calc(13.5px*var(--fs))]"
+                />
+                {form.kind === "일정" ? (
+                  <>
+                    <span aria-hidden="true" className="text-paper-400">|</span>
+                    <button
+                      type="button"
+                      aria-pressed={form.allDay}
+                      aria-label={form.allDay ? "종일 (켜짐)" : "종일"}
+                      onClick={() => patch("allDay", true)}
+                      className={cn(
+                        "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        form.allDay ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
+                      )}
+                    >
+                      종일
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!form.allDay}
+                      aria-label={!form.allDay ? "시간 지정 (켜짐)" : "시간 지정"}
+                      onClick={() => patch("allDay", false)}
+                      className={cn(
+                        "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        !form.allDay ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
+                      )}
+                    >
+                      시간 지정
+                    </button>
+                    <button
+                      type="button"
+                      data-editor-multi-day="true"
+                      aria-pressed={multiDayDraft}
+                      aria-label={multiDayDraft ? "여러 날 (켜짐)" : "여러 날"}
+                      onClick={toggleMultiDay}
+                      className={cn(
+                        "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        multiDayDraft ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
+                      )}
+                    >
+                      여러 날
+                    </button>
+                  </>
                 ) : null}
               </div>
-            </FieldRow>
-          ) : null}
-        </div>
 
-        {/* ③ 분류 — 분류 · 색 · 연결 프로젝트 */}
-        <div className="mt-2.5 border-t border-paper-200 pt-1.5">
+              {form.kind === "일정" && !form.allDay ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="label">시작 시각</span>
+                    <input
+                      type="time"
+                      value={form.startTime}
+                      onChange={(event) => patch("startTime", event.target.value)}
+                      className="input h-8 py-0"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="label">종료 시각</span>
+                    <input
+                      type="time"
+                      value={form.endTime}
+                      onChange={(event) => patch("endTime", event.target.value)}
+                      className="input h-8 py-0"
+                    />
+                  </label>
+                </div>
+              ) : null}
+
+              {crossesMidnight ? (
+                <p data-crosses-midnight="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-amber-700">
+                  종료가 시작보다 빠르니 자정을 넘기는 일정으로 보고, {formatShort(form.date)} 다음 날 {formatClock(form.endTime)}에 끝나는 것으로 저장합니다.
+                </p>
+              ) : null}
+
+              {form.kind === "일정" && multiDayDraft ? (
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[calc(12.5px*var(--fs))] text-ink-400">종료 날짜</span>
+                    <input
+                      type="date"
+                      aria-label="종료 날짜"
+                      value={form.endDate}
+                      min={form.date}
+                      onChange={(event) => patch("endDate", event.target.value)}
+                      className="input h-8 w-[9.6rem] py-0 text-[calc(13.5px*var(--fs))]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { value: "days", label: "날짜마다 따로" },
+                        { value: "range", label: "하나로 이어서" },
+                      ] as const
+                    ).map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setMultiMode(option.value)}
+                        aria-pressed={multiMode === option.value}
+                        className={cn(
+                          "rounded-full border px-2 py-[2px] text-[calc(13px*var(--fs))] transition",
+                          multiMode === option.value
+                            ? "border-ink-900 bg-ink-900 text-paper-50"
+                            : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </FieldRow>
+
           <FieldRow label="분류">
             <InlineChoice
               label="분류"
@@ -555,15 +571,9 @@ function EventEditorInner({
             </FieldRow>
           ) : null}
 
-          <FieldRow label="프로젝트" align="start">
-            <div className="pt-[3px]">
-              <ProjectPicker projects={projects} value={form.projectIds} onChange={(ids) => patch("projectIds", ids)} />
-            </div>
-          </FieldRow>
-
           {form.kind === "일정" ? (
             <FieldRow label="알림" align="start">
-              <div className="pt-[3px]">
+              <div className="pt-[2px]">
                 {existing ? (
                   <ReminderField
                     resource="calendar"
@@ -583,10 +593,13 @@ function EventEditorInner({
           ) : null}
         </div>
 
-        {/* ④ 메모 */}
-        <div className="mt-3 border-t border-paper-200 pt-2.5">
-          <p className="mb-1 text-[calc(13px*var(--fs))] text-ink-400">메모</p>
-          <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={2} hint={false} placeholder="메모 (선택)" />
+        {/* ③ 메모 */}
+        <div className="mt-2 border-t border-paper-200 pt-1.5">
+          <FieldRow label="메모" align="start">
+            <div className="w-full">
+              <MemoEditor value={form.memo} onChange={(value) => patch("memo", value)} rows={1} hint={false} placeholder="눌러서 메모 · 링크 적기 (줄바꿈 유지)" />
+            </div>
+          </FieldRow>
         </div>
 
         {/* ⑤ 세부 옵션 — 잘 안 쓰는 것만 (유형 변경) */}

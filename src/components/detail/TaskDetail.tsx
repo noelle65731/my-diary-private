@@ -172,10 +172,11 @@ function requiredField(draft: TaskForm): string | null {
 
 /** A10: waiting is amber, canceled is rose, done is sage — three distinct pills. */
 function statusPill(status: TaskStatus): string {
+  if (status === "진행 중") return "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100";
   if (status === "대기 중") return "border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-100";
   if (status === "취소") return "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-50";
   if (status === "완료") return "border-sage-400 bg-sage-400 text-white hover:bg-sage-400";
-  return "border-ink-700 bg-white text-ink-800 hover:bg-paper-100";
+  return "border-ink-900 bg-ink-900 text-white hover:bg-ink-800";
 }
 
 /**
@@ -670,103 +671,111 @@ function TaskDetailInner({
         </DetailSection>
       ) : null}
 
-      <DetailSection title="일정" className="mt-3">
-        <FieldRow label="날짜">
-          <InlineText
-            label="날짜"
-            bare
-            type="date"
-            value={draft.date}
-            onChange={(value) => set("date", value)}
-            active={field === "date"}
-            onActivate={() => setField("date")}
-            onDone={() => setField(null)}
-            display={draft.date ? `${formatShort(draft.date)} ${weekdayKo(draft.date)}` : undefined}
-            placeholder="날짜 없음"
-            onClear={() => set("date", "")}
-          />
-        </FieldRow>
+      <div className="mt-2.5 border-t border-paper-200 pt-1.5">
+        {!isProject ? (
+          <FieldRow label="프로젝트" align="start">
+            <div className="pt-[2px]">
+              <ProjectPicker
+                projects={data.projects.filter((item) => item.kind === "프로젝트" && !item.trash && item.id !== task.id)}
+                value={draft.projectIds}
+                onChange={(ids) => set("projectIds", ids)}
+                onCreate={createProject}
+              />
+            </div>
+          </FieldRow>
+        ) : null}
 
-        {/* 시간 지정 — off (the default) saves the day alone; on adds 시작 · 종료 시간. */}
-        <FieldRow label="시간">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={draft.timed}
-              aria-label={draft.timed ? "시간 지정 끄기" : "시간 지정 켜기"}
-              onClick={() => {
-                set("timed", !draft.timed);
-                if (!draft.timed && !draft.date) set("date", todayISO());
-              }}
-              className={cn(
-                "rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
-                draft.timed
-                  ? "border-ink-900 bg-ink-900 text-paper-50"
-                  : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-              )}
-            >
-              시간 지정
-            </button>
-            {draft.timed ? (
-              <span className="flex flex-nowrap items-center gap-0.5">
-                <InlineText
-                  label="시작"
-                  bare
-                  type="time"
-                  value={draft.startTime}
-                  onChange={(value) => set("startTime", value)}
-                  active={field === "startTime"}
-                  onActivate={() => setField("startTime")}
-                  onDone={() => setField(null)}
-                  display={formatTimeKo(draft.startTime)}
-                  nowrap
-                />
-                <span className="px-0.5 text-[calc(13.5px*var(--fs))] text-ink-300">–</span>
-                <InlineText
-                  label="종료"
-                  bare
-                  type="time"
-                  value={draft.endTime}
-                  onChange={(value) => set("endTime", value)}
-                  active={field === "endTime"}
-                  onActivate={() => setField("endTime")}
-                  onDone={() => setField(null)}
-                  display={draft.endTime ? formatTimeKo(draft.endTime) : undefined}
-                  placeholder="종료"
-                  nowrap
-                />
-              </span>
-            ) : (
-              <span className="text-[calc(12.5px*var(--fs))] text-ink-300">하루 종일</span>
-            )}
+        <FieldRow label="일시" align="start">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <InlineText
+                label="날짜"
+                bare
+                type="date"
+                value={draft.date}
+                onChange={(value) => set("date", value)}
+                active={field === "date"}
+                onActivate={() => setField("date")}
+                onDone={() => setField(null)}
+                display={draft.date ? `${formatShort(draft.date)}(${weekdayKo(draft.date)})` : undefined}
+                placeholder="날짜 없음"
+                onClear={() => set("date", "")}
+              />
+              <span aria-hidden="true" className="text-paper-400">|</span>
+              <span className="text-[calc(12.5px*var(--fs))] text-ink-400">마감일</span>
+              <InlineText
+                label="마감일"
+                bare
+                type="date"
+                value={draft.due}
+                onChange={(value) => set("due", value)}
+                active={field === "due"}
+                onActivate={() => setField("due")}
+                onDone={() => setField(null)}
+                display={draft.due ? `${formatShort(draft.due)}(${weekdayKo(draft.due)})` : undefined}
+                placeholder="없음"
+                onClear={() => set("due", "")}
+              />
+              <span aria-hidden="true" className="text-paper-400">|</span>
+              <button
+                type="button"
+                aria-pressed={draft.timed}
+                aria-label={draft.timed ? "시간 지정 끄기" : "시간 지정 켜기"}
+                onClick={() => {
+                  set("timed", !draft.timed);
+                  if (!draft.timed && !draft.date) set("date", todayISO());
+                }}
+                className={cn(
+                  "rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                  draft.timed
+                    ? "border-ink-900 bg-ink-900 text-paper-50"
+                    : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
+                )}
+              >
+                시간 지정
+              </button>
+              {draft.timed ? (
+                <span className="flex flex-nowrap items-center gap-0.5">
+                  <InlineText
+                    label="시작"
+                    bare
+                    type="time"
+                    value={draft.startTime}
+                    onChange={(value) => set("startTime", value)}
+                    active={field === "startTime"}
+                    onActivate={() => setField("startTime")}
+                    onDone={() => setField(null)}
+                    display={formatTimeKo(draft.startTime)}
+                    nowrap
+                  />
+                  <span className="px-0.5 text-[calc(13.5px*var(--fs))] text-ink-300">–</span>
+                  <InlineText
+                    label="종료"
+                    bare
+                    type="time"
+                    value={draft.endTime}
+                    onChange={(value) => set("endTime", value)}
+                    active={field === "endTime"}
+                    onActivate={() => setField("endTime")}
+                    onDone={() => setField(null)}
+                    display={draft.endTime ? formatTimeKo(draft.endTime) : undefined}
+                    placeholder="종료"
+                    nowrap
+                  />
+                </span>
+              ) : null}
+            </div>
+            {draft.date && draft.due && draft.due < draft.date ? (
+              <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+                마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
+              </p>
+            ) : null}
+            {draft.timed && draft.endTime && draft.endTime <= (draft.startTime || "09:00") ? (
+              <p data-end-before-start="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
+                종료가 시작보다 빠릅니다. 할 일은 자정을 넘길 수 없어 종료 시간 없이 저장됩니다.
+              </p>
+            ) : null}
           </div>
-          {/* A63(B4): 자정을 넘는 시간은 할 일에 담기지 않습니다 — 조용히 지우지 않고 알려 줍니다. */}
-          {draft.timed && draft.endTime && draft.endTime <= (draft.startTime || "09:00") ? (
-            <p data-end-before-start="true" className="mt-1 text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-              종료가 시작보다 빠릅니다. 할 일은 자정을 넘길 수 없어 종료 시간 없이 저장됩니다.
-            </p>
-          ) : null}
-        </FieldRow>
-
-        <FieldRow label="마감일">
-          <InlineText
-            label="마감일"
-            bare
-            type="date"
-            value={draft.due}
-            onChange={(value) => set("due", value)}
-            active={field === "due"}
-            onActivate={() => setField("due")}
-            onDone={() => setField(null)}
-            display={draft.due ? `${formatShort(draft.due)} ${weekdayKo(draft.due)}` : undefined}
-            placeholder="없음"
-            onClear={() => set("due", "")}
-          />
-          {draft.date && draft.due && draft.due < draft.date ? (
-            <p data-due-before-date="true" className="mt-1 text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-              마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
-            </p>
-          ) : null}
         </FieldRow>
 
         <FieldRow label="분류">
@@ -817,95 +826,90 @@ function TaskDetailInner({
             </div>
           </FieldRow>
         ) : null}
-      </DetailSection>
 
-      {!isProject ? (
-        <DetailSection title="알림">
-          <ReminderField
-            resource="projects"
-            targetId={task.id}
-            targetTitle={draft.title || task.title}
-            baseDate={draft.date || draft.due || task.date || task.due}
-          />
-        </DetailSection>
-      ) : null}
+        {!isProject ? (
+          <FieldRow label="알림" align="start">
+            <div className="pt-[2px]">
+              <ReminderField
+                resource="projects"
+                targetId={task.id}
+                targetTitle={draft.title || task.title}
+                baseDate={draft.date || draft.due || task.date || task.due}
+              />
+            </div>
+          </FieldRow>
+        ) : null}
+      </div>
 
-      {!isProject ? (
-        <DetailSection title="프로젝트">
-          <ProjectPicker
-            projects={data.projects.filter((item) => item.kind === "프로젝트" && !item.trash && item.id !== task.id)}
-            value={draft.projectIds}
-            onChange={(ids) => set("projectIds", ids)}
-            onCreate={createProject}
-          />
-        </DetailSection>
-      ) : null}
-
-      <DetailSection
-        title="내용"
-        action={
-          bodyText === null ? (
-            <span className="text-[calc(12.5px*var(--fs))] text-ink-300">불러오는 중…</span>
-          ) : bodyEditing ? (
-            <button
-              type="button"
-              onClick={() => setBodyEditing(false)}
-              aria-label="내용 입력 마침"
-              className="text-[calc(12.5px*var(--fs))] text-ink-500 hover:text-ink-800"
-            >
-              입력 마침
-            </button>
-          ) : null
-        }
-      >
-        {bodyText === null ? (
-          <p className="py-1 text-[calc(14px*var(--fs))] text-ink-300">페이지 본문을 불러오는 중입니다.</p>
-        ) : bodyEditing ? (
-          <div>
-            <textarea
-              autoFocus
-              value={bodyText}
-              onChange={(event) => setBodyText(event.target.value)}
-              rows={5}
-              aria-label="내용 입력"
-              placeholder="페이지 본문에 적을 내용"
-              className="input min-h-[110px] resize-y leading-relaxed"
+      {/* 메모(위) · 내용(아래) — 왼쪽 라벨 + 오른쪽 입력칸(비어 있으면 1줄, 작성 시 내용만큼 확장) */}
+      <div className="mt-2 border-t border-paper-200 pt-1.5">
+        <FieldRow label="메모" align="start">
+          <div className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5">
+            <InlineMemo
+              label="메모"
+              value={draft.memo}
+              onChange={(value) => set("memo", value)}
+              active={field === "memo"}
+              onActivate={() => setField("memo")}
+              onDone={() => setField(null)}
+              showLabel={false}
+              placeholder="눌러서 메모 · 링크 적기"
             />
-            <p className="mt-1 text-[calc(12.5px*var(--fs))] text-ink-400">
-              문단만 바뀌고 토글·목록 같은 다른 블록은 그대로 남습니다.
-              {preserved.length > 0 ? ` (보존: ${preserved.slice(0, 3).join(", ")})` : ""}
-            </p>
           </div>
-        ) : bodyText.trim() ? (
-          <button
-            type="button"
-            onClick={() => setBodyEditing(true)}
-            aria-label="내용 수정"
-            className="w-full whitespace-pre-wrap rounded-lg px-1 py-1 text-left text-[calc(14.5px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
-          >
-            {bodyText}
-          </button>
-        ) : (
-          <EmptyEditable
-            label="눌러서 내용을 적기"
-            hint={demo ? "미리보기에서는 이 브라우저 안에만 남습니다." : "Notion 페이지 본문에 저장됩니다."}
-            onClick={() => setBodyEditing(true)}
-          />
-        )}
-      </DetailSection>
+        </FieldRow>
 
-      <DetailSection title="메모">
-        <InlineMemo
-          label="메모"
-          value={draft.memo}
-          onChange={(value) => set("memo", value)}
-          active={field === "memo"}
-          onActivate={() => setField("memo")}
-          onDone={() => setField(null)}
-          showLabel={false}
-          placeholder="눌러서 메모 · 링크 적기"
-        />
-      </DetailSection>
+        <FieldRow label="내용" align="start">
+          <div className="w-full">
+            {bodyText === null ? (
+              <p className="rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-[calc(13px*var(--fs))] text-ink-300">
+                불러오는 중…
+              </p>
+            ) : bodyEditing ? (
+              <div>
+                <textarea
+                  autoFocus
+                  value={bodyText}
+                  onChange={(event) => setBodyText(event.target.value)}
+                  rows={4}
+                  aria-label="내용 입력"
+                  placeholder="Notion 페이지 본문에 적을 내용"
+                  className="input min-h-[92px] resize-y leading-relaxed"
+                />
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-[calc(12px*var(--fs))] text-ink-400">
+                    줄바꿈이 Notion 본문에 그대로 저장됩니다.
+                    {preserved.length > 0 ? ` (보존: ${preserved.slice(0, 3).join(", ")})` : ""}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setBodyEditing(false)}
+                    className="btn-ghost btn-xs text-ink-600"
+                  >
+                    입력 마침
+                  </button>
+                </div>
+              </div>
+            ) : bodyText.trim() ? (
+              <button
+                type="button"
+                onClick={() => setBodyEditing(true)}
+                aria-label="내용 수정"
+                className="w-full whitespace-pre-wrap rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
+              >
+                {bodyText}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBodyEditing(true)}
+                className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+              >
+                눌러서 내용 적기 (Notion 본문)
+              </button>
+            )}
+          </div>
+        </FieldRow>
+      </div>
 
       {/* 자주 쓰지 않는 설정 — 기본은 접힘, 켜 둔 값은 배지로 보입니다. */}
       <MoreOptions badges={badges}>
