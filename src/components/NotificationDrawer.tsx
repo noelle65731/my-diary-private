@@ -156,7 +156,7 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
           options={[
             { value: "triggered", label: `울린 알림 ${triggered.length}` },
             { value: "pending", label: `예정 ${pending.length}` },
-            { value: "dismissed", label: `완료 ${dismissed.length}` },
+            { value: "dismissed", label: `확인됨 ${dismissed.length}` },
           ]}
         />
 
@@ -219,6 +219,14 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-paper-200 pt-2">
                     <button
                       type="button"
+                      data-reminder-ack="true"
+                      onClick={() => dismissReminder(item.id)}
+                      className="btn-primary btn-xs inline-flex items-center gap-1"
+                    >
+                      <CheckIcon size={11} /> 알림 확인
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => jumpTo(item.targetResource, item.targetId)}
                       className="btn-outline btn-xs bg-white"
                     >
@@ -240,17 +248,11 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                     </button>
                     <button
                       type="button"
+                      data-reminder-complete-target="true"
                       onClick={() => completeTarget(item)}
-                      className="btn-xs ml-auto inline-flex items-center gap-1 rounded-full border border-sage-400 bg-sage-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-white transition hover:brightness-95"
+                      className="btn-outline btn-xs ml-auto inline-flex items-center gap-1 border-sage-300 bg-white text-sage-600 hover:border-sage-400 hover:bg-sage-50"
                     >
-                      <CheckIcon size={11} /> 완료
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => dismissReminder(item.id)}
-                      className="btn-outline btn-xs inline-flex items-center gap-1 bg-white"
-                    >
-                      확인
+                      {item.targetResource === "calendar" ? "일정 완료" : "할 일 완료"}
                     </button>
                   </div>
                 ) : null}
@@ -320,10 +322,11 @@ export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          onClick={completePopupTarget}
-          className="btn-xs inline-flex items-center gap-1 rounded-full border border-sage-400 bg-sage-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-white transition hover:brightness-95"
+          data-reminder-ack="true"
+          onClick={() => dismissReminder(activePopup.id)}
+          className="btn-primary btn-xs inline-flex items-center gap-1"
         >
-          <CheckIcon size={11} /> 완료
+          <CheckIcon size={11} /> 알림 확인
         </button>
         <button
           type="button"
@@ -332,23 +335,31 @@ export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }
             dismissReminder(target.id);
             openItem(target.targetResource, target.targetId);
           }}
-          className="btn-primary btn-xs"
+          className="btn-outline btn-xs bg-white"
         >
           바로 열기
         </button>
         <button
           type="button"
           onClick={() => snoozeReminder(activePopup.id, 10)}
-          className="btn-outline btn-xs"
+          className="btn-ghost btn-xs"
         >
           10분 뒤
         </button>
         <button
           type="button"
           onClick={() => snoozeReminder(activePopup.id, 60)}
-          className="btn-outline btn-xs"
+          className="btn-ghost btn-xs"
         >
           1시간 뒤
+        </button>
+        <button
+          type="button"
+          data-reminder-complete-target="true"
+          onClick={completePopupTarget}
+          className="btn-outline btn-xs inline-flex items-center gap-1 border-sage-300 bg-white text-sage-600 hover:border-sage-400 hover:bg-sage-50"
+        >
+          {activePopup.targetResource === "calendar" ? "일정 완료" : "할 일 완료"}
         </button>
         <button
           type="button"
