@@ -200,7 +200,7 @@ export function SettingsDialog() {
               </div>
 
               <div className="rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2.5 text-[calc(14.5px*var(--fs))] leading-relaxed text-ink-500">
-                설정은 브라우저(localStorage)에 저장되어 기기마다 따로 적용됩니다. 폰과 PC에서 각각 맞춰 쓰세요.
+                글자 크기와 화면 밀도는 브라우저(localStorage)에 저장되어 PC·폰·태블릿마다 따로 유지됩니다. 색감·글꼴·알림 등 나머지 설정은 노션으로 자동 동기화됩니다.
               </div>
               <button
                 type="button"

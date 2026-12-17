@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useData } from "@/state/store";
 import { useReminders } from "@/state/reminders";
 import { useUi } from "@/state/ui";
@@ -33,15 +33,6 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
   const { openItem } = useUi();
   const [tab, setTab] = useState<FilterTab>("pending");
 
-  const completeTarget = (item: ReminderItem) => {
-    if (item.targetResource === "projects") {
-      void update("projects", item.targetId, { status: "완료", doneAt: todayISO() });
-    } else {
-      void update("calendar", item.targetId, { done: true });
-    }
-    dismissReminder(item.id);
-  };
-
   const triggered = reminders
     .filter((r) => r.status === "triggered")
     .sort((a, b) => b.remindAt.localeCompare(a.remindAt));
@@ -51,6 +42,21 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
   const dismissed = reminders
     .filter((r) => r.status === "dismissed")
     .sort((a, b) => b.remindAt.localeCompare(a.remindAt));
+
+  useEffect(() => {
+    if (!open) return;
+    setTab(triggered.length > 0 ? "triggered" : "pending");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const completeTarget = (item: ReminderItem) => {
+    if (item.targetResource === "projects") {
+      void update("projects", item.targetId, { status: "완료", doneAt: todayISO() });
+    } else {
+      void update("calendar", item.targetId, { done: true });
+    }
+    dismissReminder(item.id);
+  };
 
   const currentList = tab === "triggered" ? triggered : tab === "pending" ? pending : dismissed;
 
@@ -288,7 +294,7 @@ export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }
       role="alertdialog"
       aria-label="리마인더 알림"
       data-reminder-popup="true"
-      className="fixed right-3 top-3 z-[60] w-[min(92vw,23rem)] animate-pop-in rounded-2xl border border-ink-900/15 bg-white p-3.5 shadow-lift md:right-6 md:top-6 print:hidden"
+      className="fixed right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[60] w-[min(92vw,23rem)] animate-pop-in rounded-2xl border border-ink-900/15 bg-white p-3.5 shadow-lift md:right-6 md:top-6 print:hidden"
     >
       <div className="flex items-start gap-2.5">
         <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-ink-900 text-white">
