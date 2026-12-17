@@ -640,12 +640,14 @@ function EventEditorInner({
                     targetId={existing.id}
                     targetTitle={form.title.trim() || existing.title}
                     baseDate={form.date}
+                    baseTime={form.allDay ? null : form.startTime}
                   />
                 ) : (
                   <DraftReminderField
                     value={draftReminders}
                     onChange={setDraftReminders}
                     baseDate={form.date}
+                    baseTime={form.allDay ? null : form.startTime}
                   />
                 )}
               </div>

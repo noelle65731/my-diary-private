@@ -850,6 +850,7 @@ function TaskDetailInner({
                 targetId={task.id}
                 targetTitle={draft.title || task.title}
                 baseDate={draft.date || draft.due || task.date || task.due}
+                baseTime={draft.timed && draft.date ? draft.startTime || task.startTime : null}
               />
             </div>
           </FieldRow>

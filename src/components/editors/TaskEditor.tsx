@@ -656,12 +656,14 @@ function TaskEditorInner({
                   targetId={existing.id}
                   targetTitle={form.title.trim() || existing.title}
                   baseDate={form.date || form.due}
+                  baseTime={form.timed && form.date ? form.startTime : null}
                 />
               ) : (
                 <DraftReminderField
                   value={draftReminders}
                   onChange={setDraftReminders}
                   baseDate={form.date || form.due}
+                  baseTime={form.timed && form.date ? form.startTime : null}
                 />
               )}
             </div>

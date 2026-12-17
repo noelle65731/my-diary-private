@@ -13,6 +13,7 @@ import type { ArchiveKind } from "@/lib/types";
 import type { TaskDateOrder } from "@/lib/order";
 import { pushToast } from "@/lib/toast-bus";
 import { setClockFormat } from "@/lib/date";
+import { DEFAULT_REMINDER_PRESETS, normalizeReminderPresets, type ReminderPreset } from "@/lib/reminders";
 
 export type CalendarViewKey = "year" | "month" | "week" | "three" | "day" | "habit";
 /** A48: 화면 색감 테마 다섯 가지. */
@@ -75,6 +76,8 @@ export interface Settings {
   archiveView: ArchiveViewKey;
   /** A51: 아카이브 카드에 별점을 보여 줄지 (기본: 숨김 — 상세·편집에서는 늘 보입니다). */
   archiveShowRating: boolean;
+  /** A89: 일정·할 일 알림 영역의 빠른 프리셋 버튼 목록 (설정에서 추가·삭제·순서 변경). */
+  reminderPresets: ReminderPreset[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -110,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timeFormat: "24",
   archiveView: "card",
   archiveShowRating: false,
+  reminderPresets: DEFAULT_REMINDER_PRESETS,
 };
 
 /** A48/A52: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지(업무·개인·공부)를 보여 줍니다. */
@@ -189,6 +193,8 @@ function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): st
       return value === "list" ? "아카이브를 한 줄 목록으로 봅니다" : "아카이브를 카드로 봅니다";
     case "archiveShowRating":
       return value ? "아카이브 카드에 별점을 보여 줍니다" : "아카이브 카드의 별점을 숨겼습니다";
+    case "reminderPresets":
+      return "알림 빠른 버튼을 저장했습니다";
     default:
       return null;
   }
@@ -260,6 +266,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           priorityTaskPreview: Math.max(3, Math.min(10, Number(parsed.priorityTaskPreview) || DEFAULT_SETTINGS.priorityTaskPreview)),
           weekDayItems: Math.max(3, Math.min(7, Number(parsed.weekDayItems) || DEFAULT_SETTINGS.weekDayItems)) as Settings["weekDayItems"],
           projectTaskOrder: (parsed.projectTaskOrder === "far" ? "far" : "near") as TaskDateOrder,
+          reminderPresets: normalizeReminderPresets(parsed.reminderPresets),
           projectViewVersion: 2,
         };
         setSettings(next);
@@ -361,6 +368,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       const next: Settings = {
         ...current,
         ...partial,
+        ...(partial.reminderPresets !== undefined
+          ? { reminderPresets: normalizeReminderPresets(partial.reminderPresets) }
+          : {}),
         // Keep fontSize & density device-local (PC vs mobile screen size differs)
         fontSize: current.fontSize,
         density: current.density,

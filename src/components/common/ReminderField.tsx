@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { useReminders } from "@/state/reminders";
-import { formatRemindAt, presetRemindAt, type ReminderTargetResource } from "@/lib/reminders";
+import { useSettings } from "@/state/settings";
+import {
+  formatRemindAt,
+  formatReminderPresetLabel,
+  hasBaseTime,
+  resolvePresetRemindAt,
+  type ReminderPreset,
+  type ReminderTargetResource,
+} from "@/lib/reminders";
+import { pushToast } from "@/lib/toast-bus";
 import { todayISO } from "@/lib/date";
 import { BellIcon, PlusIcon, XIcon } from "@/components/icons";
 
@@ -15,13 +24,16 @@ export function ReminderField({
   targetId,
   targetTitle,
   baseDate,
+  baseTime,
 }: {
   resource: ReminderTargetResource;
   targetId: string;
   targetTitle: string;
   baseDate?: string | null;
+  baseTime?: string | null;
 }) {
   const { forTarget, addReminder, removeReminder } = useReminders();
+  const { settings } = useSettings();
   const list = forTarget(resource, targetId);
 
   const defaultDate = baseDate && /^\d{4}-\d{2}-\d{2}/.test(baseDate) ? baseDate.slice(0, 10) : todayISO();
@@ -30,8 +42,12 @@ export function ReminderField({
   const [note, setNote] = useState("");
   const [customOpen, setCustomOpen] = useState(false);
 
-  const addPreset = (offsetDays: number, presetTime = "09:00") => {
-    const remindAt = presetRemindAt(baseDate, offsetDays, presetTime);
+  const addPreset = (preset: ReminderPreset) => {
+    const remindAt = resolvePresetRemindAt(baseDate, baseTime, preset);
+    if (!remindAt) {
+      pushToast("시작 시간을 먼저 설정해 주세요");
+      return;
+    }
     addReminder({
       targetResource: resource,
       targetId,
@@ -39,6 +55,7 @@ export function ReminderField({
       remindAt,
     });
   };
+  const timeAvailable = hasBaseTime(baseDate, baseTime);
 
   const addCustom = () => {
     if (!date) return;
@@ -83,21 +100,26 @@ export function ReminderField({
 
       {/* 빠른 리마인드 프리셋 (원래 날짜와 별도 지정) */}
       <div className="flex flex-wrap items-center gap-1">
-        {[
-          { label: "당일 09:00", offset: 0 },
-          { label: "1일 전", offset: -1 },
-          { label: "3일 전", offset: -3 },
-          { label: "1주일 전", offset: -7 },
-        ].map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            onClick={() => addPreset(preset.offset)}
-            className="flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
-          >
-            + {preset.label}
-          </button>
-        ))}
+        {settings.reminderPresets.map((preset) => {
+          const needsTime = preset.kind === "before" && !timeAvailable;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              data-reminder-preset={preset.id}
+              data-needs-time={needsTime ? "true" : undefined}
+              title={needsTime ? "시작 시간을 먼저 설정해 주세요" : undefined}
+              onClick={() => addPreset(preset)}
+              className={
+                needsTime
+                  ? "flex-none whitespace-nowrap rounded-full border border-dashed border-paper-300 bg-paper-50/70 px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-300 transition hover:border-paper-400 hover:text-ink-400"
+                  : "flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+              }
+            >
+              + {formatReminderPresetLabel(preset)}
+            </button>
+          );
+        })}
         <button
           type="button"
           data-reminder-custom-toggle="true"
@@ -163,11 +185,14 @@ export function DraftReminderField({
   value,
   onChange,
   baseDate,
+  baseTime,
 }: {
   value: DraftReminder[];
   onChange: (next: DraftReminder[]) => void;
   baseDate?: string | null;
+  baseTime?: string | null;
 }) {
+  const { settings } = useSettings();
   const defaultDate = baseDate && /^\d{4}-\d{2}-\d{2}/.test(baseDate) ? baseDate.slice(0, 10) : todayISO();
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState("09:00");
@@ -182,9 +207,15 @@ export function DraftReminderField({
     onChange(next);
   };
 
-  const addPreset = (offsetDays: number, presetTime = "09:00") => {
-    pushDraft(presetRemindAt(baseDate, offsetDays, presetTime));
+  const addPreset = (preset: ReminderPreset) => {
+    const remindAt = resolvePresetRemindAt(baseDate, baseTime, preset);
+    if (!remindAt) {
+      pushToast("시작 시간을 먼저 설정해 주세요");
+      return;
+    }
+    pushDraft(remindAt);
   };
+  const timeAvailable = hasBaseTime(baseDate, baseTime);
 
   const addCustom = () => {
     if (!date) return;
@@ -219,21 +250,26 @@ export function DraftReminderField({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-1">
-        {[
-          { label: "당일 09:00", offset: 0 },
-          { label: "1일 전", offset: -1 },
-          { label: "3일 전", offset: -3 },
-          { label: "1주일 전", offset: -7 },
-        ].map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            onClick={() => addPreset(preset.offset)}
-            className="flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
-          >
-            + {preset.label}
-          </button>
-        ))}
+        {settings.reminderPresets.map((preset) => {
+          const needsTime = preset.kind === "before" && !timeAvailable;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              data-reminder-preset={preset.id}
+              data-needs-time={needsTime ? "true" : undefined}
+              title={needsTime ? "시작 시간을 먼저 설정해 주세요" : undefined}
+              onClick={() => addPreset(preset)}
+              className={
+                needsTime
+                  ? "flex-none whitespace-nowrap rounded-full border border-dashed border-paper-300 bg-paper-50/70 px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-300 transition hover:border-paper-400 hover:text-ink-400"
+                  : "flex-none whitespace-nowrap rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+              }
+            >
+              + {formatReminderPresetLabel(preset)}
+            </button>
+          );
+        })}
         <button
           type="button"
           data-reminder-custom-toggle="true"

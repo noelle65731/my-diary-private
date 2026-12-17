@@ -595,6 +595,7 @@ function EventDetailInner({
               targetId={event.id}
               targetTitle={draft.title || event.title}
               baseDate={draft.date || event.date}
+              baseTime={draft.allDay ? null : draft.startTime || event.startTime}
             />
           </div>
         </FieldRow>
