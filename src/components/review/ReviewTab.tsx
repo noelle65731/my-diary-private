@@ -566,7 +566,7 @@ export function ReviewTab() {
             ) : null}
           </div>
 
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[calc(12px*var(--fs))] text-ink-400">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[calc(12px*var(--fs))] text-ink-400 [overflow-wrap:anywhere]">
             {item.projectTitle ? (
               <span className="rounded bg-paper-200/80 px-1.5 py-[0.5px] text-ink-600">{item.projectTitle}</span>
             ) : null}
@@ -643,7 +643,7 @@ export function ReviewTab() {
           </button>
         </div>
 
-        <div className="flex items-baseline gap-1.5">
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
           <h1 className="text-[calc(18px*var(--fs))] font-semibold tracking-tight text-ink-900" data-review-title="true">
             {range.title}
           </h1>
@@ -670,7 +670,7 @@ export function ReviewTab() {
         )}
 
         {/* 우측 도구: 저장 상태 · 컨디션 · 아카이브 · 확정 · 내보내기 · 설정 */}
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {saveStatus === "saving" ? (
             <span className="text-[calc(12px*var(--fs))] text-ink-400">저장 중…</span>
           ) : saveStatus === "saved" ? (
@@ -842,7 +842,7 @@ export function ReviewTab() {
               <SettingsIcon size={15} />
             </button>
             {settingsOpen ? (
-              <div className="absolute right-0 top-full z-40 mt-1.5 w-72 space-y-3 rounded-2xl border border-paper-300 bg-white p-3 shadow-lift">
+              <div className="absolute right-0 top-full z-40 mt-1.5 max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-2xl border border-paper-300 bg-white p-3 shadow-lift">
                 <div className="flex items-center justify-between">
                   <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-900">
                     {periodType === "weekly" ? "주간" : "월간"} 회고 설정
@@ -988,7 +988,7 @@ export function ReviewTab() {
       ) : null}
 
       {/* ── 상단 요약 통계 ── */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-review-stats="true">
+      <div className="grid grid-cols-3 gap-1.5 md:grid-cols-6 md:gap-2" data-review-stats="true">
         {[
           { label: "완료", value: `${stats.completedCount}건`, tone: "text-sage-600" },
           {
@@ -1006,9 +1006,9 @@ export function ReviewTab() {
           { label: "다음 예정", value: `${stats.nextStepsCount}건`, tone: "text-blue-600" },
           { label: "루틴 체크", value: `${stats.routineCheckCount ?? 0}회`, tone: "text-ink-700" },
         ].map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-paper-300 bg-white px-3.5 py-2.5">
+          <div key={stat.label} className="min-w-0 rounded-2xl border border-paper-300 bg-white px-2 py-1.5 lg:px-3.5 lg:py-2.5">
             <p className="text-[calc(12.5px*var(--fs))] text-ink-400">{stat.label}</p>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 [overflow-wrap:anywhere]">
               <span className={cn("text-[calc(18px*var(--fs))] font-semibold tabular-nums", stat.tone)}>
                 {stat.value}
               </span>
@@ -1052,13 +1052,13 @@ export function ReviewTab() {
       {/* ── 4분면 (Completed / In Progress / To Be Improved / Next Steps) ── */}
       <div
         className={cn(
-          "grid gap-4",
-          prefs.layout === "grid" ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1",
+          "review-sections grid gap-4",
+          prefs.layout === "grid" ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1",
         )}
       >
         {/* 1. Completed — 테마 세이지 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
+          className="flex min-w-0 flex-col gap-3 rounded-2xl border p-3 lg:p-4"
           style={{ backgroundColor: q1.bg, borderColor: q1.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1118,7 +1118,7 @@ export function ReviewTab() {
 
         {/* 2. In Progress — 테마 앰버 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
+          className="flex min-w-0 flex-col gap-3 rounded-2xl border p-3 lg:p-4"
           style={{ backgroundColor: q2.bg, borderColor: q2.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1178,7 +1178,7 @@ export function ReviewTab() {
 
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
+          className="flex min-w-0 flex-col gap-3 rounded-2xl border p-3 lg:p-4"
           style={{ backgroundColor: q3.bg, borderColor: q3.border }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1329,7 +1329,7 @@ export function ReviewTab() {
 
         {/* 4. Next Steps — 테마 스카이 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
+          className="flex min-w-0 flex-col gap-3 rounded-2xl border p-3 lg:p-4"
           style={{ backgroundColor: q4.bg, borderColor: q4.border }}
         >
           <div className="flex items-center justify-between gap-2">
