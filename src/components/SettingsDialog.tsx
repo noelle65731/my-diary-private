@@ -70,14 +70,14 @@ export function SettingsDialog() {
       bodyClassName="!px-0 !py-0"
     >
       <div className="flex min-h-[340px] flex-col sm:flex-row">
-        <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-paper-300/70 px-3 py-2 sm:w-[9.5rem] sm:flex-col sm:border-b-0 sm:border-r sm:py-3">
+        <div className="grid grid-cols-4 gap-1 border-b border-paper-300/70 px-1 py-2 sm:flex sm:w-[9.5rem] sm:flex-col sm:border-b-0 sm:border-r sm:px-3 sm:py-3">
           {SECTIONS.map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={() => setSection(item.key)}
               className={cn(
-                "flex-none rounded-lg px-2.5 py-1.5 text-left text-[calc(15px*var(--fs))] transition",
+                "flex-none rounded-lg py-1.5 text-center text-[calc(15px*var(--fs))] transition sm:px-2.5 sm:text-left",
                 section === item.key ? "bg-ink-900 text-paper-50" : "text-ink-600 hover:bg-paper-100",
               )}
             >
@@ -195,7 +195,7 @@ export function SettingsDialog() {
                   options={DENSITY_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
                 />
                 <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  촘촘히를 고르면 카드·날짜 칸의 세로 여백과 글줄 간격이 줄어 한 화면에 더 많이 담깁니다.
+                  촘촘히를 고르면 글자 크기를 유지하면서 카드, 상세 화면, 회고 목록의 여백을 줄입니다.
                 </p>
               </div>
 
