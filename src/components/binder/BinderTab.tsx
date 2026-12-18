@@ -167,7 +167,7 @@ export function BinderTab() {
 
   return (
     /* A41: PC에서도 마지막 줄(토요일 칸 등)이 하단 탭 바에 가리지 않게 넉넉한 아래 여백을 둡니다. */
-    <div className="pb-24 md:pb-28">
+    <div data-binder-view className="pb-8">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           {/* A63(B11): 영어 제목을 한글로, 부제와 제목에 같은 문구가 두 번 나오지 않게 정리합니다. */}
@@ -710,7 +710,7 @@ function DiaryRow({
                 onStartWriting();
               }
             }}
-            className="h-full min-h-[4.7rem] min-w-0 cursor-text overflow-hidden pb-0.5 pt-1 text-left outline-none focus-visible:bg-paper-200/40"
+            data-binder-preview className="h-full min-h-[4.7rem] min-w-0 cursor-text overflow-hidden pb-0.5 pt-1 text-left outline-none focus-visible:bg-paper-200/40"
           >
             {entry ? (
               <>
