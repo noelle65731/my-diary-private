@@ -399,7 +399,7 @@ export function AppShell() {
       ) : null}
 
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-[calc(3.4rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-6 lg:px-8">
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-[calc(3.6rem+env(safe-area-inset-bottom))] md:pb-[calc(3.4rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-6 lg:px-8">
         <div className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col">
           {tab === "calendar" ? <CalendarTab /> : null}
           {tab === "projects" ? <ProjectsTab /> : null}
@@ -411,8 +411,8 @@ export function AppShell() {
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
         <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[5.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
-          <div className="relative flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-4 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
+          <div className="relative flex min-w-0 flex-1 items-center">
+            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto sm:gap-1 md:gap-0.5">
               {TABS.map((item) => {
                 const active = tab === item.key;
                 return (
@@ -422,7 +422,7 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-2.5 py-1.5 text-[calc(13.5px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-2 py-1.5 text-[calc(13.5px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
                       active && "nav-pill-active",
                     )}
                   >
@@ -436,10 +436,6 @@ export function AppShell() {
                 );
               })}
             </div>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-white/95 to-transparent md:hidden"
-            />
           </div>
 
           <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 md:right-6">
