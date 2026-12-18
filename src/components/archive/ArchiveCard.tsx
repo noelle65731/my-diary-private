@@ -172,7 +172,7 @@ export function ArchiveCard({
           </button>
         ) : null}
 
-        <div className={cn("px-3 pb-2.5 pt-3", photo && "pt-2.5")}>
+        <div data-archive-content className={cn("px-3 pb-2.5 pt-3", photo && "pt-2.5")}>
           <div
             className="min-w-0 cursor-pointer"
             onClick={() => (selectMode ? onToggleSelected(item.id) : onOpen(item.id))}
