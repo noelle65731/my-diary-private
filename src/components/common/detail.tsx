@@ -160,7 +160,7 @@ export function DetailShell({
             </button>
           </header>
 
-          <div data-sheet-scroll="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-0.5 sm:px-6">
+          <div data-sheet-scroll="true" data-detail-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-0.5 sm:px-6">
             <div className="mx-auto w-full max-w-[44rem]">{children}</div>
           </div>
 
@@ -195,7 +195,7 @@ export function FieldRow({
   return (
     <div
       className={cn(
-        "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 py-[3px] sm:grid-cols-[5.25rem_minmax(0,1fr)]",
+        "detail-row grid grid-cols-[4rem_minmax(0,1fr)] gap-x-2 py-[3px] sm:grid-cols-[5.25rem_minmax(0,1fr)]",
         align === "center" ? "items-center" : "items-start",
         className,
       )}
@@ -473,6 +473,8 @@ export function InlineText({
   const valueClass = bare
     ? "min-h-[1.6rem] rounded-md px-1 py-0.5 text-[calc(15.5px*var(--fs))] text-ink-800 hover:bg-paper-100"
     : "min-h-[1.9rem] rounded-lg border-b border-dashed border-paper-300 px-1 py-1 text-[calc(16px*var(--fs))] text-ink-800 hover:border-ink-400 hover:bg-paper-100/60";
+  // 일반 텍스트는 남은 폭 안에서만 줄바꿈합니다. 날짜·시각은 옆 버튼과 함께 원래 폭을 유지합니다.
+  const textRow = type === "text" && !nowrap;
   const singleLineValue = singleLine ? value.replace(/\r?\n+/g, " ") : value;
   return (
     <div className={singleLine ? "w-full min-w-0" : bare ? "min-w-0 shrink-0" : "py-0.5"}>
@@ -555,7 +557,7 @@ export function InlineText({
           />
         )
       ) : (
-        <span className={cn(singleLine ? "flex w-full min-w-0 items-center gap-1" : "inline-flex items-center gap-1", nowrap && "flex-none whitespace-nowrap")}>
+        <span className={cn(singleLine || textRow ? "flex w-full min-w-0 items-center gap-1" : "inline-flex items-center gap-1", nowrap && "flex-none whitespace-nowrap")}>
           <button
             type="button"
             onClick={onActivate}
@@ -563,7 +565,8 @@ export function InlineText({
             title={singleLine && singleLineValue.trim() ? singleLineValue : undefined}
             className={cn(
               "text-left transition",
-              singleLine ? "w-full min-w-0" : bare ? "-ml-1 max-w-full" : "w-full",
+              singleLine || textRow ? "min-w-0 flex-1" : bare ? "-ml-1 max-w-full" : "w-full",
+              bare && textRow && !singleLine && "-ml-1",
               nowrap && "whitespace-nowrap",
               valueClass,
               valueClassName,
@@ -578,7 +581,7 @@ export function InlineText({
                 className={cn(
                   "text-ink-300",
                   bare ? "text-[calc(14px*var(--fs))]" : "text-[calc(15px*var(--fs))]",
-                  singleLine ? "block w-full truncate" : nowrap && "whitespace-nowrap",
+                  singleLine ? "block w-full truncate" : textRow ? "block w-full break-words" : nowrap && "whitespace-nowrap",
                 )}
               >
                 {placeholder ?? "눌러서 입력"}
