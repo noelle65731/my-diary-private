@@ -271,13 +271,13 @@ export function WeekPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 md:grid md:grid-cols-[270px_minmax(0,1fr)] md:items-start md:gap-5">
-      <div className="min-w-0 md:border-r md:border-paper-300/70 md:pr-4">
+    <div className="flex min-h-full flex-col gap-3 md:max-xl:grid md:max-xl:grid-cols-[270px_minmax(0,1fr)] md:max-xl:items-start md:max-xl:gap-5">
+      <div className="min-w-0 shrink-0 md:max-xl:border-r md:max-xl:border-paper-300/70 md:max-xl:pr-4">
         <MiniMonth cursor={todayISO()} weekStart={weekStart} marks={marks} onPick={onPickDay} onMonth={onMonth} />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
-        <section className="border-t border-paper-300 pt-2.5 md:border-t-0 md:pt-0">
+        <section className="border-t border-paper-300 pt-2.5 md:max-xl:border-t-0 md:max-xl:pt-0">
         <header className="flex items-center justify-between">
           <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 주 꼭</h3>
         </header>
