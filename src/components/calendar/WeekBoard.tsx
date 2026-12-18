@@ -680,7 +680,7 @@ export function WeekBoard({
           boardBar.className,
         )}
       >
-        <div className={cn("flex min-h-full flex-col pb-1", narrow && "min-w-[44rem]")}>
+        <div className={cn("flex min-h-full flex-col pb-1", narrow && (days.length === 3 ? "min-w-full" : "min-w-[44rem]"))}>
       {mode === "custom" ? (
         <div className="mb-2 rounded-xl border border-paper-300 bg-paper-50/70 px-2.5 py-2">
           <button
@@ -1061,7 +1061,7 @@ export function WeekBoard({
         )}
       >
       <div>
-        <div className="flex items-center justify-between border-b border-paper-300/70 bg-paper-50/60 py-[3px] pl-2 pr-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-y-1 border-b border-paper-300/70 bg-paper-50/60 py-[3px] pl-2 pr-1.5">
           <span className="flex items-baseline gap-1.5 text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
             프로젝트
             {/* A44: `할 일` 토글이 꺼져 있어도 이 주의 할 일이 몇 개인지는 연한 회색으로 남깁니다. */}
@@ -1069,7 +1069,7 @@ export function WeekBoard({
               <span data-week-task-count="true" className="font-normal text-ink-300">할 일 {weekTasks.length}개</span>
             ) : null}
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 whitespace-nowrap">
             <button
               type="button"
               onClick={() => setPostponeOpen(true)}
