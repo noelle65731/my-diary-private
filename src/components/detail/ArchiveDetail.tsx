@@ -213,7 +213,9 @@ function ArchiveDetailInner({
         </div>
 
         <DetailSection title="기록 정보">
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className={draft.endDate || draft.endTime
+            ? "grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            : "grid gap-2 sm:grid-cols-2"}>
             <InlineText
               label="날짜"
               nowrap
@@ -226,7 +228,7 @@ function ArchiveDetailInner({
               display={draft.date ? formatFullKo(draft.date) : undefined}
             />
             {draft.endDate || draft.endTime ? (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2 [&>div]:min-w-0 [&>div:first-child]:flex-[2_1_13.5rem] [&>div:last-child]:flex-[1_1_7.5rem]">
                 <InlineText
                   label="종료일"
                   type="date"
