@@ -1154,14 +1154,39 @@ html[data-density="compact"] body {
 html[data-density="comfortable"] body {
   line-height: 1.5;
 }
-/* 카드·날짜 칸·목록 줄의 세로 여백만 밀도에 따라 줄입니다(가로는 그대로). */
-html[data-density="compact"] [data-project-card],
-html[data-density="compact"] [data-archive-card],
-html[data-density="compact"] [data-month-cell],
-html[data-density="compact"] [data-binder-day] {
-  padding-top: calc(0.45rem);
-  padding-bottom: calc(0.4rem);
+/* 빈 바깥 여백을 더하지 않고 실제 내용이 있는 칸만 조정합니다. */
+@media (max-width: 389px) {
+  nav [data-tab] { padding-inline: clamp(2px, calc(8vw - 24px), 7px); }
 }
+@media (max-width: 359px) {
+  nav [data-tab] { column-gap: 2px; }
+}
+html[data-density="compact"] main {
+  padding-inline: clamp(.65rem, 1.6vw, 1.5rem);
+}
+html[data-density="compact"] :is([data-project-card],[data-index-card],[data-schedule-card],[data-routine-card]) {
+  padding: .45rem .65rem;
+  min-height: 7.5rem;
+}
+html[data-density="compact"] :is(.slot-grid,.cards-grid) { gap: .55rem; }
+html[data-density="compact"] :is([data-projects-view],[data-binder-view]) > :first-child,
+html[data-density="compact"] [data-projects-view] > :first-child > :last-child {
+  row-gap: .35rem;
+}
+html[data-density="compact"] [data-archive-content] { padding: .45rem .6rem; }
+html[data-density="compact"] [data-binder-day] > div { padding-block: .15rem; }
+html[data-density="compact"] [data-binder-preview] { min-height: 3.7rem; }
+html[data-density="compact"] [data-month-cell] { padding-bottom: 1px; }
+html[data-density="compact"] [data-detail-body] { padding-inline: .7rem; padding-bottom: .55rem; }
+html[data-density="compact"] .detail-row { padding-block: 1px; }
+html[data-density="compact"] [data-review-tab],
+html[data-density="compact"] .review-sections,
+html[data-density="compact"] .review-sections > section { gap: .5rem; }
+html[data-density="compact"] .review-sections > section { padding: .6rem; }
+html[data-density="compact"] .review-sections > section > p { padding-block: .7rem; }
+html[data-density="compact"] [data-review-stats] > div { padding-block: .25rem; }
+html[data-density="compact"] [data-review-task] { padding-block: .15rem; }
+html[data-density="compact"] [data-review-task] + [data-review-task] { margin-top: .1rem; }
 html[data-density="compact"] [data-project-card] li,
 html[data-density="compact"] [data-week-task],
 html[data-density="compact"] [data-day-list-event],
