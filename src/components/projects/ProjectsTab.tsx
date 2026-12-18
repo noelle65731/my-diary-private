@@ -827,8 +827,8 @@ export function ProjectsTab() {
   };
 
   return (
-    <div className="pb-24">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+    <div data-projects-view className="pb-8">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <p className="text-[calc(13.5px*var(--fs))] text-ink-400">
             진행 {projectCount} · 남은 할 일 {openTasks.length}
