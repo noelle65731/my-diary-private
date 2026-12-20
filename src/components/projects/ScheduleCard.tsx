@@ -4,7 +4,7 @@ import { useMemo, useState, type DragEvent as ReactDragEvent, type PointerEvent 
 import { Drawer, EmptyState, Segmented, Switch } from "@/components/common/primitives";
 import { CalendarIcon, CheckIcon, ChevronRightIcon, PencilIcon, PlusIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { formatPeriod, todayISO } from "@/lib/date";
+import { eventPeriodIncludesDay, formatPeriod } from "@/lib/date";
 import { DateStampText } from "@/components/common/DateStampText";
 import type { CalendarEvent } from "@/lib/types";
 import { BASE_CATEGORIES } from "@/lib/types";
@@ -34,6 +34,14 @@ export function scheduleDateLabel(event: CalendarEvent): string {
 
 export function isOpenEvent(event: CalendarEvent): boolean {
   return !event.trash && !event.done && !event.canceled;
+}
+
+/**
+ * A92: 날짜 줄의 `오늘` 배지·굵은 강조 — 시작일만이 아니라 기간(`date`~`endDate`)이
+ * 오늘을 품으면 붙입니다. 완료·취소한 일정은 지난 기록이라 붙이지 않습니다.
+ */
+export function isEventToday(event: CalendarEvent): boolean {
+  return !event.done && !event.canceled && eventPeriodIncludesDay(event);
 }
 
 /** 남은 일정은 가까운 날짜부터, 같은 날이면 시작 시각 순서. */
@@ -232,7 +240,7 @@ export function ScheduleCard({
                     data-schedule-date={event.id}
                     className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400"
                   >
-                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={event.date?.slice(0, 10) === todayISO()} />
+                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
                   </span>
                 </span>
               </button>
@@ -284,7 +292,7 @@ export function ScheduleCard({
                 </button>
                 {event.canceled ? <CancelPill /> : null}
                 <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-                  <DateStampText text={scheduleDateLabel(event)} isToday={event.date?.slice(0, 10) === todayISO()} />
+                  <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
                 </span>
                 <button
                   type="button"
@@ -511,7 +519,7 @@ export function ScheduleDrawer({
                     <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
                       <ReminderBell resource="calendar" targetId={event.id} size={11} />
                       <span className="truncate">
-                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={event.date?.slice(0, 10) === todayISO()} />
+                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
                       </span>
                     </span>
                   </button>

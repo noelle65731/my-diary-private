@@ -8,7 +8,7 @@ import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
-import { formatPeriod, formatShort, startOfWeekISO, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
+import { eventPeriodIncludesDay, formatPeriod, formatShort, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { nextTaskStatus, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
@@ -1560,7 +1560,8 @@ function TaskLine({
       <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
         <DateStampText
           text={taskDateLabel(task)}
-          isToday={Boolean((task.date ?? task.due)?.slice(0, 10) === todayISO())}
+          iso={task.date ?? task.due}
+          isToday={!done && !canceled && taskPeriodIncludesDay(task)}
         />
       </span>
       {/* A42: 연필 — 이 항목만 바로 수정 창으로 직행합니다. */}
@@ -1863,15 +1864,17 @@ function PriorityView({
     setExpanded([]);
   };
 
-  /** 기간 비교에 쓰는 하루 — 화면에 보이는 날짜(마감일 우선)와 같습니다. */
+  /** 기간 비교에 쓰는 기간 — 기간(`date`~`due`)이 고른 기간과 겹치면 포함합니다. */
   const dayOf = (task: ProjectTask) => (task.due ?? task.date ?? "").slice(0, 10);
   const inRange = (task: ProjectTask) => {
     if (!rangeActive) return true;
-    const day = dayOf(task);
+    const start = (task.date ?? task.due ?? "").slice(0, 10);
+    const endRaw = (task.due ?? task.date ?? "").slice(0, 10);
     // 날짜가 없는 할 일은 기간을 고르면 빠집니다 — 몇 개가 빠졌는지 아래에 적어 둡니다.
-    if (!day) return false;
-    if (from && day < from) return false;
-    if (to && day > to) return false;
+    if (!start) return false;
+    const end = endRaw > start ? endRaw : start;
+    if (from && end < from) return false;
+    if (to && start > to) return false;
     return true;
   };
   const shown = open.filter(inRange);
@@ -2011,7 +2014,9 @@ function PriorityView({
                     })() : null}
                   </span>
                 </button>
-                <span className="flex-none text-[calc(13.5px*var(--fs))] tabular-nums text-ink-400">{taskDateLabel(task)}</span>
+                <span className="flex-none text-[calc(13.5px*var(--fs))] tabular-nums text-ink-400">
+                  <DateStampText text={taskDateLabel(task)} iso={task.date ?? task.due} isToday={taskPeriodIncludesDay(task)} />
+                </span>
               </li>
             );
           })}
@@ -2240,7 +2245,7 @@ function HistoryEventRow({
       </button>
       {canceled ? <CancelBadge /> : null}
       <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-  <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={event.date?.slice(0, 10) === todayISO()} />
+  <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={!event.done && !event.canceled && eventPeriodIncludesDay(event)} />
 </span>
     </li>
   );

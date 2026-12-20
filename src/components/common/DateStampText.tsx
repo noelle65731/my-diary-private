@@ -27,7 +27,9 @@ export function DateStampText({
       className={cn(
         "tabular-nums",
         holiday && "font-medium text-rose-500",
-        isToday && !holiday && "font-semibold text-ink-900",
+        /* A92: 오늘이 공휴일이어도 `오늘` 배지와 굵은 강조는 그대로 유지합니다. */
+        isToday && "font-semibold",
+        isToday && !holiday && "text-ink-900",
         className,
       )}
     >

@@ -13,6 +13,7 @@ import {
   PUSH_SUBS_PAGE_TITLE,
   REMINDERS_PAGE_TITLE,
   extractJsonFence,
+  nowKST,
   parseReminderState,
   serializePushSubsBody,
   serializeStateBody,
@@ -67,7 +68,8 @@ async function ensureSystemPage(title: string, initialBody: string): Promise<str
     title,
     kind: "월간 메모",
     category: "개인",
-    date: new Date().toISOString().slice(0, 10),
+    /* A92: 서버(Vercel)는 UTC 로 돌아서 `toISOString().slice(0,10)` 은 한국 새벽 0~9시에 어제 날짜가 됩니다. */
+    date: nowKST().slice(0, 10),
     hidden: true,
     memo: "시스템 자동 관리 (알림/푸시)",
   });

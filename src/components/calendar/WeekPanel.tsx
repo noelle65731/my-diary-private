@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { addDaysISO, formatPeriod, taskPeriodLabel, toISO, todayISO, weekKeyOf } from "@/lib/date";
+import { addDaysISO, eventPeriodIncludesDay, formatPeriod, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { ArrowUpRightIcon, CheckIcon, PencilIcon, PlayTriIcon, TrashIcon } from "@/components/icons";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
+import { DateStampText } from "@/components/common/DateStampText";
 
 interface WeekPanelProps {
   weekStart: string;
@@ -170,6 +171,13 @@ export function WeekPanel({
   const weekEnd = addDaysISO(weekStart, 6);
   const weekKey = weekKeyOf(weekStart, weekStartsOn);
   const inWeek = (date: string | null) => !!date && date >= weekStart && date <= weekEnd;
+  /** A92: 기간(`start`~`end`)이 이 주와 겹치는지 — 일주일을 넘게 이어지는 일정·할 일도 빠지지 않게. */
+  const rangeInWeek = (start: string | null | undefined, end: string | null | undefined) => {
+    const first = start || end;
+    if (!first) return false;
+    const last = end && end > first ? end : first;
+    return first <= weekEnd && last >= weekStart;
+  };
   const visible = <T extends { hidden: boolean; trash: boolean }>(item: T) => !item.trash && !item.hidden;
   const createdOn = (iso: string) => {
     const parsed = new Date(iso);
@@ -180,13 +188,18 @@ export function WeekPanel({
     ...events.filter((event) => event.favorite && visible(event)).map((event) => ({ kind: "event" as const, item: event })),
     ...tasks.filter((task) => task.favorite && visible(task)).map((task) => ({ kind: "task" as const, item: task })),
   ].filter(({ kind, item }) => {
-    const date = kind === "event" ? (item as CalendarEvent).date : (item as ProjectTask).date;
-    const due = kind === "task" ? (item as ProjectTask).due : null;
-    if (inWeek(date) || inWeek(due)) return true;
+    if (kind === "event") {
+      const event = item as CalendarEvent;
+      return rangeInWeek(event.date, event.endDate);
+    }
+    const task = item as ProjectTask;
+    const date = task.date ?? task.due;
+    const due = task.due ?? task.date;
+    if (rangeInWeek(date, due)) return true;
     // A title-only '이번 주 꼭' has no date yet; it keeps its place in this week after
     // being moved to the inbox, because it was written this week.
-    if (kind === "task" && !date && !due) {
-      const created = createdOn((item as ProjectTask).createdAt);
+    if (!date && !due) {
+      const created = createdOn(task.createdAt);
       return !!created && created >= weekStart && created <= weekEnd;
     }
     return false;
@@ -224,8 +237,16 @@ export function WeekPanel({
 
   const marks: Record<string, boolean> = {};
   for (const event of events) {
-    if (event.trash) continue;
-    if (event.date) marks[event.date] = true;
+    if (event.trash || !event.date) continue;
+    /* A92: 여러 날 일정은 시작일뿐 아니라 기간의 모든 날에 점을 찍습니다. */
+    const end = event.endDate && event.endDate > event.date ? event.endDate : event.date;
+    let cur = event.date;
+    let guard = 0;
+    while (cur <= end && guard < 366) {
+      marks[cur] = true;
+      cur = addDaysISO(cur, 1);
+      guard += 1;
+    }
   }
   for (const task of tasks) {
     if (task.trash) continue;
@@ -341,7 +362,16 @@ export function WeekPanel({
                   </button>
                   {period ? (
                     <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-                      {period}
+                      <DateStampText
+                        text={period}
+                        iso={kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).date ?? (item as ProjectTask).due)}
+                        isToday={
+                          !done &&
+                          (kind === "event"
+                            ? eventPeriodIncludesDay(item as CalendarEvent)
+                            : taskPeriodIncludesDay(item as ProjectTask))
+                        }
+                      />
                     </span>
                   ) : (
                     <span className="flex-none text-[calc(13px*var(--fs))] text-ink-300">index</span>

@@ -5,7 +5,7 @@ import { useData } from "@/state/store";
 import { useUi } from "@/state/ui";
 import { Modal } from "@/components/common/primitives";
 import { CheckIcon, ClockIcon, PlayTriIcon } from "@/components/icons";
-import { addDaysISO, formatClock, formatShort, startOfWeekISO, todayISO, weekdayKo } from "@/lib/date";
+import { addDaysISO, diffDays, formatClock, formatShort, startOfWeekISO, todayISO, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { ProjectTask } from "@/lib/types";
 
@@ -82,7 +82,15 @@ export function PostponeModal({ open, onClose }: { open: boolean; onClose: () =>
     try {
       await runBatch(`할 일 ${chosen.length}개 미루기 (${formatShort(targetDate)})`, async () => {
         for (const task of chosen) {
-          await update("projects", task.id, { date: targetDate }, { silent: true });
+          /* A92: 기간이 있는 할 일은 시작일~마감일 간격을 지킨 채 함께 미룹니다 —
+             예전에는 시작일만 옮겨 마감일이 시작일보다 빨라질 수 있었습니다. */
+          const span = task.date && task.due && task.due > task.date ? diffDays(task.due, task.date) : 0;
+          await update(
+            "projects",
+            task.id,
+            span > 0 ? { date: targetDate, due: addDaysISO(targetDate, span) } : { date: targetDate },
+            { silent: true },
+          );
         }
       });
       notify(`${chosen.length}개 할 일을 ${formatShort(targetDate)}(${weekdayKo(targetDate)})로 옮겼습니다`, "success");

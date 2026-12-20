@@ -10,6 +10,7 @@ import {
   type ReviewPreferences,
   type ReviewRecord,
 } from "@/lib/review";
+import { localDayOf } from "@/lib/date";
 
 const REVIEWS_STORAGE_KEY = "my-diary:reviews:v1";
 const PREFS_STORAGE_KEY = "my-diary:review-prefs:v1";
@@ -108,7 +109,7 @@ function serializeReviewToBody(record: ReviewRecord): string {
   const label = record.periodType === "weekly" ? "주간 회고" : "월간 회고";
   lines.push(`# ${label} (${record.periodStart} ~ ${record.periodEnd})`);
   if (record.status === "finalized" && record.finalizedAt) {
-    lines.push(`확정일: ${record.finalizedAt.slice(0, 10)}`);
+    lines.push(`확정일: ${localDayOf(record.finalizedAt)}`);
   }
   if (record.completedComment.trim()) lines.push(`\n## 완료 코멘트\n${record.completedComment.trim()}`);
   if (record.inProgressComment.trim()) lines.push(`\n## 진행 중 코멘트\n${record.inProgressComment.trim()}`);

@@ -23,6 +23,16 @@ export function todayISO(): string {
   return toISO(new Date());
 }
 
+/**
+ * A92: ISO 타임스탬프(`…Z` 포함)를 화면 시간대(브라우저 로컬)의 `YYYY-MM-DD` 로.
+ * `createdAt.slice(0, 10)` 처럼 UTC 문자열을 그대로 잘라 쓰면 한국 새벽 0~9시에 어제 날짜가 됩니다.
+ */
+export function localDayOf(timestamp: string | null | undefined): string {
+  if (!timestamp) return "";
+  const at = new Date(timestamp);
+  return Number.isNaN(at.getTime()) ? "" : toISO(at);
+}
+
 export function isValidISO(iso: string | null | undefined): iso is string {
   return !!iso && /^\d{4}-\d{2}-\d{2}$/.test(iso.slice(0, 10));
 }
@@ -312,6 +322,42 @@ export function dueBadge(task: { date?: string | null; due?: string | null }): s
   if (!task.due) return "";
   if (task.date && task.due.slice(0, 10) <= task.date.slice(0, 10)) return "";
   return `마감 ${periodStamp(task.due, false)}(${weekdayKo(task.due)})`;
+}
+
+/**
+ * A92: 기간(시작일~끝일)이 기준일을 포함하는지 — 여러 날 일정·할 일의 `오늘` 배지·굵은 강조에 씁니다.
+ *
+ *   하루짜리(끝일 없음·같은 날)   date === day
+ *   여러 날                     start <= day <= end
+ *
+ * 끝일이 시작일보다 빠른 잘못된 값은 시작일 하루로 봅니다(`formatPeriod` 와 같은 규칙).
+ */
+export function periodIncludesDay(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  day: string = todayISO(),
+): boolean {
+  const start = isValidISO(startDate) ? startDate.slice(0, 10) : "";
+  if (!start) return false;
+  const end = isValidISO(endDate) && endDate.slice(0, 10) > start ? endDate.slice(0, 10) : start;
+  const target = (isValidISO(day) ? day : todayISO()).slice(0, 10);
+  return start <= target && target <= end;
+}
+
+/** A92: 일정(CalendarEvent)의 기간 `date`~`endDate`가 기준일을 포함하는지. */
+export function eventPeriodIncludesDay(
+  event: { date?: string | null; endDate?: string | null },
+  day: string = todayISO(),
+): boolean {
+  return periodIncludesDay(event.date, event.endDate, day);
+}
+
+/** A92: 할 일(ProjectTask)의 기간 `date`~`due`가 기준일을 포함하는지(한쪽만 있으면 그 하루). */
+export function taskPeriodIncludesDay(
+  task: { date?: string | null; due?: string | null },
+  day: string = todayISO(),
+): boolean {
+  return periodIncludesDay(task.date ?? task.due, task.due ?? task.date, day);
 }
 
 /** A63: 그 날이 할 일의 시작일인지 마감일인지 — 캘린더 칸의 `마감` 배지에 씁니다. */

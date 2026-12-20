@@ -623,7 +623,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const enqueue = (entry: QueuedWrite) => {
     const entries = readQueue();
     // Repeating the same edit of the same item replaces the queued one — one save on reconnect.
-    const next = entries.filter((item) => !(item.kind === entry.kind && item.resource === entry.resource && item.id === entry.id));
+    // A92: creates have no `id` yet, so they are deduped by tempId — with `id` every offline
+    // create of the same resource (all `undefined`) replaced the previous one and only the last survived.
+    const next = entries.filter((item) => {
+      if (item.kind !== entry.kind || item.resource !== entry.resource) return true;
+      if (entry.kind === "create") return item.tempId !== entry.tempId;
+      return item.id !== entry.id;
+    });
     next.push(entry);
     writeQueue(next);
   };
@@ -634,6 +640,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (entries.length === 0) return;
     flushing.current = true;
     const rest: QueuedWrite[] = [];
+    /** A92: 오프라인에서 새로 만든 항목을 그 전에 고쳐 두면 그 변경의 id 가 임시 id 입니다.
+     *  생성이 끝나면 서버가 준 진짜 id 로 바꾸어 보내야 저장이 됩니다. */
+    const resolvedIds = new Map<string, string>();
     for (const entry of entries) {
       try {
         if (entry.kind === "create") {
@@ -641,6 +650,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             method: "POST",
             body: JSON.stringify(entry.patch),
           });
+          if (entry.tempId) resolvedIds.set(entry.tempId, result.data.id);
           setData((current) => ({
             ...current,
             [entry.resource]: (current[entry.resource] as AnyItem[]).map((item) =>
@@ -648,7 +658,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             ),
           }) as AllData);
         } else if (entry.id) {
-          await requestJson(`/api/notion/${entry.resource}/${entry.id}`, {
+          const targetId = resolvedIds.get(entry.id) ?? entry.id;
+          await requestJson(`/api/notion/${entry.resource}/${targetId}`, {
             method: "PATCH",
             body: JSON.stringify(entry.patch),
           });

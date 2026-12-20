@@ -11,7 +11,7 @@ import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colo
 import { useCategoryColors } from "@/state/category-colors";
 import { taskTone } from "@/components/common/tone";
 import { cn } from "@/lib/utils";
-import { addDaysISO, diffDays, formatPeriod, formatShort, taskPeriodLabel } from "@/lib/date";
+import { addDaysISO, diffDays, formatPeriod, formatShort, taskPeriodLabel, todayISO } from "@/lib/date";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 
 /**
@@ -125,7 +125,7 @@ export function BulkManageDialog() {
       if (type === "task" && row.kind !== "할 일") return false;
       if (category !== "전체" && row.category !== category) return false;
       if (status !== "all" && row.status !== status) return false;
-      if (from && (!row.date || row.date < from)) return false;
+      if (from && (!row.date || (row.dueDate && row.dueDate > row.date ? row.dueDate : row.date) < from)) return false;
       if (to && (!row.date || row.date > to)) return false;
       if (q && !`${row.title} ${row.memo} ${row.category}`.toLowerCase().includes(q)) return false;
       return true;
@@ -207,7 +207,7 @@ export function BulkManageDialog() {
             row.id,
             {
               status: done ? "완료" : "미완료",
-              doneAt: done ? new Date().toISOString().slice(0, 10) : null,
+              doneAt: done ? todayISO() : null,
             },
             { silent: true },
           );

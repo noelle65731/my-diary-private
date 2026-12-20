@@ -40,7 +40,7 @@ import {
   type ReviewSortBy,
   type ReviewTaskSummary,
 } from "@/lib/review";
-import { formatShort, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
+import { formatShort, localDayOf, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { cn, uid } from "@/lib/utils";
 
 type QuadKey = "completed" | "inProgress" | "improved" | "nextSteps";
@@ -1026,7 +1026,7 @@ export function ReviewTab() {
       ) : null}
       {isFinalized && record.finalizedAt ? (
         <p className="rounded-xl border border-sage-200 bg-sage-50/70 px-3 py-2 text-[calc(13px*var(--fs))] text-sage-700">
-          확정된 스냅샷 회고입니다 ({formatShort(record.finalizedAt.slice(0, 10))} 확정). 원본 업무가 바뀌어도 이 기록은 그대로 보존됩니다.
+          확정된 스냅샷 회고입니다 ({formatShort(localDayOf(record.finalizedAt))} 확정). 원본 업무가 바뀌어도 이 기록은 그대로 보존됩니다.
         </p>
       ) : null}
 

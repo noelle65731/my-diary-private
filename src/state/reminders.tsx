@@ -25,6 +25,7 @@ import {
   type ReminderTargetResource,
 } from "@/lib/reminders";
 import { uid } from "@/lib/utils";
+import { todayISO } from "@/lib/date";
 
 const STORAGE_KEY = "my-diary:reminders:v1";
 
@@ -206,7 +207,8 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
                 title: REMINDERS_PAGE_TITLE,
                 kind: "월간 메모",
                 category: "개인",
-                date: new Date().toISOString().slice(0, 10),
+                /* A92: 시스템 페이지의 날짜는 한국 날짜 기준 — 예전에는 UTC 라 새벽에 어제 날짜가 찍혔습니다. */
+                date: todayISO(),
                 hidden: true,
                 memo: "시스템 자동 관리 (알림/푸시)",
               },

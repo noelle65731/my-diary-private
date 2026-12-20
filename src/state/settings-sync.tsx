@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useData } from "@/state/store";
 import { useSettings, type Settings } from "@/state/settings";
 import { extractJsonFence } from "@/lib/reminders";
+import { todayISO } from "@/lib/date";
 
 const SETTINGS_PAGE_TITLE = "[설정목록]";
 
@@ -89,7 +90,8 @@ export function SettingsSyncBridge() {
               title: SETTINGS_PAGE_TITLE,
               kind: "월간 메모",
               category: "개인",
-              date: new Date().toISOString().slice(0, 10),
+              /* A92: 시스템 페이지의 날짜는 한국 날짜 기준 — 예전에는 UTC 라 새벽에 어제 날짜가 찍혔습니다. */
+              date: todayISO(),
               hidden: true,
               memo: "시스템 자동 관리 (PC·모바일 설정 동기화)",
             },

@@ -10,8 +10,7 @@ import { useDnd, type DropTarget } from "@/components/common/dnd";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import {
   eventCoversDay,
-  eventEndMinutes,
-  eventStartMinutes,
+  eventDayBounds,
   eventTimeLabelForDay,
   layoutDayEvents,
   timedEventsForDay,
@@ -138,8 +137,11 @@ export function Timeline({
         if (event.allDay || event.kind !== "일정") continue;
         for (const day of days) {
           if (!eventCoversDay(event, day)) continue;
-          start = Math.min(start, Math.floor(eventStartMinutes(event) / 60) * 60);
-          end = Math.max(end, Math.ceil(eventEndMinutes(event) / 60) * 60);
+          /* A92: 여러 날 일정은 그 날의 몫(시작일 14시~끝까지 · 중간 날 하루 종일 · 마지막 날 ~18시)으로
+             범위를 넓힙니다 — 전에는 시작·끝 시각을 그대로 써서 중간 날이 잘려 보였습니다. */
+          const span = eventDayBounds(event, day);
+          start = Math.min(start, Math.floor(span.start / 60) * 60);
+          end = Math.max(end, Math.ceil(span.end / 60) * 60);
         }
       }
     }

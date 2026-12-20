@@ -252,9 +252,12 @@ function renderMonthMode(
     }
   }
   for (const t of tasks) {
-    const d = t.date ?? t.due;
-    if (!d || d < firstDay || d > lastDay) continue;
-    push(d, { title: t.title, color: colorForCategory(t.category, p), done: t.status === "완료" });
+    /* A92: 기간 할 일은 시작일과 마감일 모두에 표시합니다(앱 캘린더와 같은 규칙). */
+    const taskDays = [t.date, t.due].filter((d): d is string => Boolean(d));
+    for (const d of new Set(taskDays)) {
+      if (d < firstDay || d > lastDay) continue;
+      push(d, { title: t.title, color: colorForCategory(t.category, p), done: t.status === "완료" });
+    }
   }
 
   const weeks: string[][] = [];
@@ -624,8 +627,22 @@ function renderSplitMode(
   const headers = weekStart === 1 ? ["월", "화", "수", "목", "금", "토", "일"] : ["일", "월", "화", "수", "목", "금", "토"];
 
   const busyDays = new Set<string>();
-  for (const e of events) if (e.date) busyDays.add(e.date);
-  for (const t of tasks) if (t.date) busyDays.add(t.date);
+  /* A92: 여러 날 일정은 기간의 모든 날, 기간 할 일은 시작일·마감일 모두 점을 찍습니다. */
+  for (const e of events) {
+    if (!e.date) continue;
+    const end = e.endDate && e.endDate > e.date ? e.endDate : e.date;
+    let cur = e.date;
+    let guard = 0;
+    while (cur <= end && guard < 366) {
+      busyDays.add(cur);
+      cur = addDaysISO(cur, 1);
+      guard += 1;
+    }
+  }
+  for (const t of tasks) {
+    if (t.date) busyDays.add(t.date);
+    if (t.due) busyDays.add(t.due);
+  }
 
   const routineDefs = routines.filter((r) => r.kind === "루틴");
   const todayChecks = routines.filter((r) => r.kind === "날짜별 체크" && r.date === today && (r.execCount ?? 0) > 0);
@@ -846,8 +863,9 @@ function renderWeekBoardMode(today: string, weekStart: 0 | 1, tasks: ProjectTask
   const start = startOfWeekISO(today, weekStart);
   const end = addDaysISO(start, 6);
   const weekTasks = tasks.filter((t) => {
-    const d = t.date ?? t.due;
-    return Boolean(d && d >= start && d <= end);
+    const first = t.date ?? t.due;
+    const last = t.due ?? t.date;
+    return Boolean(first && last && first <= end && last >= start);
   });
   const todo = weekTasks.filter((t) => t.status === "미완료" || t.status === "대기 중");
   const doing = weekTasks.filter((t) => t.status === "진행 중");
@@ -1132,16 +1150,19 @@ export async function GET(request: NextRequest) {
     const days = weekDays(start, weekStart);
     const end = days[6]!;
     const weekTasks = tasks.filter((t) => {
-      const d = t.date ?? t.due;
-      return Boolean(d && d >= start && d <= end);
+      const first = t.date ?? t.due;
+      const last = t.due ?? t.date;
+      return Boolean(first && last && first <= end && last >= start);
     });
     const topStrip = days.map((day) => {
       const dayItems: { title: string; color: string }[] = [];
       for (const e of events) {
-        if (e.date === day) dayItems.push({ title: e.title, color: colorForCategory(e.category, p) });
+        if (e.date && e.date <= day && (e.endDate && e.endDate > e.date ? e.endDate : e.date) >= day) {
+          dayItems.push({ title: e.title, color: colorForCategory(e.category, p) });
+        }
       }
       for (const t of weekTasks) {
-        if ((t.date ?? t.due) === day) dayItems.push({ title: t.title, color: colorForCategory(t.category, p) });
+        if (t.date === day || t.due === day) dayItems.push({ title: t.title, color: colorForCategory(t.category, p) });
       }
       return { day, label: weekdayKoOf(day), isToday: day === today, items: dayItems };
     });

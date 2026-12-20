@@ -15,6 +15,7 @@ import {
   formatPeriod,
   formatShort,
   isSameISO,
+  localDayOf,
   monthOptions,
   startOfWeekISO,
   todayISO,
@@ -1215,7 +1216,9 @@ function DailyView({
                 <button type="button" onClick={() => void onUpdateField({ archiveFlag: !entry.archiveFlag })} className="chip border border-paper-300">
                   {entry.archiveFlag ? "아카이브 표시 켜짐" : "아카이브에 표시"}
                 </button>
-                <span className="tabular-nums">작성 {formatPeriod(entry.createdAt.slice(0, 10), null, null, null, { weekday: false })}</span>
+                <span className="tabular-nums">
+                  작성 {formatPeriod(localDayOf(entry.createdAt), null, null, null, { weekday: false })}
+                </span>
               </div>
             </div>
           ) : null}

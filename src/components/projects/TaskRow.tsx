@@ -2,7 +2,7 @@
 
 import type { ProjectTask } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { dueBadge, taskPeriodLabel, todayISO } from "@/lib/date";
+import { dueBadge, taskPeriodIncludesDay, taskPeriodLabel, todayISO } from "@/lib/date";
 import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, FlagIcon, PlayTriIcon } from "@/components/icons";
@@ -54,6 +54,8 @@ export function TaskRow({
   const ranged = Boolean(task.date && task.due && task.due > task.date);
   const period = taskPeriodLabel(task);
   const badge = ranged ? "" : dueBadge(task);
+  /** A92: 기간(`date`~`due`)이 오늘을 품으면 강조 — 완료·취소는 지난 기록이라 제외합니다. */
+  const todayFlag = !done && task.status !== "취소" && taskPeriodIncludesDay(task);
   return (
     <li
       data-task-row={task.id}
@@ -130,12 +132,12 @@ export function TaskRow({
               <DateStampText
                 text={period}
                 iso={task.date ?? task.due}
-                isToday={Boolean((task.date ?? task.due)?.slice(0, 10) === todayISO())}
+                isToday={todayFlag}
               />
             ) : null}
             {badge ? (
               <span data-due-badge="true" className={cn("tabular-nums", overdue && "font-medium text-rose-500")}>
-                <DateStampText text={badge} iso={task.due} isToday={Boolean(task.due?.slice(0, 10) === todayISO())} />
+                <DateStampText text={badge} iso={task.due} isToday={!done && task.status !== "취소" && Boolean(task.due?.slice(0, 10) === todayISO())} />
               </span>
             ) : null}
             {task.status === "대기 중" ? (

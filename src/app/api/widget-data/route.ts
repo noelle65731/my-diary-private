@@ -170,8 +170,9 @@ export async function GET(request: NextRequest) {
   }
   for (const t of tasks) {
     if (t.status === "완료") continue;
-    const d = t.date ?? t.due;
-    if (d && d >= tomorrow && d <= upcomingEnd) {
+    /* A92: 기간 할 일은 기간 안의 날 가운데 위젯 창에 드는 첫 날(시작일, 없으면 마감일)에만 올립니다. */
+    const d = t.date && t.date >= tomorrow && t.date <= upcomingEnd ? t.date : t.due && t.due >= tomorrow && t.due <= upcomingEnd ? t.due : null;
+    if (d) {
       upcoming7Days.push({
         date: d,
         dayNum: Number(d.slice(8, 10)),
@@ -199,7 +200,8 @@ export async function GET(request: NextRequest) {
       }
     }
     for (const t of tasks) {
-      if ((t.date ?? t.due) === day) {
+      /* A92: 앱 하루 목록과 같이 시작일·마감일 모두에 보입니다. */
+      if (t.date === day || t.due === day) {
         items.push({ title: t.title, type: "task", category: t.category, done: t.status === "완료", status: t.status });
       }
     }
@@ -233,7 +235,7 @@ export async function GET(request: NextRequest) {
       }
     }
     for (const t of tasks) {
-      if ((t.date ?? t.due) === day) {
+      if (t.date === day || t.due === day) {
         items.push({ title: t.title, type: "task", category: t.category, done: t.status === "완료" });
       }
     }
@@ -252,8 +254,9 @@ export async function GET(request: NextRequest) {
   // 3. Priority 4-quadrant (this week's incomplete tasks)
   const weekOpenTasks = tasks.filter((t) => {
     if (t.status === "완료") return false;
-    const d = t.date ?? t.due;
-    return Boolean((d && d >= wStart && d <= wEnd) || (!d && (t.urgent || t.important)));
+    const start = t.date ?? t.due;
+    const end = t.due ?? t.date;
+    return Boolean((start && end && start <= wEnd && end >= wStart) || (!start && (t.urgent || t.important)));
   });
   const toSlim = (t: ProjectTask) => ({ title: t.title, status: t.status, date: t.date });
   const priority = {
@@ -276,7 +279,7 @@ export async function GET(request: NextRequest) {
       }
     }
     for (const t of tasks) {
-      if ((t.date ?? t.due) === day) {
+      if (t.date === day || t.due === day) {
         items.push({ title: t.title, category: t.category, done: t.status === "완료" });
       }
     }
