@@ -98,7 +98,11 @@ interface ReminderContextValue {
     note?: string;
   }) => ReminderItem;
   removeReminder: (id: string) => void;
+  /** 알림 메모만 바꾼다. 빈 문자열/공백이면 메모를 지운다(undefined). */
+  updateReminderNote: (id: string, note: string | undefined) => void;
   dismissReminder: (id: string) => void;
+  /** 울린 알림(triggered)을 한 번에 모두 확인 처리한다. */
+  dismissAllTriggered: () => void;
   snoozeReminder: (id: string, minutes: number) => void;
   clearDismissed: () => void;
   /* Web Push status & controls */
@@ -395,6 +399,21 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     [notify, persistReminders],
   );
 
+  const updateReminderNote = useCallback(
+    (id: string, note: string | undefined) => {
+      const trimmed = note?.trim() || undefined;
+      const current = remindersRef.current.find((item) => item.id === id);
+      if (!current) return;
+      if ((current.note?.trim() || undefined) === trimmed) return;
+      const next = remindersRef.current.map((item) =>
+        item.id === id ? { ...item, note: trimmed } : item,
+      );
+      persistReminders(next);
+      notify(trimmed ? "알림 메모를 저장했습니다" : "알림 메모를 지웠습니다", "success");
+    },
+    [notify, persistReminders],
+  );
+
   const dismissReminder = useCallback(
     (id: string) => {
       const next = remindersRef.current.map((item) =>
@@ -405,6 +424,17 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     },
     [persistReminders],
   );
+
+  const dismissAllTriggered = useCallback(() => {
+    const current = remindersRef.current;
+    if (!current.some((item) => item.status === "triggered")) return;
+    const next = current.map((item) =>
+      item.status === "triggered" ? { ...item, status: "dismissed" as const } : item,
+    );
+    persistReminders(next);
+    setActivePopup((cur) => (cur?.status === "triggered" ? null : cur));
+    notify("울린 알림을 모두 확인했습니다", "success");
+  }, [notify, persistReminders]);
 
   const snoozeReminder = useCallback(
     (id: string, minutes: number) => {
@@ -551,7 +581,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       forTarget,
       addReminder,
       removeReminder,
+      updateReminderNote,
       dismissReminder,
+      dismissAllTriggered,
       snoozeReminder,
       clearDismissed,
       pushSupported,
@@ -570,6 +602,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       clearDismissed,
       deviceCount,
       disablePush,
+      dismissAllTriggered,
       dismissReminder,
       enablePush,
       forTarget,
@@ -584,6 +617,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       sendTestPush,
       snoozeReminder,
       triggeredCount,
+      updateReminderNote,
     ],
   );
 

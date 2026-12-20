@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { XIcon } from "@/components/icons";
 import type { ProjectTask } from "@/lib/types";
@@ -153,13 +153,27 @@ export function EditorFooter({
   children,
 }: {
   onClose: () => void;
-  onSave: () => void;
+  onSave: () => void | Promise<unknown>;
   onDelete?: () => void;
   onRestore?: () => void;
   trashed?: boolean;
   saveLabel?: string;
   children?: React.ReactNode;
 }) {
+  // A93: 저장 버튼을 연타해도 저장은 한 번만 실행한다(새 글 중복 생성 방지).
+  const busyRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const handleSave = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setSaving(true);
+    try {
+      await onSave();
+    } finally {
+      busyRef.current = false;
+      setSaving(false);
+    }
+  };
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-1">
@@ -179,8 +193,14 @@ export function EditorFooter({
         <button type="button" onClick={onClose} className="btn-ghost btn-xs">
           닫기
         </button>
-        <button type="button" onClick={onSave} className="btn-primary btn-xs px-4">
-          {saveLabel}
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          disabled={saving}
+          data-editor-save="true"
+          className="btn-primary btn-xs px-4 disabled:opacity-60"
+        >
+          {saving ? "저장 중…" : saveLabel}
         </button>
       </div>
     </div>

@@ -162,7 +162,7 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() => void save().then((ok) => ok && onClose())}
+          onSave={() => save().then((ok) => { if (ok) onClose(); return ok; })}
           onDelete={existing ? () => void remove("routines", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("routines", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}

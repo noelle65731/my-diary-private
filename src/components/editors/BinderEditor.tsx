@@ -175,7 +175,7 @@ function BinderEditorInner({
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() => void save().then((ok) => ok && onClose())}
+          onSave={() => save().then((ok) => { if (ok) onClose(); return ok; })}
           onDelete={existing ? () => void remove("binder", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("binder", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}

@@ -213,7 +213,7 @@ function ArchiveEditorInner({
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() => void save().then((ok) => ok && onClose())}
+          onSave={() => save().then((ok) => { if (ok) onClose(); return ok; })}
           onDelete={existing ? () => void remove("archive", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("archive", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}

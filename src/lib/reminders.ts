@@ -39,6 +39,12 @@ export function addMinutesKST(isoLocal: string, minutes: number): string {
   return next.toISOString().slice(0, 16);
 }
 
+/** 알림 시각이 이미 지났는지(같은 분 포함) — 지난 시각으로는 알림을 새로 등록하지 않는다. */
+export function isPastRemindAt(remindAt: string, now: string = nowKST()): boolean {
+  if (!remindAt || remindAt.length < 16) return false;
+  return remindAt.slice(0, 16) <= now.slice(0, 16);
+}
+
 /** Customizable quick-add reminder preset shown in ReminderField & DraftReminderField. */
 export type ReminderPreset =
   | {

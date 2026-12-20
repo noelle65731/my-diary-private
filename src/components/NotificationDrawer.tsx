@@ -5,7 +5,8 @@ import { useData } from "@/state/store";
 import { useReminders } from "@/state/reminders";
 import { useUi } from "@/state/ui";
 import { Drawer, Segmented } from "@/components/common/primitives";
-import { BellIcon, CheckIcon, ClockIcon, TrashIcon, XIcon } from "@/components/icons";
+import { BellIcon, CheckIcon, ClockIcon, PencilIcon, TrashIcon, XIcon } from "@/components/icons";
+import { ReminderNoteEditor } from "@/components/common/ReminderField";
 import { formatRemindAt, type ReminderItem } from "@/lib/reminders";
 import { todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,9 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
   const {
     reminders,
     dismissReminder,
+    dismissAllTriggered,
     removeReminder,
+    updateReminderNote,
     snoozeReminder,
     clearDismissed,
     pushSupported,
@@ -32,6 +35,7 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
   const { update } = useData();
   const { openItem } = useUi();
   const [tab, setTab] = useState<FilterTab>("pending");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const triggered = reminders
     .filter((r) => r.status === "triggered")
@@ -46,6 +50,7 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
   useEffect(() => {
     if (!open) return;
     setTab(triggered.length > 0 ? "triggered" : "pending");
+    setEditingId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -88,9 +93,7 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
               <TrashIcon size={12} /> 지난 알림 비우기
             </button>
           ) : (
-            <span className="text-[calc(12.5px*var(--fs))] text-ink-400">
-              일정·할 일 상세에서 알림 일시를 추가할 수 있어요
-            </span>
+            <span />
           )}
           <button type="button" onClick={onClose} className="btn-primary btn-xs">
             닫기
@@ -166,6 +169,20 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
           ]}
         />
 
+        {/* 울린 알림이 여러 개일 때 하나씩 누르지 않고 한 번에 정리 */}
+        {tab === "triggered" && triggered.length > 1 ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              data-reminder-ack-all="true"
+              onClick={dismissAllTriggered}
+              className="btn-outline btn-xs inline-flex items-center gap-1 bg-white"
+            >
+              <CheckIcon size={11} /> 울린 알림 {triggered.length}개 모두 확인
+            </button>
+          </div>
+        ) : null}
+
         {currentList.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-paper-300 px-4 py-10 text-center">
             <p className="text-[calc(14px*var(--fs))] text-ink-500">
@@ -213,6 +230,20 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                   </button>
                   <button
                     type="button"
+                    onClick={() => setEditingId((cur) => (cur === item.id ? null : item.id))}
+                    aria-label={item.note ? "알림 메모 수정" : "알림 메모 추가"}
+                    aria-expanded={editingId === item.id}
+                    title={item.note ? "메모 수정" : "메모 추가"}
+                    data-reminder-note-edit={item.id}
+                    className={cn(
+                      "flex h-6 w-6 flex-none items-center justify-center rounded-full transition hover:bg-paper-200",
+                      editingId === item.id ? "bg-paper-200 text-ink-800" : "text-ink-400 hover:text-ink-800",
+                    )}
+                  >
+                    <PencilIcon size={12} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => removeReminder(item.id)}
                     aria-label="알림 삭제"
                     className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-ink-400 hover:bg-paper-200 hover:text-rose-600"
@@ -220,6 +251,20 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
                     <XIcon size={12} />
                   </button>
                 </div>
+
+                {editingId === item.id ? (
+                  <div className="mt-1 pl-0">
+                    <ReminderNoteEditor
+                      key={item.id}
+                      initialNote={item.note}
+                      onSave={(value) => {
+                        updateReminderNote(item.id, value);
+                        setEditingId(null);
+                      }}
+                      onCancel={() => setEditingId(null)}
+                    />
+                  </div>
+                ) : null}
 
                 {item.status !== "dismissed" ? (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-paper-200 pt-2">
