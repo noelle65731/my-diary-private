@@ -885,19 +885,26 @@ export function WeekBoard({
                 if (onOpenDaySummary) onOpenDaySummary(day);
                 else onSelectDay(day);
               }}
-              className="group/day flex flex-col items-center gap-0.5 pb-0.5 pt-1.5 transition hover:bg-paper-200/40"
+              className="group/day flex flex-col items-center justify-center gap-0.5 py-1 transition hover:bg-paper-200/40"
             >
-              <span
-                className={cn(
-                  "text-[calc(14px*var(--fs))] transition group-hover/day:font-semibold",
-                  dow === 6 ? "text-blue-500" : dow === 0 ? "text-red-400" : "text-ink-400 group-hover/day:text-ink-700",
-                )}
-              >
-                {weekdayKo(day)}
+              <span className="flex max-w-full items-center gap-1 px-0.5">
+                <span
+                  className={cn(
+                    "text-[calc(12.5px*var(--fs))] leading-none transition group-hover/day:font-semibold",
+                    dow === 6 ? "text-blue-500" : dow === 0 ? "text-red-400" : "text-ink-400 group-hover/day:text-ink-700",
+                  )}
+                >
+                  {weekdayKo(day)}
+                </span>
+                {holiday ? (
+                  <span className="truncate text-[calc(10.5px*var(--fs))] font-medium leading-none text-red-500">
+                    {holiday}
+                  </span>
+                ) : null}
               </span>
               <span
                 className={cn(
-                  "flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-[calc(18px*var(--fs))] font-semibold leading-none tabular-nums md:h-9 md:min-w-9 md:text-[calc(20px*var(--fs))]",
+                  "flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[calc(16.5px*var(--fs))] font-semibold leading-none tabular-nums md:h-8 md:min-w-8 md:text-[calc(18px*var(--fs))]",
                   isToday
                     ? "bg-ink-900 text-white group-hover/day:ring-2 group-hover/day:ring-ink-900/20"
                     : holiday || dow === 0
@@ -909,7 +916,6 @@ export function WeekBoard({
               >
                 {String(Number(day.slice(8, 10)))}
               </span>
-              {holiday ? <span className="max-w-full truncate text-[calc(12.5px*var(--fs))] text-red-500">{holiday}</span> : null}
             </button>
           );
         })}

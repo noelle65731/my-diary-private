@@ -888,12 +888,14 @@ export function RoutineHeat({
   routines,
   days,
   index,
+  weekStartsOn = 1,
   onCount,
 }: {
   routine: Routine;
   routines: Routine[];
   days: string[];
   index: number;
+  weekStartsOn?: 0 | 1;
   onCount: (date: string, count: number) => void;
 }) {
   const target = routine.targetCount ?? 1;
@@ -904,6 +906,15 @@ export function RoutineHeat({
     const label = weekdayKo(day);
     return routine.repeatDays.length === 0 || routine.repeatDays.includes(label);
   }).length;
+  const weekdayLabels =
+    weekStartsOn === 0 ? ["일", "월", "화", "수", "목", "금", "토"] : ["월", "화", "수", "목", "금", "토", "일"];
+  const firstDay = days[0];
+  const leadingBlanks = firstDay
+    ? (() => {
+        const dow = new Date(`${firstDay}T12:00:00`).getDay();
+        return weekStartsOn === 0 ? dow : (dow + 6) % 7;
+      })()
+    : 0;
 
   return (
     <div className="rounded-2xl border border-paper-300 p-3">
@@ -917,7 +928,23 @@ export function RoutineHeat({
           <span className="text-[calc(14px*var(--fs))] font-normal text-ink-400">/{scheduledCount}</span>
         </span>
       </header>
-      <div className="mt-2 grid grid-cols-7 gap-1">
+      <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+        {weekdayLabels.map((lbl) => (
+          <span
+            key={lbl}
+            className={cn(
+              "text-[10.5px] leading-none",
+              lbl === "토" ? "text-blue-500/80" : lbl === "일" ? "text-rose-400/80" : "text-ink-300",
+            )}
+          >
+            {lbl}
+          </span>
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-7 gap-1">
+        {Array.from({ length: leadingBlanks }).map((_, blankIdx) => (
+          <span key={`blank-${blankIdx}`} className="h-[1.55rem]" aria-hidden="true" />
+        ))}
         {days.map((day) => {
           const label = weekdayKo(day);
           const scheduled = routine.repeatDays.length === 0 || routine.repeatDays.includes(label);

@@ -1097,118 +1097,121 @@ export function ProjectsTab() {
           <h1 className="mt-1.5 text-[calc(20px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900 md:text-[calc(21px*var(--fs))]">프로젝트</h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="seg-track">
-            {(
-              [
-                { value: "tracks", label: "진행" },
-                { value: "priority", label: "우선순위" },
-                { value: "dday", label: "D-day" },
-                { value: "history", label: "기록" },
-              ] as { value: ProjectView; label: string }[]
-            ).map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => setView(item.value)}
-                className={cn("seg-item", view === item.value && "seg-item-active")}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => openTrash("projects")}
-            className="trash-btn inline-flex items-center gap-1 rounded-full px-2 py-1 text-[calc(14.5px*var(--fs))] text-ink-500 hover:bg-paper-200 hover:text-ink-800"
-            aria-label="휴지통"
-          >
-            <TrashIcon size={13} /> 휴지통
-          </button>
-
+        {/* A98: 바뀌는 도구(격자/분류별·칸 수·정렬·빈 분류 숨김)는 왼쪽, 모든 탭에서 고정되는 버튼은 오른쪽 끝에 둡니다. */}
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           {view === "tracks" ? (
-            <div className="seg-track inline-flex" aria-label="프로젝트 배치">
-              <button
-                type="button"
-                data-projects-group="grid"
-                onClick={() => pickGroupMode("grid")}
-                aria-pressed={groupMode === "grid"}
-                className={cn("seg-item", groupMode === "grid" && "seg-item-active")}
+            <div className="flex flex-wrap items-center gap-2">
+              {groupMode === "grid" ? (
+                <div className="seg-track hidden sm:inline-flex" aria-label="카드 칸 수">
+                  {([3, 4, 5] as const).map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => pickCols(option)}
+                      aria-pressed={cols === option}
+                      className={cn("seg-item", cols === option && "seg-item-active")}
+                    >
+                      {option}칸
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {groupMode === "category" ? (
+                <Switch
+                  checked={hideEmptyCats}
+                  onChange={toggleHideEmptyCats}
+                  label="빈 분류 숨기기"
+                >
+                  빈 분류 숨김
+                </Switch>
+              ) : null}
+
+              <select
+                aria-label="할 일 정렬 기준"
+                data-projects-task-sort="true"
+                value={taskSort}
+                onChange={(e) => pickTaskSort(e.target.value as CardTaskSort)}
+                className="h-7 rounded-full border border-paper-300 bg-white px-2.5 text-[calc(12.5px*var(--fs))] font-medium text-ink-600 transition hover:border-ink-400"
               >
-                격자
-              </button>
-              <button
-                type="button"
-                data-projects-group="category"
-                onClick={() => pickGroupMode("category")}
-                aria-pressed={groupMode === "category"}
-                className={cn("seg-item", groupMode === "category" && "seg-item-active")}
-              >
-                분류별
-              </button>
+                <option value="default">정렬: 기본</option>
+                <option value="date">정렬: 날짜순</option>
+                <option value="due">정렬: 마감순</option>
+                <option value="priority">정렬: 중요도순</option>
+              </select>
+
+              <div className="seg-track inline-flex" aria-label="프로젝트 배치">
+                <button
+                  type="button"
+                  data-projects-group="grid"
+                  onClick={() => pickGroupMode("grid")}
+                  aria-pressed={groupMode === "grid"}
+                  className={cn("seg-item", groupMode === "grid" && "seg-item-active")}
+                >
+                  격자
+                </button>
+                <button
+                  type="button"
+                  data-projects-group="category"
+                  onClick={() => pickGroupMode("category")}
+                  aria-pressed={groupMode === "category"}
+                  className={cn("seg-item", groupMode === "category" && "seg-item-active")}
+                >
+                  분류별
+                </button>
+              </div>
             </div>
           ) : null}
 
-          {view === "tracks" && groupMode === "grid" ? (
-            <div className="seg-track hidden sm:inline-flex" aria-label="카드 칸 수">
-              {([3, 4, 5] as const).map((option) => (
+          <div className="flex flex-none flex-wrap items-center gap-2.5">
+            <div className="seg-track">
+              {(
+                [
+                  { value: "tracks", label: "진행" },
+                  { value: "priority", label: "우선순위" },
+                  { value: "dday", label: "D-day" },
+                  { value: "history", label: "기록" },
+                ] as { value: ProjectView; label: string }[]
+              ).map((item) => (
                 <button
-                  key={option}
+                  key={item.value}
                   type="button"
-                  onClick={() => pickCols(option)}
-                  aria-pressed={cols === option}
-                  className={cn("seg-item", cols === option && "seg-item-active")}
+                  onClick={() => setView(item.value)}
+                  className={cn("seg-item", view === item.value && "seg-item-active")}
                 >
-                  {option}칸
+                  {item.label}
                 </button>
               ))}
             </div>
-          ) : null}
 
-          {view === "tracks" ? (
-            <select
-              aria-label="할 일 정렬 기준"
-              data-projects-task-sort="true"
-              value={taskSort}
-              onChange={(e) => pickTaskSort(e.target.value as CardTaskSort)}
-              className="h-7 rounded-full border border-paper-300 bg-white px-2.5 text-[calc(12.5px*var(--fs))] font-medium text-ink-600 transition hover:border-ink-400"
+            <button
+              type="button"
+              onClick={() => openTrash("projects")}
+              className="trash-btn inline-flex items-center gap-1 rounded-full px-2 py-1 text-[calc(14.5px*var(--fs))] text-ink-500 hover:bg-paper-200 hover:text-ink-800"
+              aria-label="휴지통"
             >
-              <option value="default">정렬: 기본</option>
-              <option value="date">정렬: 날짜순</option>
-              <option value="due">정렬: 마감순</option>
-              <option value="priority">정렬: 중요도순</option>
-            </select>
-          ) : null}
+              <TrashIcon size={13} /> 휴지통
+            </button>
 
-          {view === "tracks" && groupMode === "category" ? (
+            {/* A63(B16): 켜면 `완료한 할 일만` 보이는 스위치라, 이름도 실제 동작에 맞춥니다. */}
             <Switch
-              checked={hideEmptyCats}
-              onChange={toggleHideEmptyCats}
-              label="빈 분류 숨기기"
+              checked={settings.showCompletedTasks}
+              onChange={(next) => setSetting("showCompletedTasks", next)}
+              label="완료한 할 일만 보기"
             >
-              빈 분류 숨김
+              완료한 일만
             </Switch>
-          ) : null}
 
-          {/* A63(B16): 켜면 `완료한 할 일만` 보이는 스위치라, 이름도 실제 동작에 맞춥니다. */}
-          <Switch
-            checked={settings.showCompletedTasks}
-            onChange={(next) => setSetting("showCompletedTasks", next)}
-            label="완료한 할 일만 보기"
-          >
-            완료한 일만
-          </Switch>
-
-          {/* A16: 숨김 모드 토글 — 눈 감으면 숨김 지정 항목을 가립니다. */}
-          <Switch
-            checked={settings.nowOnly}
-            onChange={(next) => setSetting("nowOnly", next)}
-            label="숨김 항목 가리기"
-            className="inline-flex items-center gap-1.5 text-[calc(14.5px*var(--fs))] text-ink-500"
-          >
-            <EyeIcon off={settings.nowOnly} size={15} />
-          </Switch>
+            {/* A16: 숨김 모드 토글 — 눈 감으면 숨김 지정 항목을 가립니다. */}
+            <Switch
+              checked={settings.nowOnly}
+              onChange={(next) => setSetting("nowOnly", next)}
+              label="숨김 항목 가리기"
+              className="inline-flex items-center gap-1.5 text-[calc(14.5px*var(--fs))] text-ink-500"
+            >
+              <EyeIcon off={settings.nowOnly} size={15} />
+            </Switch>
+          </div>
         </div>
       </div>
 
@@ -2036,10 +2039,10 @@ function TaskLine({
   const priority = priorityOf(task);
   const tone = categoryColor.toneOf(task.category, taskTone(task.category));
   return (
-    <li
+      <li
       data-task-id={task.id}
       onContextMenu={onContextMenu}
-      className="flex cursor-grab items-start gap-1.5 active:cursor-grabbing"
+      className="flex cursor-grab items-center gap-1.5 active:cursor-grabbing"
       draggable
       onDragStart={(event) => {
         // B6: dragging an inbox task only carries its id — the text, 기타 and body stay intact.
@@ -2055,7 +2058,7 @@ function TaskLine({
         data-on={done ? "true" : undefined}
         data-in-progress={task.status === "진행 중" ? "true" : undefined}
         className={cn(
-          "chk mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border",
+          "chk flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border",
           done
             ? cn(tone.solid, tone.solidText, "border-transparent")
             : task.status === "진행 중"
@@ -2070,39 +2073,35 @@ function TaskLine({
         data-task-drag={task.id}
         onClick={onOpenDrawer}
         onPointerDown={(pointerEvent) => onPointerDragStart?.(pointerEvent, task)}
-        className="min-w-0 flex-1 touch-manipulation select-none text-left"
+        className="flex min-w-0 flex-1 touch-manipulation select-none items-center gap-1 text-left"
       >
-        <span className="flex min-w-0 items-center gap-1">
-          {canceled ? <CancelBadge /> : null}
-          <span
-            className={cn(
-              "min-w-0 break-keep line-clamp-2 text-[calc(14.5px*var(--fs))] leading-[1.35] text-ink-900",
-              (done || canceled) && "text-ink-400 line-through",
-            )}
-          >
-            {task.title}
-          </span>
-          <ReminderBell resource="projects" targetId={task.id} size={11} compact />
-        </span>
-        {(priority !== "기타" || taskDateLabel(task)) ? (
-          <span className="mt-0.5 flex flex-wrap items-center gap-1">
-            {priority !== "기타" ? (
-              <span className={cn("flex-none rounded px-1 text-[calc(11px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
-                {PRIORITY_TONES[priority].label}
-              </span>
-            ) : null}
-            {taskDateLabel(task) ? (
-              <span className="flex-none text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
-                <DateStampText
-                  text={taskDateLabel(task)}
-                  iso={task.date ?? task.due}
-                  isToday={!done && !canceled && taskPeriodIncludesDay(task)}
-                />
-              </span>
-            ) : null}
+        {canceled ? <CancelBadge /> : null}
+        {priority !== "기타" ? (
+          <span className={cn("flex-none rounded px-1 text-[calc(10.5px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
+            {PRIORITY_TONES[priority].label}
           </span>
         ) : null}
+        <span
+          title={task.title}
+          className={cn(
+            "min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] leading-[1.35] text-ink-900",
+            (done || canceled) && "text-ink-400 line-through",
+          )}
+        >
+          {task.title}
+        </span>
       </button>
+      <ReminderBell resource="projects" targetId={task.id} size={11} compact />
+      {taskDateLabel(task) ? (
+        <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+          <DateStampText
+            text={taskDateLabel(task)}
+            iso={task.date ?? task.due}
+            isToday={!done && !canceled && taskPeriodIncludesDay(task)}
+            showDday={!done && !canceled}
+          />
+        </span>
+      ) : null}
       {/* A42: 연필 — 이 항목만 바로 수정 창으로 직행합니다. */}
       {onEdit ? (
         <button
@@ -2111,7 +2110,7 @@ function TaskLine({
           onClick={onEdit}
           aria-label={`${task.title} 바로 수정`}
           title="바로 수정"
-          className="mt-[1px] flex h-5 w-5 flex-none items-center justify-center rounded-full text-ink-300 transition hover:bg-white hover:text-ink-700"
+          className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-ink-300 transition hover:bg-white hover:text-ink-700"
         >
           <PencilIcon size={11} />
         </button>

@@ -28,6 +28,7 @@ interface WeekPanelProps {
   onToggleEventDone: (event: CalendarEvent) => void;
   onToggleTask: (task: ProjectTask) => void;
   onMoveTask?: (taskId: string, date: string) => void;
+  onClearTaskDate?: (taskId: string) => void;
   onUpdateEvent: (id: string, patch: Record<string, unknown>) => void;
   onPickDay: (day: string) => void;
   onMonth: (direction: number) => void;
@@ -147,7 +148,7 @@ function MemoBox({
       }}
       placeholder={placeholder}
       aria-label="이번 주 메모"
-      className="mt-1.5 min-h-[4.5rem] w-full flex-1 resize-none rounded-xl border border-transparent bg-paper-200/70 px-2.5 py-1.5 text-[calc(14.5px*var(--fs))] leading-snug text-ink-700 outline-none transition focus:border-paper-400 focus:bg-white"
+      className="mt-1.5 min-h-[3.4rem] w-full flex-1 resize-none rounded-xl border border-transparent bg-paper-200/70 px-2.5 py-1.5 text-[calc(14px*var(--fs))] leading-snug text-ink-700 outline-none transition focus:border-paper-400 focus:bg-white"
     />
   );
 }
@@ -166,6 +167,7 @@ export function WeekPanel({
   onToggleEventDone,
   onToggleTask,
   onMoveTask,
+  onClearTaskDate,
   onUpdateEvent,
   onPickDay,
   onMonth,
@@ -248,7 +250,7 @@ export function WeekPanel({
   const [goalDraft, setGoalDraft] = useState("");
   const [savingMemo, setSavingMemo] = useState(false);
   const [goalBusy, setGoalBusy] = useState(false);
-  const [focusTab, setFocusTab] = useState<"must" | "overdue" | "memo">("must");
+  const [focusTab, setFocusTab] = useState<"must" | "overdue">("must");
   const [selectMode, setSelectMode] = useState(false);
   const [selectedOverdue, setSelectedOverdue] = useState<string[]>([]);
   const [overdueExpanded, setOverdueExpanded] = useState(false);
@@ -429,6 +431,7 @@ export function WeekPanel({
           marks={marks}
           onPick={onPickDay}
           onMonth={onMonth}
+          weekMode
         />
       </div>
 
@@ -459,18 +462,6 @@ export function WeekPanel({
             {overdueTasks.length > 0 ? (
               <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
             ) : null}
-          </button>
-          <span className="h-3 w-px bg-paper-300" aria-hidden="true" />
-          <button
-            type="button"
-            data-week-memo-tab="true"
-            onClick={() => setFocusTab("memo")}
-            className={cn(
-              "text-[calc(14.5px*var(--fs))] font-semibold transition",
-              focusTab === "memo" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
-            )}
-          >
-            주간 메모
           </button>
         </header>
 
@@ -595,6 +586,10 @@ export function WeekPanel({
                                   dismissOverdueTask(task.id);
                                   return;
                                 }
+                                if (choice === "clear") {
+                                  onClearTaskDate?.(task.id);
+                                  return;
+                                }
                                 if (choice === "custom") {
                                   setCustomMoveId(task.id);
                                   setCustomMoveDate(today);
@@ -616,6 +611,7 @@ export function WeekPanel({
                               <option value="tomorrow">내일</option>
                               <option value="nextweek">다음 주</option>
                               <option value="custom">날짜 선택…</option>
+                              {onClearTaskDate ? <option value="clear">날짜 비우기</option> : null}
                               <option value="dismiss">다시 묻지 않기</option>
                             </select>
                           ) : null}
@@ -732,7 +728,7 @@ export function WeekPanel({
               </>
             )}
           </div>
-        ) : focusTab === "must" ? (
+        ) : (
           <>
         <p className="mt-0.5 text-[calc(13px*var(--fs))] leading-snug text-ink-400">
           ‘긴급·중요’ 할 일과 이번 주 마감이 모여요.
@@ -797,6 +793,7 @@ export function WeekPanel({
                       <DateStampText
                         text={period}
                         iso={kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).date ?? (item as ProjectTask).due)}
+                        showDday={!done}
                         isToday={
                           !done &&
                           (kind === "event"
@@ -829,11 +826,14 @@ export function WeekPanel({
           />
         </form>
           </>
-        ) : (
-          <div className="mt-2 space-y-3">
+        )}
+        </section>
+
+        {/* A98: 주간 메모와 이번 주 목표는 탭 안에 숨기지 않고 하단에 늘 펼쳐 둡니다. */}
+        <section className="space-y-3 border-t border-paper-300 pt-2.5" data-week-memo-section="true">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[calc(13.5px*var(--fs))] font-medium text-ink-700">주간 메모</p>
+                <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">주간 메모</p>
                 {memos.length > 0 ? <span className="text-[calc(12.5px*var(--fs))] text-ink-400">이전 {memos.length}개</span> : null}
               </div>
               {memos.length > 0 ? (
@@ -855,14 +855,14 @@ export function WeekPanel({
               <MemoBox
                 key={`${activeMemo?.id ?? "new"}-${weekKey}`}
                 initial={activeMemo?.memo ?? ""}
-                placeholder={savingMemo ? "저장 중…" : ""}
+                placeholder={savingMemo ? "저장 중…" : "이번 주 메모를 적어 두세요"}
                 onCommit={(text) => void commitMemo(text)}
               />
             </div>
 
-            <div className="border-t border-paper-200 pt-2.5">
+            <div className="border-t border-paper-200 pt-2.5" data-week-goals-section="true">
               <div className="flex items-center justify-between">
-                <p className="text-[calc(13.5px*var(--fs))] font-medium text-ink-700">이번 주 목표</p>
+                <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">이번 주 목표</p>
                 <span className="text-[calc(12.5px*var(--fs))] text-ink-400">
                   {goals.filter((goal) => goal.done).length}/{goals.length}
                 </span>
@@ -929,9 +929,7 @@ export function WeekPanel({
                 />
               </form>
             </div>
-          </div>
-        )}
-      </section>
+        </section>
       </div>
     </div>
   );

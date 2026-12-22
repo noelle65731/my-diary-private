@@ -592,10 +592,15 @@ export function CalendarTab() {
         if (fromDay) moveTaskToDay(id, date, fromDay);
         else void update("projects", id, { date });
       }}
+      onClearTaskDate={(id) => {
+        void update("projects", id, { date: null, due: null });
+        pushToast("날짜를 비웠습니다");
+      }}
       onUpdateEvent={(id, patch) => void update("calendar", id, patch)}
       onPickDay={(day) => {
+        // A98: 주간 패널의 작은 달력은 어떤 날짜를 눌러도 그 날짜가 포함된 주로 이동합니다.
         setCursor(day);
-        setView("day");
+        if (view !== "week" && view !== "three") setView("week");
       }}
       onMonth={(direction) => setCursor((current) => addMonthsISO(current, direction))}
     />
@@ -720,6 +725,52 @@ export function CalendarTab() {
         ) : null}
 
         <div className="ml-auto flex flex-none items-center gap-1.5">
+          {/* A98: 보기에 따라 바뀌는 버튼(중요·메모 / 이번 달)은 왼쪽, 고정 버튼은 오른쪽 끝에 둡니다. */}
+          {view === "week" || view === "three" ? (
+            <button
+              type="button"
+              data-week-panel-toggle="true"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.innerWidth < 1280) {
+                  setWeekPanelOpen((open) => !open);
+                } else {
+                  togglePanel();
+                }
+              }}
+              aria-pressed={!panelCollapsed || weekPanelOpen}
+              className={cn(
+                "relative inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+                weekPanelOpen
+                  ? "border-ink-900 bg-ink-900 text-white"
+                  : !panelCollapsed
+                    ? "border-paper-300 bg-white text-ink-700 xl:border-ink-900 xl:bg-ink-900 xl:text-white"
+                    : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+              )}
+              title="미니 달력 · 이번 주 꼭 · 밀린 할 일 · 주간 메모 · 이번 주 목표"
+            >
+              중요·메모
+              {hasPanelAttention ? (
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+              ) : null}
+            </button>
+          ) : view === "month" ? (
+            <button
+              type="button"
+              data-month-panel-toggle="true"
+              onClick={toggleMonthPanel}
+              aria-pressed={monthPanelOpen}
+              className={cn(
+                "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+                monthPanelOpen
+                  ? "border-ink-900 bg-ink-900 text-white"
+                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+              )}
+              title="이번 달 마감·디데이 및 루틴 현황"
+            >
+              이번 달
+            </button>
+          ) : null}
+
           <button
             type="button"
             data-calendar-tasks-toggle="true"
@@ -773,51 +824,6 @@ export function CalendarTab() {
             >
               <PlusIcon size={12} />
               <span className="hidden sm:inline">추가</span>
-            </button>
-          ) : null}
-
-          {view === "week" || view === "three" ? (
-            <button
-              type="button"
-              data-week-panel-toggle="true"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.innerWidth < 1280) {
-                  setWeekPanelOpen((open) => !open);
-                } else {
-                  togglePanel();
-                }
-              }}
-              aria-pressed={!panelCollapsed || weekPanelOpen}
-              className={cn(
-                "relative inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
-                weekPanelOpen
-                  ? "border-ink-900 bg-ink-900 text-white"
-                  : !panelCollapsed
-                    ? "border-paper-300 bg-white text-ink-700 xl:border-ink-900 xl:bg-ink-900 xl:text-white"
-                    : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
-              )}
-              title="미니 달력 · 이번 주 꼭 · 밀린 할 일 · 주간 메모"
-            >
-              중요·메모
-              {hasPanelAttention ? (
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
-              ) : null}
-            </button>
-          ) : view === "month" ? (
-            <button
-              type="button"
-              data-month-panel-toggle="true"
-              onClick={toggleMonthPanel}
-              aria-pressed={monthPanelOpen}
-              className={cn(
-                "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
-                monthPanelOpen
-                  ? "border-ink-900 bg-ink-900 text-white"
-                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
-              )}
-              title="이번 달 마감·디데이 및 루틴 현황"
-            >
-              이번 달
             </button>
           ) : null}
         </div>
@@ -1162,6 +1168,7 @@ export function CalendarTab() {
                       `${cursor.slice(0, 7)}-${String(i + 1).padStart(2, "0")}`,
                     )}
                     index={index}
+                    weekStartsOn={settings.weekStartsOn}
                     onCount={(date, count) => void setRoutineCount(routine, date, count)}
                   />
                 ))
