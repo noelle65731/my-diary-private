@@ -15,6 +15,8 @@ interface MonthSidePanelProps {
   onOpenTask: (id: string) => void;
   onOpenEvent: (id: string) => void;
   onOpenRoutine: (id: string) => void;
+  onToggleTask?: (task: ProjectTask) => void;
+  onToggleEventDone?: (event: CalendarEvent) => void;
 }
 
 export function MonthSidePanel({
@@ -25,6 +27,8 @@ export function MonthSidePanel({
   onOpenTask,
   onOpenEvent,
   onOpenRoutine,
+  onToggleTask,
+  onToggleEventDone,
 }: MonthSidePanelProps) {
   const today = todayISO();
   const year = Number(cursor.slice(0, 4));
@@ -88,7 +92,7 @@ export function MonthSidePanel({
   return (
     <aside
       data-month-side-panel="true"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-paper-300 bg-white/95 p-3.5 shadow-soft xl:w-[17rem] xl:flex-none xl:border-0 xl:border-l xl:border-paper-200 xl:bg-transparent xl:pl-4 xl:pr-0 xl:pt-1 xl:shadow-none"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-paper-300 bg-white/95 p-3.5 shadow-soft xl:w-[19rem] xl:flex-none xl:border-0 xl:border-l xl:border-paper-200 xl:bg-transparent xl:pl-4 xl:pr-0 xl:pt-1 xl:shadow-none"
     >
       <section>
         <div className="flex items-center justify-between">
@@ -109,6 +113,22 @@ export function MonthSidePanel({
               const urgent = item.daysLeft <= 1;
               return (
                 <li key={`${item.kind}-${item.id}`} className="flex items-center gap-2 py-1.5">
+                  {(item.kind === "task" && onToggleTask) || (item.kind === "event" && onToggleEventDone) ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (item.kind === "task" && onToggleTask) {
+                          const found = tasks.find((t) => t.id === item.id);
+                          if (found) onToggleTask(found);
+                        } else if (item.kind === "event" && onToggleEventDone) {
+                          const found = events.find((e) => e.id === item.id);
+                          if (found) onToggleEventDone(found);
+                        }
+                      }}
+                      aria-label="완료"
+                      className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-300 transition hover:border-ink-600"
+                    />
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => (item.kind === "task" ? onOpenTask(item.id) : onOpenEvent(item.id))}

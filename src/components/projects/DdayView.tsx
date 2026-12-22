@@ -95,7 +95,7 @@ export function DdayView({
                   const owner = item.kind === "할 일" && item.projectIds[0] ? projectById.get(item.projectIds[0]) : undefined;
                   const pastel = owner ? pastelOf(owner.id) : null;
                   const inProgress = item.status === "진행 중";
-                  const dateStamp = `${formatShort(target)} ${weekdayKo(target)}`;
+                  const dateStamp = `${formatShort(target)}(${weekdayKo(target)})`;
                   return (
                     <li key={item.id} className="flex items-center gap-2 py-2.5">
                       <span

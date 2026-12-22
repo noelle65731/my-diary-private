@@ -319,7 +319,7 @@ export function QuickAddPopover({
         role="dialog"
         aria-label="간략 추가"
         data-quick-add-popover="true"
-        className="w-full max-w-[24rem] animate-pop-in rounded-2xl border border-paper-300 bg-white p-3.5 shadow-lift"
+        className="flex max-h-[82dvh] min-h-[26rem] w-full max-w-[24rem] animate-pop-in flex-col overflow-y-auto rounded-2xl border border-paper-300 bg-white p-3.5 shadow-lift"
       >
         {/* Header */}
         <div className="mb-2.5 flex items-center justify-between gap-2">

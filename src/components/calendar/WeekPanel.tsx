@@ -437,12 +437,12 @@ export function WeekPanel({
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <section className="border-t border-paper-300 pt-2.5">
-        <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <header className="flex min-h-[1.6rem] items-center gap-x-2">
           <button
             type="button"
             onClick={() => setFocusTab("must")}
             className={cn(
-              "text-[calc(14.5px*var(--fs))] font-semibold transition",
+              "whitespace-nowrap text-[calc(14.5px*var(--fs))] font-semibold transition",
               focusTab === "must" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
             )}
           >
@@ -454,7 +454,7 @@ export function WeekPanel({
             data-week-overdue-tab="true"
             onClick={() => setFocusTab("overdue")}
             className={cn(
-              "relative inline-flex items-center gap-0.5 text-[calc(14.5px*var(--fs))] font-semibold transition",
+              "relative inline-flex items-center gap-0.5 whitespace-nowrap text-[calc(14.5px*var(--fs))] font-semibold transition",
               focusTab === "overdue" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
             )}
           >
@@ -463,48 +463,47 @@ export function WeekPanel({
               <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
             ) : null}
           </button>
+          {focusTab === "overdue" && overdueTasks.length > 0 && onMoveTask ? (
+            <div className="ml-auto flex flex-none items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectMode((cur) => {
+                    if (cur) {
+                      setSelectedOverdue([]);
+                      setBulkDateOpen(false);
+                    }
+                    return !cur;
+                  });
+                }}
+                className={cn(
+                  "rounded-full border px-2 py-0.5 text-[11px] font-medium transition",
+                  selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
+                )}
+              >
+                {selectMode ? "취소" : "골라서"}
+              </button>
+              {!selectMode ? (
+                <button
+                  type="button"
+                  disabled={bulkMoving}
+                  onClick={() => {
+                    void moveManyTasks(
+                      overdueTasks.map((t) => t.id),
+                      today,
+                    );
+                  }}
+                  className="rounded-full bg-ink-900 px-2 py-0.5 text-[11px] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+                >
+                  {bulkMoving ? "이동 중…" : "모두 오늘로"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </header>
 
         {focusTab === "overdue" ? (
-          <div className="mt-2">
-            {overdueTasks.length > 0 && onMoveTask ? (
-              <div className="mb-2 flex items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectMode((cur) => {
-                      if (cur) {
-                        setSelectedOverdue([]);
-                        setBulkDateOpen(false);
-                      }
-                      return !cur;
-                    });
-                  }}
-                  className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium transition",
-                    selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
-                  )}
-                >
-                  {selectMode ? "취소" : "골라서"}
-                </button>
-                {!selectMode ? (
-                  <button
-                    type="button"
-                    disabled={bulkMoving}
-                    onClick={() => {
-                      void moveManyTasks(
-                        overdueTasks.map((t) => t.id),
-                        today,
-                      );
-                    }}
-                    className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
-                  >
-                    {bulkMoving ? "이동 중…" : "모두 오늘로"}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-
+          <div className="mt-1 flex h-[196px] flex-col">
             {overdueTasks.length === 0 ? (
               <div className="py-2">
                 <p className="text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
@@ -520,14 +519,14 @@ export function WeekPanel({
               </div>
             ) : (
               <>
-                <ul className="divide-y divide-paper-300/60">
+                <ul className="min-h-0 flex-1 divide-y divide-paper-300/60 overflow-y-auto overscroll-contain">
                   {(overdueExpanded ? overdueTasks : overdueTasks.slice(0, 5)).map((task) => {
                     const rawDate = (task.due || task.date || "").slice(0, 10);
-                    const stamp = rawDate ? `${formatShort(rawDate)} ${weekdayKo(rawDate)}` : "";
+                    const stamp = rawDate ? `${formatShort(rawDate)}(${weekdayKo(rawDate)})` : "";
                     const checked = selectedOverdue.includes(task.id);
                     const deferCount = deferCounts[task.id] ?? 0;
                     return (
-                      <li key={task.id} className="py-1.5">
+                      <li key={task.id} className="py-[4px]">
                         <div className="flex items-center gap-1.5">
                           {selectMode ? (
                             <input
@@ -729,18 +728,18 @@ export function WeekPanel({
             )}
           </div>
         ) : (
-          <>
-        <p className="mt-0.5 text-[calc(13px*var(--fs))] leading-snug text-ink-400">
+          <div className="mt-1 flex h-[196px] flex-col">
+        <p className="text-[calc(12.5px*var(--fs))] leading-snug text-ink-400">
           ‘긴급·중요’ 할 일과 이번 주 마감이 모여요.
         </p>
 
         {favorites.length === 0 ? (
-          <p className="mt-1 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">아직 없습니다.</p>
+          <p className="mt-1 flex-1 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">아직 없습니다.</p>
         ) : (
           <ul
             onScroll={favoriteBar.onScroll}
             className={cn(
-              "mt-1.5 max-h-[188px] divide-y divide-paper-300/60 overflow-y-auto overscroll-contain",
+              "mt-1 min-h-0 flex-1 divide-y divide-paper-300/60 overflow-y-auto overscroll-contain",
               favoriteBar.className,
             )}
             data-week-favorites
@@ -758,7 +757,7 @@ export function WeekPanel({
                     })()
                   : taskPeriodLabel(item as ProjectTask, { weekday: false });
               return (
-                <li key={`${kind}-${item.id}`} className="flex items-center gap-2 py-[3px]">
+                <li key={`${kind}-${item.id}`} className="flex items-center gap-2 py-[4px]">
                   <button
                     type="button"
                     onClick={() => (kind === "event" ? onToggleEventDone(item as CalendarEvent) : onToggleTask(item as ProjectTask))}
@@ -825,7 +824,7 @@ export function WeekPanel({
             className="w-full rounded-lg border border-transparent bg-paper-200/70 px-2.5 py-1 text-[calc(14.5px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:border-paper-400 focus:bg-white focus:outline-none"
           />
         </form>
-          </>
+          </div>
         )}
         </section>
 

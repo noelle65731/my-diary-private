@@ -144,7 +144,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
         if (e.target === e.currentTarget && !creating) onClose();
       }}
     >
-      <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-paper-300 bg-white shadow-lift">
+      <div className="flex h-[min(74dvh,540px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-paper-300 bg-white shadow-lift">
         <header className="flex items-center justify-between border-b border-paper-200 px-4 py-3">
           <div className="flex items-center gap-2">
             {selected ? (
@@ -336,7 +336,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                 {resolved.map((item) => (
                   <li key={item.id} className="flex items-center gap-2 py-2">
                     <span className="w-[62px] flex-none whitespace-nowrap text-[12px] font-medium tabular-nums text-ink-500">
-                      {formatShort(item.date)} {weekdayKo(item.date)}
+                      {formatShort(item.date)}({weekdayKo(item.date)})
                     </span>
                     <input
                       value={item.title}

@@ -228,7 +228,7 @@ export function ScheduleCard({
                   <CategoryBadge category={event.category} />
                   <span
                     className={cn(
-                      "min-w-0 flex-1 truncate text-[calc(15.5px*var(--fs))] leading-[1.35] text-ink-900",
+                      "min-w-0 flex-1 truncate text-[calc(14.5px*var(--fs))] leading-[1.35] text-ink-900",
                       (done || event.canceled) && "text-ink-400 line-through",
                     )}
                   >
@@ -238,9 +238,9 @@ export function ScheduleCard({
                   {event.canceled ? <CancelPill /> : null}
                   <span
                     data-schedule-date={event.id}
-                    className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400"
+                    className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400"
                   >
-                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
+                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={!event.done && !event.canceled} />
                   </span>
                 </span>
               </button>
@@ -286,13 +286,13 @@ export function ScheduleCard({
                 <button
                   type="button"
                   onClick={onOpenDrawer}
-                  className="min-w-0 flex-1 truncate text-left text-[calc(14px*var(--fs))] text-ink-500"
+                  className="min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))] text-ink-500"
                 >
                   {event.title}
                 </button>
                 {event.canceled ? <CancelPill /> : null}
-                <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-                  <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
+                <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+                  <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={false} />
                 </span>
                 <button
                   type="button"
@@ -519,7 +519,7 @@ export function ScheduleDrawer({
                     </span>
                     <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
                       <span className="truncate">
-                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
+                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={!event.done && !event.canceled} />
                       </span>
                     </span>
                   </button>

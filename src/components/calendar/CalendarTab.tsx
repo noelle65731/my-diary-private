@@ -130,15 +130,30 @@ export function CalendarTab() {
   /** A8: the week panel (꼭·목표·메모) folds open inside the week view below xl. */
   const [weekPanelOpen, setWeekPanelOpen] = useState(false);
   const [monthPanelOpen, setMonthPanelOpen] = useState(false);
+  const [monthRoutineCollapsed, setMonthRoutineCollapsed] = useState(false);
   useEffect(() => {
     try {
       if (window.localStorage.getItem("my-diary:month-side-panel-open:v1") === "1") {
         setMonthPanelOpen(true);
       }
+      if (window.localStorage.getItem("my-diary:month-routine-collapsed:v1") === "1") {
+        setMonthRoutineCollapsed(true);
+      }
     } catch {
       /* ignore */
     }
   }, []);
+  const toggleMonthRoutineCollapsed = () => {
+    setMonthRoutineCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("my-diary:month-routine-collapsed:v1", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
   const toggleMonthPanel = () => {
     setMonthPanelOpen((prev) => {
       const next = !prev;
@@ -858,6 +873,8 @@ export function CalendarTab() {
             onOpenTask={(id) => setTaskId(id)}
             onOpenEvent={(id) => setEventEditor({ open: true, id })}
             onOpenRoutine={(id) => setRoutineId(id)}
+            onToggleTask={toggleTask}
+            onToggleEventDone={toggleEventDone}
           />
         </div>
       ) : null}
@@ -1102,6 +1119,8 @@ export function CalendarTab() {
             onOpenTask={(id) => setTaskId(id)}
             onOpenEvent={(id) => setEventEditor({ open: true, id })}
             onOpenRoutine={(id) => setRoutineId(id)}
+            onToggleTask={toggleTask}
+            onToggleEventDone={toggleEventDone}
           />
         </div>
       ) : null}
@@ -1143,8 +1162,9 @@ export function CalendarTab() {
         </button>
       ) : null}
 
-      {view === "month" ? (
-        <aside className="side-panel sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[19rem] flex-none overflow-y-auto pb-8 pl-5 xl:block">
+      {view === "month" && !monthRoutineCollapsed ? (
+        <div className="relative sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[19rem] flex-none xl:block" data-month-routine-panel="true">
+          <aside className="side-panel max-h-[calc(100dvh-6.5rem)] w-full overflow-y-auto pb-8 pl-5">
             <div className="flex items-center justify-between">
               <h3 className="text-[calc(18px*var(--fs))] font-semibold text-ink-900">루틴</h3>
               <span className="text-[calc(13.5px*var(--fs))] text-ink-400">칸을 눌러 체크</span>
@@ -1174,7 +1194,31 @@ export function CalendarTab() {
                 ))
               )}
             </div>
-        </aside>
+          </aside>
+          <button
+            type="button"
+            data-month-routine-toggle="true"
+            onClick={toggleMonthRoutineCollapsed}
+            aria-label="루틴 패널 접기"
+            title="루틴 패널 접기"
+            className="absolute -left-[13px] top-24 z-20 flex h-16 w-[13px] items-center justify-center rounded-l-lg border border-r-0 border-paper-400 bg-white text-ink-500 shadow-soft transition-[width,background-color,color] hover:w-[17px] hover:bg-paper-200 hover:text-ink-900"
+          >
+            <ChevronRightIcon size={12} />
+          </button>
+        </div>
+      ) : null}
+
+      {view === "month" && monthRoutineCollapsed ? (
+        <button
+          type="button"
+          data-month-routine-toggle="true"
+          onClick={toggleMonthRoutineCollapsed}
+          aria-label="루틴 패널 펼치기"
+          title="루틴 패널 펼치기"
+          className="fixed right-0 top-40 z-30 hidden h-16 w-[13px] items-center justify-center rounded-l-lg border border-r-0 border-paper-400 bg-white text-ink-500 shadow-soft transition-[width,background-color,color] hover:w-[17px] hover:bg-paper-200 hover:text-ink-900 xl:flex"
+        >
+          <ChevronLeftIcon size={12} />
+        </button>
       ) : null}
 
       {/*

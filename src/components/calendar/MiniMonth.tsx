@@ -45,7 +45,7 @@ export function MiniMonth({ cursor, weekStart, weekStartsOn = 1, weekMode = fals
         ))}
       </div>
 
-      <div className="space-y-0.5">
+      <div className="min-h-[9.1rem] space-y-0.5">
         {matrix.map((row, rowIdx) => {
           const rowInWeek = !!weekStart && !!weekEnd && row.some((day) => day >= weekStart && day <= weekEnd);
           return (

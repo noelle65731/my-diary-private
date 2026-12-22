@@ -1097,8 +1097,8 @@ export function ProjectsTab() {
           <h1 className="mt-1.5 text-[calc(20px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900 md:text-[calc(21px*var(--fs))]">프로젝트</h1>
         </div>
 
-        {/* A98: 바뀌는 도구(격자/분류별·칸 수·정렬·빈 분류 숨김)는 왼쪽, 모든 탭에서 고정되는 버튼은 오른쪽 끝에 둡니다. */}
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
+        {/* A98/A99: 바뀌는 도구는 왼쪽(폰에선 아래), 모든 탭에서 고정되는 버튼은 오른쪽(폰에선 위)에 둡니다. */}
+        <div className="flex flex-col-reverse items-end gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
           {view === "tracks" ? (
             <div className="flex flex-wrap items-center gap-2">
               {groupMode === "grid" ? (
@@ -1974,14 +1974,14 @@ function RecentLog({
               type="button"
               onClick={onOpenDrawer}
               className={cn(
-                "min-w-0 flex-1 truncate text-left text-[calc(14px*var(--fs))]",
+                "min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))]",
                 task.status === "취소" ? "text-ink-600 line-through" : "text-ink-500",
               )}
             >
               {task.title}
             </button>
             {task.status === "취소" ? <CancelBadge /> : null}
-            <span className="flex-none whitespace-nowrap text-[calc(13px*var(--fs))] tabular-nums text-ink-400">{recordDateLabel(task)}</span>
+            <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-400">{recordDateLabel(task)}</span>
             <button
               type="button"
               data-task-edit={task.id}
@@ -2084,7 +2084,7 @@ function TaskLine({
         <span
           title={task.title}
           className={cn(
-            "min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] leading-[1.35] text-ink-900",
+            "min-w-0 flex-1 truncate text-[calc(14.5px*var(--fs))] leading-[1.35] text-ink-900",
             (done || canceled) && "text-ink-400 line-through",
           )}
         >
@@ -2093,7 +2093,7 @@ function TaskLine({
       </button>
       <ReminderBell resource="projects" targetId={task.id} size={11} compact />
       {taskDateLabel(task) ? (
-        <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+        <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
           <DateStampText
             text={taskDateLabel(task)}
             iso={task.date ?? task.due}

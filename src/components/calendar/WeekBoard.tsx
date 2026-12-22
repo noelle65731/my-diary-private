@@ -885,7 +885,7 @@ export function WeekBoard({
                 if (onOpenDaySummary) onOpenDaySummary(day);
                 else onSelectDay(day);
               }}
-              className="group/day flex flex-col items-center justify-center gap-0.5 py-1 transition hover:bg-paper-200/40"
+              className="group/day flex flex-col items-center justify-center gap-0.5 py-0.5 transition hover:bg-paper-200/40"
             >
               <span className="flex max-w-full items-center gap-1 px-0.5">
                 <span
@@ -904,7 +904,7 @@ export function WeekBoard({
               </span>
               <span
                 className={cn(
-                  "flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[calc(16.5px*var(--fs))] font-semibold leading-none tabular-nums md:h-8 md:min-w-8 md:text-[calc(18px*var(--fs))]",
+                  "flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-[calc(19px*var(--fs))] font-semibold leading-none tabular-nums md:h-[2.15rem] md:min-w-[2.15rem] md:text-[calc(21px*var(--fs))]",
                   isToday
                     ? "bg-ink-900 text-white group-hover/day:ring-2 group-hover/day:ring-ink-900/20"
                     : holiday || dow === 0
