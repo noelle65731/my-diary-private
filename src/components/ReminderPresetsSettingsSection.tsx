@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useSettings } from "@/state/settings";
@@ -88,7 +88,7 @@ export function ReminderPresetsSettingsSection() {
     <div className="space-y-4" data-reminder-presets-settings="true">
       <div>
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
-          <p className="text-[calc(15.5px*var(--fs))] font-medium text-ink-800">알림 빠른 버튼</p>
+          <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">알림 빠른 버튼</p>
           <button type="button" onClick={resetDefaults} className="btn-ghost btn-xs">
             기본값으로
           </button>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -250,7 +250,7 @@ export function InlineMemo({
         className={cn(
           bare
             ? "w-full rounded-md py-0.5 text-left text-[calc(14.5px*var(--fs))] leading-relaxed text-ink-700 transition hover:text-ink-900"
-            : "mt-0.5 w-full rounded-lg border-b border-dashed border-paper-300 px-1 py-1.5 text-left text-[calc(15.5px*var(--fs))] leading-relaxed text-ink-700 transition hover:border-ink-400 hover:bg-paper-100/60",
+            : "mt-0.5 w-full rounded-lg border-b border-dashed border-paper-300 px-1 py-1.5 text-left text-[calc(15px*var(--fs))] leading-relaxed text-ink-700 transition hover:border-ink-400 hover:bg-paper-100/60",
           !value.trim() && (bare ? "text-[calc(13.5px*var(--fs))] text-ink-400" : "text-[calc(15px*var(--fs))] text-ink-300"),
         )}
       >

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
@@ -210,7 +210,7 @@ export function DayView({
                 <button
                   type="button"
                   onClick={() => (project ? onOpenTask(project.id) : undefined)}
-                  className="line-clamp-2 min-w-0 flex-1 text-left text-[calc(15.5px*var(--fs))] font-semibold leading-snug text-ink-900 md:line-clamp-1 md:text-[calc(16px*var(--fs))]"
+                  className="line-clamp-2 min-w-0 flex-1 text-left text-[calc(15px*var(--fs))] font-semibold leading-snug text-ink-900 md:line-clamp-1 md:text-[calc(16px*var(--fs))]"
                 >
                   {project?.title ?? "index"}
                 </button>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 /**
  * A51: 아카이브 — 구글 킵 스타일 메모 보드.
@@ -696,7 +696,7 @@ export function ArchiveTab() {
                       onClick={() => (selectMode ? toggleSelected(item.id) : setEditorId(item.id))}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <span className="block truncate text-[calc(15.5px*var(--fs))] font-medium text-ink-900">
+                      <span className="block truncate text-[calc(15px*var(--fs))] font-medium text-ink-900">
                         {item.title || truncate(plainBodyText(item.body), 80) || "제목 없음"}
                       </span>
                       {!item.title && item.body ? (

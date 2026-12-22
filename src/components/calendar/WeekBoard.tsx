@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
@@ -841,7 +841,7 @@ export function WeekBoard({
                     narrow
                       ? crossMonth
                         ? "text-[calc(13px*var(--fs))]"
-                        : "text-[calc(16.5px*var(--fs))]"
+                        : "text-[calc(16px*var(--fs))]"
                       : crossMonth
                         ? "text-[calc(19px*var(--fs))]"
                         : "text-[calc(27px*var(--fs))]",

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Portal, useOverlay } from "@/components/common/primitives";
@@ -471,7 +471,7 @@ export function InlineText({
   singleLine?: boolean;
 }) {
   const valueClass = bare
-    ? "min-h-[1.6rem] rounded-md px-1 py-0.5 text-[calc(15.5px*var(--fs))] text-ink-800 hover:bg-paper-100"
+    ? "min-h-[1.6rem] rounded-md px-1 py-0.5 text-[calc(15px*var(--fs))] text-ink-800 hover:bg-paper-100"
     : "min-h-[1.9rem] rounded-lg border-b border-dashed border-paper-300 px-1 py-1 text-[calc(16px*var(--fs))] text-ink-800 hover:border-ink-400 hover:bg-paper-100/60";
   const singleLineValue = singleLine ? value.replace(/\r?\n+/g, " ") : value;
   return (
@@ -548,7 +548,7 @@ export function InlineText({
             aria-label={`${label} 입력`}
             className={cn(
               "input mt-0.5 h-9 py-1",
-              bare && "mt-0 h-8 bg-white text-[calc(15.5px*var(--fs))]",
+              bare && "mt-0 h-8 bg-white text-[calc(15px*var(--fs))]",
               invalid && "border-rose-400",
               inputClassName,
             )}

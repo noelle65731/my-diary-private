@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRef, useState, type ReactNode } from "react";
 import { Portal } from "@/components/common/primitives";
@@ -123,7 +123,7 @@ function FloatingPanelInner({
           )}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            {title ? <h2 className="flex-none whitespace-nowrap text-[calc(16.5px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
+            {title ? <h2 className="flex-none whitespace-nowrap text-[calc(16px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
             {subtitle ? (
               <>
                 <span aria-hidden="true" className="flex-none text-[calc(13px*var(--fs))] text-ink-300">·</span>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useData } from "@/state/store";
@@ -91,7 +91,7 @@ export function SettingsDialog() {
             <>
               <div>
                 <div className="mb-2 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] font-medium text-ink-800">글자 크기</p>
+                  <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">글자 크기</p>
                   <span className="text-[calc(14px*var(--fs))] text-ink-400">
                     {settings.fontSize} / {FONT_STEPS} · {fontSizeToPx(settings.fontSize).toFixed(1)}px
                   </span>
@@ -120,7 +120,7 @@ export function SettingsDialog() {
               {/* A48: 색감 테마 다섯 가지 — 도트로 미리 봅니다. */}
               <div data-theme-options="true">
                 <div className="mb-2 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] font-medium text-ink-800">색감 테마</p>
+                  <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">색감 테마</p>
                   <span className="text-[calc(14px*var(--fs))] text-ink-400">
                     {THEME_OPTIONS.find((option) => option.value === settings.theme)?.label}
                   </span>
@@ -234,7 +234,7 @@ export function SettingsDialog() {
               {/* A48: 시간 표기 — 캘린더·프로젝트·바인더의 시간이 모두 이 설정을 따릅니다. */}
               <div data-time-format="true">
                 <div className="mb-1 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] text-ink-800">시간 표기</p>
+                  <p className="text-[calc(15px*var(--fs))] text-ink-800">시간 표기</p>
                   <span className="text-[calc(14px*var(--fs))] tabular-nums text-ink-400">
                     {settings.timeFormat === "ampm" ? "오후 2:30" : "14:30"}
                   </span>
@@ -265,7 +265,7 @@ export function SettingsDialog() {
               {/* A42: 주간·3일 `일정` 목록에 하루 몇 개까지 보여 줄지 — 넘치는 일정은 +N개 더 보기로 접힙니다. */}
               <div data-week-day-items="true">
                 <div className="mb-1 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] text-ink-800">주간 하루 일정 표시 개수</p>
+                  <p className="text-[calc(15px*var(--fs))] text-ink-800">주간 하루 일정 표시 개수</p>
                   <span className="text-[calc(14px*var(--fs))] text-ink-400">{settings.weekDayItems}개</span>
                 </div>
                 <Segmented<"3" | "4" | "5" | "6" | "7">
@@ -340,7 +340,7 @@ export function SettingsDialog() {
               {/* A19: 분류 색깔 — 업무·개인·공부(그리고 더한 분류)의 기본 색을 직접 고릅니다. */}
               <div data-category-colors="true">
                 <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                  <p className="text-[calc(15.5px*var(--fs))] font-medium text-ink-800">분류 색깔</p>
+                  <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">분류 색깔</p>
                   <button type="button" onClick={resetAll} className="btn-ghost btn-xs">
                     모두 기본색
                   </button>
@@ -425,7 +425,7 @@ export function SettingsDialog() {
               {/* A19: 카드 한 장에 보여 줄 남은 할 일 수 (3~8). */}
               <div data-project-preview="true">
                 <div className="mb-1 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] text-ink-800">남은 할 일 표시 개수</p>
+                  <p className="text-[calc(15px*var(--fs))] text-ink-800">남은 할 일 표시 개수</p>
                   <span className="text-[calc(14px*var(--fs))] text-ink-400">{settings.projectTaskPreview}개</span>
                 </div>
                 <Segmented<"3" | "4" | "5" | "6" | "7" | "8">
@@ -493,7 +493,7 @@ export function SettingsDialog() {
             <>
               <div>
                 <div className="mb-1 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] text-ink-800">주간 미리보기 줄 수</p>
+                  <p className="text-[calc(15px*var(--fs))] text-ink-800">주간 미리보기 줄 수</p>
                   <span className="text-[calc(14px*var(--fs))] text-ink-400">{settings.binderPreviewLines}줄</span>
                 </div>
                 <input
@@ -590,7 +590,7 @@ export function SettingsDialog() {
 
               <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
-                  <p className="text-[calc(15.5px*var(--fs))] font-medium text-ink-800">데이터베이스 5개</p>
+                  <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">데이터베이스 5개</p>
                   <span className="text-[calc(14px*var(--fs))] text-ink-400">각각 따로 연결·차단됩니다</span>
                 </div>
                 <ul className="space-y-1.5">
@@ -638,7 +638,7 @@ export function SettingsDialog() {
               </div>
 
               <div>
-                <p className="mb-1.5 text-[calc(15.5px*var(--fs))] font-medium text-ink-800">설정 방법</p>
+                <p className="mb-1.5 text-[calc(15px*var(--fs))] font-medium text-ink-800">설정 방법</p>
                 <ol className="space-y-1.5 text-[calc(15px*var(--fs))] leading-relaxed text-ink-600">
                   {DB_SETUP_STEPS.map((step, index) => (
                     <li key={step} className="flex gap-1.5">

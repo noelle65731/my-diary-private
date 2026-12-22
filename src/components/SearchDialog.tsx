@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/state/store";
@@ -192,7 +192,7 @@ export function SearchDialog() {
                 {result.badge}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[calc(15.5px*var(--fs))] font-medium text-ink-900">{result.item.title}</span>
+                <span className="block truncate text-[calc(15px*var(--fs))] font-medium text-ink-900">{result.item.title}</span>
                 {result.snippet ? <span className="mt-0.5 block truncate text-[calc(14px*var(--fs))] text-ink-500">{result.snippet}</span> : null}
               </span>
               {result.period ? (

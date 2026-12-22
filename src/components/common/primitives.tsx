@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -267,7 +267,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
         >
           <div className="flex items-start gap-3 border-b border-paper-300/80 px-5 py-3.5">
             <div className="min-w-0 flex-1">
-              {title ? <div className="truncate text-[calc(16.5px*var(--fs))] font-semibold text-ink-900">{title}</div> : null}
+              {title ? <div className="truncate text-[calc(16px*var(--fs))] font-semibold text-ink-900">{title}</div> : null}
               {subtitle ? <div className="mt-0.5 truncate text-[calc(15px*var(--fs))] text-ink-500">{subtitle}</div> : null}
             </div>
             <button type="button" onClick={onClose} className="icon-btn -mr-1" aria-label="닫기">
@@ -371,7 +371,7 @@ export function Toggle({
       aria-pressed={checked}
     >
       <span className="min-w-0">
-        <span className="block text-[calc(15.5px*var(--fs))] text-ink-800">{label}</span>
+        <span className="block text-[calc(15px*var(--fs))] text-ink-800">{label}</span>
         {description ? <span className="mt-0.5 block text-[calc(14px*var(--fs))] text-ink-400">{description}</span> : null}
       </span>
       <span
@@ -612,7 +612,7 @@ export function ConfirmDialog({
         </div>
       }
     >
-      <p className="text-[calc(15.5px*var(--fs))] leading-relaxed text-ink-600">{description}</p>
+      <p className="text-[calc(15px*var(--fs))] leading-relaxed text-ink-600">{description}</p>
     </Modal>
   );
 }

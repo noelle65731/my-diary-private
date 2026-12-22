@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useRef } from "react";
 import { useData } from "@/state/store";
@@ -303,7 +303,7 @@ function ArchiveDetailInner({
               className="w-full rounded-lg border-b border-dashed border-paper-300 px-1 py-1.5 text-left transition hover:border-ink-400 hover:bg-paper-100/50"
             >
               {docToMarkdown(doc).trim() ? (
-                <span className="block text-[calc(15.5px*var(--fs))] text-ink-700">
+                <span className="block text-[calc(15px*var(--fs))] text-ink-700">
                   <DocView doc={doc} />
                 </span>
               ) : (

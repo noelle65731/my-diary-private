@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 /**
  * A45: 서식 있는 본문 편집기 — 일기·노트·아카이브가 함께 씁니다.
@@ -869,8 +869,8 @@ function BlockRow({
           "min-w-0 flex-1 whitespace-pre-wrap break-words outline-none",
           "empty:before:pointer-events-none empty:before:text-ink-300 empty:before:content-[attr(data-placeholder)]",
           block.type === "heading1" && "text-[calc(20px*var(--fs))] font-bold",
-          (block.type === "heading" || block.type === "heading2") && "text-[calc(17.5px*var(--fs))] font-semibold",
-          block.type === "heading3" && "text-[calc(15.5px*var(--fs))] font-semibold text-ink-700",
+          (block.type === "heading" || block.type === "heading2") && "text-[calc(17px*var(--fs))] font-semibold",
+          block.type === "heading3" && "text-[calc(15px*var(--fs))] font-semibold text-ink-700",
           block.type === "quote" && "text-ink-700",
           block.type === "todo" && block.checked && "text-ink-400 line-through",
         )}
@@ -952,7 +952,7 @@ export function DocView({ doc, className }: { doc: Doc; className?: string }) {
         }
         if (block.type === "heading" || block.type === "heading2") {
           return (
-            <p key={block.id} className="mt-2 text-[calc(16.5px*var(--fs))] font-semibold text-ink-900">
+            <p key={block.id} className="mt-2 text-[calc(16px*var(--fs))] font-semibold text-ink-900">
               {body}
             </p>
           );

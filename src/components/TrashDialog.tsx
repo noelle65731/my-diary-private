@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { useData } from "@/state/store";
@@ -155,7 +155,7 @@ export function TrashDialog() {
                       {badgeOf(resource, item)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[calc(15.5px*var(--fs))] font-medium text-ink-900">{item.title}</span>
+                      <span className="block truncate text-[calc(15px*var(--fs))] font-medium text-ink-900">{item.title}</span>
                       {period ? (
                         <span className="block text-[calc(14px*var(--fs))] tabular-nums text-ink-400">{period}</span>
                       ) : null}

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventMode, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine } from "@/lib/types";
@@ -844,7 +844,7 @@ export function MonthView({
 
       {routineTemplates.length > 0 ? (
         <div className="mt-2 max-h-[26%] flex-none space-y-2 overflow-y-auto xl:hidden">
-          <h3 className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">이번 달 루틴</h3>
+          <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 달 루틴</h3>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
             {routineTemplates.map((routine, index) => (
               <RoutineHeat key={routine.id} routine={routine} routines={routines} days={days} index={index} onCount={(date, count) => onRoutineCount(routine, date, count)} />

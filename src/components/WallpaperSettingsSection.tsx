@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { useUi } from "@/state/ui";
@@ -56,7 +56,7 @@ export function WallpaperSettingsSection() {
   return (
     <div className="space-y-4" data-widget-settings="true">
       <div>
-        <p className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
+        <p className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">
           아이폰 진짜 네이티브 위젯 (Scriptable v3 · 100% 무료)
         </p>
         <p className="mt-0.5 text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-500">

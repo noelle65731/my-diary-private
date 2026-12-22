@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/state/store";
@@ -1441,7 +1441,7 @@ function NotesView({
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="line-clamp-1 text-[calc(15.5px*var(--fs))] font-medium text-ink-900">{note.title}</p>
+                  <p className="line-clamp-1 text-[calc(15px*var(--fs))] font-medium text-ink-900">{note.title}</p>
                   <button
                     type="button"
                     data-note-pin={note.id}

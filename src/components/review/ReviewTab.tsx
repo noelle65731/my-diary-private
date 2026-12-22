@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/state/store";
@@ -1058,11 +1058,11 @@ export function ReviewTab() {
       >
         {/* 1. Completed — 테마 세이지 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: q1.bg, borderColor: q1.border }}
+          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          style={{ borderColor: q1.border }}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
+            <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q1.dot }} />
               Completed · 이번 기간 완료
             </h2>
@@ -1118,11 +1118,11 @@ export function ReviewTab() {
 
         {/* 2. In Progress — 테마 앰버 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: q2.bg, borderColor: q2.border }}
+          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          style={{ borderColor: q2.border }}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
+            <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q2.dot }} />
               In Progress · 현재 진행 중
             </h2>
@@ -1178,11 +1178,11 @@ export function ReviewTab() {
 
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: q3.bg, borderColor: q3.border }}
+          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          style={{ borderColor: q3.border }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
+            <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q3.dot }} />
               To Be Improved · 개선 및 지원 필요
             </h2>
@@ -1329,11 +1329,11 @@ export function ReviewTab() {
 
         {/* 4. Next Steps — 테마 스카이 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border p-4"
-          style={{ backgroundColor: q4.bg, borderColor: q4.border }}
+          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          style={{ borderColor: q4.border }}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">
+            <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q4.dot }} />
               Next Steps · 다음 기간 계획
             </h2>
@@ -1390,10 +1390,10 @@ export function ReviewTab() {
 
       {/* ── 자유 회고 메모 (테마·선택된 회고 칸 색과 자동 동기화) ── */}
       <section
-        className="rounded-2xl border p-4 transition-colors"
-        style={{ backgroundColor: memoTone.bg, borderColor: memoTone.border }}
+        className="rounded-2xl border-2 bg-white p-4 transition-colors"
+        style={{ borderColor: memoTone.border }}
       >
-        <h2 className="mb-2 text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">자유 회고 메모</h2>
+        <h2 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">자유 회고 메모</h2>
         <AutoTextarea
           value={record.freeMemo}
           disabled={isFinalized}
@@ -1408,7 +1408,7 @@ export function ReviewTab() {
       {periodType === "monthly" ? (
         <section className="rounded-2xl border border-paper-300 bg-white p-4">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-[calc(15.5px*var(--fs))] font-semibold text-ink-900">주간 회고 모아보기</h2>
+            <h2 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">주간 회고 모아보기</h2>
             <span className="text-[calc(12.5px*var(--fs))] text-ink-400">
               월간 통계는 주간 합산이 아닌 월간 고유 업무 기준으로 별도 집계됩니다
             </span>
