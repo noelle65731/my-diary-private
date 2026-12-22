@@ -1417,11 +1417,11 @@ html[data-density="compact"] [data-week-event] {
 
   @media (min-width: 640px) {
     .slot-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
     }
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 1280px) {
     .slot-grid {
       grid-template-columns: repeat(var(--slot-cols, 4), minmax(0, 1fr));
     }

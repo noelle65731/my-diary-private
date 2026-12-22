@@ -192,25 +192,25 @@ export const PRIORITY_TONES: Record<PriorityKey, { badge: string; label: string;
     badge: "bg-[var(--prio-do)] text-[color:var(--prio-do-on)]",
     label: "긴급·중요",
     accent: "text-[color:var(--prio-do-text)]",
-    panel: "bg-[var(--prio-do-tint)] border-[var(--prio-do)]",
+    panel: "bg-white border-[var(--prio-do)]",
   },
   중요: {
     badge: "bg-[var(--prio-plan)] text-[color:var(--prio-plan-on)]",
     label: "중요",
     accent: "text-[color:var(--prio-plan-text)]",
-    panel: "bg-[var(--prio-plan-tint)] border-[var(--prio-plan)]",
+    panel: "bg-white border-[var(--prio-plan)]",
   },
   긴급: {
     badge: "bg-[var(--prio-urgent)] text-[color:var(--prio-urgent-on)]",
     label: "긴급",
     accent: "text-[color:var(--prio-urgent-text)]",
-    panel: "bg-[var(--prio-urgent-tint)] border-[var(--prio-urgent)]",
+    panel: "bg-white border-[var(--prio-urgent)]",
   },
   기타: {
     badge: "bg-[var(--prio-other)] text-[color:var(--prio-other-on)]",
     label: "기타",
     accent: "text-[color:var(--prio-other-text)]",
-    panel: "bg-[var(--prio-other-tint)] border-[var(--prio-other)]",
+    panel: "bg-white border-[var(--prio-other)]",
   },
 };
 

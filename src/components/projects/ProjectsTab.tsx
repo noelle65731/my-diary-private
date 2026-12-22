@@ -2073,23 +2073,23 @@ function TaskLine({
         data-task-drag={task.id}
         onClick={onOpenDrawer}
         onPointerDown={(pointerEvent) => onPointerDragStart?.(pointerEvent, task)}
-        className="flex min-w-0 flex-1 touch-manipulation select-none items-center gap-1 text-left"
+        className="flex min-w-0 flex-1 touch-manipulation select-none items-center gap-1.5 text-left"
       >
         {canceled ? <CancelBadge /> : null}
-        {priority !== "기타" ? (
-          <span className={cn("flex-none rounded px-1 text-[calc(10.5px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
-            {PRIORITY_TONES[priority].label}
-          </span>
-        ) : null}
         <span
           title={task.title}
           className={cn(
-            "min-w-0 flex-1 truncate text-[calc(14.5px*var(--fs))] leading-[1.35] text-ink-900",
+            "min-w-0 truncate text-[calc(14.5px*var(--fs))] leading-[1.35] text-ink-900",
             (done || canceled) && "text-ink-400 line-through",
           )}
         >
           {task.title}
         </span>
+        {priority !== "기타" ? (
+          <span className={cn("flex-none rounded px-1 text-[calc(10.5px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
+            {PRIORITY_TONES[priority].label}
+          </span>
+        ) : null}
       </button>
       <ReminderBell resource="projects" targetId={task.id} size={11} compact />
       {taskDateLabel(task) ? (
@@ -2485,7 +2485,7 @@ function PriorityView({
           // B6: a quadrant drop changes 긴급·중요 only.
           moveToQuadrant(id, quadrant.urgent, quadrant.important);
         }}
-        className={cn("min-h-[10.5rem] rounded-xl border px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
+        className={cn("min-h-[10.5rem] rounded-xl border-2 px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
       >
         <header className="flex items-baseline gap-1.5">
           <h3 className="text-[calc(16px*var(--fs))] font-semibold leading-5 text-ink-900">
@@ -2504,7 +2504,16 @@ function PriorityView({
             // faint letters (기타 사분면 included), whether or not it already has a project.
             const unclassified = !task.urgent && !task.important;
             return (
-              <li key={task.id} data-priority-task={task.id} className="flex items-start gap-1.5">
+              <li
+                key={task.id}
+                data-priority-task={task.id}
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("text/diary-task", task.id);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                className="flex cursor-grab items-start gap-1.5 active:cursor-grabbing"
+              >
                 <button
                   type="button"
                   onClick={() => onToggle(task)}
