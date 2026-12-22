@@ -202,12 +202,12 @@ export function ProjectsTab() {
   const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
   const [indexExpanded, setIndexExpanded] = useState(false);
-  /** A92: 진행 탭 보기 방식 — 기존 자유 배치 격자(`grid`) / 분류별 컬럼 분리(`category`). */
-  const [groupMode, setGroupMode] = useState<"grid" | "category">("grid");
+  /** A92/A95: 진행 탭 기본값은 RowDay 스타일 분류별 컬럼 분리(`category`), 격자(`grid`) 토글 지원. */
+  const [groupMode, setGroupMode] = useState<"grid" | "category">("category");
   useEffect(() => {
     try {
-      if (window.localStorage.getItem("my-diary:projects-group-mode:v1") === "category") {
-        setGroupMode("category");
+      if (window.localStorage.getItem("my-diary:projects-group-mode:v2") === "grid") {
+        setGroupMode("grid");
       }
     } catch {
       /* ignore */
@@ -216,7 +216,7 @@ export function ProjectsTab() {
   const pickGroupMode = (next: "grid" | "category") => {
     setGroupMode(next);
     try {
-      window.localStorage.setItem("my-diary:projects-group-mode:v1", next);
+      window.localStorage.setItem("my-diary:projects-group-mode:v2", next);
     } catch {
       /* ignore */
     }
@@ -848,6 +848,118 @@ export function ProjectsTab() {
     return null;
   };
 
+  const startCategoryCardPointerDrag = (pointerEvent: React.PointerEvent<HTMLElement>, project: ProjectTask) => {
+    if (pointerEvent.pointerType === "mouse") return;
+    const target = pointerEvent.target as HTMLElement | null;
+    if (target?.closest("button, input, textarea, select, form, [data-task-drag]")) return;
+    dnd.start(
+      pointerEvent,
+      { kind: "project-card", id: project.id, label: project.title },
+      (dropTarget) => {
+        if (!dropTarget || dropTarget.zone !== "category-col") return;
+        const nextCat = dropTarget.data.category;
+        if (nextCat && nextCat !== project.category) {
+          void update("projects", project.id, { category: nextCat });
+          notify(`‘${project.title}’을(를) ${nextCat} 분류로 옮겼습니다`, "success");
+        }
+      },
+      {
+        getHint: (dropTarget) =>
+          dropTarget.zone === "category-col" && dropTarget.data.category
+            ? `${dropTarget.data.category} 분류로 옮기기`
+            : null,
+      },
+    );
+  };
+
+  const indexCardNode = (
+    <article
+      data-drop-card="index"
+      data-index-card
+      data-drop-zone="project-card"
+      data-drop-project="index"
+      {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
+      onClick={openIndexDrawerFromCard}
+      className={cn(
+        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border px-3.5 py-3 transition",
+        dropCard === "index" ? "border-ink-300 bg-paper-200/60 ring-2 ring-ink-200" : "border-paper-300 hover:border-paper-400",
+      )}
+    >
+      <header className="flex items-start gap-2">
+        <button
+          type="button"
+          onClick={() => setProjectId(INDEX_DRAWER_ID)}
+          className="flex min-w-0 flex-1 items-start gap-2 text-left"
+          aria-label="index 열기"
+        >
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-ink-500">
+            <InboxIcon size={14} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">index</span>
+            <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">아직 분류되지 않은 할 일</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setProjectId(INDEX_DRAWER_ID)}
+          className="flex-none text-ink-300 transition hover:text-ink-600"
+          aria-label="index 상세 열기"
+        >
+          <ChevronRightIcon size={15} />
+        </button>
+      </header>
+      <p className="mt-1.5 text-[calc(14px*var(--fs))] text-ink-500">
+        {indexDoneOnly ? `완료·취소한 할 일 ${indexCompleted.length}` : `남은 할 일 ${indexOpen.length}`}
+      </p>
+      <ul className="mt-1 space-y-1.5">
+        {(indexExpanded ? indexPreview : indexPreview.slice(0, CARD_OPEN_PREVIEW)).map((task) => (
+          <TaskLine
+            key={task.id}
+            task={task}
+            onToggle={() => toggleTask(task)}
+            onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)}
+            onEdit={() => void openTask(task.id)}
+            onContextMenu={(event) => openTaskContextMenu(event, task)}
+            onPointerDragStart={startTaskPointerDrag}
+          />
+        ))}
+        {indexPreview.length === 0 ? (
+          <li className="text-[calc(14px*var(--fs))] text-ink-300">
+            {indexDoneOnly ? "완료한 할 일이 없습니다." : "비어 있습니다."}
+          </li>
+        ) : null}
+        {indexPreview.length > CARD_OPEN_PREVIEW ? (
+          <li>
+            <button
+              type="button"
+              onClick={() => setIndexExpanded((cur) => !cur)}
+              aria-expanded={indexExpanded}
+              className="pl-[1.375rem] text-[calc(13.5px*var(--fs))] text-ink-500 transition hover:text-ink-700"
+            >
+              {indexExpanded ? "접기" : `+${indexPreview.length - CARD_OPEN_PREVIEW}개 더 보기`}
+            </button>
+          </li>
+        ) : null}
+      </ul>
+      <RecentLog logKey="index" tasks={indexRecent} onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)} onEdit={(id) => void openTask(id)} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void addQuick();
+        }}
+        className="mt-auto pt-2"
+      >
+        <input
+          value={quickTitle}
+          onChange={(event) => setQuickTitle(event.target.value)}
+          placeholder="+ 할 일"
+          className="w-full rounded-lg bg-paper-200/70 px-2 py-1 text-[calc(14px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:bg-paper-200 focus:outline-none"
+        />
+      </form>
+    </article>
+  );
+
   return (
     <div className="pb-24">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
@@ -974,146 +1086,119 @@ export function ProjectsTab() {
                 <span className="h-2 w-2 rounded-full bg-ink-400" aria-hidden="true" />
                 <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">index</span>
               </div>
-              <article
-                data-drop-card="index"
-                data-index-card
-                data-drop-zone="project-card"
-                data-drop-project="index"
-                {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
-                onClick={openIndexDrawerFromCard}
-                className={cn(
-                  "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border px-3.5 py-3 transition",
-                  dropCard === "index" ? "border-ink-300 bg-paper-200/60 ring-2 ring-ink-200" : "border-paper-300 hover:border-paper-400",
-                )}
-              >
-                <header className="flex items-start gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setProjectId(INDEX_DRAWER_ID)}
-                    className="flex min-w-0 flex-1 items-start gap-2 text-left"
-                    aria-label="index 열기"
-                  >
-                    <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-ink-500">
-                      <InboxIcon size={14} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">index</span>
-                      <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">아직 분류되지 않은 할 일</span>
-                    </span>
-                  </button>
-                </header>
-                <p className="mt-1.5 text-[calc(14px*var(--fs))] text-ink-500">
-                  {indexDoneOnly ? `완료·취소한 할 일 ${indexCompleted.length}` : `남은 할 일 ${indexOpen.length}`}
-                </p>
-                <ul className="mt-1 space-y-1.5">
-                  {(indexExpanded ? indexPreview : indexPreview.slice(0, CARD_OPEN_PREVIEW)).map((task) => (
-                    <TaskLine
-                      key={task.id}
-                      task={task}
-                      onToggle={() => toggleTask(task)}
-                      onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)}
-                      onEdit={() => void openTask(task.id)}
-                      onContextMenu={(event) => openTaskContextMenu(event, task)}
-                      onPointerDragStart={startTaskPointerDrag}
-                    />
-                  ))}
-                  {indexPreview.length === 0 ? (
-                    <li className="text-[calc(14px*var(--fs))] text-ink-300">
-                      {indexDoneOnly ? "완료한 할 일이 없습니다." : "비어 있습니다."}
-                    </li>
-                  ) : null}
-                </ul>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void addQuick();
-                  }}
-                  className="mt-auto pt-2"
-                >
-                  <input
-                    value={quickTitle}
-                    onChange={(event) => setQuickTitle(event.target.value)}
-                    placeholder="+ 할 일"
-                    className="w-full rounded-lg bg-paper-200/70 px-2 py-1 text-[calc(14px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:bg-paper-200 focus:outline-none"
-                  />
-                </form>
-              </article>
+              {indexCardNode}
               {settings.showScheduleCard ? renderCard("schedule") : null}
             </div>
 
-            {/* 분류별 세로 컬럼 */}
+            {/* 분류별 세로 컬럼 (categoryOptions 밖의 옛 분류도 누락 없이 표시 + 루틴 카드 배치 + 터치 드래그) */}
             {(() => {
-              const cats = mode === "all" || mode === "custom" ? categoryOptions : [mode];
-              return cats.map((cat) => {
+              const baseCats = mode === "all" || mode === "custom" ? categoryOptions : [mode];
+              const extras =
+                mode === "all" || mode === "custom"
+                  ? Array.from(new Set(projects.map((p) => p.category).filter((c) => c && !baseCats.includes(c))))
+                  : [];
+              const cats = [...baseCats, ...extras];
+              const assignedRoutines = new Set<number>();
+              const colCards = cats.map((cat) => {
                 const catProjects = projects.filter((p) => p.category === cat);
-                const catTone = categoryColor.toneOf(cat, taskTone(cat));
-                return (
-                  <div
-                    key={cat}
-                    data-projects-category-col={cat}
-                    data-drop-zone="category-col"
-                    data-drop-category={cat}
-                    onDragOver={(event) => {
-                      if (!event.dataTransfer.types.includes("text/diary-project")) return;
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                    }}
-                    onDrop={(event) => {
-                      const pid = event.dataTransfer.getData("text/diary-project");
-                      if (!pid) return;
-                      event.preventDefault();
-                      const proj = projects.find((p) => p.id === pid);
-                      if (proj && proj.category !== cat) {
-                        void update("projects", proj.id, { category: cat });
-                        notify(`‘${proj.title}’을(를) ${cat} 분류로 옮겼습니다`, "success");
-                      }
-                    }}
-                    className="flex min-w-0 flex-col gap-3 rounded-2xl transition lg:w-[17rem] lg:flex-none"
-                  >
-                    <div className="flex items-center gap-1.5 px-1">
-                      <span className={cn("h-2 w-2 flex-none rounded-full", catTone.dot)} aria-hidden="true" />
-                      <span className="truncate text-[calc(14px*var(--fs))] font-semibold text-ink-700">{cat}</span>
-                      <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{catProjects.length}</span>
-                    </div>
-                    {catProjects.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-paper-300 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-300">
-                        카드를 끌어 놓으세요
-                      </div>
-                    ) : (
-                      catProjects.map((project) => (
-                        <div
-                          key={project.id}
-                          draggable
-                          onDragStart={(event) => {
-                            event.dataTransfer.setData("text/diary-project", project.id);
-                            event.dataTransfer.effectAllowed = "move";
-                          }}
-                          className="min-w-0 cursor-grab active:cursor-grabbing"
-                        >
-                          {renderCard(`p:${project.id}`)}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                );
+                const catRoutineIndices: number[] = [];
+                routineChunks.forEach((chunk, idx) => {
+                  if (assignedRoutines.has(idx)) return;
+                  if (chunk[0]?.category === cat) {
+                    catRoutineIndices.push(idx);
+                    assignedRoutines.add(idx);
+                  }
+                });
+                return { cat, catProjects, catRoutineIndices };
               });
-            })()}
+              const unassignedRoutineIndices = routineChunks
+                .map((_, idx) => idx)
+                .filter((idx) => !assignedRoutines.has(idx));
 
-            {/* 루틴 컬럼 */}
-            {routineChunks.length > 0 ? (
-              <div className="flex min-w-0 flex-col gap-3 lg:w-[17rem] lg:flex-none">
-                <div className="flex items-center gap-1.5 px-1">
-                  <span className="h-2 w-2 rounded-full bg-sage-500" aria-hidden="true" />
-                  <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">루틴</span>
-                  <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{orderedRoutines.length}</span>
-                </div>
-                {routineChunks.map((_, idx) => (
-                  <div key={`r:${idx}`} className="min-w-0">
-                    {renderCard(`r:${idx}`)}
-                  </div>
-                ))}
-              </div>
-            ) : null}
+              return (
+                <>
+                  {colCards.map(({ cat, catProjects, catRoutineIndices }) => {
+                    const catTone = categoryColor.toneOf(cat, taskTone(cat));
+                    return (
+                      <div
+                        key={cat}
+                        data-projects-category-col={cat}
+                        data-drop-zone="category-col"
+                        data-drop-category={cat}
+                        onDragOver={(event) => {
+                          if (!event.dataTransfer.types.includes("text/diary-project")) return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                        }}
+                        onDrop={(event) => {
+                          const pid = event.dataTransfer.getData("text/diary-project");
+                          if (!pid) return;
+                          event.preventDefault();
+                          const proj = projects.find((p) => p.id === pid);
+                          if (proj && proj.category !== cat) {
+                            void update("projects", proj.id, { category: cat });
+                            notify(`‘${proj.title}’을(를) ${cat} 분류로 옮겼습니다`, "success");
+                          }
+                        }}
+                        className="flex min-w-0 flex-col gap-3 rounded-2xl transition lg:w-[17rem] lg:flex-none"
+                      >
+                        <div className="flex items-center gap-1.5 px-1">
+                          <span className={cn("h-2 w-2 flex-none rounded-full", catTone.dot)} aria-hidden="true" />
+                          <span className="truncate text-[calc(14px*var(--fs))] font-semibold text-ink-700">{cat}</span>
+                          <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
+                            {catProjects.length + catRoutineIndices.length}
+                          </span>
+                        </div>
+                        {catProjects.length === 0 && catRoutineIndices.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-paper-300 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-300">
+                            카드를 끌어 놓으세요
+                          </div>
+                        ) : (
+                          <>
+                            {catProjects.map((project) => (
+                              <div
+                                key={project.id}
+                                draggable
+                                onPointerDown={(event) => startCategoryCardPointerDrag(event, project)}
+                                onDragStart={(event) => {
+                                  event.dataTransfer.setData("text/diary-project", project.id);
+                                  event.dataTransfer.effectAllowed = "move";
+                                }}
+                                className="min-w-0 cursor-grab active:cursor-grabbing"
+                              >
+                                {renderCard(`p:${project.id}`)}
+                              </div>
+                            ))}
+                            {catRoutineIndices.map((idx) => (
+                              <div key={`r:${idx}`} className="min-w-0">
+                                {renderCard(`r:${idx}`)}
+                              </div>
+                            ))}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {unassignedRoutineIndices.length > 0 ? (
+                    <div className="flex min-w-0 flex-col gap-3 lg:w-[17rem] lg:flex-none">
+                      <div className="flex items-center gap-1.5 px-1">
+                        <span className="h-2 w-2 rounded-full bg-sage-500" aria-hidden="true" />
+                        <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">루틴</span>
+                        <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
+                          {unassignedRoutineIndices.length}
+                        </span>
+                      </div>
+                      {unassignedRoutineIndices.map((idx) => (
+                        <div key={`r:${idx}`} className="min-w-0">
+                          {renderCard(`r:${idx}`)}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
           </div>
         </div>
       ) : null}
@@ -1127,92 +1212,7 @@ export function ProjectsTab() {
               if (slotIndex === INDEX_SLOT) {
                 return (
                   <div key="slot-index" data-card-slot={slotIndex} className="min-w-0">
-            <article
-              data-drop-card="index"
-              data-index-card
-              data-drop-zone="project-card"
-              data-drop-project="index"
-              {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
-              onClick={openIndexDrawerFromCard}
-              className={cn(
-                "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border px-3.5 py-3 transition",
-                dropCard === "index" ? "border-ink-300 bg-paper-200/60 ring-2 ring-ink-200" : "border-paper-300 hover:border-paper-400",
-              )}
-            >
-              <header className="flex items-start gap-2">
-                <button
-                  type="button"
-                  onClick={() => setProjectId(INDEX_DRAWER_ID)}
-                  className="flex min-w-0 flex-1 items-start gap-2 text-left"
-                  aria-label="index 열기"
-                >
-                  <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-ink-500">
-                    <InboxIcon size={14} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">index</span>
-                    <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">아직 분류되지 않은 할 일</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProjectId(INDEX_DRAWER_ID)}
-                  className="flex-none text-ink-300 transition hover:text-ink-600"
-                  aria-label="index 상세 열기"
-                >
-                  <ChevronRightIcon size={15} />
-                </button>
-              </header>
-              <p className="mt-1.5 text-[calc(14px*var(--fs))] text-ink-500">
-                {indexDoneOnly ? `완료·취소한 할 일 ${indexCompleted.length}` : `남은 할 일 ${indexOpen.length}`}
-              </p>
-              <ul className="mt-1 space-y-1.5">
-                {(indexExpanded ? indexPreview : indexPreview.slice(0, CARD_OPEN_PREVIEW)).map((task) => (
-                  <TaskLine
-                    key={task.id}
-                    task={task}
-                    onToggle={() => toggleTask(task)}
-                    onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)}
-                    onEdit={() => void openTask(task.id)}
-                    onContextMenu={(event) => openTaskContextMenu(event, task)}
-                    onPointerDragStart={startTaskPointerDrag}
-                  />
-                ))}
-                {indexPreview.length === 0 ? (
-                  <li className="text-[calc(14px*var(--fs))] text-ink-300">
-                    {indexDoneOnly ? "완료한 할 일이 없습니다." : "비어 있습니다."}
-                  </li>
-                ) : null}
-                {indexPreview.length > CARD_OPEN_PREVIEW ? (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setIndexExpanded((cur) => !cur)}
-                      aria-expanded={indexExpanded}
-                      className="pl-[1.375rem] text-[calc(13.5px*var(--fs))] text-ink-500 transition hover:text-ink-700"
-                    >
-                      {indexExpanded ? "접기" : `+${indexPreview.length - CARD_OPEN_PREVIEW}개 더 보기`}
-                    </button>
-                  </li>
-                ) : null}
-              </ul>
-
-              <RecentLog logKey="index" tasks={indexRecent} onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)} onEdit={(id) => void openTask(id)} />
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void addQuick();
-                }}
-                className="mt-auto pt-2"
-              >
-                <input
-                  value={quickTitle}
-                  onChange={(event) => setQuickTitle(event.target.value)}
-                  placeholder="+ 할 일"
-                  className="w-full rounded-lg bg-paper-200/70 px-2 py-1 text-[calc(14px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:bg-paper-200 focus:outline-none"
-                />
-              </form>
-            </article>
+                    {indexCardNode}
                   </div>
                 );
               }
@@ -1443,7 +1443,9 @@ function ProjectCard({
     onDragEnd?: (event: React.DragEvent<HTMLElement>) => void;
   };
 }) {
-  const { update } = useData();
+  const { create, update } = useData();
+  const [quickAddTitle, setQuickAddTitle] = useState("");
+  const [quickAddBusy, setQuickAddBusy] = useState(false);
   const { highlight, ...dragProps } = drag ?? {};
   const { settings } = useSettings();
   const { pastelOf } = useProjectColors();
@@ -1623,15 +1625,34 @@ function ProjectCard({
           {restoreLabel}
         </button>
       ) : (
-        onCreateTask ? (
-          <button
-            type="button"
-            onClick={() => onCreateTask(project)}
-            className="mt-auto pt-1.5 text-left text-[calc(14px*var(--fs))] text-ink-400 transition hover:text-ink-700"
-          >
-            + 할 일
-          </button>
-        ) : null
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const clean = quickAddTitle.trim();
+            if (!clean || quickAddBusy) return;
+            setQuickAddBusy(true);
+            void create("projects", {
+              title: clean,
+              kind: "할 일",
+              category: project.category,
+              status: "미완료",
+              date: todayISO(),
+              projectIds: [project.id],
+            }).finally(() => {
+              setQuickAddTitle("");
+              setQuickAddBusy(false);
+            });
+          }}
+          className="mt-auto pt-2"
+        >
+          <input
+            value={quickAddTitle}
+            onChange={(event) => setQuickAddTitle(event.target.value)}
+            placeholder="+ 할 일"
+            disabled={quickAddBusy}
+            className="w-full rounded-lg bg-white/75 px-2 py-1 text-[calc(13.5px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:bg-white focus:outline-none"
+          />
+        </form>
       )}
     </article>
   );
@@ -1765,31 +1786,37 @@ function TaskLine({
         onPointerDown={(pointerEvent) => onPointerDragStart?.(pointerEvent, task)}
         className="min-w-0 flex-1 touch-manipulation select-none text-left"
       >
-        <span className="flex items-center gap-1">
+        <span className="flex min-w-0 items-center gap-1">
           {canceled ? <CancelBadge /> : null}
           <span
             className={cn(
-              "truncate text-[calc(15.5px*var(--fs))] leading-[1.35] text-ink-900",
+              "min-w-0 break-keep line-clamp-2 text-[calc(14.5px*var(--fs))] leading-[1.35] text-ink-900",
               (done || canceled) && "text-ink-400 line-through",
             )}
           >
             {task.title}
           </span>
-          <ReminderBell resource="projects" targetId={task.id} size={12} />
-          {priority !== "기타" ? (
-            <span className={cn("flex-none rounded px-1 text-[calc(12.5px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
-              {PRIORITY_TONES[priority].label}
-            </span>
-          ) : null}
+          <ReminderBell resource="projects" targetId={task.id} size={11} compact />
         </span>
+        {(priority !== "기타" || taskDateLabel(task)) ? (
+          <span className="mt-0.5 flex flex-wrap items-center gap-1">
+            {priority !== "기타" ? (
+              <span className={cn("flex-none rounded px-1 text-[calc(11px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
+                {PRIORITY_TONES[priority].label}
+              </span>
+            ) : null}
+            {taskDateLabel(task) ? (
+              <span className="flex-none text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+                <DateStampText
+                  text={taskDateLabel(task)}
+                  iso={task.date ?? task.due}
+                  isToday={!done && !canceled && taskPeriodIncludesDay(task)}
+                />
+              </span>
+            ) : null}
+          </span>
+        ) : null}
       </button>
-      <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-        <DateStampText
-          text={taskDateLabel(task)}
-          iso={task.date ?? task.due}
-          isToday={!done && !canceled && taskPeriodIncludesDay(task)}
-        />
-      </span>
       {/* A42: 연필 — 이 항목만 바로 수정 창으로 직행합니다. */}
       {onEdit ? (
         <button

@@ -309,13 +309,13 @@ export function WeekPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 md:grid md:grid-cols-[270px_minmax(0,1fr)] md:items-start md:gap-5">
-      <div className="min-w-0 md:border-r md:border-paper-300/70 md:pr-4">
+    <div className="flex min-h-0 flex-col gap-3">
+      <div className="min-w-0">
         <MiniMonth cursor={todayISO()} weekStart={weekStart} marks={marks} onPick={onPickDay} onMonth={onMonth} />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
-        <section className="border-t border-paper-300 pt-2.5 md:border-t-0 md:pt-0">
+        <section className="border-t border-paper-300 pt-2.5">
         <header className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
@@ -372,24 +372,27 @@ export function WeekPanel({
                       </button>
                       <span className="flex-none text-[calc(11.5px*var(--fs))] tabular-nums text-rose-500">{stamp}</span>
                       {onMoveTask ? (
-                        <button
-                          type="button"
-                          onClick={() => onMoveTask(task.id, today)}
-                          className="flex-none rounded-full bg-paper-200 px-1.5 py-0.5 text-[11px] font-medium text-ink-700 transition hover:bg-ink-900 hover:text-white"
-                          title="오늘로 옮기기"
+                        <select
+                          aria-label={`${task.title} 옮기기`}
+                          value=""
+                          onChange={(event) => {
+                            const choice = event.target.value;
+                            if (!choice) return;
+                            const target =
+                              choice === "today"
+                                ? today
+                                : choice === "tomorrow"
+                                  ? addDaysISO(today, 1)
+                                  : addDaysISO(today, 7);
+                            onMoveTask(task.id, target);
+                          }}
+                          className="h-6 flex-none rounded-full border border-paper-300 bg-white px-1.5 text-[11px] font-medium text-ink-600 transition hover:border-ink-500"
                         >
-                          오늘
-                        </button>
-                      ) : null}
-                      {onMoveTask ? (
-                        <button
-                          type="button"
-                          onClick={() => onMoveTask(task.id, addDaysISO(today, 1))}
-                          className="flex-none rounded-full border border-paper-300 bg-white px-1.5 py-0.5 text-[11px] text-ink-600 transition hover:border-ink-500"
-                          title="내일로 옮기기"
-                        >
-                          내일
-                        </button>
+                          <option value="">옮기기</option>
+                          <option value="today">오늘</option>
+                          <option value="tomorrow">내일</option>
+                          <option value="nextweek">다음 주</option>
+                        </select>
                       ) : null}
                     </li>
                   );

@@ -26,7 +26,7 @@ import { cn, matchesMode } from "@/lib/utils";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
 import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
-import { QuickAddPopover } from "@/components/common/QuickAddPopover";
+import { QuickAddPopover, type QuickAddKind } from "@/components/common/QuickAddPopover";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, EyeIcon, PlusIcon } from "@/components/icons";
 import { WeekBoard } from "@/components/calendar/WeekBoard";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
@@ -70,7 +70,7 @@ const VIEWS: { value: CalendarViewKey; label: string; short: string }[] = [
 /** A44: 윗줄(접히는 줄)의 분류 필터는 어느 보기에서도 같은 목록을 씁니다. */
 const VIEWS_WITH_CUSTOM: CalendarViewKey[] = ["week", "three"];
 /** A44: `할 일` 토글 상태는 이 브라우저에 남깁니다 — 기본은 꺼짐(일정만). */
-const TASKS_VISIBLE_KEY = "my-diary:calendar-tasks-visible:v1";
+const TASKS_VISIBLE_KEY = "my-diary:calendar-tasks-visible:v2";
 
 function eventMode(event: CalendarEvent): string {
   // A10: an old value is read as its current equivalent; A16: a user-made 분류 stays as it is.
@@ -130,17 +130,17 @@ export function CalendarTab() {
   const [weekPanelOpen, setWeekPanelOpen] = useState(false);
   /** A41 → A92: PC 주간·3일의 오른쪽 패널은 기본 접힘(중요·메모 버튼으로 열기). */
   const [panelCollapsed, setPanelCollapsed] = useState(true);
-  /** A92: 간략 추가 팝오버 (할 일 · 일정 · 루틴 · 반복) */
-  const [quickAdd, setQuickAdd] = useState<{ open: boolean; kind: "task" | "event" | "routine"; date?: string | null; projectId?: string }>({ open: false, kind: "event" });
-  /** A44: 캘린더에 할 일도 함께 보일지 — 기본은 꺼짐(일정만). */
-  const [showTasks, setShowTasks] = useState(false);
+  /** A92/A95: 간략 추가 팝오버 (할 일 · 일정 · 기록 · 루틴 · 반복 · 시작 시각 보존) */
+  const [quickAdd, setQuickAdd] = useState<{ open: boolean; kind: QuickAddKind; date?: string | null; startTime?: string | null; projectId?: string }>({ open: false, kind: "event" });
+  /** A44/A95: 캘린더에 할 일·프로젝트 행 표시 — 기본 ON(RowDay 통합 뷰). */
+  const [showTasks, setShowTasks] = useState(true);
   /** A41: 주간 칸의 프로젝트·index 이름을 누르면 프로젝트 탭과 같은 서랍이 열립니다. */
   const [projectDrawerId, setProjectDrawerId] = useState<string | null>(null);
   const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   useEffect(() => {
     try {
       setPanelCollapsed(window.localStorage.getItem("my-diary:week-panel-open:v2") !== "1");
-      setShowTasks(window.localStorage.getItem(TASKS_VISIBLE_KEY) === "1");
+      setShowTasks(window.localStorage.getItem(TASKS_VISIBLE_KEY) !== "0");
     } catch {
       /* private mode */
     }
@@ -581,15 +581,44 @@ export function CalendarTab() {
 
   const routineTemplates = routines.filter((routine) => routine.kind === "루틴" && !routine.history);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      if (quickAdd.open || eventEditor.open || taskId !== null || routineId !== null) return;
+      const k = event.key.toLowerCase();
+      if (k === "t") {
+        setCursor(todayISO());
+      } else if (k === "n") {
+        event.preventDefault();
+        setQuickAdd({ open: true, kind: "event", date: cursor, startTime: null });
+      } else if (event.key === "ArrowLeft") {
+        step(-1);
+      } else if (event.key === "ArrowRight") {
+        step(1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const hasPanelAttention = useMemo(() => {
-    const overdue = tasks.some((t) => {
-      if (t.kind !== "할 일" || t.trash || t.history || t.status === "완료" || t.status === "취소") return false;
-      const anchor = (t.due || t.date || "").slice(0, 10);
-      return Boolean(anchor && anchor < today);
+    const weekEnd = addDaysISO(weekStart, 6);
+    const overdue = showTasks
+      ? tasks.some((t) => {
+          if (t.kind !== "할 일" || t.trash || t.history || t.status === "완료" || t.status === "취소") return false;
+          const anchor = (t.due || t.date || "").slice(0, 10);
+          return Boolean(anchor && anchor < today);
+        })
+      : false;
+    const mustOpen = events.some((e) => {
+      if (e.trash || !e.favorite || e.done || e.canceled) return false;
+      const d = (e.date || "").slice(0, 10);
+      return Boolean(d && d >= weekStart && d <= weekEnd);
     });
-    const mustOpen = events.some((e) => !e.trash && e.favorite && !e.done && !e.canceled);
     return overdue || mustOpen;
-  }, [events, tasks, today]);
+  }, [events, showTasks, tasks, today, weekStart]);
 
   return (
     /* A41: 툴바는 사이드 패널과 같은 줄 밖에 — 월간(루틴 패널)↔일간(패널 없음)을 오가도
@@ -597,15 +626,6 @@ export function CalendarTab() {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* A92: RowDay 스타일 1줄 압축 툴바 — 중복 도구(검색·일괄 관리·휴지통)는 상단 바 사용 */}
       <div data-calendar-header="true" className="flex flex-none flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:overflow-visible">
-        {view !== "week" && view !== "three" ? (
-          <div className="mr-1 hidden min-w-0 flex-none items-baseline gap-2 lg:flex">
-            <h1 className="truncate text-[calc(19px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
-              {title}
-            </h1>
-            <p className="truncate text-[calc(12.5px*var(--fs))] tracking-[0.02em] text-ink-500">{meta}</p>
-          </div>
-        ) : null}
-
         <CalendarModeMenu
           mode={mode}
           onChange={setMode}
@@ -668,6 +688,15 @@ export function CalendarTab() {
           </button>
         </div>
 
+        {view !== "week" && view !== "three" ? (
+          <div className="ml-1 hidden min-w-0 flex-none items-baseline gap-2 lg:flex">
+            <h1 className="truncate text-[calc(17px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
+              {title}
+            </h1>
+            <p className="truncate text-[calc(12.5px*var(--fs))] tracking-[0.02em] text-ink-500">{meta}</p>
+          </div>
+        ) : null}
+
         <div className="ml-auto flex flex-none items-center gap-1.5">
           <button
             type="button"
@@ -703,9 +732,21 @@ export function CalendarTab() {
           {view !== "habit" && view !== "year" ? (
             <button
               type="button"
+              onClick={() => window.print()}
+              aria-label="인쇄"
+              title="현재 화면 인쇄"
+              className="hidden h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[13px] text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900 sm:inline-flex print:hidden"
+            >
+              🖨
+            </button>
+          ) : null}
+
+          {view !== "habit" && view !== "year" ? (
+            <button
+              type="button"
               data-new-event="true"
-              onClick={() => setQuickAdd({ open: true, kind: "event", date: cursor })}
-              title="간략 추가 (일정·할 일·루틴·반복)"
+              onClick={() => setQuickAdd({ open: true, kind: "event", date: cursor, startTime: null })}
+              title="간략 추가 (일정·할 일·기록·루틴·반복, 단축키 N)"
               className="btn-primary btn-xs h-7 flex-none gap-1 whitespace-nowrap px-2 sm:px-2.5"
             >
               <PlusIcon size={12} />
@@ -727,9 +768,11 @@ export function CalendarTab() {
               aria-pressed={!panelCollapsed || weekPanelOpen}
               className={cn(
                 "relative inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
-                !panelCollapsed
-                  ? "border-ink-900 bg-ink-900 text-white xl:border-ink-900 xl:bg-ink-900 xl:text-white"
-                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+                weekPanelOpen
+                  ? "border-ink-900 bg-ink-900 text-white"
+                  : !panelCollapsed
+                    ? "border-paper-300 bg-white text-ink-700 xl:border-ink-900 xl:bg-ink-900 xl:text-white"
+                    : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
               )}
               title="미니 달력 · 이번 주 꼭 · 밀린 할 일 · 주간 메모"
             >
@@ -871,7 +914,7 @@ export function CalendarTab() {
               onOpenEvent={openEvent}
               onOpenTask={openTask}
               onOpenRoutine={(id) => setRoutineId(id)}
-              onCreate={(date) => setQuickAdd({ open: true, kind: "event", date })}
+              onCreate={(date, startTime) => setQuickAdd({ open: true, kind: "event", date, startTime: startTime ?? null })}
               onMoveEvent={moveEvent}
               onMoveTask={moveTaskToDay}
               onMoveTaskToProject={moveTaskToProject}
@@ -890,7 +933,7 @@ export function CalendarTab() {
               onToggleTask={toggleTask}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
               onCreateTaskForProject={(projectId, date) =>
-                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined })
+                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined, startTime: null })
               }
               onCreateRoutine={() => setRoutineId("new")}
               mode={mode}
@@ -923,7 +966,7 @@ export function CalendarTab() {
               onOpenEvent={openEvent}
               onOpenTask={openTask}
               onOpenRoutine={(id) => setRoutineId(id)}
-              onCreate={(date) => setQuickAdd({ open: true, kind: "event", date })}
+              onCreate={(date, startTime) => setQuickAdd({ open: true, kind: "event", date, startTime: startTime ?? null })}
               onMoveEvent={moveEvent}
               onMoveTask={moveTaskToDay}
               onMoveTaskToProject={moveTaskToProject}
@@ -942,7 +985,7 @@ export function CalendarTab() {
               onToggleTask={toggleTask}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
               onCreateTaskForProject={(projectId, date) =>
-                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined })
+                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined, startTime: null })
               }
               onCreateRoutine={() => setRoutineId("new")}
               mode={mode}
@@ -1152,6 +1195,7 @@ export function CalendarTab() {
         open={quickAdd.open}
         initialKind={quickAdd.kind}
         initialDate={quickAdd.date}
+        initialStartTime={quickAdd.startTime}
         initialProjectId={quickAdd.projectId}
         onClose={() => setQuickAdd((cur) => ({ ...cur, open: false }))}
         onOpenFullEvent={(draft) => setEventEditor({ open: true, id: null, draft })}

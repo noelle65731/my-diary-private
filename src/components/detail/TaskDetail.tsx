@@ -926,42 +926,63 @@ function TaskDetailInner({
         </FieldRow>
       </div>
 
-      {/* A92: 반복 할 일 묶음 일괄 관리 (repeatGroupId 기반) */}
+      {/* A92/A95: 반복 할 일 묶음 일괄 관리 (순차 실행 + 빈 날짜 가드 + 속성 전체 동기화) */}
       {task.repeatGroupId ? (() => {
         const currentDate = (task.date || task.due || "").slice(0, 10);
-        const upcoming = data.projects.filter(
-          (item) =>
-            !item.trash &&
-            item.repeatGroupId === task.repeatGroupId &&
-            (item.date || item.due || "").slice(0, 10) >= currentDate,
-        );
+        const hasValidDate = /^\d{4}-\d{2}-\d{2}$/.test(currentDate);
+        const upcoming = data.projects.filter((item) => {
+          if (item.trash || item.repeatGroupId !== task.repeatGroupId) return false;
+          if (!hasValidDate) return item.id === task.id;
+          const itemDate = (item.date || item.due || "").slice(0, 10);
+          return Boolean(itemDate && itemDate >= currentDate);
+        });
         if (upcoming.length <= 1) return null;
+        const runSequential = async (
+          fn: (item: ProjectTask) => Record<string, unknown> | null,
+          doneMsg: (count: number) => string,
+        ) => {
+          let count = 0;
+          for (const item of upcoming) {
+            const patch = fn(item);
+            if (!patch) continue;
+            await update("projects", item.id, patch, { silent: true });
+            count += 1;
+            await new Promise((resolve) => setTimeout(resolve, 120));
+          }
+          notify(doneMsg(count), "success");
+        };
         return (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50/70 px-3 py-2 text-[calc(12.5px*var(--fs))]" data-repeat-bulk="true">
             <span className="font-medium text-ink-700">반복 할 일 · 이후 {upcoming.length}건</span>
             <button
               type="button"
               onClick={() => {
-                upcoming.forEach((item) => {
-                  if (item.id === task.id) return;
-                  void update("projects", item.id, {
-                    title: draft.title.trim() || item.title,
-                    memo: draft.memo,
-                  });
-                });
-                notify(`이후 반복 할 일 ${upcoming.length - 1}건에 제목·메모를 적용했습니다`, "success");
+                void runSequential(
+                  (item) =>
+                    item.id === task.id
+                      ? null
+                      : {
+                          title: draft.title.trim() || item.title,
+                          memo: draft.memo,
+                          category: draft.category,
+                          startTime: draft.timed ? draft.startTime || null : null,
+                          urgent: draft.urgent,
+                          important: draft.important,
+                        },
+                  (c) => `이후 반복 할 일 ${c}건에 내용을 일괄 적용했습니다`,
+                );
               }}
               className="btn-outline btn-xs bg-white"
             >
-              이후 모두 제목·메모 적용
+              이후 모두 내용·속성 적용
             </button>
             <button
               type="button"
               onClick={() => {
-                upcoming.forEach((item) => {
-                  void update("projects", item.id, { status: "완료", doneAt: todayISO() });
-                });
-                notify(`이후 반복 할 일 ${upcoming.length}건을 완료했습니다`, "success");
+                void runSequential(
+                  () => ({ status: "완료", doneAt: todayISO() }),
+                  (c) => `이후 반복 할 일 ${c}건을 완료했습니다`,
+                );
               }}
               className="btn-outline btn-xs bg-white"
             >
@@ -970,11 +991,10 @@ function TaskDetailInner({
             <button
               type="button"
               onClick={() => {
-                upcoming.forEach((item) => {
-                  void update("projects", item.id, { trash: true });
-                });
-                notify(`이후 반복 할 일 ${upcoming.length}건을 휴지통으로 옮겼습니다`, "success");
-                onCloseDetail?.();
+                void runSequential(
+                  () => ({ trash: true }),
+                  (c) => `이후 반복 할 일 ${c}건을 휴지통으로 옮겼습니다`,
+                ).then(() => onCloseDetail?.());
               }}
               className="btn-ghost btn-xs text-rose-500 hover:bg-rose-50"
             >

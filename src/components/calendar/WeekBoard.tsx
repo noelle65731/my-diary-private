@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
-import { dayRoleOf, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { dayRoleOf, diffDays, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
 import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
@@ -164,12 +164,12 @@ export function WeekBoard({
   /** A6: the first project row carries the collapse-all control for the whole project area. */
   const [projectsCollapsed, setProjectsCollapsed] = useState(false);
   const [postponeOpen, setPostponeOpen] = useState(false);
-  /** A92: 주간 일정 섹션 보기 방식 — 목록형(기본) / 시간표형(RowDay 타임블록). */
-  const [scheduleMode, setScheduleMode] = useState<"list" | "timeline">("list");
+  /** A92/A95: 주간 일정 섹션 보기 방식 — 시간표형(기본, RowDay 타임블록) / 목록형. */
+  const [scheduleMode, setScheduleMode] = useState<"list" | "timeline">("timeline");
   useEffect(() => {
     try {
-      if (window.localStorage.getItem("my-diary:week-schedule-mode:v1") === "timeline") {
-        setScheduleMode("timeline");
+      if (window.localStorage.getItem("my-diary:week-schedule-mode:v2") === "list") {
+        setScheduleMode("list");
       }
     } catch {
       /* ignore */
@@ -178,7 +178,7 @@ export function WeekBoard({
   const pickScheduleMode = (next: "list" | "timeline") => {
     setScheduleMode(next);
     try {
-      window.localStorage.setItem("my-diary:week-schedule-mode:v1", next);
+      window.localStorage.setItem("my-diary:week-schedule-mode:v2", next);
     } catch {
       /* ignore */
     }
@@ -950,20 +950,57 @@ export function WeekBoard({
         </div>
       </div>
       {scheduleCollapsed ? null : scheduleMode === "timeline" ? (
-        <div className="max-h-[420px] overflow-y-auto border-t border-paper-200" data-week-timeline="true">
-          <Timeline
-            days={days}
-            events={events.filter((event) => event.kind === "일정")}
-            startHour={settings.weekStartHour}
-            endHour={settings.weekEndHour}
-            hourHeight={34}
-            gutterWidth="3.2rem"
-            onOpenEvent={onOpenEvent}
-            onCreate={onCreate}
-            onMoveEvent={onMoveEvent}
-            onResizeEvent={onResizeEvent}
-            compact={narrow}
-          />
+        <div className="border-t border-paper-200" data-week-timeline="true">
+          {spanBars.length > 0 ? (
+            <div className="relative border-b border-paper-200 bg-paper-50/40" style={{ height: barsHeight + 4, marginLeft: "3.2rem" }} data-span-bars="true">
+              {spanBars.map(({ event, startIdx, span, lane, cutStart, cutEnd }) => {
+                const tone = toneFor(event);
+                return (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      onOpenEvent(event.id);
+                    }}
+                    className={cn(
+                      "pointer-events-auto absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12px*var(--fs))] font-medium leading-[17px]",
+                      cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
+                      cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
+                      tone.bg,
+                      tone.border,
+                      tone.solidText,
+                      (event.canceled || event.done) && "line-through opacity-60",
+                    )}
+                    style={{
+                      left: `calc(${(startIdx * 100) / days.length}% + 2px)`,
+                      width: `calc(${(span * 100) / days.length}% - 4px)`,
+                      top: lane * barLane + 2,
+                      height: barLane - 2,
+                    }}
+                  >
+                    <span className="min-w-0 truncate">{event.title}</span>
+                    <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          <div className="max-h-[420px] overflow-y-auto">
+            <Timeline
+              days={days}
+              events={events.filter((event) => event.kind === "일정" && !isSpanned(event))}
+              startHour={settings.weekStartHour}
+              endHour={settings.weekEndHour}
+              hourHeight={34}
+              gutterWidth="3.2rem"
+              onOpenEvent={onOpenEvent}
+              onCreate={onCreate}
+              onMoveEvent={onMoveEvent}
+              onResizeEvent={onResizeEvent}
+              compact={narrow}
+            />
+          </div>
         </div>
       ) : (
       /* A42: 시간표(0~24시 눈금) 없이 — 왼쪽 라벨 `일정` 하나에, 두 날 이상은 위 연결 막대,
@@ -1435,9 +1472,28 @@ export function WeekBoard({
                                 {!narrow && waiting ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
                                 ) : null}
-                                {!narrow && isDueDay ? (
-                                  <span data-due-badge="true" className="flex-none rounded bg-ink-900/[0.08] px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.4] text-ink-600">마감</span>
-                                ) : null}
+                                {!narrow && isDueDay ? (() => {
+                                  const dLeft = task.due ? diffDays(today, task.due.slice(0, 10)) : null;
+                                  const isTodayDue = dLeft === 0;
+                                  const isOverdueDue = dLeft !== null && dLeft < 0;
+                                  const label =
+                                    dLeft === null ? "마감" : isTodayDue ? "오늘 마감" : isOverdueDue ? `D+${Math.abs(dLeft)}` : `D-${dLeft}`;
+                                  return (
+                                    <span
+                                      data-due-badge="true"
+                                      className={cn(
+                                        "flex-none whitespace-nowrap rounded px-1 text-[calc(11px*var(--fs))] font-semibold leading-[1.4]",
+                                        isTodayDue || isOverdueDue
+                                          ? "bg-rose-100 text-rose-700"
+                                          : dLeft !== null && dLeft <= 3
+                                            ? "bg-amber-100 text-amber-800"
+                                            : "bg-ink-900/[0.08] text-ink-600",
+                                      )}
+                                    >
+                                      {label}
+                                    </span>
+                                  );
+                                })() : null}
                               </span>
                               {narrow && (priority !== "기타" || waiting || isDueDay || !!task.startTime) ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1">

@@ -36,14 +36,20 @@ export function DdayView({
         return Boolean((item.due || item.date || "").slice(0, 10));
       })
       .map((item) => {
+        const isDue = Boolean((item.due || "").slice(0, 10));
         const target = (item.due || item.date || "").slice(0, 10);
         const daysLeft = diffDays(today, target);
-        return { item, target, daysLeft };
+        return { item, target, daysLeft, isDue };
       })
-      .sort((a, b) => a.daysLeft - b.daysLeft || a.item.title.localeCompare(b.item.title, "ko"));
+      .sort((a, b) => a.daysLeft - b.daysLeft || Number(b.isDue) - Number(a.isDue) || a.item.title.localeCompare(b.item.title, "ko"));
   }, [items, today]);
 
-  const badgeOf = (daysLeft: number) => {
+  const badgeOf = (daysLeft: number, isDue: boolean) => {
+    if (!isDue) {
+      if (daysLeft < 0) return { text: `지난 ${Math.abs(daysLeft)}일`, cls: "bg-paper-200 text-ink-500" };
+      if (daysLeft === 0) return { text: "오늘 예정", cls: "bg-sky-100 text-sky-700" };
+      return { text: `${daysLeft}일 뒤`, cls: "bg-paper-100 text-ink-600" };
+    }
     if (daysLeft < 0) return { text: `D+${Math.abs(daysLeft)}`, cls: "bg-rose-100 text-rose-700" };
     if (daysLeft === 0) return { text: "D-day", cls: "bg-ink-900 text-white" };
     if (daysLeft <= 3) return { text: `D-${daysLeft}`, cls: "bg-amber-100 text-amber-800" };
@@ -61,8 +67,8 @@ export function DdayView({
   return (
     <div className="mt-4 rounded-2xl border border-paper-300 bg-white" data-dday-view="true">
       <ul className="divide-y divide-paper-200">
-        {rows.map(({ item, target, daysLeft }) => {
-          const badge = badgeOf(daysLeft);
+        {rows.map(({ item, target, daysLeft, isDue }) => {
+          const badge = badgeOf(daysLeft, isDue);
           const owner = item.kind === "할 일" && item.projectIds[0] ? projectById.get(item.projectIds[0]) : undefined;
           const pastel = owner ? pastelOf(owner.id) : null;
           const inProgress = item.status === "진행 중";
