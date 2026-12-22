@@ -505,19 +505,19 @@ export function ScheduleDrawer({
                     {done ? <CheckIcon size={9} /> : null}
                   </button>
                   <button type="button" onClick={() => onOpenEvent(event.id)} className="min-w-0 flex-1 text-left">
-                    <span className="flex items-center gap-1">
+                    <span className="flex min-w-0 items-center gap-1">
                       <CategoryBadge category={event.category} />
                       <span
                         className={cn(
-                          "break-keep text-[calc(15px*var(--fs))] leading-snug",
+                          "min-w-0 break-keep text-[calc(15px*var(--fs))] leading-snug",
                           done || event.canceled ? "text-ink-400 line-through" : "text-ink-800",
                         )}
                       >
                         {event.title}
                       </span>
+                      <ReminderBell resource="calendar" targetId={event.id} size={12} />
                     </span>
                     <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
-                      <ReminderBell resource="calendar" targetId={event.id} size={11} />
                       <span className="truncate">
                         <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} />
                       </span>

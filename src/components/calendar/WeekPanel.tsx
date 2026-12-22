@@ -27,6 +27,7 @@ interface WeekPanelProps {
   onOpenTask: (id: string) => void;
   onToggleEventDone: (event: CalendarEvent) => void;
   onToggleTask: (task: ProjectTask) => void;
+  onMoveTask?: (taskId: string, date: string) => void;
   onUpdateEvent: (id: string, patch: Record<string, unknown>) => void;
   onPickDay: (day: string) => void;
   onMonth: (direction: number) => void;
@@ -164,6 +165,7 @@ export function WeekPanel({
   onOpenTask,
   onToggleEventDone,
   onToggleTask,
+  onMoveTask,
   onUpdateEvent,
   onPickDay,
   onMonth,
@@ -223,6 +225,21 @@ export function WeekPanel({
   const [goalDraft, setGoalDraft] = useState("");
   const [savingMemo, setSavingMemo] = useState(false);
   const [goalBusy, setGoalBusy] = useState(false);
+  const [focusTab, setFocusTab] = useState<"must" | "overdue">("must");
+  const today = todayISO();
+
+  const overdueTasks = useMemo(
+    () =>
+      tasks
+        .filter((task) => {
+          if (task.kind !== "할 일" || task.trash || task.history) return false;
+          if (task.status === "완료" || task.status === "취소") return false;
+          const anchor = (task.due || task.date || "").slice(0, 10);
+          return Boolean(anchor && anchor < today);
+        })
+        .sort((a, b) => (a.due || a.date || "").localeCompare(b.due || b.date || "")),
+    [tasks, today],
+  );
   /** A29: 같은 제목을 연달아 두 번 보내도 한 번만 저장하도록 저장 중인 제목을 기억합니다. */
   const pendingFavorites = useRef<Set<string>>(new Set());
   /** A29: 항목이 늘어나도 패널 높이는 그대로 — 목록만 스크롤되고 스크롤바는 움직일 때만 보입니다. */
@@ -299,9 +316,89 @@ export function WeekPanel({
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <section className="border-t border-paper-300 pt-2.5 md:border-t-0 md:pt-0">
-        <header className="flex items-center justify-between">
-          <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 주 꼭</h3>
+        <header className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFocusTab("must")}
+              className={cn(
+                "text-[calc(15px*var(--fs))] font-semibold transition",
+                focusTab === "must" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
+              )}
+            >
+              이번 주 꼭
+            </button>
+            <button
+              type="button"
+              data-week-overdue-tab="true"
+              onClick={() => setFocusTab("overdue")}
+              className={cn(
+                "inline-flex items-center gap-1 text-[calc(15px*var(--fs))] font-semibold transition",
+                focusTab === "overdue" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
+              )}
+            >
+              밀린 할 일
+              {overdueTasks.length > 0 ? (
+                <span className="rounded-full bg-rose-100 px-1.5 text-[11px] font-semibold tabular-nums text-rose-600">
+                  {overdueTasks.length}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </header>
+
+        {focusTab === "overdue" ? (
+          <div className="mt-1.5">
+            {overdueTasks.length === 0 ? (
+              <p className="text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
+            ) : (
+              <ul className="max-h-[210px] divide-y divide-paper-300/60 overflow-y-auto overscroll-contain">
+                {overdueTasks.map((task) => {
+                  const stamp = (task.due || task.date || "").slice(5, 10).replace("-", "/");
+                  return (
+                    <li key={task.id} className="flex items-center gap-1.5 py-1">
+                      <button
+                        type="button"
+                        onClick={() => onToggleTask(task)}
+                        aria-label="완료"
+                        className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-300 hover:border-ink-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onOpenTask(task.id)}
+                        className="min-w-0 flex-1 truncate text-left text-[calc(14px*var(--fs))] text-ink-700 hover:underline"
+                      >
+                        {task.title}
+                      </button>
+                      <span className="flex-none text-[calc(11.5px*var(--fs))] tabular-nums text-rose-500">{stamp}</span>
+                      {onMoveTask ? (
+                        <button
+                          type="button"
+                          onClick={() => onMoveTask(task.id, today)}
+                          className="flex-none rounded-full bg-paper-200 px-1.5 py-0.5 text-[11px] font-medium text-ink-700 transition hover:bg-ink-900 hover:text-white"
+                          title="오늘로 옮기기"
+                        >
+                          오늘
+                        </button>
+                      ) : null}
+                      {onMoveTask ? (
+                        <button
+                          type="button"
+                          onClick={() => onMoveTask(task.id, addDaysISO(today, 1))}
+                          className="flex-none rounded-full border border-paper-300 bg-white px-1.5 py-0.5 text-[11px] text-ink-600 transition hover:border-ink-500"
+                          title="내일로 옮기기"
+                        >
+                          내일
+                        </button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <>
         <p className="mt-0.5 text-[calc(13px*var(--fs))] leading-snug text-ink-400">
           이번 주에 놓치면 안 되는 일
         </p>
@@ -396,6 +493,8 @@ export function WeekPanel({
             className="w-full rounded-lg border border-transparent bg-paper-200/70 px-2.5 py-1 text-[calc(14.5px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:border-paper-400 focus:bg-white focus:outline-none"
           />
         </form>
+          </>
+        )}
       </section>
 
       <section className="border-t border-paper-300 pt-2.5">

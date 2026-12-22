@@ -599,10 +599,12 @@ export function MonthView({
                               className="absolute inset-y-0 left-0 w-[9px] cursor-ew-resize rounded-l-md bg-black/[0.06] opacity-60 transition hover:opacity-100"
                             />
                           ) : null}
-                          <span className={cn("min-w-0 flex-1 truncate", onResizeSpan && "pl-1.5")}>
-                            {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
-                            {segment.event.title}
-                            <ReminderBell resource="calendar" targetId={segment.event.id} size={11} className="ml-1" />
+                          <span className={cn("flex min-w-0 flex-1 items-center gap-1", onResizeSpan && "pl-1.5")}>
+                            <span className="min-w-0 truncate">
+                              {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
+                              {segment.event.title}
+                            </span>
+                            <ReminderBell resource="calendar" targetId={segment.event.id} size={11} compact />
                           </span>
                           {segment.cutEnd ? <span className="flex-none opacity-70">›</span> : null}
                           {onResizeSpan ? (
@@ -674,8 +676,8 @@ export function MonthView({
                                   )}
                                 >
                                   {item.event.startTime ? <span className="hidden flex-none tabular-nums opacity-80 md:inline">{formatClock(item.event.startTime)}</span> : null}
-                                  <span className="line-clamp-2 md:line-clamp-1">{item.event.title}</span>
-                                  <ReminderBell resource="calendar" targetId={item.event.id} size={11} className="mt-[2px]" />
+                                  <span className="min-w-0 line-clamp-2 md:line-clamp-1">{item.event.title}</span>
+                                  <ReminderBell resource="calendar" targetId={item.event.id} size={11} compact className="mt-[2px]" />
                                 </button>
                               );
                             }
@@ -737,14 +739,14 @@ export function MonthView({
                                     openCell(day);
                                   }}
                                   className={cn(
-                                    "min-w-0 flex-1 truncate text-left text-[calc(13px*var(--fs))] leading-[1.35] md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
+                                    "flex min-w-0 flex-1 items-center gap-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
                                     customTaskColor ? taskColor.text : "text-ink-500",
                                     taskDone && "text-ink-300 line-through",
                                   )}
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
                                   <span
-                                    className={cn("border-b-2 pb-[0.5px]", customTaskColor && taskColor.border)}
+                                    className={cn("min-w-0 truncate border-b-2 pb-[0.5px]", customTaskColor && taskColor.border)}
                                     style={customTaskColor ? undefined : { borderColor: underline }}
                                   >
                                     {item.task.startTime ? (
@@ -753,8 +755,8 @@ export function MonthView({
                                       </span>
                                     ) : null}
                                     {item.task.title}
-                                    <ReminderBell resource="projects" targetId={item.task.id} size={11} className="ml-0.5" />
                                   </span>
+                                  <ReminderBell resource="projects" targetId={item.task.id} size={11} compact />
                                 </button>
                                 {/* A63(B7): 마감일 칸에만 작은 `마감` 배지 — 시작일 칸과 구분됩니다.
                                     프로젝트 행은 기간이 길어 좁은 칸에서 제목을 밀어내므로 할 일에만 붙입니다. */}

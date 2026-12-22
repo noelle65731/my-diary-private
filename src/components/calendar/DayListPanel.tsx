@@ -246,15 +246,15 @@ export function DayListPanel({
                         onClick={() => onOpenEvent(event.id)}
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
-                          "min-w-0 flex-1 select-none truncate text-left text-[calc(15px*var(--fs))]",
+                          "flex min-w-0 flex-1 select-none items-center gap-1 text-left text-[calc(15px*var(--fs))]",
                           tone.text,
                           event.canceled && "line-through opacity-50",
                           /* A34: 완료한 일정도 할 일처럼 제목에 줄을 긋습니다. */
                           event.done && "line-through opacity-60",
                         )}
                       >
-                        {event.title}
-                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
+                        <span className="min-w-0 truncate">{event.title}</span>
+                        <ReminderBell resource="calendar" targetId={event.id} size={12} compact />
                       </button>
                       <OrderButtons item={{ type: "event", event }} />
                     </li>

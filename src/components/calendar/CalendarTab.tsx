@@ -25,8 +25,9 @@ import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CheckIcon, EyeIcon, ListIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/icons";
-import { ModeChips } from "@/components/common/ModeChips";
+import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
+import { QuickAddPopover } from "@/components/common/QuickAddPopover";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, EyeIcon, PlusIcon } from "@/components/icons";
 import { WeekBoard } from "@/components/calendar/WeekBoard";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { WeekPanel } from "@/components/calendar/WeekPanel";
@@ -127,10 +128,10 @@ export function CalendarTab() {
   const [routineId, setRoutineId] = useState<string | null>(null);
   /** A8: the week panel (꼭·목표·메모) folds open inside the week view below xl. */
   const [weekPanelOpen, setWeekPanelOpen] = useState(false);
-  /** A41: PC 주간·3일의 오른쪽 패널 접기 — 접힌 상태는 이 브라우저에 남습니다. */
-  const [panelCollapsed, setPanelCollapsed] = useState(false);
-  /** A42: 윗부분 헤더(날짜·분류·도구 줄) 접기 — 접힌 상태도 이 브라우저에 남습니다. */
-  const [headerCollapsed, setHeaderCollapsed] = useState(false);
+  /** A41 → A92: PC 주간·3일의 오른쪽 패널은 기본 접힘(중요·메모 버튼으로 열기). */
+  const [panelCollapsed, setPanelCollapsed] = useState(true);
+  /** A92: 간략 추가 팝오버 (할 일 · 일정 · 루틴 · 반복) */
+  const [quickAdd, setQuickAdd] = useState<{ open: boolean; kind: "task" | "event" | "routine"; date?: string | null; projectId?: string }>({ open: false, kind: "event" });
   /** A44: 캘린더에 할 일도 함께 보일지 — 기본은 꺼짐(일정만). */
   const [showTasks, setShowTasks] = useState(false);
   /** A41: 주간 칸의 프로젝트·index 이름을 누르면 프로젝트 탭과 같은 서랍이 열립니다. */
@@ -138,25 +139,12 @@ export function CalendarTab() {
   const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   useEffect(() => {
     try {
-      setPanelCollapsed(window.localStorage.getItem("my-diary:week-panel-collapsed:v1") === "1");
-      setHeaderCollapsed(window.localStorage.getItem("my-diary:calendar-header-collapsed:v1") === "1");
+      setPanelCollapsed(window.localStorage.getItem("my-diary:week-panel-open:v2") !== "1");
       setShowTasks(window.localStorage.getItem(TASKS_VISIBLE_KEY) === "1");
     } catch {
       /* private mode */
     }
   }, []);
-  const toggleHeader = () => {
-    setHeaderCollapsed((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem("my-diary:calendar-header-collapsed:v1", next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      pushToast(next ? "윗부분 헤더를 접었습니다" : "윗부분 헤더를 펼쳤습니다");
-      return next;
-    });
-  };
   /** A44: `할 일` 토글 — 끄면 캘린더는 일정만 그리고, 켜면 할 일·프로젝트 영역까지 보여 줍니다. */
   const toggleTasks = () => {
     setShowTasks((current) => {
@@ -174,11 +162,11 @@ export function CalendarTab() {
     setPanelCollapsed((current) => {
       const next = !current;
       try {
-        window.localStorage.setItem("my-diary:week-panel-collapsed:v1", next ? "1" : "0");
+        window.localStorage.setItem("my-diary:week-panel-open:v2", next ? "0" : "1");
       } catch {
         /* ignore */
       }
-      pushToast(next ? "오른쪽 패널을 접었습니다" : "오른쪽 패널을 펼쳤습니다");
+      pushToast(next ? "중요·메모 패널을 닫았습니다" : "중요·메모 패널을 열었습니다");
       return next;
     });
   };
@@ -576,6 +564,12 @@ export function CalendarTab() {
       onOpenTask={openTask}
       onToggleEventDone={toggleEventDone}
       onToggleTask={toggleTask}
+      onMoveTask={(id, date) => {
+        const target = findItem("projects", id) as ProjectTask | undefined;
+        const fromDay = (target?.due || target?.date || "").slice(0, 10);
+        if (fromDay) moveTaskToDay(id, date, fromDay);
+        else void update("projects", id, { date });
+      }}
       onUpdateEvent={(id, patch) => void update("calendar", id, patch)}
       onPickDay={(day) => {
         setCursor(day);
@@ -587,174 +581,94 @@ export function CalendarTab() {
 
   const routineTemplates = routines.filter((routine) => routine.kind === "루틴" && !routine.history);
 
+  const hasPanelAttention = useMemo(() => {
+    const overdue = tasks.some((t) => {
+      if (t.kind !== "할 일" || t.trash || t.history || t.status === "완료" || t.status === "취소") return false;
+      const anchor = (t.due || t.date || "").slice(0, 10);
+      return Boolean(anchor && anchor < today);
+    });
+    const mustOpen = events.some((e) => !e.trash && e.favorite && !e.done && !e.canceled);
+    return overdue || mustOpen;
+  }, [events, tasks, today]);
+
   return (
     /* A41: 툴바는 사이드 패널과 같은 줄 밖에 — 월간(루틴 패널)↔일간(패널 없음)을 오가도
        뷰 전환 스위치가 같은 자리에 있습니다. */
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* toolbar — A40: 위로 바짝 올려 캘린더가 화면을 더 씁니다.
-          A44: 두 줄 구조 — 윗줄(날짜·분류·도구)은 `^`/`v` 로 접히고, 아랫줄(보기 전환·할 일·새 일정)은
-          연간·월간·주간·3일·일간 어느 보기에서나 같은 자리에 남습니다. */}
-      <div data-calendar-header="true" data-header-collapsed={headerCollapsed ? "true" : "false"} className="flex flex-none flex-col gap-1.5">
-        {/* 윗줄 — 접히는 줄: 날짜·주차 · 분류 필터 · 루틴 · <오늘> · 검색 · 일괄 관리 · NOW · 휴지통 */}
-        <div
-          id="calendar-header-rows"
-          data-calendar-header-rows="true"
-          className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5", headerCollapsed && "hidden")}
-        >
-          {/* 주간·3일간은 보드 왼쪽 상단 칸에 기간·주차를 표시하므로 최상단 중복 제목을 숨깁니다. */}
-          {view !== "week" && view !== "three" ? (
-            <div className="flex w-full min-w-0 items-baseline gap-2.5 md:w-auto md:flex-none">
-              <h1 className="truncate text-[calc(22px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
-                {title}
-              </h1>
-              <p className="truncate text-[calc(13px*var(--fs))] tracking-[0.02em] text-ink-500">{meta}</p>
-            </div>
-          ) : null}
-
-          <div data-mode-filter="true" className="flex min-w-0 items-center">
-            <ModeChips
-              mode={mode}
-              onChange={setMode}
-              categories={categoryOptions}
-              showCustom={VIEWS_WITH_CUSTOM.includes(view)}
-              onAddCategory={addCategory}
-              onRemoveCategory={removeCategory}
-              showColorPalette
-              currentMonth={cursor.slice(0, 7)}
-            />
+      {/* A92: RowDay 스타일 1줄 압축 툴바 — 중복 도구(검색·일괄 관리·휴지통)는 상단 바 사용 */}
+      <div data-calendar-header="true" className="flex flex-none flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:overflow-visible">
+        {view !== "week" && view !== "three" ? (
+          <div className="mr-1 hidden min-w-0 flex-none items-baseline gap-2 lg:flex">
+            <h1 className="truncate text-[calc(19px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
+              {title}
+            </h1>
+            <p className="truncate text-[calc(12.5px*var(--fs))] tracking-[0.02em] text-ink-500">{meta}</p>
           </div>
+        ) : null}
 
-          {mode !== "all" && data.calendar.some((event) => event.hidden && !event.trash) ? (
-            <button
-              type="button"
-              onClick={() => setMode("all")}
-              className="flex-none text-[calc(13.5px*var(--fs))] text-ink-400 underline-offset-2 hover:text-ink-700 hover:underline"
-            >
-              숨긴 항목 포함
-            </button>
-          ) : null}
+        <CalendarModeMenu
+          mode={mode}
+          onChange={setMode}
+          categories={categoryOptions}
+          showCustom={VIEWS_WITH_CUSTOM.includes(view)}
+          onAddCategory={addCategory}
+          onRemoveCategory={removeCategory}
+        />
 
-          {/* A44: 폰에서는 도구 줄이 자기 줄을 써서, 보기가 바뀌어도(맞춤 칩 유무) 고정 줄의 자리가 흔들리지 않습니다. */}
-          <div className="flex w-full flex-wrap items-center gap-1.5 md:ml-auto md:w-auto md:flex-none">
-            <div className="seg-track">
+        <div data-view-switch="true" className="seg-track flex-none">
+          {VIEWS.map((item) => {
+            const active = view === item.value;
+            return (
               <button
+                key={item.value}
                 type="button"
-                onClick={() => setView("habit")}
-                aria-pressed={view === "habit"}
-                className={cn("seg-item", view === "habit" && "seg-item-active")}
-              >
-                루틴
-              </button>
-            </div>
-
-            {/* A41 → A42: 오른쪽 패널은 왼쪽 경계에 붙은 `>`/`<` 손잡이가 접고 펍니다. */}
-            <div className="flex items-center gap-0.5 rounded-full bg-paper-200 p-0.5">
-              <button type="button" onClick={() => step(-1)} className="icon-btn h-7 w-7" aria-label="이전">
-                <ChevronLeftIcon size={14} />
-              </button>
-              <button type="button" onClick={() => setCursor(todayISO())} className="px-2 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 hover:text-ink-900">
-                오늘
-              </button>
-              <button type="button" onClick={() => step(1)} className="icon-btn h-7 w-7" aria-label="다음">
-                <ChevronRightIcon size={14} />
-              </button>
-            </div>
-
-            <button type="button" onClick={() => setSearchOpen(true)} className="icon-btn hidden bg-paper-200 hover:bg-paper-300/70 md:inline-flex" aria-label="검색">
-              <SearchIcon size={15} />
-            </button>
-            {/* A40: 검색과 별개인 일괄 관리 — 여러 일정·할 일을 한 번에 고칩니다. */}
-            <button
-              type="button"
-              data-bulk-open="calendar"
-              onClick={() => setBulkOpen(true)}
-              aria-label="일괄 관리"
-              title="여러 일정·할 일을 한 번에 고치기"
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-paper-200 px-2 text-[calc(13.5px*var(--fs))] font-medium text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900 md:px-2.5"
-            >
-              <ListIcon size={13} />
-              <span className="hidden sm:inline">일괄 관리</span>
-            </button>
-            {/* A39: 프로젝트 탭과 같은 NOW 토글 — 두 탭이 같은 설정을 함께 씁니다. */}
-            <button
-              type="button"
-              data-calendar-now="true"
-              onClick={() => setSetting("nowOnly", !settings.nowOnly)}
-              aria-pressed={settings.nowOnly}
-              aria-label="NOW 숨김만 보기"
-              title="켜면 NOW 숨김으로 표시한 일정·할 일·프로젝트·루틴을 가립니다"
-              className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[calc(14px*var(--fs))] font-medium transition",
-                settings.nowOnly ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
-              )}
-            >
-              <EyeIcon off={settings.nowOnly} size={14} />
-              <span
+                onClick={() => setView(item.value)}
+                aria-pressed={active}
+                aria-label={item.label}
+                title={item.label}
                 className={cn(
-                  "relative h-[16px] w-[28px] rounded-full transition",
-                  settings.nowOnly ? "bg-white/30" : "bg-paper-300",
+                  "shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2.5 sm:text-[calc(13.5px*var(--fs))]",
+                  active ? "bg-white text-ink-900 shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-ink-600 hover:text-ink-900",
                 )}
               >
-                <span
-                  className={cn(
-                    "absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all",
-                    settings.nowOnly ? "left-[14px]" : "left-[2px]",
-                  )}
-                />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openTrash("calendar")}
-              className="icon-btn bg-paper-200 hover:bg-paper-300/70"
-              aria-label="휴지통"
-              title="캘린더 휴지통"
-            >
-              <TrashIcon size={15} />
-            </button>
-          </div>
-        </div>
-
-        {/* 아랫줄 — 늘 고정: 보기 전환 · 접기/펼치기 · 할 일 · 새 일정 */}
-        <div data-calendar-fixed-row="true" className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
-          <div data-view-switch="true" className="seg-track flex-none">
-            {VIEWS.map((item) => {
-              const active = view === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setView(item.value)}
-                  aria-pressed={active}
-                  aria-label={item.label}
-                  title={item.label}
-                  className={cn(
-                    "shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2.5 sm:text-[calc(14px*var(--fs))]",
-                    active ? "bg-white text-ink-900 shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-ink-600 hover:text-ink-900",
-                  )}
-                >
-                  <span className="sm:hidden">{item.short}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* A42 → A44: 접기/펼치기 화살표는 고정 줄에 — 접혀도 보기에 바로 갈 수 있습니다. */}
+                <span className="sm:hidden">{item.short}</span>
+                <span className="hidden sm:inline">{item.label}</span>
+              </button>
+            );
+          })}
           <button
             type="button"
-            data-calendar-header-toggle={headerCollapsed ? "expand" : "collapse"}
-            onClick={toggleHeader}
-            aria-expanded={!headerCollapsed}
-            aria-controls="calendar-header-rows"
-            aria-label={headerCollapsed ? "윗부분 헤더 펼치기" : "윗부분 헤더 접기"}
-            title={headerCollapsed ? "날짜·분류·도구 줄 펼치기" : "날짜·분류·도구 줄 접기"}
-            className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-paper-200 text-ink-500 transition hover:bg-paper-300/70 hover:text-ink-900"
+            onClick={() => setView("habit")}
+            aria-pressed={view === "habit"}
+            aria-label="루틴"
+            title="루틴"
+            className={cn(
+              "shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2.5 sm:text-[calc(13.5px*var(--fs))]",
+              view === "habit" ? "bg-white text-ink-900 shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-ink-600 hover:text-ink-900",
+            )}
           >
-            {headerCollapsed ? <ChevronDownIcon size={13} /> : <ChevronUpIcon size={13} />}
+            <span className="sm:hidden">루</span>
+            <span className="hidden sm:inline">루틴</span>
           </button>
+        </div>
 
-          {/* A44: `할 일` 토글 — 기본 OFF(일정만). 켜면 월간 셈·주간 프로젝트 영역이 함께 보입니다. */}
+        <div className="flex flex-none items-center gap-0.5 rounded-full bg-paper-200 p-0.5">
+          <button type="button" onClick={() => step(-1)} className="icon-btn h-6 w-6" aria-label="이전">
+            <ChevronLeftIcon size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCursor(todayISO())}
+            className="whitespace-nowrap px-2 py-0.5 text-[calc(13.5px*var(--fs))] font-medium text-ink-700 hover:text-ink-900"
+          >
+            오늘
+          </button>
+          <button type="button" onClick={() => step(1)} className="icon-btn h-6 w-6" aria-label="다음">
+            <ChevronRightIcon size={13} />
+          </button>
+        </div>
+
+        <div className="ml-auto flex flex-none items-center gap-1.5">
           <button
             type="button"
             data-calendar-tasks-toggle="true"
@@ -763,7 +677,7 @@ export function CalendarTab() {
             aria-label={showTasks ? "할 일 숨기기" : "할 일 보기"}
             title={showTasks ? "캘린더에서 할 일·프로젝트를 감춥니다" : "캘린더에 할 일·프로젝트도 보여 줍니다"}
             className={cn(
-              "inline-flex h-6 flex-none items-center gap-1 rounded-full px-2 text-[calc(13px*var(--fs))] font-medium transition sm:h-7 sm:px-2.5 sm:text-[calc(13.5px*var(--fs))]",
+              "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 text-[calc(13px*var(--fs))] font-medium transition sm:px-2.5",
               showTasks ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
             )}
           >
@@ -771,36 +685,79 @@ export function CalendarTab() {
             {showTasks ? <CheckIcon size={11} /> : null}
           </button>
 
+          <button
+            type="button"
+            data-calendar-now="true"
+            onClick={() => setSetting("nowOnly", !settings.nowOnly)}
+            aria-pressed={settings.nowOnly}
+            aria-label="NOW 숨김 가리기"
+            title="켜면 NOW 숨김 항목을 가립니다"
+            className={cn(
+              "inline-flex h-7 w-7 flex-none items-center justify-center rounded-full transition",
+              settings.nowOnly ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
+            )}
+          >
+            <EyeIcon off={settings.nowOnly} size={14} />
+          </button>
+
           {view !== "habit" && view !== "year" ? (
             <button
               type="button"
               data-new-event="true"
-              onClick={() => createEvent(cursor, null)}
-              title="새 일정"
-              className="btn-primary btn-xs flex-none gap-1 px-2 sm:px-2.5"
+              onClick={() => setQuickAdd({ open: true, kind: "event", date: cursor })}
+              title="간략 추가 (일정·할 일·루틴·반복)"
+              className="btn-primary btn-xs h-7 flex-none gap-1 whitespace-nowrap px-2 sm:px-2.5"
             >
               <PlusIcon size={12} />
-              <span className="hidden sm:inline">새 일정</span>
+              <span className="hidden sm:inline">추가</span>
+            </button>
+          ) : null}
+
+          {view === "week" || view === "three" ? (
+            <button
+              type="button"
+              data-week-panel-toggle="true"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.innerWidth < 1280) {
+                  setWeekPanelOpen((open) => !open);
+                } else {
+                  togglePanel();
+                }
+              }}
+              aria-pressed={!panelCollapsed || weekPanelOpen}
+              className={cn(
+                "relative inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+                !panelCollapsed
+                  ? "border-ink-900 bg-ink-900 text-white xl:border-ink-900 xl:bg-ink-900 xl:text-white"
+                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+              )}
+              title="미니 달력 · 이번 주 꼭 · 밀린 할 일 · 주간 메모"
+            >
+              중요·메모
+              {hasPanelAttention ? (
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+              ) : null}
             </button>
           ) : null}
         </div>
       </div>
 
+      {/* 모바일/태블릿에서도 1줄 유지 — 월/일/연간 보기에서만 날짜 제목을 얇게 표시 */}
+      {view !== "week" && view !== "three" ? (
+        <div className="mt-0.5 flex items-baseline gap-2 lg:hidden">
+          <h1 className="truncate text-[calc(17px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900">
+            {title}
+          </h1>
+          <p className="truncate text-[calc(12px*var(--fs))] text-ink-500">{meta}</p>
+        </div>
+      ) : null}
+
       <div className="flex min-h-0 flex-1 items-stretch gap-6 xl:gap-8">
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", view === "week" && weekPanelOpen && "overflow-y-auto")}>
 
-      {view === "week" ? (
-        <div className="mt-3 flex-none rounded-2xl border-2 border-paper-300 bg-white/80 xl:hidden">
-          <button
-            type="button"
-            onClick={() => setWeekPanelOpen((open) => !open)}
-            aria-expanded={weekPanelOpen}
-            className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
-          >
-            <span className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 주 꼭 · 목표 · 메모</span>
-            <span className="text-[calc(14px*var(--fs))] text-ink-400">{weekPanelOpen ? "접기" : "열기"}</span>
-          </button>
-          {weekPanelOpen ? <div className="border-t border-paper-300/70 px-3.5 py-3">{renderWeekPanel()}</div> : null}
+      {(view === "week" || view === "three") && weekPanelOpen ? (
+        <div className="mt-2 flex-none rounded-2xl border border-paper-300 bg-white/95 p-3 shadow-soft xl:hidden">
+          {renderWeekPanel()}
         </div>
       ) : null}
 
@@ -880,8 +837,8 @@ export function CalendarTab() {
               onToggleTask={toggleTask}
               onUpdateEvent={(id, patch) => void update("calendar", id, patch)}
               onUpdateTask={(id, patch) => void update("projects", id, patch)}
-              onCreate={(date) => createEvent(date, null)}
-              onCreateTask={(date) => openTaskDraft({ kind: "할 일", date })}
+              onCreate={(date) => setQuickAdd({ open: true, kind: "event", date })}
+              onCreateTask={(date) => setQuickAdd({ open: true, kind: "task", date })}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
               onMoveItem={(type, id, date, fromDay) => moveItemToDate(type, id, date, fromDay)}
               onMoveSpan={moveEventDate}
@@ -914,7 +871,7 @@ export function CalendarTab() {
               onOpenEvent={openEvent}
               onOpenTask={openTask}
               onOpenRoutine={(id) => setRoutineId(id)}
-              onCreate={createEvent}
+              onCreate={(date) => setQuickAdd({ open: true, kind: "event", date })}
               onMoveEvent={moveEvent}
               onMoveTask={moveTaskToDay}
               onMoveTaskToProject={moveTaskToProject}
@@ -932,7 +889,9 @@ export function CalendarTab() {
               onReorderAllDay={reorderAllDay}
               onToggleTask={toggleTask}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
-              onCreateTaskForProject={(projectId, date) => openTaskDraft({ kind: "할 일", projectId: projectId || undefined, date: date || undefined })}
+              onCreateTaskForProject={(projectId, date) =>
+                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined })
+              }
               onCreateRoutine={() => setRoutineId("new")}
               mode={mode}
               hiddenProjectIds={customHidden.projects}
@@ -964,7 +923,7 @@ export function CalendarTab() {
               onOpenEvent={openEvent}
               onOpenTask={openTask}
               onOpenRoutine={(id) => setRoutineId(id)}
-              onCreate={createEvent}
+              onCreate={(date) => setQuickAdd({ open: true, kind: "event", date })}
               onMoveEvent={moveEvent}
               onMoveTask={moveTaskToDay}
               onMoveTaskToProject={moveTaskToProject}
@@ -982,7 +941,9 @@ export function CalendarTab() {
               onReorderAllDay={reorderAllDay}
               onToggleTask={toggleTask}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
-              onCreateTaskForProject={(projectId, date) => openTaskDraft({ kind: "할 일", projectId: projectId || undefined, date: date || undefined })}
+              onCreateTaskForProject={(projectId, date) =>
+                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined })
+              }
               onCreateRoutine={() => setRoutineId("new")}
               mode={mode}
               hiddenProjectIds={customHidden.projects}
@@ -1186,6 +1147,16 @@ export function CalendarTab() {
         open={routineId !== null}
         routineId={routineId && routineId !== "new" ? routineId : null}
         onClose={() => setRoutineId(null)}
+      />
+      <QuickAddPopover
+        open={quickAdd.open}
+        initialKind={quickAdd.kind}
+        initialDate={quickAdd.date}
+        initialProjectId={quickAdd.projectId}
+        onClose={() => setQuickAdd((cur) => ({ ...cur, open: false }))}
+        onOpenFullEvent={(draft) => setEventEditor({ open: true, id: null, draft })}
+        onOpenFullTask={(draft) => openTaskDraft(draft)}
+        onOpenFullRoutine={() => setRoutineId("new")}
       />
       </div>
     </div>

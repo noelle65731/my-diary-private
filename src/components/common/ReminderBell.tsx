@@ -19,18 +19,23 @@ export function ReminderBell({
   resource,
   targetId,
   size = 15,
+  compact = false,
   className,
 }: {
   resource: ReminderTargetResource;
   targetId: string;
   size?: number;
+  /** 좁은 캘린더 칸(주간·월간·시간표)에서는 11~12px로 압축해 줄을 밀지 않습니다. */
+  compact?: boolean;
   className?: string;
 }) {
   const { forTarget } = useReminders();
   const list = forTarget(resource, targetId);
   if (list.length === 0) return null;
 
-  const displaySize = Math.max(14, size >= 14 ? size : size + 3);
+  const displaySize = compact
+    ? Math.max(10, Math.min(12, size))
+    : Math.max(14, size >= 14 ? size : size + 3);
   const next = list.find((item) => item.status === "pending") ?? list[0]!;
   const fired = next.status === "triggered";
   const label = `${list.length > 1 ? `알림 ${list.length}개 · ` : "알림 · "}${formatRemindAt(next.remindAt)}${fired ? " · 울림" : ""}`;

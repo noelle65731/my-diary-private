@@ -19,6 +19,7 @@ import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { useCategoryColors } from "@/state/category-colors";
 import { useSettings } from "@/state/settings";
 import { ReminderBell } from "@/components/common/ReminderBell";
+import { Timeline } from "@/components/calendar/Timeline";
 import {
   applyGroupOrder,
   buildDayItems,
@@ -163,6 +164,25 @@ export function WeekBoard({
   /** A6: the first project row carries the collapse-all control for the whole project area. */
   const [projectsCollapsed, setProjectsCollapsed] = useState(false);
   const [postponeOpen, setPostponeOpen] = useState(false);
+  /** A92: 주간 일정 섹션 보기 방식 — 목록형(기본) / 시간표형(RowDay 타임블록). */
+  const [scheduleMode, setScheduleMode] = useState<"list" | "timeline">("list");
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("my-diary:week-schedule-mode:v1") === "timeline") {
+        setScheduleMode("timeline");
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const pickScheduleMode = (next: "list" | "timeline") => {
+    setScheduleMode(next);
+    try {
+      window.localStorage.setItem("my-diary:week-schedule-mode:v1", next);
+    } catch {
+      /* ignore */
+    }
+  };
   /** A40: 프로젝트 행·루틴 행을 끌어 올리고 내리는 순서. */
   const [rowOrder, setRowOrder] = useState<RowOrder>(() => readRowOrder());
   const saveRowOrder = (kind: keyof RowOrder, ids: string[]) => {
@@ -640,26 +660,58 @@ export function WeekBoard({
           aria-hidden="true"
           className={cn("pointer-events-none absolute bottom-[2px] left-0 top-[2px] w-[3px] rounded-full", tone.solid)}
         />
-        {timeText ? (
-          <span
-            className={cn(
-              "flex-none tabular-nums text-ink-400",
-              stacked ? "text-[calc(10.5px*var(--fs))] leading-[1.25]" : "text-[calc(11.5px*var(--fs))] leading-none",
-            )}
-          >
-            {timeText}
-          </span>
-        ) : null}
-        <span
-          className={cn(
-            "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
-            tone.text,
-            (event.canceled || event.done) && "line-through",
-          )}
-        >
-          {event.title}
-        </span>
-        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-0.5 self-center" />
+        {stacked ? (
+          timeText ? (
+            <>
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="flex-none text-[calc(10.5px*var(--fs))] leading-[1.25] tabular-nums text-ink-400">
+                  {timeText}
+                </span>
+                <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
+              </span>
+              <span
+                className={cn(
+                  "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
+                  tone.text,
+                  (event.canceled || event.done) && "line-through",
+                )}
+              >
+                {event.title}
+              </span>
+            </>
+          ) : (
+            <span className="flex min-w-0 items-start gap-1">
+              <span
+                className={cn(
+                  "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
+                  tone.text,
+                  (event.canceled || event.done) && "line-through",
+                )}
+              >
+                {event.title}
+              </span>
+              <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="mt-[2px]" />
+            </span>
+          )
+        ) : (
+          <>
+            {timeText ? (
+              <span className="flex-none text-[calc(11.5px*var(--fs))] leading-none tabular-nums text-ink-400">
+                {timeText}
+              </span>
+            ) : null}
+            <span
+              className={cn(
+                "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
+                tone.text,
+                (event.canceled || event.done) && "line-through",
+              )}
+            >
+              {event.title}
+            </span>
+            <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
+          </>
+        )}
       </button>
     );
   };
@@ -858,18 +910,62 @@ export function WeekBoard({
         <span className="truncate text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
           일정{weekEventCount > 0 ? ` · ${weekEventCount}개` : ""}
         </span>
-        <button
-          type="button"
-          data-week-list-toggle="true"
-          onClick={() => setScheduleCollapsed((open) => !open)}
-          aria-expanded={!scheduleCollapsed}
-          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-200 px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900"
-        >
-          {scheduleCollapsed ? "일정 영역 펴기" : "일정 영역 접기"}
-          <ChevronDownIcon size={10} className={cn("transition", scheduleCollapsed && "rotate-180")} />
-        </button>
+        <div className="flex flex-none items-center gap-1.5">
+          {!scheduleCollapsed ? (
+            <div className="inline-flex rounded-full bg-paper-200 p-[2px]" data-week-schedule-mode="true">
+              <button
+                type="button"
+                onClick={() => pickScheduleMode("list")}
+                aria-pressed={scheduleMode === "list"}
+                className={cn(
+                  "rounded-full px-2 py-[1px] text-[calc(12px*var(--fs))] font-medium transition",
+                  scheduleMode === "list" ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-800",
+                )}
+              >
+                목록
+              </button>
+              <button
+                type="button"
+                onClick={() => pickScheduleMode("timeline")}
+                aria-pressed={scheduleMode === "timeline"}
+                className={cn(
+                  "rounded-full px-2 py-[1px] text-[calc(12px*var(--fs))] font-medium transition",
+                  scheduleMode === "timeline" ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-800",
+                )}
+              >
+                시간표
+              </button>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            data-week-list-toggle="true"
+            onClick={() => setScheduleCollapsed((open) => !open)}
+            aria-expanded={!scheduleCollapsed}
+            className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-200 px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900"
+          >
+            {scheduleCollapsed ? "일정 영역 펴기" : "일정 영역 접기"}
+            <ChevronDownIcon size={10} className={cn("transition", scheduleCollapsed && "rotate-180")} />
+          </button>
+        </div>
       </div>
-      {scheduleCollapsed ? null : (
+      {scheduleCollapsed ? null : scheduleMode === "timeline" ? (
+        <div className="max-h-[420px] overflow-y-auto border-t border-paper-200" data-week-timeline="true">
+          <Timeline
+            days={days}
+            events={events.filter((event) => event.kind === "일정")}
+            startHour={settings.weekStartHour}
+            endHour={settings.weekEndHour}
+            hourHeight={34}
+            gutterWidth="3.2rem"
+            onOpenEvent={onOpenEvent}
+            onCreate={onCreate}
+            onMoveEvent={onMoveEvent}
+            onResizeEvent={onResizeEvent}
+            compact={narrow}
+          />
+        </div>
+      ) : (
       /* A42: 시간표(0~24시 눈금) 없이 — 왼쪽 라벨 `일정` 하나에, 두 날 이상은 위 연결 막대,
          하루짜리는 그 아래 요일 칸 목록으로 모읍니다. */
       <div className="grid" style={grid} data-week-list-block="true">
@@ -1011,8 +1107,14 @@ export function WeekBoard({
                         className="absolute inset-y-0 left-0 w-[8px] cursor-ew-resize bg-black/[0.06] opacity-60 transition hover:opacity-100"
                       />
                     ) : null}
-                    <span className={cn("line-clamp-1", onResizeSpan && "px-1.5")}>{event.title}</span>
-                    <ReminderBell resource="calendar" targetId={event.id} size={11} />
+                    <span className={cn("min-w-0 truncate", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
+                    <ReminderBell
+                      resource="calendar"
+                      targetId={event.id}
+                      size={11}
+                      compact
+                      className={cn(cutEnd ? "mr-3" : onResizeSpan && !timeText ? "mr-2" : undefined)}
+                    />
                     {timeText ? (
                       /* A42: 좁은 폰에서는 제목 자리를 지키도록 시각을 숨깁니다(막대를 누르면 상세에 보입니다). */
                       <span className="ml-auto hidden flex-none text-[calc(11px*var(--fs))] tabular-nums opacity-80 md:inline">{timeText}</span>
@@ -1318,7 +1420,7 @@ export function WeekBoard({
                                 >
                                   {task.title}
                                 </span>
-                                <ReminderBell resource="projects" targetId={task.id} size={11} className="mt-[1px]" />
+                                <ReminderBell resource="projects" targetId={task.id} size={11} compact className="mt-[2px]" />
                                 {canceled ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(11px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
                                 ) : null}
@@ -1425,7 +1527,7 @@ export function WeekBoard({
             const tone = routineTone(index);
             const categoryTone = categoryColor.toneOf(category, taskTone(category));
             return (
-              <div key={routine.id} className="grid border-t border-paper-300/50" style={grid}>
+              <div key={routine.id} className="group/row grid border-t border-paper-300/50" style={grid}>
                 <button
                   type="button"
                   data-drop-zone="week-routine-row"

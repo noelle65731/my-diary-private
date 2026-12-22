@@ -31,9 +31,11 @@ import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { DateStampText } from "@/components/common/DateStampText";
+import { DdayView } from "@/components/projects/DdayView";
+import { diffDays } from "@/lib/date";
 
-/** A52: `기록`과 `히스토리`를 하나로 합쳤습니다 — 진행 · 우선순위 · 기록 세 탭입니다. */
-type ProjectView = "tracks" | "priority" | "history";
+/** A52/A92: 진행 · 우선순위 · D-day · 기록 네 탭입니다. */
+type ProjectView = "tracks" | "priority" | "dday" | "history";
 /** A card keeps five open tasks in view — fewer than four hid the work that was left. */
 const CARD_OPEN_PREVIEW = 5;
 /** A19: 기본 보기의 '최근 기록'은 최근 완료·취소한 할 일 두 개까지. */
@@ -170,12 +172,13 @@ export function ProjectsTab() {
   const { settings, set: setSetting, addCategory, removeCategory } = useSettings();
   // A16: filters and pickers share one 분류 list, so a new one shows up everywhere.
   const categoryOptions = useCategoryOptions();
+  const categoryColor = useCategoryColors();
   const { focus, clearFocus, openTrash, views, setView: setTabView, openTaskDraft, notify } = useUi();
 
   // A15: tracks / priority / history is kept in the shared UI state for 뒤로 가기.
   // A52: 예전에 보던 `journal`(히스토리) 탭은 통합된 `기록`으로 이어 줍니다.
   const stored = views.projects === "journal" ? "history" : views.projects || "tracks";
-  const view = (["tracks", "priority", "history"].includes(stored) ? stored : "tracks") as ProjectView;
+  const view = (["tracks", "priority", "dday", "history"].includes(stored) ? stored : "tracks") as ProjectView;
   const setView = (next: ProjectView) => setTabView("projects", next);
   /**
    * A12/A41: 3·4·5 cards per row — the user picks how wide each card reads.
@@ -199,6 +202,25 @@ export function ProjectsTab() {
   const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
   const [indexExpanded, setIndexExpanded] = useState(false);
+  /** A92: 진행 탭 보기 방식 — 기존 자유 배치 격자(`grid`) / 분류별 컬럼 분리(`category`). */
+  const [groupMode, setGroupMode] = useState<"grid" | "category">("grid");
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("my-diary:projects-group-mode:v1") === "category") {
+        setGroupMode("category");
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const pickGroupMode = (next: "grid" | "category") => {
+    setGroupMode(next);
+    try {
+      window.localStorage.setItem("my-diary:projects-group-mode:v1", next);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const openTaskContextMenu = (event: React.MouseEvent, task: ProjectTask) => {
     event.preventDefault();
@@ -842,6 +864,7 @@ export function ProjectsTab() {
               [
                 { value: "tracks", label: "진행" },
                 { value: "priority", label: "우선순위" },
+                { value: "dday", label: "D-day" },
                 { value: "history", label: "기록" },
               ] as { value: ProjectView; label: string }[]
             ).map((item) => (
@@ -865,19 +888,44 @@ export function ProjectsTab() {
             <TrashIcon size={13} /> 휴지통
           </button>
 
-          <div className="seg-track hidden sm:inline-flex" aria-label="카드 칸 수">
-            {([3, 4, 5] as const).map((option) => (
+          {view === "tracks" ? (
+            <div className="seg-track inline-flex" aria-label="프로젝트 배치">
               <button
-                key={option}
                 type="button"
-                onClick={() => pickCols(option)}
-                aria-pressed={cols === option}
-                className={cn("seg-item", cols === option && "seg-item-active")}
+                data-projects-group="grid"
+                onClick={() => pickGroupMode("grid")}
+                aria-pressed={groupMode === "grid"}
+                className={cn("seg-item", groupMode === "grid" && "seg-item-active")}
               >
-                {option}칸
+                격자
               </button>
-            ))}
-          </div>
+              <button
+                type="button"
+                data-projects-group="category"
+                onClick={() => pickGroupMode("category")}
+                aria-pressed={groupMode === "category"}
+                className={cn("seg-item", groupMode === "category" && "seg-item-active")}
+              >
+                분류별
+              </button>
+            </div>
+          ) : null}
+
+          {groupMode === "grid" ? (
+            <div className="seg-track hidden sm:inline-flex" aria-label="카드 칸 수">
+              {([3, 4, 5] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => pickCols(option)}
+                  aria-pressed={cols === option}
+                  className={cn("seg-item", cols === option && "seg-item-active")}
+                >
+                  {option}칸
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {/* A63(B16): 켜면 `완료한 할 일만` 보이는 스위치라, 이름도 실제 동작에 맞춥니다. */}
           <Switch
@@ -917,7 +965,160 @@ export function ProjectsTab() {
         </button>
       </div>
 
-      {view === "tracks" ? (
+      {view === "tracks" && groupMode === "category" ? (
+        <div className="mt-4 overflow-x-auto pb-2" data-projects-category-board="true">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-3">
+            {/* index + 일정 컬럼 */}
+            <div className="flex min-w-0 flex-col gap-3 lg:w-[17rem] lg:flex-none">
+              <div className="flex items-center gap-1.5 px-1">
+                <span className="h-2 w-2 rounded-full bg-ink-400" aria-hidden="true" />
+                <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">index</span>
+              </div>
+              <article
+                data-drop-card="index"
+                data-index-card
+                data-drop-zone="project-card"
+                data-drop-project="index"
+                {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
+                onClick={openIndexDrawerFromCard}
+                className={cn(
+                  "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border px-3.5 py-3 transition",
+                  dropCard === "index" ? "border-ink-300 bg-paper-200/60 ring-2 ring-ink-200" : "border-paper-300 hover:border-paper-400",
+                )}
+              >
+                <header className="flex items-start gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setProjectId(INDEX_DRAWER_ID)}
+                    className="flex min-w-0 flex-1 items-start gap-2 text-left"
+                    aria-label="index 열기"
+                  >
+                    <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-ink-500">
+                      <InboxIcon size={14} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">index</span>
+                      <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">아직 분류되지 않은 할 일</span>
+                    </span>
+                  </button>
+                </header>
+                <p className="mt-1.5 text-[calc(14px*var(--fs))] text-ink-500">
+                  {indexDoneOnly ? `완료·취소한 할 일 ${indexCompleted.length}` : `남은 할 일 ${indexOpen.length}`}
+                </p>
+                <ul className="mt-1 space-y-1.5">
+                  {(indexExpanded ? indexPreview : indexPreview.slice(0, CARD_OPEN_PREVIEW)).map((task) => (
+                    <TaskLine
+                      key={task.id}
+                      task={task}
+                      onToggle={() => toggleTask(task)}
+                      onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)}
+                      onEdit={() => void openTask(task.id)}
+                      onContextMenu={(event) => openTaskContextMenu(event, task)}
+                      onPointerDragStart={startTaskPointerDrag}
+                    />
+                  ))}
+                  {indexPreview.length === 0 ? (
+                    <li className="text-[calc(14px*var(--fs))] text-ink-300">
+                      {indexDoneOnly ? "완료한 할 일이 없습니다." : "비어 있습니다."}
+                    </li>
+                  ) : null}
+                </ul>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void addQuick();
+                  }}
+                  className="mt-auto pt-2"
+                >
+                  <input
+                    value={quickTitle}
+                    onChange={(event) => setQuickTitle(event.target.value)}
+                    placeholder="+ 할 일"
+                    className="w-full rounded-lg bg-paper-200/70 px-2 py-1 text-[calc(14px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:bg-paper-200 focus:outline-none"
+                  />
+                </form>
+              </article>
+              {settings.showScheduleCard ? renderCard("schedule") : null}
+            </div>
+
+            {/* 분류별 세로 컬럼 */}
+            {(() => {
+              const cats = mode === "all" || mode === "custom" ? categoryOptions : [mode];
+              return cats.map((cat) => {
+                const catProjects = projects.filter((p) => p.category === cat);
+                const catTone = categoryColor.toneOf(cat, taskTone(cat));
+                return (
+                  <div
+                    key={cat}
+                    data-projects-category-col={cat}
+                    data-drop-zone="category-col"
+                    data-drop-category={cat}
+                    onDragOver={(event) => {
+                      if (!event.dataTransfer.types.includes("text/diary-project")) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                    }}
+                    onDrop={(event) => {
+                      const pid = event.dataTransfer.getData("text/diary-project");
+                      if (!pid) return;
+                      event.preventDefault();
+                      const proj = projects.find((p) => p.id === pid);
+                      if (proj && proj.category !== cat) {
+                        void update("projects", proj.id, { category: cat });
+                        notify(`‘${proj.title}’을(를) ${cat} 분류로 옮겼습니다`, "success");
+                      }
+                    }}
+                    className="flex min-w-0 flex-col gap-3 rounded-2xl transition lg:w-[17rem] lg:flex-none"
+                  >
+                    <div className="flex items-center gap-1.5 px-1">
+                      <span className={cn("h-2 w-2 flex-none rounded-full", catTone.dot)} aria-hidden="true" />
+                      <span className="truncate text-[calc(14px*var(--fs))] font-semibold text-ink-700">{cat}</span>
+                      <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{catProjects.length}</span>
+                    </div>
+                    {catProjects.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-paper-300 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-300">
+                        카드를 끌어 놓으세요
+                      </div>
+                    ) : (
+                      catProjects.map((project) => (
+                        <div
+                          key={project.id}
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData("text/diary-project", project.id);
+                            event.dataTransfer.effectAllowed = "move";
+                          }}
+                          className="min-w-0 cursor-grab active:cursor-grabbing"
+                        >
+                          {renderCard(`p:${project.id}`)}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                );
+              });
+            })()}
+
+            {/* 루틴 컬럼 */}
+            {routineChunks.length > 0 ? (
+              <div className="flex min-w-0 flex-col gap-3 lg:w-[17rem] lg:flex-none">
+                <div className="flex items-center gap-1.5 px-1">
+                  <span className="h-2 w-2 rounded-full bg-sage-500" aria-hidden="true" />
+                  <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">루틴</span>
+                  <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{orderedRoutines.length}</span>
+                </div>
+                {routineChunks.map((_, idx) => (
+                  <div key={`r:${idx}`} className="min-w-0">
+                    {renderCard(`r:${idx}`)}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {view === "tracks" && groupMode === "grid" ? (
         <div className="mt-4 space-y-2">
           {/* A41: 진짜 격자 칸 — 빈 칸까지 포함해 어느 칸으로든 카드를 끌어 놓습니다.
               index 는 1행 1열 고정, 폰(1열)은 빈 칸을 건너뛰고 카드 순서대로만 깔립니다. */}
@@ -1083,6 +1284,16 @@ export function ProjectsTab() {
           onCreateTask={(category, urgent, important) => {
             openTaskDraft({ kind: "할 일", category, urgent, important });
           }}
+        />
+      ) : null}
+
+      {view === "dday" ? (
+        <DdayView
+          items={data.projects.filter((task) => !task.trash && matchesMode(mode, task, task.category))}
+          projects={data.projects}
+          onOpenTask={(id) => void openTask(id)}
+          onOpenProject={setProjectId}
+          onToggle={toggleTask}
         />
       ) : null}
 
@@ -1307,17 +1518,32 @@ function ProjectCard({
               </span>
             </span>
           </span>
-          {/* A45: 제목 밑의 `~ 기록`(시작일) 문구를 지우고, 그 자리에 완료율 막대를 둡니다. */}
+          {/* A45/A92: 기간 + 마지막 기록 경과일 표시 */}
           {mode === "history" ? (
             <p className="truncate text-[calc(14px*var(--fs))] text-ink-500">
               {`${project.category} · ${project.history ? "기록" : project.status}`}
             </p>
-          ) : project.date || project.due ? (
-            /* A63(C5): 프로젝트 자체의 기간도 카드에서 바로 — 카드끼리 일정을 견주기 좋게. */
-            <p data-project-period={project.id} className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90">
-              {formatPeriod(project.date, project.due, null, null)}
-            </p>
-          ) : null}
+          ) : (
+            (() => {
+              const latestIso = children
+                .map((t) => (t.doneAt ?? t.updatedAt ?? "").slice(0, 10))
+                .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+                .sort()
+                .at(-1);
+              const ago = latestIso ? diffDays(latestIso, todayISO()) : null;
+              const recLabel =
+                ago === null ? "" : ago <= 0 ? "오늘 기록" : `${ago}일 전 마지막 기록`;
+              const periodLabel = project.date || project.due ? formatPeriod(project.date, project.due, null, null) : "";
+              if (!periodLabel && !recLabel) return null;
+              return (
+                <p data-project-period={project.id} className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90">
+                  {periodLabel}
+                  {periodLabel && recLabel ? " · " : ""}
+                  {recLabel}
+                </p>
+              );
+            })()
+          )}
         </button>
         {mode === "track" ? (
           <button
@@ -1990,7 +2216,7 @@ function PriorityView({
                   title="끌어서 다른 사분면으로 옮기기"
                   className="min-w-0 flex-1 touch-manipulation select-none text-left"
                 >
-                  <span className="flex items-baseline gap-1.5">
+                  <span className="flex items-center gap-1.5">
                     <span className="truncate text-[calc(15px*var(--fs))] text-ink-800">{task.title}</span>
                     <ReminderBell resource="projects" targetId={task.id} size={11} />
                     {unclassified ? (

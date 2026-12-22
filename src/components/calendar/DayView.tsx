@@ -143,7 +143,7 @@ export function DayView({
                   }}
                   title="끌어서 시간표에 놓으면 그 시간 일정이 됩니다"
                   className={cn(
-                    "rounded-md border px-2 py-0.5 text-[calc(14px*var(--fs))]",
+                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[calc(14px*var(--fs))]",
                     tone.bg,
                     tone.border,
                     tone.solidText,
@@ -152,8 +152,8 @@ export function DayView({
                     event.done && "line-through opacity-60",
                   )}
                 >
-                  {event.title}
-                  <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
+                  <span>{event.title}</span>
+                  <ReminderBell resource="calendar" targetId={event.id} size={12} compact />
                 </button>
               );
             })}

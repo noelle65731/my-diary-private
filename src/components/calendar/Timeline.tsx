@@ -494,25 +494,27 @@ export function Timeline({
                             {event.title}
                           </span>
                         ) : null}
-                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-0.5 flex-none" />
+                        <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="ml-0.5 flex-none" />
                       </span>
                     ) : null}
                     {compactCard && !timeLabel ? (
-                      <span className={cn("block truncate text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.solidText, (event.canceled || event.done) && "line-through")}>
-                        {event.title}
-                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
+                      <span className={cn("flex min-w-0 items-center gap-1 text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.solidText, (event.canceled || event.done) && "line-through")}>
+                        <span className="min-w-0 truncate">{event.title}</span>
+                        <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
                       </span>
                     ) : null}
                     {compactCard ? null : (
                       <span
                         className={cn(
-                          "mt-0.5 line-clamp-2 block whitespace-normal break-words text-[calc(13px*var(--fs))] font-medium leading-[1.2] md:text-[calc(13.5px*var(--fs))]",
+                          "mt-0.5 flex min-w-0 items-start gap-1 text-[calc(13px*var(--fs))] font-medium leading-[1.2] md:text-[calc(13.5px*var(--fs))]",
                           tone.solidText,
                           (event.canceled || event.done) && "line-through",
                         )}
                       >
-                        {event.title}
-                        <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
+                        <span className="line-clamp-2 min-w-0 whitespace-normal break-words">{event.title}</span>
+                        {!timeLabel ? (
+                          <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="mt-[2px]" />
+                        ) : null}
                       </span>
                     )}
                   </button>
