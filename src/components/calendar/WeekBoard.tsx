@@ -282,6 +282,26 @@ export function WeekBoard({
   const [narrow, setNarrow] = useState(false);
   /** A14: the 일정 area folds away like 프로젝트 and 루틴 do. */
   const [scheduleCollapsed, setScheduleCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("my-diary:week-schedule-collapsed:v1") === "1") {
+        setScheduleCollapsed(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const toggleScheduleCollapsed = () => {
+    setScheduleCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("my-diary:week-schedule-collapsed:v1", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
   /** A42: 하루 일정이 설정한 개수를 넘으면 그 요일만 펼칩니다. */
   const [expandedDays, setExpandedDays] = useState<string[]>([]);
   /** A49: 하루 안의 순서 — 2층(같은 시작 시각)은 이 브라우저에 남기고, 1·3층은 `정렬`로. */
@@ -940,11 +960,17 @@ export function WeekBoard({
           <button
             type="button"
             data-week-list-toggle="true"
-            onClick={() => setScheduleCollapsed((open) => !open)}
+            onClick={toggleScheduleCollapsed}
             aria-expanded={!scheduleCollapsed}
             className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-200 px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900"
           >
-            {scheduleCollapsed ? "일정 영역 펴기" : "일정 영역 접기"}
+            {scheduleCollapsed
+              ? scheduleMode === "timeline"
+                ? "시간 펼치기"
+                : "일정 영역 펴기"
+              : scheduleMode === "timeline"
+                ? "시간 접기"
+                : "일정 영역 접기"}
             <ChevronDownIcon size={10} className={cn("transition", scheduleCollapsed && "rotate-180")} />
           </button>
         </div>

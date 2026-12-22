@@ -21,6 +21,7 @@ import { reorderSameDate, sortProjectTaskList, taskSortDate } from "@/lib/order"
 import { useDnd } from "@/components/common/dnd";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
+import { buildTemplateFromProject, loadCustomTemplates, saveCustomTemplates } from "@/lib/templates";
 
 type Filter = "all" | "ing" | "done";
 
@@ -326,6 +327,35 @@ export function ProjectDrawer({
         ]}
       />
       <div className="flex items-center gap-1.5">
+        {project ? (
+          <button
+            type="button"
+            data-drawer-save-template="true"
+            onClick={() => {
+              const sourceTasks = tasks.filter((t) => t.kind === "할 일" && !t.trash);
+              const tpl = buildTemplateFromProject({
+                name: project.title,
+                category: project.category,
+                icon: project.icon?.kind === "emoji" ? project.icon.value : undefined,
+                tasks: sourceTasks.map((t) => ({
+                  title: t.title,
+                  date: t.date,
+                  due: t.due,
+                  urgent: t.urgent,
+                  important: t.important,
+                })),
+                anchor: "start",
+              });
+              const existing = loadCustomTemplates();
+              saveCustomTemplates([tpl, ...existing]);
+              notify(`‘${tpl.name}’ 템플릿을 저장했습니다 (${tpl.tasks.length}개 할 일)`, "success");
+            }}
+            className="btn-ghost btn-xs inline-flex items-center gap-1 whitespace-nowrap"
+            title="이 프로젝트와 할 일을 재사용할 템플릿으로 저장"
+          >
+            템플릿 저장
+          </button>
+        ) : null}
         {onNewTask ? (
           <button
             type="button"

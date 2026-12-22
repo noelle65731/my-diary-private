@@ -32,6 +32,7 @@ import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicat
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { DateStampText } from "@/components/common/DateStampText";
 import { DdayView } from "@/components/projects/DdayView";
+import { TemplateModal } from "@/components/projects/TemplateModal";
 import { diffDays } from "@/lib/date";
 
 /** A52/A92: 진행 · 우선순위 · D-day · 기록 네 탭입니다. */
@@ -48,6 +49,8 @@ const SLOT_KEY = "my-diary:project-card-slots:v1";
 const COLS_KEY = "my-diary:project-cols:v1";
 const CAT_ORDER_KEY = "my-diary:projects-category-order:v1";
 const HIDE_EMPTY_CATS_KEY = "my-diary:projects-hide-empty-cats:v1";
+const TASK_SORT_KEY = "my-diary:projects-task-sort:v1";
+type CardTaskSort = "default" | "date" | "due" | "priority";
 /** index 카드가 늘 차지하는 칸 */
 const INDEX_SLOT = 0;
 /** 처음 열었을 때의 줄 수 — 카드가 더 많으면 그만큼 늘어납니다. */
@@ -226,6 +229,8 @@ export function ProjectsTab() {
   /** A96: 분류별 열 순서 사용자 지정 + 빈 분류 숨기기 (기기별 localStorage 유지). */
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
   const [hideEmptyCats, setHideEmptyCats] = useState(false);
+  const [taskSort, setTaskSort] = useState<CardTaskSort>("default");
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [draggingCatCol, setDraggingCatCol] = useState<string | null>(null);
   const [dropCatCol, setDropCatCol] = useState<string | null>(null);
   useEffect(() => {
@@ -238,10 +243,22 @@ export function ProjectsTab() {
       if (window.localStorage.getItem(HIDE_EMPTY_CATS_KEY) === "1") {
         setHideEmptyCats(true);
       }
+      const savedSort = window.localStorage.getItem(TASK_SORT_KEY);
+      if (savedSort === "date" || savedSort === "due" || savedSort === "priority" || savedSort === "default") {
+        setTaskSort(savedSort);
+      }
     } catch {
       /* ignore */
     }
   }, []);
+  const pickTaskSort = (next: CardTaskSort) => {
+    setTaskSort(next);
+    try {
+      window.localStorage.setItem(TASK_SORT_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
   const saveCategoryOrder = (next: string[]) => {
     setCategoryOrder(next);
     try {
@@ -870,6 +887,7 @@ export function ProjectsTab() {
                     key={key}
                     project={project}
                     tasks={tasks}
+                    taskSort={taskSort}
                     onOpenProject={setProjectId}
                     onOpenTask={(id) => void openTask(id)}
                     onToggleTask={toggleTask}
@@ -1148,6 +1166,21 @@ export function ProjectsTab() {
             </div>
           ) : null}
 
+          {view === "tracks" ? (
+            <select
+              aria-label="할 일 정렬 기준"
+              data-projects-task-sort="true"
+              value={taskSort}
+              onChange={(e) => pickTaskSort(e.target.value as CardTaskSort)}
+              className="h-7 rounded-full border border-paper-300 bg-white px-2.5 text-[calc(12.5px*var(--fs))] font-medium text-ink-600 transition hover:border-ink-400"
+            >
+              <option value="default">정렬: 기본</option>
+              <option value="date">정렬: 날짜순</option>
+              <option value="due">정렬: 마감순</option>
+              <option value="priority">정렬: 중요도순</option>
+            </select>
+          ) : null}
+
           {view === "tracks" && groupMode === "category" ? (
             <Switch
               checked={hideEmptyCats}
@@ -1187,13 +1220,23 @@ export function ProjectsTab() {
           onAddCategory={addCategory}
           onRemoveCategory={removeCategory}
         />
-        <button
-          type="button"
-          onClick={() => openTaskDraft({ kind: "프로젝트", category: quickCategory })}
-          className="ml-auto rounded-full bg-paper-200 px-3 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300/70"
-        >
-          + new
-        </button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            data-projects-template-btn="true"
+            onClick={() => setTemplateOpen(true)}
+            className="rounded-full border border-paper-300 bg-white px-3 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            템플릿
+          </button>
+          <button
+            type="button"
+            onClick={() => openTaskDraft({ kind: "프로젝트", category: quickCategory })}
+            className="rounded-full bg-paper-200 px-3 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300/70"
+          >
+            + new
+          </button>
+        </div>
       </div>
 
       {view === "tracks" && groupMode === "category" ? (
@@ -1529,6 +1572,12 @@ export function ProjectsTab() {
         />
       ) : null}
 
+      <TemplateModal
+        open={templateOpen}
+        onClose={() => setTemplateOpen(false)}
+        defaultCategory={quickCategory}
+      />
+
       <ProjectDrawer
         projectId={projectId}
         mode={mode}
@@ -1619,6 +1668,7 @@ function ProjectCard({
   project,
   tasks,
   mode = "track",
+  taskSort = "default",
   onOpenProject,
   onOpenTask,
   onToggleTask,
@@ -1633,6 +1683,7 @@ function ProjectCard({
   project: ProjectTask;
   tasks: ProjectTask[];
   mode?: "track" | "history";
+  taskSort?: CardTaskSort;
   onOpenProject: (id: string) => void;
   onOpenTask: (id: string) => void;
   onToggleTask: (task: ProjectTask) => void;
@@ -1671,7 +1722,29 @@ function ProjectCard({
     settings.projectTaskOrder,
   );
   const open = children.filter((task) => task.status !== "완료" && task.status !== "취소");
-  const orderedOpen = open;
+  const orderedOpen = useMemo(() => {
+    if (taskSort === "default") return open;
+    const rankPriority = (t: ProjectTask) => {
+      if (t.urgent && t.important) return 0;
+      if (t.important) return 1;
+      if (t.urgent) return 2;
+      return 3;
+    };
+    return [...open].sort((a, b) => {
+      if (taskSort === "priority") {
+        const diff = rankPriority(a) - rankPriority(b);
+        if (diff !== 0) return diff;
+      }
+      if (taskSort === "due") {
+        const da = (a.due || "9999-12-31").slice(0, 10);
+        const db = (b.due || "9999-12-31").slice(0, 10);
+        if (da !== db) return da.localeCompare(db);
+      }
+      const sa = (a.date || a.due || "9999-12-31").slice(0, 10);
+      const sb = (b.date || b.due || "9999-12-31").slice(0, 10);
+      return sa.localeCompare(sb);
+    });
+  }, [open, taskSort]);
   /** A40: 완료·취소한 할 일 — 끝낸 날(없으면 취소한 날·최근 수정) 순서로 최근 것부터. */
   const completed = children
     .filter((task) => task.status === "완료" || task.status === "취소")

@@ -31,6 +31,7 @@ import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, EyeIcon,
 import { WeekBoard } from "@/components/calendar/WeekBoard";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { WeekPanel } from "@/components/calendar/WeekPanel";
+import { MonthSidePanel } from "@/components/calendar/MonthSidePanel";
 import { MonthView, RoutineHeat } from "@/components/calendar/MonthView";
 import { YearView } from "@/components/calendar/YearView";
 import { DayView } from "@/components/calendar/DayView";
@@ -128,6 +129,27 @@ export function CalendarTab() {
   const [routineId, setRoutineId] = useState<string | null>(null);
   /** A8: the week panel (꼭·목표·메모) folds open inside the week view below xl. */
   const [weekPanelOpen, setWeekPanelOpen] = useState(false);
+  const [monthPanelOpen, setMonthPanelOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("my-diary:month-side-panel-open:v1") === "1") {
+        setMonthPanelOpen(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const toggleMonthPanel = () => {
+    setMonthPanelOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("my-diary:month-side-panel-open:v1", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
   /** A41 → A92: PC 주간·3일의 오른쪽 패널은 기본 접힘(중요·메모 버튼으로 열기). */
   const [panelCollapsed, setPanelCollapsed] = useState(true);
   /** A92/A95: 간략 추가 팝오버 (할 일 · 일정 · 기록 · 루틴 · 반복 · 시작 시각 보존) */
@@ -781,6 +803,22 @@ export function CalendarTab() {
                 <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
               ) : null}
             </button>
+          ) : view === "month" ? (
+            <button
+              type="button"
+              data-month-panel-toggle="true"
+              onClick={toggleMonthPanel}
+              aria-pressed={monthPanelOpen}
+              className={cn(
+                "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+                monthPanelOpen
+                  ? "border-ink-900 bg-ink-900 text-white"
+                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+              )}
+              title="이번 달 마감·디데이 및 루틴 현황"
+            >
+              이번 달
+            </button>
           ) : null}
         </div>
       </div>
@@ -801,6 +839,20 @@ export function CalendarTab() {
       {(view === "week" || view === "three") && weekPanelOpen ? (
         <div className="mt-2 flex-none rounded-2xl border border-paper-300 bg-white/95 p-3 shadow-soft xl:hidden">
           {renderWeekPanel()}
+        </div>
+      ) : null}
+
+      {view === "month" && monthPanelOpen ? (
+        <div className="mt-2 flex-none xl:hidden">
+          <MonthSidePanel
+            cursor={cursor}
+            events={data.calendar}
+            tasks={data.projects}
+            routines={calendarRoutines}
+            onOpenTask={(id) => setTaskId(id)}
+            onOpenEvent={(id) => setEventEditor({ open: true, id })}
+            onOpenRoutine={(id) => setRoutineId(id)}
+          />
         </div>
       ) : null}
 
@@ -1033,6 +1085,20 @@ export function CalendarTab() {
         </div>
       </div>
       </div>
+
+      {view === "month" && monthPanelOpen ? (
+        <div className="relative sticky top-12 hidden h-[calc(100dvh-8rem)] flex-none xl:block">
+          <MonthSidePanel
+            cursor={cursor}
+            events={data.calendar}
+            tasks={data.projects}
+            routines={calendarRoutines}
+            onOpenTask={(id) => setTaskId(id)}
+            onOpenEvent={(id) => setEventEditor({ open: true, id })}
+            onOpenRoutine={(id) => setRoutineId(id)}
+          />
+        </div>
+      ) : null}
 
       {(view === "week" || view === "three") && !panelCollapsed ? (
         /* A42: 오른쪽 패널 왼쪽 경계에 `>` 손잡이를 붙입니다 — 누르면 접히고, 접히면 화면 오른쪽 끝에 `<` 만 남습니다. */

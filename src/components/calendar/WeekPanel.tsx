@@ -254,10 +254,69 @@ export function WeekPanel({
   const [overdueExpanded, setOverdueExpanded] = useState(false);
   const [customMoveId, setCustomMoveId] = useState<string | null>(null);
   const [customMoveDate, setCustomMoveDate] = useState(todayISO());
+  const [bulkDateOpen, setBulkDateOpen] = useState(false);
+  const [bulkMoveDate, setBulkMoveDate] = useState(todayISO());
   const [bulkMoving, setBulkMoving] = useState(false);
+  /** A97: 미룬 횟수 및 '다시 묻지 않기' 목록 (기기별 localStorage 유지). */
+  const [deferCounts, setDeferCounts] = useState<Record<string, number>>({});
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const today = todayISO();
 
-  const overdueTasks = useMemo(
+  useEffect(() => {
+    try {
+      const rawCounts = window.localStorage.getItem("my-diary:overdue-defer-counts:v1");
+      if (rawCounts) {
+        const parsed = JSON.parse(rawCounts);
+        if (parsed && typeof parsed === "object") setDeferCounts(parsed as Record<string, number>);
+      }
+      const rawDismissed = window.localStorage.getItem("my-diary:overdue-dismissed:v1");
+      if (rawDismissed) {
+        const parsed = JSON.parse(rawDismissed);
+        if (Array.isArray(parsed)) setDismissedIds(parsed.filter((v): v is string => typeof v === "string"));
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const incrementDeferCount = (ids: string[]) => {
+    if (ids.length === 0) return;
+    setDeferCounts((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = (next[id] ?? 0) + 1;
+      try {
+        window.localStorage.setItem("my-diary:overdue-defer-counts:v1", JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const dismissOverdueTask = (id: string) => {
+    setDismissedIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try {
+        window.localStorage.setItem("my-diary:overdue-dismissed:v1", JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+    setSelectedOverdue((cur) => cur.filter((x) => x !== id));
+  };
+
+  const restoreDismissedOverdue = () => {
+    setDismissedIds([]);
+    try {
+      window.localStorage.removeItem("my-diary:overdue-dismissed:v1");
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const allOverdueTasks = useMemo(
     () =>
       tasks
         .filter((task) => {
@@ -270,6 +329,12 @@ export function WeekPanel({
     [tasks, today],
   );
 
+  const overdueTasks = useMemo(
+    () => allOverdueTasks.filter((task) => !dismissedIds.includes(task.id)),
+    [allOverdueTasks, dismissedIds],
+  );
+  const dismissedOverdueCount = allOverdueTasks.length - overdueTasks.length;
+
   const moveManyTasks = async (ids: string[], targetDate: string) => {
     if (!onMoveTask || ids.length === 0 || bulkMoving) return;
     setBulkMoving(true);
@@ -278,8 +343,10 @@ export function WeekPanel({
         onMoveTask(id, targetDate);
         await new Promise((resolve) => setTimeout(resolve, 90));
       }
+      incrementDeferCount(ids);
       setSelectedOverdue([]);
       setSelectMode(false);
+      setBulkDateOpen(false);
     } finally {
       setBulkMoving(false);
     }
@@ -415,7 +482,10 @@ export function WeekPanel({
                   type="button"
                   onClick={() => {
                     setSelectMode((cur) => {
-                      if (cur) setSelectedOverdue([]);
+                      if (cur) {
+                        setSelectedOverdue([]);
+                        setBulkDateOpen(false);
+                      }
                       return !cur;
                     });
                   }}
@@ -424,28 +494,39 @@ export function WeekPanel({
                     selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
                   )}
                 >
-                  {selectMode ? "선택 취소" : "골라서"}
+                  {selectMode ? "취소" : "골라서"}
                 </button>
-                <button
-                  type="button"
-                  disabled={bulkMoving || (selectMode && selectedOverdue.length === 0)}
-                  onClick={() => {
-                    const ids = selectMode ? selectedOverdue : overdueTasks.map((t) => t.id);
-                    void moveManyTasks(ids, today);
-                  }}
-                  className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
-                >
-                  {bulkMoving
-                    ? "이동 중…"
-                    : selectMode
-                      ? `선택(${selectedOverdue.length}) 오늘로`
-                      : "모두 오늘로"}
-                </button>
+                {!selectMode ? (
+                  <button
+                    type="button"
+                    disabled={bulkMoving}
+                    onClick={() => {
+                      void moveManyTasks(
+                        overdueTasks.map((t) => t.id),
+                        today,
+                      );
+                    }}
+                    className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+                  >
+                    {bulkMoving ? "이동 중…" : "모두 오늘로"}
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
             {overdueTasks.length === 0 ? (
-              <p className="py-2 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
+              <div className="py-2">
+                <p className="text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
+                {dismissedOverdueCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={restoreDismissedOverdue}
+                    className="mt-1 text-[calc(12px*var(--fs))] text-ink-500 underline hover:text-ink-800"
+                  >
+                    숨긴 {dismissedOverdueCount}개 다시 보기
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <>
                 <ul className="divide-y divide-paper-300/60">
@@ -453,6 +534,7 @@ export function WeekPanel({
                     const rawDate = (task.due || task.date || "").slice(0, 10);
                     const stamp = rawDate ? `${formatShort(rawDate)} ${weekdayKo(rawDate)}` : "";
                     const checked = selectedOverdue.includes(task.id);
+                    const deferCount = deferCounts[task.id] ?? 0;
                     return (
                       <li key={task.id} className="py-1.5">
                         <div className="flex items-center gap-1.5">
@@ -478,21 +560,41 @@ export function WeekPanel({
                           )}
                           <button
                             type="button"
-                            onClick={() => onOpenTask(task.id)}
+                            onClick={() => {
+                              if (selectMode) {
+                                setSelectedOverdue((cur) =>
+                                  cur.includes(task.id) ? cur.filter((id) => id !== task.id) : [...cur, task.id],
+                                );
+                              } else {
+                                onOpenTask(task.id);
+                              }
+                            }}
                             className="min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))] text-ink-700 hover:underline"
                           >
                             {task.title}
                           </button>
+                          {deferCount > 0 ? (
+                            <span
+                              className="flex-none whitespace-nowrap rounded-full bg-paper-200 px-1.5 py-[1px] text-[10.5px] font-medium tabular-nums text-ink-500"
+                              title={`${deferCount}번 미뤘어요`}
+                            >
+                              {deferCount}회
+                            </span>
+                          ) : null}
                           <span className="flex-none whitespace-nowrap text-[calc(11.5px*var(--fs))] font-medium tabular-nums text-rose-500">
                             {stamp}
                           </span>
-                          {onMoveTask ? (
+                          {onMoveTask && !selectMode ? (
                             <select
                               aria-label={`${task.title} 옮기기`}
                               value=""
                               onChange={(event) => {
                                 const choice = event.target.value;
                                 if (!choice) return;
+                                if (choice === "dismiss") {
+                                  dismissOverdueTask(task.id);
+                                  return;
+                                }
                                 if (choice === "custom") {
                                   setCustomMoveId(task.id);
                                   setCustomMoveDate(today);
@@ -505,6 +607,7 @@ export function WeekPanel({
                                       ? addDaysISO(today, 1)
                                       : addDaysISO(today, 7);
                                 onMoveTask(task.id, target);
+                                incrementDeferCount([task.id]);
                               }}
                               className="h-6 flex-none rounded-full border border-paper-300 bg-white px-1.5 text-[11px] font-medium text-ink-600 transition hover:border-ink-500"
                             >
@@ -513,6 +616,7 @@ export function WeekPanel({
                               <option value="tomorrow">내일</option>
                               <option value="nextweek">다음 주</option>
                               <option value="custom">날짜 선택…</option>
+                              <option value="dismiss">다시 묻지 않기</option>
                             </select>
                           ) : null}
                         </div>
@@ -527,7 +631,10 @@ export function WeekPanel({
                             <button
                               type="button"
                               onClick={() => {
-                                if (customMoveDate) onMoveTask(task.id, customMoveDate);
+                                if (customMoveDate) {
+                                  onMoveTask(task.id, customMoveDate);
+                                  incrementDeferCount([task.id]);
+                                }
                                 setCustomMoveId(null);
                               }}
                               className="btn-primary btn-xs px-2"
@@ -547,6 +654,63 @@ export function WeekPanel({
                     );
                   })}
                 </ul>
+                {selectMode ? (
+                  <div className="mt-2 rounded-xl border border-paper-300 bg-paper-100/90 p-2" data-overdue-bulk-bar="true">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="mr-auto text-[calc(12px*var(--fs))] font-semibold tabular-nums text-ink-700">
+                        {selectedOverdue.length === 0 ? "항목을 고르세요" : `${selectedOverdue.length}개 선택`}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={bulkMoving || selectedOverdue.length === 0}
+                        onClick={() => void moveManyTasks(selectedOverdue, today)}
+                        className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[11.5px] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+                      >
+                        오늘로
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkMoving || selectedOverdue.length === 0}
+                        onClick={() => void moveManyTasks(selectedOverdue, addDaysISO(today, 1))}
+                        className="rounded-full border border-paper-300 bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-ink-700 transition hover:border-ink-500 disabled:opacity-40"
+                      >
+                        내일
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkMoving || selectedOverdue.length === 0}
+                        onClick={() => {
+                          setBulkMoveDate(today);
+                          setBulkDateOpen((cur) => !cur);
+                        }}
+                        className={cn(
+                          "rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition disabled:opacity-40",
+                          bulkDateOpen ? "border-ink-900 bg-ink-900 text-white" : "border-paper-300 bg-white text-ink-700 hover:border-ink-500",
+                        )}
+                      >
+                        날짜
+                      </button>
+                    </div>
+                    {bulkDateOpen && selectedOverdue.length > 0 ? (
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <input
+                          type="date"
+                          value={bulkMoveDate}
+                          onChange={(event) => setBulkMoveDate(event.target.value)}
+                          className="input h-7 flex-1 text-[12px] tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          disabled={bulkMoving || !bulkMoveDate}
+                          onClick={() => void moveManyTasks(selectedOverdue, bulkMoveDate)}
+                          className="btn-primary btn-xs px-2.5"
+                        >
+                          {bulkMoving ? "이동 중…" : "적용"}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 {overdueTasks.length > 5 ? (
                   <button
                     type="button"
@@ -554,6 +718,15 @@ export function WeekPanel({
                     className="mt-1 w-full rounded py-1 text-center text-[calc(12.5px*var(--fs))] text-ink-500 transition hover:bg-paper-100 hover:text-ink-800"
                   >
                     {overdueExpanded ? "접기" : `▸ ${overdueTasks.length - 5}개 더 보기`}
+                  </button>
+                ) : null}
+                {dismissedOverdueCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={restoreDismissedOverdue}
+                    className="mt-1 w-full text-center text-[calc(11.5px*var(--fs))] text-ink-400 hover:text-ink-700 hover:underline"
+                  >
+                    숨긴 밀린 할 일 {dismissedOverdueCount}개 다시 보기
                   </button>
                 ) : null}
               </>
