@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { addDaysISO, eventPeriodIncludesDay, formatPeriod, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf } from "@/lib/date";
+import { addDaysISO, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { ArrowUpRightIcon, CheckIcon, PencilIcon, PlayTriIcon, TrashIcon } from "@/components/icons";
@@ -186,26 +186,49 @@ export function WeekPanel({
     return Number.isNaN(parsed.getTime()) ? "" : toISO(parsed);
   };
 
-  const favorites = [
-    ...events.filter((event) => event.favorite && visible(event)).map((event) => ({ kind: "event" as const, item: event })),
-    ...tasks.filter((task) => task.favorite && visible(task)).map((task) => ({ kind: "task" as const, item: task })),
-  ].filter(({ kind, item }) => {
-    if (kind === "event") {
-      const event = item as CalendarEvent;
-      return rangeInWeek(event.date, event.endDate);
+  const favorites = (() => {
+    const seen = new Set<string>();
+    const out: { kind: "event" | "task"; item: CalendarEvent | ProjectTask }[] = [];
+    const push = (kind: "event" | "task", item: CalendarEvent | ProjectTask) => {
+      const key = `${kind}:${item.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ kind, item });
+    };
+
+    for (const event of events) {
+      if (!event.favorite || !visible(event)) continue;
+      if (rangeInWeek(event.date, event.endDate)) push("event", event);
     }
-    const task = item as ProjectTask;
-    const date = task.date ?? task.due;
-    const due = task.due ?? task.date;
-    if (rangeInWeek(date, due)) return true;
-    // A title-only '이번 주 꼭' has no date yet; it keeps its place in this week after
-    // being moved to the inbox, because it was written this week.
-    if (!date && !due) {
-      const created = createdOn(task.createdAt);
-      return !!created && created >= weekStart && created <= weekEnd;
+
+    for (const task of tasks) {
+      if (!visible(task) || task.kind !== "할 일") continue;
+      const date = task.date ?? task.due;
+      const due = task.due ?? task.date;
+      const isDueThisWeek = Boolean(task.due && task.due >= weekStart && task.due <= weekEnd);
+      const isUrgentImportant = Boolean(task.urgent && task.important);
+      const isOpen = task.status !== "완료" && task.status !== "취소";
+
+      if (task.favorite) {
+        if (rangeInWeek(date, due)) {
+          push("task", task);
+          continue;
+        }
+        if (!date && !due) {
+          const created = createdOn(task.createdAt);
+          if (created && created >= weekStart && created <= weekEnd) {
+            push("task", task);
+            continue;
+          }
+        }
+      }
+      if (isOpen && (isDueThisWeek || (isUrgentImportant && (!date || rangeInWeek(date, due))))) {
+        push("task", task);
+      }
     }
-    return false;
-  });
+
+    return out;
+  })();
 
   const goals = events.filter(
     (event) => event.kind === "주간 목표" && visible(event) && (event.weekKey === weekKey || inWeek(event.date)),
@@ -225,7 +248,13 @@ export function WeekPanel({
   const [goalDraft, setGoalDraft] = useState("");
   const [savingMemo, setSavingMemo] = useState(false);
   const [goalBusy, setGoalBusy] = useState(false);
-  const [focusTab, setFocusTab] = useState<"must" | "overdue">("must");
+  const [focusTab, setFocusTab] = useState<"must" | "overdue" | "memo">("must");
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedOverdue, setSelectedOverdue] = useState<string[]>([]);
+  const [overdueExpanded, setOverdueExpanded] = useState(false);
+  const [customMoveId, setCustomMoveId] = useState<string | null>(null);
+  const [customMoveDate, setCustomMoveDate] = useState(todayISO());
+  const [bulkMoving, setBulkMoving] = useState(false);
   const today = todayISO();
 
   const overdueTasks = useMemo(
@@ -237,9 +266,24 @@ export function WeekPanel({
           const anchor = (task.due || task.date || "").slice(0, 10);
           return Boolean(anchor && anchor < today);
         })
-        .sort((a, b) => (a.due || a.date || "").localeCompare(b.due || b.date || "")),
+        .sort((a, b) => (b.due || b.date || "").localeCompare(a.due || a.date || "")),
     [tasks, today],
   );
+
+  const moveManyTasks = async (ids: string[], targetDate: string) => {
+    if (!onMoveTask || ids.length === 0 || bulkMoving) return;
+    setBulkMoving(true);
+    try {
+      for (const id of ids) {
+        onMoveTask(id, targetDate);
+        await new Promise((resolve) => setTimeout(resolve, 90));
+      }
+      setSelectedOverdue([]);
+      setSelectMode(false);
+    } finally {
+      setBulkMoving(false);
+    }
+  };
   /** A29: 같은 제목을 연달아 두 번 보내도 한 번만 저장하도록 저장 중인 제목을 기억합니다. */
   const pendingFavorites = useRef<Set<string>>(new Set());
   /** A29: 항목이 늘어나도 패널 높이는 그대로 — 목록만 스크롤되고 스크롤바는 움직일 때만 보입니다. */
@@ -311,99 +355,214 @@ export function WeekPanel({
   return (
     <div className="flex min-h-0 flex-col gap-3">
       <div className="min-w-0">
-        <MiniMonth cursor={todayISO()} weekStart={weekStart} marks={marks} onPick={onPickDay} onMonth={onMonth} />
+        <MiniMonth
+          cursor={addDaysISO(weekStart, 3)}
+          weekStart={weekStart}
+          weekStartsOn={weekStartsOn}
+          marks={marks}
+          onPick={onPickDay}
+          onMonth={onMonth}
+        />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <section className="border-t border-paper-300 pt-2.5">
-        <header className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFocusTab("must")}
-              className={cn(
-                "text-[calc(15px*var(--fs))] font-semibold transition",
-                focusTab === "must" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
-              )}
-            >
-              이번 주 꼭
-            </button>
-            <button
-              type="button"
-              data-week-overdue-tab="true"
-              onClick={() => setFocusTab("overdue")}
-              className={cn(
-                "inline-flex items-center gap-1 text-[calc(15px*var(--fs))] font-semibold transition",
-                focusTab === "overdue" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
-              )}
-            >
-              밀린 할 일
-              {overdueTasks.length > 0 ? (
-                <span className="rounded-full bg-rose-100 px-1.5 text-[11px] font-semibold tabular-nums text-rose-600">
-                  {overdueTasks.length}
-                </span>
-              ) : null}
-            </button>
-          </div>
+        <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <button
+            type="button"
+            onClick={() => setFocusTab("must")}
+            className={cn(
+              "text-[calc(14.5px*var(--fs))] font-semibold transition",
+              focusTab === "must" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
+            )}
+          >
+            이번 주 꼭
+          </button>
+          <span className="h-3 w-px bg-paper-300" aria-hidden="true" />
+          <button
+            type="button"
+            data-week-overdue-tab="true"
+            onClick={() => setFocusTab("overdue")}
+            className={cn(
+              "relative inline-flex items-center gap-0.5 text-[calc(14.5px*var(--fs))] font-semibold transition",
+              focusTab === "overdue" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
+            )}
+          >
+            밀린 할 일
+            {overdueTasks.length > 0 ? (
+              <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+            ) : null}
+          </button>
+          <span className="h-3 w-px bg-paper-300" aria-hidden="true" />
+          <button
+            type="button"
+            data-week-memo-tab="true"
+            onClick={() => setFocusTab("memo")}
+            className={cn(
+              "text-[calc(14.5px*var(--fs))] font-semibold transition",
+              focusTab === "memo" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
+            )}
+          >
+            주간 메모
+          </button>
         </header>
 
         {focusTab === "overdue" ? (
-          <div className="mt-1.5">
+          <div className="mt-2">
+            {overdueTasks.length > 0 && onMoveTask ? (
+              <div className="mb-2 flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectMode((cur) => {
+                      if (cur) setSelectedOverdue([]);
+                      return !cur;
+                    });
+                  }}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium transition",
+                    selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
+                  )}
+                >
+                  {selectMode ? "선택 취소" : "골라서"}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkMoving || (selectMode && selectedOverdue.length === 0)}
+                  onClick={() => {
+                    const ids = selectMode ? selectedOverdue : overdueTasks.map((t) => t.id);
+                    void moveManyTasks(ids, today);
+                  }}
+                  className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+                >
+                  {bulkMoving
+                    ? "이동 중…"
+                    : selectMode
+                      ? `선택(${selectedOverdue.length}) 오늘로`
+                      : "모두 오늘로"}
+                </button>
+              </div>
+            ) : null}
+
             {overdueTasks.length === 0 ? (
-              <p className="text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
+              <p className="py-2 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
             ) : (
-              <ul className="max-h-[210px] divide-y divide-paper-300/60 overflow-y-auto overscroll-contain">
-                {overdueTasks.map((task) => {
-                  const stamp = (task.due || task.date || "").slice(5, 10).replace("-", "/");
-                  return (
-                    <li key={task.id} className="flex items-center gap-1.5 py-1">
-                      <button
-                        type="button"
-                        onClick={() => onToggleTask(task)}
-                        aria-label="완료"
-                        className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-300 hover:border-ink-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onOpenTask(task.id)}
-                        className="min-w-0 flex-1 truncate text-left text-[calc(14px*var(--fs))] text-ink-700 hover:underline"
-                      >
-                        {task.title}
-                      </button>
-                      <span className="flex-none text-[calc(11.5px*var(--fs))] tabular-nums text-rose-500">{stamp}</span>
-                      {onMoveTask ? (
-                        <select
-                          aria-label={`${task.title} 옮기기`}
-                          value=""
-                          onChange={(event) => {
-                            const choice = event.target.value;
-                            if (!choice) return;
-                            const target =
-                              choice === "today"
-                                ? today
-                                : choice === "tomorrow"
-                                  ? addDaysISO(today, 1)
-                                  : addDaysISO(today, 7);
-                            onMoveTask(task.id, target);
-                          }}
-                          className="h-6 flex-none rounded-full border border-paper-300 bg-white px-1.5 text-[11px] font-medium text-ink-600 transition hover:border-ink-500"
-                        >
-                          <option value="">옮기기</option>
-                          <option value="today">오늘</option>
-                          <option value="tomorrow">내일</option>
-                          <option value="nextweek">다음 주</option>
-                        </select>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="divide-y divide-paper-300/60">
+                  {(overdueExpanded ? overdueTasks : overdueTasks.slice(0, 5)).map((task) => {
+                    const rawDate = (task.due || task.date || "").slice(0, 10);
+                    const stamp = rawDate ? `${formatShort(rawDate)} ${weekdayKo(rawDate)}` : "";
+                    const checked = selectedOverdue.includes(task.id);
+                    return (
+                      <li key={task.id} className="py-1.5">
+                        <div className="flex items-center gap-1.5">
+                          {selectMode ? (
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedOverdue((cur) =>
+                                  cur.includes(task.id) ? cur.filter((id) => id !== task.id) : [...cur, task.id],
+                                )
+                              }
+                              aria-label={`${task.title} 선택`}
+                              className="h-3.5 w-3.5 flex-none accent-ink-900"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onToggleTask(task)}
+                              aria-label="완료"
+                              className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-300 hover:border-ink-500"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onOpenTask(task.id)}
+                            className="min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))] text-ink-700 hover:underline"
+                          >
+                            {task.title}
+                          </button>
+                          <span className="flex-none whitespace-nowrap text-[calc(11.5px*var(--fs))] font-medium tabular-nums text-rose-500">
+                            {stamp}
+                          </span>
+                          {onMoveTask ? (
+                            <select
+                              aria-label={`${task.title} 옮기기`}
+                              value=""
+                              onChange={(event) => {
+                                const choice = event.target.value;
+                                if (!choice) return;
+                                if (choice === "custom") {
+                                  setCustomMoveId(task.id);
+                                  setCustomMoveDate(today);
+                                  return;
+                                }
+                                const target =
+                                  choice === "today"
+                                    ? today
+                                    : choice === "tomorrow"
+                                      ? addDaysISO(today, 1)
+                                      : addDaysISO(today, 7);
+                                onMoveTask(task.id, target);
+                              }}
+                              className="h-6 flex-none rounded-full border border-paper-300 bg-white px-1.5 text-[11px] font-medium text-ink-600 transition hover:border-ink-500"
+                            >
+                              <option value="">옮기기</option>
+                              <option value="today">오늘</option>
+                              <option value="tomorrow">내일</option>
+                              <option value="nextweek">다음 주</option>
+                              <option value="custom">날짜 선택…</option>
+                            </select>
+                          ) : null}
+                        </div>
+                        {customMoveId === task.id && onMoveTask ? (
+                          <div className="mt-1.5 flex items-center gap-1.5 pl-5">
+                            <input
+                              type="date"
+                              value={customMoveDate}
+                              onChange={(event) => setCustomMoveDate(event.target.value)}
+                              className="input h-7 flex-1 text-[12px] tabular-nums"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (customMoveDate) onMoveTask(task.id, customMoveDate);
+                                setCustomMoveId(null);
+                              }}
+                              className="btn-primary btn-xs px-2"
+                            >
+                              이동
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCustomMoveId(null)}
+                              className="btn-ghost btn-xs px-1.5"
+                            >
+                              취소
+                            </button>
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {overdueTasks.length > 5 ? (
+                  <button
+                    type="button"
+                    onClick={() => setOverdueExpanded((cur) => !cur)}
+                    className="mt-1 w-full rounded py-1 text-center text-[calc(12.5px*var(--fs))] text-ink-500 transition hover:bg-paper-100 hover:text-ink-800"
+                  >
+                    {overdueExpanded ? "접기" : `▸ ${overdueTasks.length - 5}개 더 보기`}
+                  </button>
+                ) : null}
+              </>
             )}
           </div>
-        ) : (
+        ) : focusTab === "must" ? (
           <>
         <p className="mt-0.5 text-[calc(13px*var(--fs))] leading-snug text-ink-400">
-          이번 주에 놓치면 안 되는 일
+          ‘긴급·중요’ 할 일과 이번 주 마감이 모여요.
         </p>
 
         {favorites.length === 0 ? (
@@ -497,108 +656,108 @@ export function WeekPanel({
           />
         </form>
           </>
-        )}
-      </section>
-
-      <section className="border-t border-paper-300 pt-2.5">
-        <header className="flex items-center justify-between">
-          <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 주 목표</h3>
-          <span className="text-[calc(13.5px*var(--fs))] text-ink-400">
-            {goals.filter((goal) => goal.done).length}/{goals.length}
-          </span>
-        </header>
-        <ul className="mt-1.5 space-y-[3px]">
-          {goals.map((goal) => (
-            <li key={goal.id} className="group/goal flex items-center gap-2 leading-[1.3]">
-              <button
-                type="button"
-                onClick={() => onToggleEventDone(goal)}
-                aria-label={goal.done ? "목표 완료 해제" : "목표 완료"}
-                className={cn(
-                  "flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full border transition",
-                  goal.done ? "border-ink-900 bg-ink-900 text-white" : "border-ink-300 hover:border-ink-500",
-                )}
-              >
-                {goal.done ? <CheckIcon size={9} /> : null}
-              </button>
-              <InlineTitle
-                value={goal.title}
-                done={goal.done}
-                editLabel="목표 고치기"
-                onSave={(next) => onUpdateEvent(goal.id, { title: next })}
+        ) : (
+          <div className="mt-2 space-y-3">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[calc(13.5px*var(--fs))] font-medium text-ink-700">주간 메모</p>
+                {memos.length > 0 ? <span className="text-[calc(12.5px*var(--fs))] text-ink-400">이전 {memos.length}개</span> : null}
+              </div>
+              {memos.length > 0 ? (
+                <select
+                  value={activeMemo?.id ?? ""}
+                  onChange={(event) => setSelectedMemoId(event.target.value || null)}
+                  aria-label="주간 메모 기록 선택"
+                  className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(13.5px*var(--fs))] text-ink-700 focus:border-paper-400 focus:outline-none"
+                >
+                  {!currentMemo ? <option value="">이번 주 메모 없음</option> : null}
+                  {memos.map((memo) => (
+                    <option key={memo.id} value={memo.id}>
+                      {memo.title || `${memoWeekStart(memo)} 주간 메모`}
+                      {memo.id === currentMemo?.id ? " (이번 주)" : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <MemoBox
+                key={`${activeMemo?.id ?? "new"}-${weekKey}`}
+                initial={activeMemo?.memo ?? ""}
+                placeholder={savingMemo ? "저장 중…" : ""}
+                onCommit={(text) => void commitMemo(text)}
               />
-              <button
-                type="button"
-                onClick={() => onOpenEvent(goal.id)}
-                aria-label={`${goal.title} 상세 열기`}
-                title="상세 열기"
-                className="flex-none rounded p-[3px] text-ink-400 opacity-100 transition hover:bg-paper-200 hover:text-ink-800 focus-visible:opacity-100 sm:opacity-0 sm:group-hover/goal:opacity-100 sm:focus-visible:opacity-100"
+            </div>
+
+            <div className="border-t border-paper-200 pt-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[calc(13.5px*var(--fs))] font-medium text-ink-700">이번 주 목표</p>
+                <span className="text-[calc(12.5px*var(--fs))] text-ink-400">
+                  {goals.filter((goal) => goal.done).length}/{goals.length}
+                </span>
+              </div>
+              <ul className="mt-1.5 space-y-[3px]">
+                {goals.map((goal) => (
+                  <li key={goal.id} className="group/goal flex items-center gap-2 leading-[1.3]">
+                    <button
+                      type="button"
+                      onClick={() => onToggleEventDone(goal)}
+                      aria-label={goal.done ? "목표 완료 해제" : "목표 완료"}
+                      className={cn(
+                        "flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full border transition",
+                        goal.done ? "border-ink-900 bg-ink-900 text-white" : "border-ink-300 hover:border-ink-500",
+                      )}
+                    >
+                      {goal.done ? <CheckIcon size={9} /> : null}
+                    </button>
+                    <InlineTitle
+                      value={goal.title}
+                      done={goal.done}
+                      editLabel="목표 고치기"
+                      onSave={(next) => onUpdateEvent(goal.id, { title: next })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onOpenEvent(goal.id)}
+                      aria-label={`${goal.title} 상세 열기`}
+                      title="상세 열기"
+                      className="flex-none rounded p-[3px] text-ink-400 opacity-100 transition hover:bg-paper-200 hover:text-ink-800 sm:opacity-0 sm:group-hover/goal:opacity-100"
+                    >
+                      <ArrowUpRightIcon size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteGoal(goal)}
+                      aria-label={`${goal.title} 삭제`}
+                      title="삭제 (휴지통으로 보내기)"
+                      className="flex-none rounded p-[3px] text-ink-400 opacity-100 transition hover:bg-rose-50 hover:text-rose-500 sm:opacity-0 sm:group-hover/goal:opacity-100"
+                    >
+                      <TrashIcon size={13} />
+                    </button>
+                  </li>
+                ))}
+                {goals.length === 0 ? <li className="text-[calc(13.5px*var(--fs))] text-ink-400">아직 없습니다.</li> : null}
+              </ul>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void addGoal();
+                }}
+                className="mt-1.5"
               >
-                <ArrowUpRightIcon size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onDeleteGoal(goal)}
-                aria-label={`${goal.title} 삭제`}
-                title="삭제 (휴지통으로 보내기)"
-                className="flex-none rounded p-[3px] text-ink-400 opacity-100 transition hover:bg-rose-50 hover:text-rose-500 focus-visible:opacity-100 sm:opacity-0 sm:group-hover/goal:opacity-100 sm:focus-visible:opacity-100"
-              >
-                <TrashIcon size={13} />
-              </button>
-            </li>
-          ))}
-          {goals.length === 0 ? <li className="text-[calc(14px*var(--fs))] text-ink-400">아직 없습니다.</li> : null}
-        </ul>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void addGoal();
-          }}
-          className="mt-1.5"
-        >
-          <input
-            value={goalDraft}
-            onChange={(event) => setGoalDraft(event.target.value)}
-            onBlur={() => {
-              if (goalDraft.trim()) void addGoal();
-            }}
-            placeholder="+ 목표 추가 (Enter)"
-            aria-label="주간 목표 추가"
-            disabled={goalBusy}
-            className="w-full rounded-lg border border-transparent bg-paper-200/70 px-2.5 py-1 text-[calc(14.5px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:border-paper-400 focus:bg-white focus:outline-none disabled:opacity-60"
-          />
-        </form>
-      </section>
-
-      <section className="flex min-h-0 flex-1 flex-col border-t border-paper-300 pt-2.5">
-        <header className="flex items-center justify-between gap-2">
-          <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">주간 메모</h3>
-          {memos.length > 0 ? <span className="text-[calc(13.5px*var(--fs))] text-ink-400">이전 메모 {memos.length}개</span> : null}
-        </header>
-
-        {memos.length > 0 ? (
-          <select
-            value={activeMemo?.id ?? ""}
-            onChange={(event) => setSelectedMemoId(event.target.value || null)}
-            aria-label="주간 메모 기록 선택"
-            className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(14px*var(--fs))] text-ink-700 focus:border-paper-400 focus:outline-none"
-          >
-            {!currentMemo ? <option value="">이번 주 메모 없음</option> : null}
-            {memos.map((memo) => (
-              <option key={memo.id} value={memo.id}>
-                {memo.title || `${memoWeekStart(memo)} 주간 메모`}
-                {memo.id === currentMemo?.id ? " (이번 주)" : ""}
-              </option>
-            ))}
-          </select>
-        ) : null}
-
-        <MemoBox
-          key={`${activeMemo?.id ?? "new"}-${weekKey}`}
-          initial={activeMemo?.memo ?? ""}
-          placeholder={savingMemo ? "저장 중…" : ""}
-          onCommit={(text) => void commitMemo(text)}
-        />
+                <input
+                  value={goalDraft}
+                  onChange={(event) => setGoalDraft(event.target.value)}
+                  onBlur={() => {
+                    if (goalDraft.trim()) void addGoal();
+                  }}
+                  placeholder="+ 목표 추가 (Enter)"
+                  aria-label="주간 목표 추가"
+                  disabled={goalBusy}
+                  className="w-full rounded-lg border border-transparent bg-paper-200/70 px-2.5 py-1 text-[calc(14px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:border-paper-400 focus:bg-white focus:outline-none disabled:opacity-60"
+                />
+              </form>
+            </div>
+          </div>
+        )}
       </section>
       </div>
     </div>

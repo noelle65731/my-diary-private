@@ -9,17 +9,20 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 interface MiniMonthProps {
   cursor: string;
   weekStart?: string;
+  weekStartsOn?: 0 | 1;
   marks?: Record<string, boolean>;
   onPick: (day: string) => void;
   onMonth: (direction: number) => void;
 }
 
-export function MiniMonth({ cursor, weekStart, marks, onPick, onMonth }: MiniMonthProps) {
+export function MiniMonth({ cursor, weekStart, weekStartsOn = 1, marks, onPick, onMonth }: MiniMonthProps) {
   const today = todayISO();
   const year = Number(cursor.slice(0, 4));
   const month0 = Number(cursor.slice(5, 7)) - 1;
-  const matrix = useMemo(() => monthMatrix(year, month0, 1), [year, month0]);
+  const matrix = useMemo(() => monthMatrix(year, month0, weekStartsOn), [year, month0, weekStartsOn]);
   const weekEnd = weekStart ? addDaysISO(weekStart, 6) : null;
+  const labels =
+    weekStartsOn === 0 ? ["일", "월", "화", "수", "목", "금", "토"] : ["월", "화", "수", "목", "금", "토", "일"];
 
   return (
     <div>
@@ -34,7 +37,7 @@ export function MiniMonth({ cursor, weekStart, marks, onPick, onMonth }: MiniMon
       </div>
 
       <div className="mt-1 grid grid-cols-7 text-center">
-        {["월", "화", "수", "목", "금", "토", "일"].map((label) => (
+        {labels.map((label) => (
           <span key={label} className={cn("pb-0.5 text-[calc(13px*var(--fs))]", label === "토" ? "text-blue-500" : label === "일" ? "text-red-400" : "text-ink-400")}>
             {label}
           </span>

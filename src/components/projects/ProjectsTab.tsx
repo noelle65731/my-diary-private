@@ -46,6 +46,8 @@ const RECENT_LOG_MAX = 2;
  */
 const SLOT_KEY = "my-diary:project-card-slots:v1";
 const COLS_KEY = "my-diary:project-cols:v1";
+const CAT_ORDER_KEY = "my-diary:projects-category-order:v1";
+const HIDE_EMPTY_CATS_KEY = "my-diary:projects-hide-empty-cats:v1";
 /** index 카드가 늘 차지하는 칸 */
 const INDEX_SLOT = 0;
 /** 처음 열었을 때의 줄 수 — 카드가 더 많으면 그만큼 늘어납니다. */
@@ -220,6 +222,79 @@ export function ProjectsTab() {
     } catch {
       /* ignore */
     }
+  };
+  /** A96: 분류별 열 순서 사용자 지정 + 빈 분류 숨기기 (기기별 localStorage 유지). */
+  const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
+  const [hideEmptyCats, setHideEmptyCats] = useState(false);
+  const [draggingCatCol, setDraggingCatCol] = useState<string | null>(null);
+  const [dropCatCol, setDropCatCol] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const savedOrder = window.localStorage.getItem(CAT_ORDER_KEY);
+      if (savedOrder) {
+        const parsed = JSON.parse(savedOrder);
+        if (Array.isArray(parsed)) setCategoryOrder(parsed.filter((v): v is string => typeof v === "string"));
+      }
+      if (window.localStorage.getItem(HIDE_EMPTY_CATS_KEY) === "1") {
+        setHideEmptyCats(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const saveCategoryOrder = (next: string[]) => {
+    setCategoryOrder(next);
+    try {
+      window.localStorage.setItem(CAT_ORDER_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+  const toggleHideEmptyCats = (next: boolean) => {
+    setHideEmptyCats(next);
+    try {
+      window.localStorage.setItem(HIDE_EMPTY_CATS_KEY, next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
+  const sortCategoriesByOrder = (list: string[]) => {
+    if (categoryOrder.length === 0) return list;
+    const rank = new Map<string, number>();
+    categoryOrder.forEach((cat, idx) => rank.set(cat, idx));
+    return [...list].sort((a, b) => {
+      const ra = rank.has(a) ? (rank.get(a) as number) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b) ? (rank.get(b) as number) : Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return list.indexOf(a) - list.indexOf(b);
+    });
+  };
+  const moveCategoryCol = (fromCat: string, targetCat: string, currentCats: string[]) => {
+    if (fromCat === targetCat) return;
+    const next = [...currentCats];
+    const fromIdx = next.indexOf(fromCat);
+    const toIdx = next.indexOf(targetCat);
+    if (fromIdx < 0 || toIdx < 0) return;
+    next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, fromCat);
+    // Keep any categories not currently visible (e.g. hidden empty ones) appended at the end.
+    const seen = new Set(next);
+    for (const c of categoryOrder) {
+      if (!seen.has(c)) {
+        next.push(c);
+        seen.add(c);
+      }
+    }
+    saveCategoryOrder(next);
+    notify(`‘${fromCat}’ 분류 열의 순서를 옮겼습니다`);
+  };
+  const shiftCategoryCol = (cat: string, delta: -1 | 1, currentCats: string[]) => {
+    const idx = currentCats.indexOf(cat);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= currentCats.length) return;
+    const targetCat = currentCats[targetIdx];
+    if (!targetCat) return;
+    moveCategoryCol(cat, targetCat, currentCats);
   };
 
   const openTaskContextMenu = (event: React.MouseEvent, task: ProjectTask) => {
@@ -872,6 +947,40 @@ export function ProjectsTab() {
     );
   };
 
+  const startCategoryColPointerDrag = (
+    pointerEvent: React.PointerEvent<HTMLElement>,
+    cat: string,
+    currentCats: string[],
+  ) => {
+    if (pointerEvent.pointerType === "mouse") return;
+    const target = pointerEvent.target as HTMLElement | null;
+    if (target?.closest("button, input, textarea, select, a")) return;
+    dnd.start(
+      pointerEvent,
+      { kind: "category-col", id: cat, label: `${cat} 분류` },
+      (dropTarget) => {
+        setDraggingCatCol(null);
+        setDropCatCol(null);
+        if (!dropTarget || dropTarget.zone !== "category-col") return;
+        const targetCat = dropTarget.data.category;
+        if (targetCat && targetCat !== cat) {
+          moveCategoryCol(cat, targetCat, currentCats);
+        }
+      },
+      {
+        onStart: () => setDraggingCatCol(cat),
+        onEnd: () => {
+          setDraggingCatCol(null);
+          setDropCatCol(null);
+        },
+        getHint: (dropTarget) =>
+          dropTarget.zone === "category-col" && dropTarget.data.category && dropTarget.data.category !== cat
+            ? `‘${dropTarget.data.category}’ 위치로 이동`
+            : null,
+      },
+    );
+  };
+
   const indexCardNode = (
     <article
       data-drop-card="index"
@@ -1023,7 +1132,7 @@ export function ProjectsTab() {
             </div>
           ) : null}
 
-          {groupMode === "grid" ? (
+          {view === "tracks" && groupMode === "grid" ? (
             <div className="seg-track hidden sm:inline-flex" aria-label="카드 칸 수">
               {([3, 4, 5] as const).map((option) => (
                 <button
@@ -1037,6 +1146,16 @@ export function ProjectsTab() {
                 </button>
               ))}
             </div>
+          ) : null}
+
+          {view === "tracks" && groupMode === "category" ? (
+            <Switch
+              checked={hideEmptyCats}
+              onChange={toggleHideEmptyCats}
+              label="빈 분류 숨기기"
+            >
+              빈 분류 숨김
+            </Switch>
           ) : null}
 
           {/* A63(B16): 켜면 `완료한 할 일만` 보이는 스위치라, 이름도 실제 동작에 맞춥니다. */}
@@ -1090,16 +1209,16 @@ export function ProjectsTab() {
               {settings.showScheduleCard ? renderCard("schedule") : null}
             </div>
 
-            {/* 분류별 세로 컬럼 (categoryOptions 밖의 옛 분류도 누락 없이 표시 + 루틴 카드 배치 + 터치 드래그) */}
+            {/* 분류별 세로 컬럼 (categoryOptions 밖의 옛 분류도 누락 없이 표시 + 루틴 카드 배치 + 열 순서 이동 + 터치 드래그) */}
             {(() => {
               const baseCats = mode === "all" || mode === "custom" ? categoryOptions : [mode];
               const extras =
                 mode === "all" || mode === "custom"
                   ? Array.from(new Set(projects.map((p) => p.category).filter((c) => c && !baseCats.includes(c))))
                   : [];
-              const cats = [...baseCats, ...extras];
+              const allCats = sortCategoriesByOrder([...baseCats, ...extras]);
               const assignedRoutines = new Set<number>();
-              const colCards = cats.map((cat) => {
+              const allColCards = allCats.map((cat) => {
                 const catProjects = projects.filter((p) => p.category === cat);
                 const catRoutineIndices: number[] = [];
                 routineChunks.forEach((chunk, idx) => {
@@ -1111,14 +1230,25 @@ export function ProjectsTab() {
                 });
                 return { cat, catProjects, catRoutineIndices };
               });
+              const nonEmptyCount = allColCards.filter((c) => c.catProjects.length > 0 || c.catRoutineIndices.length > 0).length;
+              const shouldFilterEmpty = hideEmptyCats && (mode === "all" || mode === "custom") && nonEmptyCount > 0;
+              const colCards = shouldFilterEmpty
+                ? allColCards.filter((c) => c.catProjects.length > 0 || c.catRoutineIndices.length > 0)
+                : allColCards;
+              const hiddenEmptyCount = allColCards.length - colCards.length;
+              const visibleCatNames = colCards.map((c) => c.cat);
               const unassignedRoutineIndices = routineChunks
                 .map((_, idx) => idx)
                 .filter((idx) => !assignedRoutines.has(idx));
 
               return (
                 <>
-                  {colCards.map(({ cat, catProjects, catRoutineIndices }) => {
+                  {colCards.map(({ cat, catProjects, catRoutineIndices }, colIdx) => {
                     const catTone = categoryColor.toneOf(cat, taskTone(cat));
+                    const isDropTarget = dropCatCol === cat && draggingCatCol !== cat;
+                    const isDraggingThis = draggingCatCol === cat;
+                    const canMoveLeft = colIdx > 0;
+                    const canMoveRight = colIdx < colCards.length - 1;
                     return (
                       <div
                         key={cat}
@@ -1126,28 +1256,98 @@ export function ProjectsTab() {
                         data-drop-zone="category-col"
                         data-drop-category={cat}
                         onDragOver={(event) => {
-                          if (!event.dataTransfer.types.includes("text/diary-project")) return;
+                          const isColDrag = event.dataTransfer.types.includes("text/diary-category-col");
+                          const isProjDrag = event.dataTransfer.types.includes("text/diary-project");
+                          if (!isColDrag && !isProjDrag) return;
                           event.preventDefault();
                           event.dataTransfer.dropEffect = "move";
+                          if (dropCatCol !== cat) setDropCatCol(cat);
+                        }}
+                        onDragLeave={(event) => {
+                          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                          if (dropCatCol === cat) setDropCatCol(null);
                         }}
                         onDrop={(event) => {
+                          const draggedCat = event.dataTransfer.getData("text/diary-category-col");
+                          if (draggedCat) {
+                            event.preventDefault();
+                            setDraggingCatCol(null);
+                            setDropCatCol(null);
+                            moveCategoryCol(draggedCat, cat, visibleCatNames);
+                            return;
+                          }
                           const pid = event.dataTransfer.getData("text/diary-project");
                           if (!pid) return;
                           event.preventDefault();
+                          setDropCatCol(null);
                           const proj = projects.find((p) => p.id === pid);
                           if (proj && proj.category !== cat) {
                             void update("projects", proj.id, { category: cat });
                             notify(`‘${proj.title}’을(를) ${cat} 분류로 옮겼습니다`, "success");
                           }
                         }}
-                        className="flex min-w-0 flex-col gap-3 rounded-2xl transition lg:w-[17rem] lg:flex-none"
+                        className={cn(
+                          "group/catcol flex min-w-0 flex-col gap-3 rounded-2xl transition lg:w-[17rem] lg:flex-none",
+                          isDraggingThis && "opacity-55",
+                          isDropTarget && "bg-paper-100/80 ring-2 ring-ink-300/60 ring-offset-2 ring-offset-paper-50",
+                        )}
                       >
-                        <div className="flex items-center gap-1.5 px-1">
+                        <div
+                          draggable={colCards.length > 1}
+                          onPointerDown={(event) => {
+                            if (colCards.length > 1) startCategoryColPointerDrag(event, cat, visibleCatNames);
+                          }}
+                          onDragStart={(event) => {
+                            if (colCards.length <= 1) return;
+                            event.dataTransfer.setData("text/diary-category-col", cat);
+                            event.dataTransfer.effectAllowed = "move";
+                            setDraggingCatCol(cat);
+                          }}
+                          onDragEnd={() => {
+                            setDraggingCatCol(null);
+                            setDropCatCol(null);
+                          }}
+                          title={colCards.length > 1 ? "끌거나 화살표로 분류 열 순서를 바꿀 수 있습니다" : undefined}
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-lg px-1 py-0.5 transition",
+                            colCards.length > 1 && "cursor-grab hover:bg-paper-200/70 active:cursor-grabbing",
+                          )}
+                        >
                           <span className={cn("h-2 w-2 flex-none rounded-full", catTone.dot)} aria-hidden="true" />
                           <span className="truncate text-[calc(14px*var(--fs))] font-semibold text-ink-700">{cat}</span>
                           <span className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
                             {catProjects.length + catRoutineIndices.length}
                           </span>
+                          {colCards.length > 1 ? (
+                            <span className="ml-auto inline-flex items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover/catcol:opacity-100 sm:focus-within:opacity-100">
+                              <button
+                                type="button"
+                                disabled={!canMoveLeft}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  shiftCategoryCol(cat, -1, visibleCatNames);
+                                }}
+                                aria-label={`${cat} 열 왼쪽으로 이동`}
+                                title="왼쪽으로 이동"
+                                className="rounded px-1 py-0.5 text-[11px] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-700 disabled:opacity-25"
+                              >
+                                ←
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canMoveRight}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  shiftCategoryCol(cat, 1, visibleCatNames);
+                                }}
+                                aria-label={`${cat} 열 오른쪽으로 이동`}
+                                title="오른쪽으로 이동"
+                                className="rounded px-1 py-0.5 text-[11px] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-700 disabled:opacity-25"
+                              >
+                                →
+                              </button>
+                            </span>
+                          ) : null}
                         </div>
                         {catProjects.length === 0 && catRoutineIndices.length === 0 ? (
                           <div className="rounded-2xl border border-dashed border-paper-300 px-3 py-6 text-center text-[calc(13.5px*var(--fs))] text-ink-300">
@@ -1161,6 +1361,7 @@ export function ProjectsTab() {
                                 draggable
                                 onPointerDown={(event) => startCategoryCardPointerDrag(event, project)}
                                 onDragStart={(event) => {
+                                  event.stopPropagation();
                                   event.dataTransfer.setData("text/diary-project", project.id);
                                   event.dataTransfer.effectAllowed = "move";
                                 }}
@@ -1179,6 +1380,18 @@ export function ProjectsTab() {
                       </div>
                     );
                   })}
+
+                  {hiddenEmptyCount > 0 ? (
+                    <div className="flex min-w-0 items-start pt-0.5 lg:flex-none">
+                      <button
+                        type="button"
+                        onClick={() => toggleHideEmptyCats(false)}
+                        className="whitespace-nowrap rounded-full border border-dashed border-paper-300 px-3 py-1.5 text-[calc(12.5px*var(--fs))] text-ink-400 transition hover:border-paper-400 hover:bg-paper-100 hover:text-ink-700"
+                      >
+                        빈 분류 {hiddenEmptyCount}개 보기
+                      </button>
+                    </div>
+                  ) : null}
 
                   {unassignedRoutineIndices.length > 0 ? (
                     <div className="flex min-w-0 flex-col gap-3 lg:w-[17rem] lg:flex-none">
