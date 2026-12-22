@@ -2096,9 +2096,9 @@ function TaskLine({
         <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
           <DateStampText
             text={taskDateLabel(task)}
-            iso={task.date ?? task.due}
+            iso={task.due ?? task.date}
             isToday={!done && !canceled && taskPeriodIncludesDay(task)}
-            showDday={!done && !canceled}
+            showDday={!done && !canceled && Boolean(task.due)}
           />
         </span>
       ) : null}
@@ -2562,7 +2562,12 @@ function PriorityView({
                   </span>
                 </button>
                 <span className="flex-none text-[calc(13.5px*var(--fs))] tabular-nums text-ink-400">
-                  <DateStampText text={taskDateLabel(task)} iso={task.date ?? task.due} isToday={taskPeriodIncludesDay(task)} />
+                  <DateStampText
+                    text={taskDateLabel(task)}
+                    iso={task.due ?? task.date}
+                    isToday={taskPeriodIncludesDay(task)}
+                    showDday={task.status !== "완료" && task.status !== "취소" && Boolean(task.due)}
+                  />
                 </span>
               </li>
             );

@@ -791,8 +791,8 @@ export function WeekPanel({
                     <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
                       <DateStampText
                         text={period}
-                        iso={kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).date ?? (item as ProjectTask).due)}
-                        showDday={!done}
+                        iso={kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).due ?? (item as ProjectTask).date)}
+                        showDday={kind === "task" && !done && Boolean((item as ProjectTask).due)}
                         isToday={
                           !done &&
                           (kind === "event"

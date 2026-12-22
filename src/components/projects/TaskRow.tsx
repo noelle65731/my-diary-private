@@ -133,7 +133,7 @@ export function TaskRow({
                 text={period}
                 iso={task.date ?? task.due}
                 isToday={todayFlag}
-                showDday={!done && task.status !== "취소"}
+                showDday={false}
               />
             ) : null}
             {badge ? (

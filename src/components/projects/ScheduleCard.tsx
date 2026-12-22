@@ -240,7 +240,7 @@ export function ScheduleCard({
                     data-schedule-date={event.id}
                     className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400"
                   >
-                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={!event.done && !event.canceled} />
+                    <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={false} />
                   </span>
                 </span>
               </button>
@@ -519,7 +519,7 @@ export function ScheduleDrawer({
                     </span>
                     <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
                       <span className="truncate">
-                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={!event.done && !event.canceled} />
+                        <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={false} />
                       </span>
                     </span>
                   </button>
