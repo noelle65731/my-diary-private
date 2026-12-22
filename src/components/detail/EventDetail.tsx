@@ -452,6 +452,7 @@ function EventDetailInner({
             <InlineText
               label="취소 사유"
               bare
+              singleLine
               value={draft.cancelReason}
               onChange={(value) => set("cancelReason", value)}
               active={field === "cancelReason"}

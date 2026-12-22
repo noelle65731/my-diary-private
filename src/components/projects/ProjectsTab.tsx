@@ -1550,8 +1550,10 @@ export function ProjectsTab() {
         <DdayView
           items={data.projects.filter((task) => !task.trash && matchesMode(mode, task, task.category))}
           projects={data.projects}
+          events={data.calendar.filter((ev) => !ev.trash && matchesMode(mode, ev, ev.category))}
           onOpenTask={(id) => void openTask(id)}
           onOpenProject={setProjectId}
+          onOpenEvent={setEventId}
           onToggle={toggleTask}
         />
       ) : null}

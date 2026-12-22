@@ -647,12 +647,11 @@ export function WeekBoard({
     );
   };
 
-  /** A42: 하루 일정 목록 한 줄 — 왼쪽에 얇은 색 선, 위(또는 앞)에 작은 시간, 그 아래 제목. */
+  /** A42/A103: 하루 일정 목록 한 줄 — 왼쪽에 얇은 색 선, [시간] [일정명…] 1줄 정렬. */
   const renderDayEvent = (event: CalendarEvent, day: string) => {
     const tone = toneFor(event);
     /* A63(A7): 그 날의 몫만 — 시작일 `14:00~`, 중간 날 `이어짐`, 마지막 날 `~18:00`. */
     const timeText = event.allDay || !event.startTime ? "" : eventTimeLabelForDay(event, day);
-    const stacked = days.length > 3 || narrow;
     return (
       <button
         key={event.id}
@@ -671,8 +670,7 @@ export function WeekBoard({
         }}
         title={`${event.title}${timeText ? ` · ${timeText}` : ""} · 끌어서 순서·날짜 바꾸기`}
         className={cn(
-          "relative flex w-full min-w-0 rounded-[4px] pl-[7px] pr-1 py-[1px] text-left transition hover:bg-paper-200/70",
-          stacked ? "flex-col gap-0" : "items-center gap-1",
+          "relative flex w-full min-w-0 items-center gap-1 rounded-[4px] py-[2px] pl-[7px] pr-1 text-left transition hover:bg-paper-200/70",
           (event.canceled || event.done) && "opacity-60",
         )}
       >
@@ -680,58 +678,21 @@ export function WeekBoard({
           aria-hidden="true"
           className={cn("pointer-events-none absolute bottom-[2px] left-0 top-[2px] w-[3px] rounded-full", tone.solid)}
         />
-        {stacked ? (
-          timeText ? (
-            <>
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="flex-none text-[calc(10.5px*var(--fs))] leading-[1.25] tabular-nums text-ink-400">
-                  {timeText}
-                </span>
-                <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
-              </span>
-              <span
-                className={cn(
-                  "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
-                  tone.text,
-                  (event.canceled || event.done) && "line-through",
-                )}
-              >
-                {event.title}
-              </span>
-            </>
-          ) : (
-            <span className="flex min-w-0 items-start gap-1">
-              <span
-                className={cn(
-                  "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
-                  tone.text,
-                  (event.canceled || event.done) && "line-through",
-                )}
-              >
-                {event.title}
-              </span>
-              <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="mt-[2px]" />
-            </span>
-          )
-        ) : (
-          <>
-            {timeText ? (
-              <span className="flex-none text-[calc(11.5px*var(--fs))] leading-none tabular-nums text-ink-400">
-                {timeText}
-              </span>
-            ) : null}
-            <span
-              className={cn(
-                "block min-w-0 break-keep line-clamp-2 text-[calc(12.5px*var(--fs))] leading-[1.25]",
-                tone.text,
-                (event.canceled || event.done) && "line-through",
-              )}
-            >
-              {event.title}
-            </span>
-            <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
-          </>
-        )}
+        {timeText ? (
+          <span className="flex-none whitespace-nowrap text-[calc(11px*var(--fs))] leading-none tabular-nums text-ink-400">
+            {timeText}
+          </span>
+        ) : null}
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-[calc(12.5px*var(--fs))] leading-[1.3]",
+            tone.text,
+            (event.canceled || event.done) && "line-through",
+          )}
+        >
+          {event.title}
+        </span>
+        <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
       </button>
     );
   };
@@ -1043,11 +1004,17 @@ export function WeekBoard({
         </div>
         <div className="relative min-w-0" style={{ gridColumn: `2 / span ${days.length}` }}>
           <div className="grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
-            {dayLists.map(({ day, list }) => {
+            {dayLists.map(({ day, list }, dayIdx) => {
               const isToday = isSameISO(day, today);
               const expanded = expandedDays.includes(day);
               const shown = expanded ? list : list.slice(0, dayItemCap);
               const rest = list.length - shown.length;
+              // A103: 그 날 실제로 겹치는 연결 막대 높이만큼만 내려서, 종일 일정이 없는 날은 맨 위부터 시작합니다.
+              const colBarLanes = spanBars.reduce(
+                (max, bar) => (dayIdx >= bar.startIdx && dayIdx < bar.startIdx + bar.span ? Math.max(max, bar.lane + 1) : max),
+                0,
+              );
+              const colTopPad = colBarLanes > 0 ? colBarLanes * barLane + 4 : 4;
               return (
                 <div
                   key={day}
@@ -1064,7 +1031,7 @@ export function WeekBoard({
                     /* 오늘 열은 배경과 얇은 테두리로만 표시합니다 — 현재 시각 빨간 선은 일간 보기에만. */
                     isToday && cn(todayCell, "ring-1 ring-inset ring-[#cdd9ea]"),
                   )}
-                  style={{ paddingTop: barsHeight + 4 }}
+                  style={{ paddingTop: colTopPad }}
                 >
                   <div className={cn("px-1", narrow ? "space-y-[3px]" : "space-y-0.5")}>
                     {shown.map((event) => renderDayEvent(event, day))}
