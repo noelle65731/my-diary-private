@@ -53,7 +53,7 @@ export function MiniMonth({ cursor, weekStart, weekStartsOn = 1, weekMode = fals
               key={row[0] ?? rowIdx}
               className={cn(
                 "grid grid-cols-7 rounded-lg transition",
-                rowInWeek ? "bg-[#d3e1f8]" : weekMode ? "hover:bg-paper-200/70" : undefined,
+                rowInWeek ? "mini-week-row" : weekMode ? "hover:bg-paper-200/70" : undefined,
               )}
             >
               {row.map((day) => {

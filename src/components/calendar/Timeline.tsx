@@ -354,11 +354,11 @@ export function Timeline({
                 if (!id) return;
                 onMoveEvent(id, day, toTime(dropTime(event as unknown as { clientY: number; currentTarget: HTMLDivElement }, bounds.start)));
               }}
-              className={cn("relative touch-pan-y border-l border-paper-300", isToday && "bg-[#f4f6fa]")}
+              className={cn("relative touch-pan-y border-l border-paper-300", isToday && "today-cell")}
               style={{
                 height: totalHeight,
                 backgroundImage:
-                  "repeating-linear-gradient(to bottom, #eef0f3 0, #eef0f3 1px, transparent 1px, transparent " + `${hourHeight}px)`,
+                  `repeating-linear-gradient(to bottom, var(--hour-line, #eef0f3) 0, var(--hour-line, #eef0f3) 1px, transparent 1px, transparent ${hourHeight}px)`,
               }}
             >
               {drag && drag.day === day && moved.current ? (

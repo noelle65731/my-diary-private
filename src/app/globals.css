@@ -1115,8 +1115,7 @@ html[data-theme="mono"] {
 html[data-appearance="dark"] {
   color-scheme: dark;
   --c-white: 30 30 34;
-  --c-black: 245 245 245;
-  --c-paper-50: 16 16 19;
+  --c-black: 245 245 245;  --c-paper-50: 16 16 19;
   --c-paper-100: 24 24 28;
   --c-paper-200: 38 38 44;
   --c-paper-300: 56 56 64;
@@ -1267,8 +1266,26 @@ html[data-appearance="dark"] {
 .today-cell {
   background-color: #f4f6fa;
 }
+.mini-week-row {
+  background-color: #d3e1f8;
+}
+.mini-week-row:hover {
+  background-color: #c3d5f3;
+}
 html[data-appearance="dark"] .today-cell {
   background-color: rgb(30 38 52);
+}
+html[data-appearance="dark"] .mini-week-row {
+  background-color: rgb(40 52 74);
+}
+html[data-appearance="dark"] .mini-week-row:hover {
+  background-color: rgb(48 62 88);
+}
+:root {
+  --hour-line: #eef0f3;
+}
+html[data-appearance="dark"] {
+  --hour-line: #2c2c34;
 }
 /* 아카이브 빠른 메모 바 — 밝을 때의 크림색과 어두울 때의 짙은 갈색. */
 :root {
