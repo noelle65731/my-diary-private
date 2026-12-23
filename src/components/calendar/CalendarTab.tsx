@@ -239,6 +239,8 @@ export function CalendarTab() {
     setRoutineId(null);
     setWeekPanelOpen(false);
     setDaySummary(null);
+    /* A104(B14): 월간 보기에 열려 있는 하루 목록도 탭 더블탭 리셋으로 닫히게 신호를 올립니다. */
+    setDayListSignal((n) => n + 1);
     setProjectDrawerId(null);
   });
 

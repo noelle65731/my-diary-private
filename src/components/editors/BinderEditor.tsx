@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { Modal, Segmented, TextInput, Toggle } from "@/components/common/primitives";
-import { EditorFooter, ErrorNote, TagInput } from "@/components/editors/shared";
+import { EditorFooter, ErrorNote, ProjectPicker, TagInput } from "@/components/editors/shared";
 import { RichDocEditor } from "@/components/editors/RichDocEditor";
 import { diaryTitle, formatPeriod, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,8 @@ interface FormState {
   favorite: boolean;
   archiveFlag: boolean;
   photos: string[];
+  /** A104(P1-1): 이 기록을 보여 줄 프로젝트 — 일기·노트의 `태그`에 `proj:<id>`로 저장됩니다. */
+  projectIds: string[];
 }
 
 export function BinderEditor({
@@ -66,6 +68,7 @@ function BinderEditorInner({
           favorite: existing.favorite,
           archiveFlag: existing.archiveFlag,
           photos: existing.photos ?? [],
+          projectIds: existing.projectIds ?? [],
         }
       : {
           title: "",
@@ -76,6 +79,7 @@ function BinderEditorInner({
           favorite: false,
           archiveFlag: false,
           photos: [],
+          projectIds: [],
         };
 
   const [form, setForm] = useState<FormState>(initial);
@@ -118,6 +122,7 @@ function BinderEditorInner({
       date: form.date,
       body: markdown,
       tags: form.tags,
+      projectIds: form.projectIds,
       favorite: form.favorite,
       archiveFlag: form.archiveFlag,
       photos: form.photos,
@@ -229,6 +234,16 @@ function BinderEditorInner({
         <div>
           <p className="label">태그</p>
           <TagInput tags={form.tags} onChange={(tags) => patch("tags", tags)} />
+        </div>
+
+        {/* A104(P1-1): 프로젝트를 연결하면 프로젝트 카드 ‘최근 기록’과 주간 보기 프로젝트 행에 이 기록이 보입니다. */}
+        <div>
+          <p className="label">프로젝트</p>
+          <ProjectPicker
+            projects={data.projects.filter((item) => item.kind === "프로젝트" && !item.trash)}
+            value={form.projectIds}
+            onChange={(ids) => patch("projectIds", ids)}
+          />
         </div>
 
         <div className={cn("rounded-xl border border-paper-300/80 bg-paper-50/60 px-3 py-1")}>

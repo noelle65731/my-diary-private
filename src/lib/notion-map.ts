@@ -3,24 +3,29 @@
  * Property names match the original databases exactly.
  */
 
-import type {
-  ArchiveEntry,
-  ArchiveKind,
-  BinderEntry,
-  BinderKind,
-  CalendarEvent,
-  CalendarCategory,
-  CalendarKind,
-  ExtraProperty,
-  ProjectTask,
-  RichTextSpan,
-  Routine,
-  RoutineKind,
-  TaskCategory,
-  TaskKind,
-  TaskStatus,
-} from "./types";
 import { coerceSpans, normalizeSpans } from "./richtext";
+import {
+  binderProjectIdOfTag,
+  binderProjectTag,
+  isBinderProjectTag,
+  type ArchiveEntry,
+  type ArchiveKind,
+  type BinderEntry,
+  type BinderKind,
+  type CalendarEvent,
+  type CalendarCategory,
+  type CalendarKind,
+  type ExtraProperty,
+  type ProjectTask,
+  type RichTextSpan,
+  type Routine,
+  type RoutineKind,
+  type TaskCategory,
+  type TaskKind,
+  type TaskStatus,
+} from "./types";
+
+const stripProjectTags = (tags: string[]) => tags.filter((tag) => !isBinderProjectTag(tag));
 import type { NotionPage, NotionProperty, NotionRichText } from "./notion";
 
 type Props = Record<string, NotionProperty>;
@@ -153,10 +158,10 @@ function readDate(props: Props, name: string): DateValue {
 
 const KNOWN: Record<string, string[]> = {
   calendar: ["제목", "유형", "분류", "날짜", "완료", "취소", "취소 사유", "취소 시각", "기타", "NOW 숨김", "즐겨찾기", "휴지통", "주간 키", "작성 기준일", "연결 프로젝트", "정렬", "색"],
-  projects: ["제목", "유형", "분류", "상태", "날짜", "마감일", "완료일", "확인일", "긴급", "중요", "NOW 숨김", "즐겨찾기", "History", "휴지통", "기타", "대기 대상", "대기 내용", "취소 사유", "취소 시각", "반복 묶음 ID", "연결 프로젝트", "정렬"],
+  projects: ["제목", "유형", "분류", "상태", "날짜", "마감일", "완료일", "확인일", "긴급", "중요", "NOW 숨김", "History", "휴지통", "기타", "대기 대상", "대기 내용", "취소 사유", "취소 시각", "반복 묶음 ID", "연결 프로젝트", "정렬"],
   routines: ["제목", "유형", "분류", "날짜", "반복 요일", "목표 횟수", "실행 횟수", "한 번의 양", "단위", "NOW 숨김", "History", "휴지통", "연결 루틴", "정렬"],
-  binder: ["제목", "유형", "날짜", "링크", "태그", "즐겨찾기", "아카이브 표시", "휴지통", "기록 데이터", "사진", "연결 프로젝트", "정렬"],
-  archive: ["제목", "유형", "날짜", "작성 기준일", "별점", "링크", "태그", "즐겨찾기", "휴지통", "기록 데이터", "사진", "연결 프로젝트", "정렬"],
+  binder: ["제목", "유형", "날짜", "태그", "즐겨찾기", "아카이브 표시", "휴지통", "기록 데이터", "사진"],
+  archive: ["제목", "유형", "날짜", "작성 기준일", "별점", "링크", "태그", "즐겨찾기", "휴지통", "기록 데이터", "사진"],
 };
 
 const EXTRA_TYPES = new Set(["rich_text", "title", "checkbox", "select", "multi_select", "date", "number", "url", "formula", "status"]);
@@ -527,6 +532,10 @@ export function mapRoutine(page: NotionPage): Routine {
 export function mapBinder(page: NotionPage): BinderEntry {
   const props = page.properties;
   const when = readDate(props, "날짜");
+  const rawTags = readMultiSelect(props, "태그");
+  /** A104(P1-1): 프로젝트 연결 — `연결 프로젝트` relation이 있으면 그것 + `태그`의 `proj:<id>` 숨김 태그.
+   *  일기·노트 DB에는 relation 열이 없어서 태그 규칙으로 연결합니다. */
+  const projectIds = [...new Set([...readRelation(props, "연결 프로젝트"), ...rawTags.map(binderProjectIdOfTag).filter(Boolean)])];
   return {
     ...baseOf(page, props, "binder"),
     kind: (readSelect(props, "유형") ?? "일기") as BinderKind,
@@ -534,7 +543,8 @@ export function mapBinder(page: NotionPage): BinderEntry {
     endDate: when.endDate,
     endTime: when.endTime,
     link: readUrl(props, "링크"),
-    tags: readMultiSelect(props, "태그"),
+    tags: rawTags.filter((tag) => !isBinderProjectTag(tag)),
+    projectIds,
     archiveFlag: readCheckbox(props, "아카이브 표시"),
     body: readRichText(props, "기록 데이터"),
     photos: readFiles(props, "사진"),
@@ -674,7 +684,15 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
         : { date: null };
     }
     if (has(patch, "link")) out["링크"] = url(str(patch, "link"));
-    if (has(patch, "tags")) out["태그"] = multiSelect(strArray(patch, "tags"));
+    if (has(patch, "tags") || has(patch, "projectIds")) {
+      /* A104(P1-1): 일기·노트의 프로젝트 연결은 `태그`의 `proj:<id>`로 저장하고, 화면에는 보이지 않습니다. */
+      const beforeTags = current ? readMultiSelect(current.properties as Props, "태그") : [];
+      const visible = has(patch, "tags") ? stripProjectTags(strArray(patch, "tags")) : beforeTags.filter((tag) => !isBinderProjectTag(tag));
+      const linked = has(patch, "projectIds")
+        ? strArray(patch, "projectIds")
+        : beforeTags.map(binderProjectIdOfTag).filter(Boolean);
+      out["태그"] = multiSelect([...visible, ...linked.map(binderProjectTag)]);
+    }
     if (has(patch, "archiveFlag")) out["아카이브 표시"] = checkbox(bool(patch, "archiveFlag"));
     if (has(patch, "body")) out["기록 데이터"] = richText(str(patch, "body"));
     if (has(patch, "photos")) out["사진"] = files(strArray(patch, "photos"), currentPhotos);
@@ -683,11 +701,21 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
   if (resource === "archive") {
     if (has(patch, "kind")) out["유형"] = select(str(patch, "kind", "메모"));
     if (has(patch, "date") || has(patch, "endDate") || has(patch, "endTime")) {
-      const start = str(patch, "date");
-      const endDate = typeof patch["endDate"] === "string" ? (patch["endDate"] as string) : null;
-      const endTime = typeof patch["endTime"] === "string" ? (patch["endTime"] as string) : null;
+      /* A104(B4): 다른 DB와 같게 mergedDate — `date` 없이 종료일·시간만 들어온 PATCH가 날짜를
+         `{ date: null }`로 덜어쓰지 않게 합니다. */
+      const next = mergedDate(patch, current);
+      const start = next.date;
       out["날짜"] = start
-        ? { date: { start, ...(endDate && endDate !== start ? { end: withTime(endDate, endTime || (patch["endTime"] as string | null)) } : endTime ? { end: withTime(start, endTime) } : {}) } }
+        ? {
+            date: {
+              start,
+              ...(next.endDate && next.endDate !== start
+                ? { end: withTime(next.endDate, next.endTime) }
+                : next.endTime
+                  ? { end: withTime(start, next.endTime) }
+                  : {}),
+            },
+          }
         : { date: null };
       if (!has(patch, "baseDate")) out["작성 기준일"] = dateValue(start || null);
     }

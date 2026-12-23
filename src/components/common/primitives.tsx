@@ -288,66 +288,9 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
 
 /* ───────────────────────────── form pieces ───────────────────────────── */
 
-export function Field({
-  label,
-  hint,
-  children,
-  className,
-}: {
-  label?: ReactNode;
-  hint?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={cn("block", className)}>
-      {label ? <span className="label">{label}</span> : null}
-      {children}
-      {hint ? <span className="mt-1 block text-[calc(14px*var(--fs))] text-ink-400">{hint}</span> : null}
-    </label>
-  );
-}
-
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, ...rest } = props;
   return <input {...rest} className={cn("input", className)} />;
-}
-
-export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const { className, ...rest } = props;
-  return <textarea {...rest} className={cn("input min-h-[92px] resize-y leading-relaxed", className)} />;
-}
-
-export function Select({
-  value,
-  onChange,
-  options,
-  className,
-  ariaLabel,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  options: readonly string[];
-  className?: string;
-  ariaLabel?: string;
-}) {
-  return (
-    <div className={cn("relative", className)}>
-      <select
-        aria-label={ariaLabel}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="input appearance-none pr-8"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-      <ChevronDownIcon size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-500" />
-    </div>
-  );
 }
 
 export function Toggle({
@@ -486,44 +429,6 @@ export function Segmented<T extends string>({
   );
 }
 
-export function ChipGroup<T extends string>({
-  values,
-  options,
-  onToggle,
-  multi = true,
-  className,
-}: {
-  values: T[];
-  options: readonly T[];
-  onToggle: (value: T) => void;
-  multi?: boolean;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex flex-wrap gap-1.5", className)}>
-      {options.map((option) => {
-        const active = values.includes(option);
-        return (
-          <button
-            key={option}
-            type="button"
-            onClick={() => onToggle(option)}
-            className={cn(
-              "chip border transition",
-              active
-                ? "border-ink-900 bg-ink-900 text-paper-50"
-                : "border-paper-400 bg-white/60 text-ink-600 hover:border-ink-400",
-            )}
-          >
-            {multi && active ? <CheckIcon size={11} /> : null}
-            {option}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function StarRating({
   value,
   onChange,
@@ -615,27 +520,4 @@ export function ConfirmDialog({
       <p className="text-[calc(15px*var(--fs))] leading-relaxed text-ink-600">{description}</p>
     </Modal>
   );
-}
-
-export function SectionHeading({
-  title,
-  action,
-  className,
-}: {
-  title: ReactNode;
-  action?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("mb-2 flex items-center justify-between gap-2", className)}>
-      <h3 className="section-title">{title}</h3>
-      {action}
-    </div>
-  );
-}
-
-export function Dot({ tone = "ink" }: { tone?: "ink" | "accent" | "sage" | "dusk" }) {
-  const color =
-    tone === "accent" ? "bg-accent-400" : tone === "sage" ? "bg-sage-400" : tone === "dusk" ? "bg-dusk-300" : "bg-ink-500";
-  return <span className={cn("inline-block h-1.5 w-1.5 rounded-full", color)} />;
 }

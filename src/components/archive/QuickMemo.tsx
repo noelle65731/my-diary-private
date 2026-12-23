@@ -14,7 +14,8 @@ import { useData } from "@/state/store";
 import { useUi } from "@/state/ui";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/date";
-import { ARCHIVE_KINDS, type ArchiveKind } from "@/lib/types";
+import type { ArchiveKind } from "@/lib/types";
+import { useArchiveKinds } from "@/state/archive-kinds";
 import { CheckIcon, ImageIcon, XIcon } from "@/components/icons";
 import { photoSrc } from "@/components/common/PhotoField";
 import { useArchiveLook } from "@/state/archive-look";
@@ -22,6 +23,8 @@ import { useArchiveLook } from "@/state/archive-look";
 export interface QuickMemoBarProps {
   kind: "전체" | ArchiveKind;
   onKindChange: (kind: "전체" | ArchiveKind) => void;
+  /** A104: 지금 고른 폴더 — 빠른 메모도 그 폴더(태그)로 담깁니다. */
+  folder?: string | null;
   /** 화면(아카이브 영역)에서 끌어다 놓거나 붙여넣은 사진 */
   photos: string[];
   onPhotosChange: (photos: string[]) => void;
@@ -36,6 +39,7 @@ export interface QuickMemoBarProps {
 export function QuickMemoBar({
   kind,
   onKindChange,
+  folder = null,
   photos,
   onPhotosChange,
   expanded,
@@ -46,6 +50,7 @@ export function QuickMemoBar({
   const { create } = useData();
   const { notify } = useUi();
   const look = useArchiveLook();
+  const { kinds: archiveKinds } = useArchiveKinds();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
@@ -92,6 +97,8 @@ export function QuickMemoBar({
       date: todayISO(),
       baseDate: todayISO(),
       body: body.trim(),
+      // A104: 지금 고른 폴더에 담기 — 아카이브 폴더 = 그 이름의 태그(기존 규칙 그대로).
+      ...(folder ? { tags: [folder] } : {}),
       ...(photos.length > 0 ? { photos } : {}),
     });
     setSaving(false);
@@ -100,7 +107,7 @@ export function QuickMemoBar({
     setBody("");
     onPhotosChange([]);
     return true;
-  }, [body, busy, create, hasContent, hasRealContent, kind, notify, onPhotosChange, photos, title]);
+  }, [body, busy, create, folder, hasContent, hasRealContent, kind, notify, onPhotosChange, photos, title]);
 
   /** 바깥을 누르면 자동 저장하고 접습니다. */
   useEffect(() => {
@@ -250,7 +257,7 @@ export function QuickMemoBar({
           ) : null}
 
           <div className="mt-2 flex flex-wrap items-center gap-1">
-            {ARCHIVE_KINDS.map((option) => {
+            {archiveKinds.map((option) => {
               const style = look.styleOf(option);
               const active = (kind === "전체" ? "메모" : kind) === option;
               return (

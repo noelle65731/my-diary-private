@@ -152,12 +152,12 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                 type="button"
                 disabled={creating}
                 onClick={() => setSelected(null)}
-                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:bg-paper-300/70"
               >
                 ← 목록
               </button>
             ) : null}
-            <h2 className="text-[15.5px] font-semibold text-ink-900">
+            <h2 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               {selected ? "템플릿으로 만들기" : "프로젝트 템플릿"}
             </h2>
           </div>
@@ -179,7 +179,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                 type="button"
                 onClick={() => setTab("custom")}
                 className={cn(
-                  "rounded-full px-3 py-1 text-[13px] font-medium transition",
+                  "rounded-full px-3 py-1 text-[calc(13px*var(--fs))] font-medium transition",
                   tab === "custom" ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-800",
                 )}
               >
@@ -189,7 +189,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                 type="button"
                 onClick={() => setTab("builtin")}
                 className={cn(
-                  "rounded-full px-3 py-1 text-[13px] font-medium transition",
+                  "rounded-full px-3 py-1 text-[calc(13px*var(--fs))] font-medium transition",
                   tab === "builtin" ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-800",
                 )}
               >
@@ -199,8 +199,8 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
 
             {list.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-paper-300 px-4 py-8 text-center">
-                <p className="text-[14px] font-medium text-ink-600">저장한 템플릿이 없습니다.</p>
-                <p className="mt-1 text-[12.5px] text-ink-400">
+                <p className="text-[calc(14px*var(--fs))] font-medium text-ink-600">저장한 템플릿이 없습니다.</p>
+                <p className="mt-1 text-[calc(12.5px*var(--fs))] text-ink-400">
                   프로젝트 카드를 열어 상단 ‘템플릿으로 저장’을 누르면 여기에 모입니다.
                 </p>
                 <button
@@ -225,17 +225,17 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                         onClick={() => pickTemplate(tpl)}
                         className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                       >
-                        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-xl bg-white text-[16px] shadow-sm">
+                        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-xl bg-white text-[calc(16px*var(--fs))] shadow-sm">
                           {tpl.icon || "📋"}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="truncate text-[14.5px] font-semibold text-ink-900">{tpl.name}</span>
-                            <span className="rounded-full bg-paper-200 px-1.5 py-[1px] text-[11px] text-ink-600">
+                            <span className="truncate text-[calc(14.5px*var(--fs))] font-semibold text-ink-900">{tpl.name}</span>
+                            <span className="rounded-full bg-paper-200 px-1.5 py-[1px] text-[calc(11px*var(--fs))] text-ink-600">
                               {tpl.category}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[12px] text-ink-500">
+                          <p className="mt-0.5 text-[calc(12px*var(--fs))] text-ink-500">
                             할 일 {tpl.tasks.length}개 · {tpl.anchor === "end" ? "마감일" : "시작일"} 기준 · {maxOffset + 1}일 코스
                           </p>
                         </div>
@@ -260,21 +260,21 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block sm:col-span-2">
-                <span className="mb-1 block text-[12px] font-medium text-ink-500">프로젝트 이름</span>
+                <span className="mb-1 block text-[calc(12px*var(--fs))] font-medium text-ink-500">프로젝트 이름</span>
                 <input
                   value={projectTitle}
                   onChange={(e) => setProjectTitle(e.target.value)}
-                  className="input h-9 w-full text-[14px]"
+                  className="input h-9 w-full text-[calc(14px*var(--fs))]"
                   placeholder="예: 12월 체험단 OO식당"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[12px] font-medium text-ink-500">분류</span>
+                <span className="mb-1 block text-[calc(12px*var(--fs))] font-medium text-ink-500">분류</span>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="input h-9 w-full text-[13.5px]"
+                  className="input h-9 w-full text-[calc(13.5px*var(--fs))]"
                 >
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>
@@ -285,13 +285,13 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[12px] font-medium text-ink-500">날짜 기준</span>
+                <span className="mb-1 block text-[calc(12px*var(--fs))] font-medium text-ink-500">날짜 기준</span>
                 <div className="flex h-9 items-center gap-1 rounded-xl border border-paper-300 bg-paper-100 p-0.5">
                   <button
                     type="button"
                     onClick={() => setAnchor("start")}
                     className={cn(
-                      "flex-1 rounded-lg py-1 text-[12.5px] font-medium transition",
+                      "flex-1 rounded-lg py-1 text-[calc(12.5px*var(--fs))] font-medium transition",
                       anchor === "start" ? "bg-white text-ink-900 shadow-sm" : "text-ink-500",
                     )}
                   >
@@ -301,7 +301,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                     type="button"
                     onClick={() => setAnchor("end")}
                     className={cn(
-                      "flex-1 rounded-lg py-1 text-[12.5px] font-medium transition",
+                      "flex-1 rounded-lg py-1 text-[calc(12.5px*var(--fs))] font-medium transition",
                       anchor === "end" ? "bg-white text-ink-900 shadow-sm" : "text-ink-500",
                     )}
                   >
@@ -311,31 +311,31 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
               </label>
 
               <label className="block sm:col-span-2">
-                <span className="mb-1 block text-[12px] font-medium text-ink-500">
+                <span className="mb-1 block text-[calc(12px*var(--fs))] font-medium text-ink-500">
                   {anchor === "end" ? "마감일" : "시작일"}
                 </span>
                 <input
                   type="date"
                   value={anchorDate}
                   onChange={(e) => setAnchorDate(e.target.value)}
-                  className="input h-9 w-full text-[13.5px] tabular-nums"
+                  className="input h-9 w-full text-[calc(13.5px*var(--fs))] tabular-nums"
                 />
               </label>
             </div>
 
             <div className="border-t border-paper-200 pt-3">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[12.5px] font-semibold text-ink-700">
+                <span className="text-[calc(12.5px*var(--fs))] font-semibold text-ink-700">
                   만들어질 할 일 ({resolved.length}개)
                 </span>
-                <span className="text-[11.5px] text-ink-400">
+                <span className="text-[calc(11.5px*var(--fs))] text-ink-400">
                   {anchor === "end" ? "마감일에서 거꾸로 계산" : "시작일에서 차례로 계산"}
                 </span>
               </div>
               <ul className="divide-y divide-paper-200 rounded-xl border border-paper-200 bg-paper-50/40 px-2.5">
                 {resolved.map((item) => (
                   <li key={item.id} className="flex items-center gap-2 py-2">
-                    <span className="w-[62px] flex-none whitespace-nowrap text-[12px] font-medium tabular-nums text-ink-500">
+                    <span className="w-[62px] flex-none whitespace-nowrap text-[calc(12px*var(--fs))] font-medium tabular-nums text-ink-500">
                       {formatShort(item.date)}({weekdayKo(item.date)})
                     </span>
                     <input
@@ -345,7 +345,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                           prev.map((row) => (row.id === item.id ? { ...row, title: e.target.value } : row)),
                         )
                       }
-                      className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-[13.5px] text-ink-800 outline-none focus:bg-white focus:ring-1 focus:ring-paper-400"
+                      className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-[calc(13.5px*var(--fs))] text-ink-800 outline-none focus:bg-white focus:ring-1 focus:ring-paper-400"
                     />
                     <button
                       type="button"
@@ -365,7 +365,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                   min={0}
                   value={newTaskOffset}
                   onChange={(e) => setNewTaskOffset(e.target.value)}
-                  className="input h-8 w-16 text-center text-[12.5px] tabular-nums"
+                  className="input h-8 w-16 text-center text-[calc(12.5px*var(--fs))] tabular-nums"
                   title="시작일 기준 +며칠"
                   aria-label="상대 일수"
                 />
@@ -379,7 +379,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
                     }
                   }}
                   placeholder="+ 할 일 추가 (Enter)"
-                  className="input h-8 min-w-0 flex-1 text-[13px]"
+                  className="input h-8 min-w-0 flex-1 text-[calc(13px*var(--fs))]"
                 />
                 <button
                   type="button"
@@ -394,7 +394,7 @@ export function TemplateModal({ open, onClose, defaultCategory = "개인" }: Tem
 
             {creating ? (
               <div className="rounded-xl bg-paper-100 p-2.5">
-                <div className="mb-1 flex justify-between text-[12px] text-ink-600">
+                <div className="mb-1 flex justify-between text-[calc(12px*var(--fs))] text-ink-600">
                   <span>프로젝트와 할 일 생성 중…</span>
                   <span className="tabular-nums">
                     {progress.done} / {progress.total}

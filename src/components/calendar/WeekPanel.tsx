@@ -5,6 +5,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { addDaysISO, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
+import { isClosedTask } from "@/lib/order";
 import { ArrowUpRightIcon, CheckIcon, PencilIcon, PlayTriIcon, TrashIcon } from "@/components/icons";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 import { DateStampText } from "@/components/common/DateStampText";
@@ -199,7 +200,8 @@ export function WeekPanel({
     };
 
     for (const event of events) {
-      if (!event.favorite || !visible(event)) continue;
+      // A104(B7): 취소한 일정은 이번 주 꼭에 남기지 않습니다.
+      if (!event.favorite || !visible(event) || event.canceled) continue;
       if (rangeInWeek(event.date, event.endDate)) push("event", event);
     }
 
@@ -211,7 +213,8 @@ export function WeekPanel({
       const isUrgentImportant = Boolean(task.urgent && task.important);
       const isOpen = task.status !== "완료" && task.status !== "취소";
 
-      if (task.favorite) {
+      // A104(B7): 완료·취소한 할 일은 즐겨찾기여도 ‘이번 주 꼭’에 남기지 않습니다.
+      if (task.favorite && isOpen) {
         if (rangeInWeek(date, due)) {
           push("task", task);
           continue;
@@ -792,7 +795,7 @@ export function WeekPanel({
                       <DateStampText
                         text={period}
                         iso={kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).due ?? (item as ProjectTask).date)}
-                        showDday={kind === "task" && !done && Boolean((item as ProjectTask).due)}
+                        showDday={kind === "task" && !isClosedTask(item as ProjectTask) && Boolean((item as ProjectTask).due)}
                         isToday={
                           !done &&
                           (kind === "event"

@@ -21,6 +21,8 @@ import { useTabReset, useUi } from "@/state/ui";
 import { cn, truncate } from "@/lib/utils";
 import { formatPeriod, formatShort, todayISO } from "@/lib/date";
 import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
+import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
+import { Modal } from "@/components/common/primitives";
 import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
 import { EmptyState, StarRating } from "@/components/common/primitives";
 import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
@@ -54,7 +56,11 @@ export function ArchiveTab() {
 
   const [category, setCategory] = useState<"전체" | ArchiveKindType>(settings.archiveDefaultCategory);
   const [folder, setFolder] = useState<string | null>(null);
-  const { folders, add: addFolder } = useArchiveFolders();
+  const { folders, add: addFolder, remove: removeFolder } = useArchiveFolders();
+  /** A104: 기본 5종 + 사용자가 만든 분류 + 기록이 쓰는 분류 — 한 목록을 여기서도 같이 씁니다. */
+  const { kinds: archiveKinds, addKind, removeKind } = useArchiveKinds();
+  const [kindModal, setKindModal] = useState(false);
+  const [kindName, setKindName] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("recent");
@@ -83,8 +89,14 @@ export function ArchiveTab() {
     setCategory(settings.archiveDefaultCategory);
   }, [settings.archiveDefaultCategory]);
 
+  /** A104: 고른 분류가 목록에서 사라졌으면 전체로 돌아갑니다. */
+  useEffect(() => {
+    if (category !== "전체" && !archiveKinds.includes(category)) setCategory("전체");
+  }, [archiveKinds, category]);
+
   useTabReset("archive", () => {
     setCategory(settings.archiveDefaultCategory);
+    setFolder(null);
     setTag(null);
     setQuery("");
     setSort("recent");
@@ -171,21 +183,27 @@ export function ArchiveTab() {
     setSelected((current) => current.filter((id) => ids.has(id)));
   }, [items]);
 
+  const folderNames = useMemo(() => new Set(folders.map((entry) => entry.name)), [folders]);
+
   const counts = useMemo(() => {
     const map: Record<string, number> = { 전체: base.length };
-    for (const kind of ARCHIVE_KINDS) map[kind] = 0;
+    for (const kind of archiveKinds) map[kind] = 0;
     for (const item of base) map[item.kind] = (map[item.kind] ?? 0) + 1;
     return map;
-  }, [base]);
+  }, [base, archiveKinds]);
 
   const tags = useMemo(() => {
     const seen = new Map<string, number>();
     for (const item of data.archive) {
       if (item.trash) continue;
-      for (const itemTag of item.tags) seen.set(itemTag, (seen.get(itemTag) ?? 0) + 1);
+      for (const itemTag of item.tags) {
+        // A104: 폴더 이름은 `#태그` 칩에 따로 보이지 않게 — 폴더 칩과 같은 이름이 두 번 나오지 않습니다.
+        if (folderNames.has(itemTag)) continue;
+        seen.set(itemTag, (seen.get(itemTag) ?? 0) + 1);
+      }
     }
     return [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  }, [data.archive]);
+  }, [data.archive, folderNames]);
 
   /* ── 선택 helpers ── */
   const selectedItems = items.filter((item) => selected.includes(item.id));
@@ -361,7 +379,7 @@ export function ArchiveTab() {
               ? base.length > 0
                 ? `휴지통 ${base.length}개 · 복원하거나 완전 삭제할 수 있습니다`
                 : "휴지통이 비어 있습니다"
-              : ARCHIVE_KINDS.filter((kind) => (counts[kind] ?? 0) > 0)
+              : archiveKinds.filter((kind) => (counts[kind] ?? 0) > 0)
                   .map((kind) => `${kind} ${counts[kind]}`)
                   .join(" · ") || "아직 담긴 것이 없습니다"}
           </p>
@@ -472,7 +490,7 @@ export function ArchiveTab() {
 
       {/* ── 분류 칩 한 줄 ── */}
       <div className="-mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {(["전체", ...ARCHIVE_KINDS] as const).map((kind) => {
+        {(["전체", ...archiveKinds] as const).map((kind) => {
           const active = category === kind;
           const drop = dropTarget === kind;
           const style = kind === "전체" ? null : look.styleOf(kind);
@@ -502,6 +520,17 @@ export function ArchiveTab() {
             </button>
           );
         })}
+        <button
+          type="button"
+          data-archive-kind-add
+          onClick={() => {
+            setKindName("");
+            setKindModal(true);
+          }}
+          className="inline-flex flex-none items-center gap-1 rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-300 hover:text-ink-700"
+        >
+          <PlusIcon size={11} /> 분류
+        </button>
       </div>
 
       {/* ── 보조 도구: 고정 · 태그 · 폴더 · 새 메모 · 알약 색 ── */}
@@ -531,7 +560,7 @@ export function ArchiveTab() {
             #{itemTag}
           </button>
         ))}
-        <FolderChips folders={folders} selected={folder} onSelect={setFolder} onCreate={(name, emoji) => addFolder(name, emoji)} compact />
+        <FolderChips folders={folders} selected={folder} onSelect={setFolder} onCreate={(name, emoji) => addFolder(name, emoji)} onRemove={removeFolder} compact />
         <button
           type="button"
           onClick={openNew}
@@ -552,7 +581,7 @@ export function ArchiveTab() {
             )}
           >
             <span className="flex items-center gap-0.5" aria-hidden>
-              {ARCHIVE_KINDS.map((kind) => (
+              {archiveKinds.slice(0, 8).map((kind) => (
                 <span key={kind} className={cn("h-[6px] w-[6px] rounded-full", look.styleOf(kind).dot)} />
               ))}
             </span>
@@ -567,7 +596,7 @@ export function ArchiveTab() {
               className="absolute right-0 top-7 z-40 w-[16rem] rounded-xl border border-paper-300 bg-white p-2 shadow-lift"
             >
               <p className="px-1 pb-1 text-[calc(12.5px*var(--fs))] text-ink-400">분류마다 알약 색 고르기</p>
-              {ARCHIVE_KINDS.map((kind) => (
+              {archiveKinds.map((kind) => (
                 <div key={kind} className="flex items-center gap-1 py-0.5">
                   <span className="w-[3.4rem] flex-none text-[calc(13px*var(--fs))] text-ink-600">{kind}</span>
                   <div className="flex flex-1 items-center gap-[3px]">
@@ -703,9 +732,12 @@ export function ArchiveTab() {
                         <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">{truncate(item.body.replace(/\n/g, " "), 90)}</span>
                       ) : null}
                     </button>
-                    {item.tags.length > 0 ? (
+                    {item.tags.filter((itemTag) => !folderNames.has(itemTag)).length > 0 ? (
                       <span className="hidden flex-none items-center gap-1 sm:flex">
-                        {item.tags.slice(0, 2).map((itemTag) => (
+                        {item.tags
+                          .filter((itemTag) => !folderNames.has(itemTag))
+                          .slice(0, 2)
+                          .map((itemTag) => (
                           <button
                             key={itemTag}
                             type="button"
@@ -872,7 +904,7 @@ export function ArchiveTab() {
         >
           <p className="px-2 py-1 text-[calc(13px*var(--fs))] text-ink-400">분류로 옮기기</p>
           <div className="flex flex-wrap gap-1.5 px-1 pb-2">
-            {ARCHIVE_KINDS.map((kind) => (
+            {archiveKinds.map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -913,11 +945,79 @@ export function ArchiveTab() {
         </div>
       ) : null}
 
+      {/* A104: 새 아카이브 분류 추가 — 노션 아카이브 DB `유형`(select)에 이름 그대로 저장됩니다. */}
+      {kindModal ? (
+        <Modal open onClose={() => setKindModal(false)} title="아카이브 분류 추가" subtitle="새 분류 이름은 노션 유형(select)에 그대로 저장됩니다" size="sm">
+          <label className="block">
+            <span className="label">이름</span>
+            <input
+              autoFocus
+              data-archive-kind-name
+              value={kindName}
+              onChange={(event) => setKindName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                const clean = cleanArchiveKind(kindName);
+                if (!clean) return;
+                addKind(clean);
+                setCategory(clean);
+                setKindModal(false);
+              }}
+              placeholder="예: 레시피 · 여행 · 리뷰"
+              maxLength={14}
+              className="input"
+            />
+          </label>
+          {settings.customArchiveKinds.length > 0 ? (
+            <div className="mt-3">
+              <p className="label">내가 더한 분류</p>
+              <div className="flex flex-wrap gap-1.5">
+                {settings.customArchiveKinds.map((kind) => (
+                  <span key={kind} className="inline-flex items-center gap-1 rounded-full bg-paper-200 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-ink-600">
+                    {kind}
+                    <button
+                      type="button"
+                      onClick={() => removeKind(kind)}
+                      aria-label={`${kind} 분류 목록에서 빼기`}
+                      className="text-ink-300 hover:text-rose-500"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <p className="mt-1 text-[calc(12.5px*var(--fs))] text-ink-400">기록에 쓰인 분류는 목록에서 빼도 그대로 남아 있습니다.</p>
+            </div>
+          ) : null}
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => setKindModal(false)} className="btn-outline btn-sm">
+              취소
+            </button>
+            <button
+              type="button"
+              data-archive-kind-save
+              disabled={!cleanArchiveKind(kindName)}
+              onClick={() => {
+                const clean = cleanArchiveKind(kindName);
+                if (!clean) return;
+                addKind(clean);
+                setCategory(clean);
+                setKindModal(false);
+              }}
+              className="btn-primary btn-sm"
+            >
+              분류 추가
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+
       {/* A51: 하단 접이식 한 줄 입력 — 누르면 펼쳐지고 바깥을 누르면 저장됩니다. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] z-20 px-4 md:px-8 lg:px-10">
         <QuickMemoBar
           kind={category}
           onKindChange={setCategory}
+          folder={folder}
           photos={memoPhotos}
           onPhotosChange={setMemoPhotos}
           expanded={memoOpen}

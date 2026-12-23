@@ -184,11 +184,6 @@ export function readDropTarget(element: HTMLElement): DropTarget {
   return { zone: element.dataset.dropZone ?? "", data, element, rect: element.getBoundingClientRect() };
 }
 
-/** True when a vertical list drop happened on the lower half of its target. */
-export function isAfterTarget(target: DropTarget, y: number): boolean {
-  return y > target.rect.top + target.rect.height / 2;
-}
-
 /**
  * A35: 손끝·커서 아래에서 가장 가까운 스크롤 상자. 주간 게시판처럼 창 안에서 움직이는
  * 상자를 끄는 동안 가장자리에서 저절로 넘겨, 화면 밖에 있는 다른 프로젝트 행까지 갈 수 있게 합니다.

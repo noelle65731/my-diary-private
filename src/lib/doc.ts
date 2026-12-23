@@ -198,18 +198,6 @@ export function emptyDoc(): Doc {
   return { stamp: { weather: null, mood: null }, blocks: [{ id: newBlockId(), type: "paragraph", spans: [] }] };
 }
 
-export function blockOf(type: DocBlockType, text = ""): DocBlock {
-  const spans: DocSpan[] = text ? [{ text }] : [];
-  return {
-    id: newBlockId(),
-    type,
-    spans,
-    ...(type === "todo" ? { checked: false } : {}),
-    ...(type === "callout" ? { emoji: "💡", tone: "yellow" as DocColor } : {}),
-    ...(type === "quote" ? { tone: "gray" as DocColor } : {}),
-  };
-}
-
 export function cloneDoc(doc: Doc): Doc {
   return {
     stamp: { ...doc.stamp },
@@ -249,10 +237,6 @@ export function trimDoc(doc: Doc): Doc {
 
 export function blockText(block: DocBlock): string {
   return block.spans.map((span) => span.text).join("");
-}
-
-export function spansPlain(spans: DocSpan[] | null | undefined): string {
-  return (spans ?? []).map((span) => span.text).join("");
 }
 
 export function normalizeSpans(spans: DocSpan[]): DocSpan[] {
@@ -689,15 +673,4 @@ export function docFromMarkdown(text: string): Doc {
 
   if (blocks.length === 0) blocks.push({ id: newBlockId(), type: "paragraph", spans: [] });
   return { stamp, blocks };
-}
-
-/** 목록·검색에 쓰는 한 줄 미리보기 — 마크다운 표식을 지웁니다. */
-export function plainLine(text: string): string {
-  return text
-    .replace(/^#{1,3}\s+/, "")
-    .replace(/^>\s*/, "")
-    .replace(/^[-*]\s+(\[[ xX]\]\s*)?/, "")
-    .replace(/^---+$/, "")
-    .replace(/\*\*|__|~~/g, "")
-    .trim();
 }

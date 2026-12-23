@@ -68,7 +68,10 @@ export function SearchDialog() {
   const results = useMemo<Result[]>(() => {
     const q = query.trim().toLowerCase();
     const out: Result[] = [];
-    const usable = (item: AnyItem) => !item.trash && (includeHidden || !item.hidden);
+    /** A104(B12): `[설정목록]`·`[알림목록]`·`[푸시구독]` 같은 시스템 숨김 페이지와 `[회고]`는
+     *  ‘숨긴 항목까지 검색’을 켜도 검색·편집 대상으로 보여 주지 않습니다. */
+    const usable = (item: AnyItem) =>
+      !item.trash && (includeHidden || !item.hidden) && !item.title.trim().startsWith("[");
 
     const push = (resource: Resource, badge: string, items: AnyItem[]) => {
       for (const item of items) {

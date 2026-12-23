@@ -6,7 +6,7 @@ import type { ModeFilter } from "@/lib/types";
 import { useCategoryColors } from "@/state/category-colors";
 import { taskTone } from "@/components/common/tone";
 import { ChevronDownIcon, CheckIcon, PlusIcon, XIcon } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn, categoryModeOf, categoryNameOf } from "@/lib/utils";
 
 /**
  * Compact dropdown version of ModeChips for the 1-row Calendar toolbar.
@@ -76,15 +76,16 @@ export function CalendarModeMenu({
     };
   }, [open]);
 
-  const currentLabel = mode === "all" ? "전체" : mode === "custom" ? "맞춤" : mode;
+  const currentLabel = mode === "all" ? "전체" : mode === "custom" ? "맞춤" : categoryNameOf(mode);
   const activeTone =
-    mode !== "all" && mode !== "custom" ? toneOf(mode, taskTone(mode)) : null;
+    mode !== "all" && mode !== "custom" ? toneOf(categoryNameOf(mode), taskTone(categoryNameOf(mode))) : null;
 
   const submitAdd = () => {
     const clean = draft.trim().slice(0, 12);
     if (!clean || !onAddCategory) return;
     onAddCategory(clean);
-    onChange(clean);
+    // A104(B8): 분류는 `cat:이름` 접두사를 붙여 넘깁니다 — `all`·`now`·`custom` 이름의 분류가 필터로 오인되지 않게.
+    onChange(categoryModeOf(clean));
     setDraft("");
     setAdding(false);
   };
@@ -117,14 +118,14 @@ export function CalendarModeMenu({
 
             {categories.map((cat) => {
               const tone = toneOf(cat, taskTone(cat));
-              const selected = mode === cat;
+              const selected = mode === categoryModeOf(cat);
               return (
                 <div key={cat} className="group flex items-center gap-1 rounded-xl hover:bg-paper-100">
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      onChange(cat);
+                      onChange(categoryModeOf(cat));
                       setOpen(false);
                     }}
                     className={cn(

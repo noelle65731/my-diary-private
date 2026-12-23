@@ -12,7 +12,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ARCHIVE_KINDS, type ArchiveKind } from "@/lib/types";
+import type { ArchiveKind } from "@/lib/types";
 
 export type ArchivePastelKey = "rose" | "peach" | "lemon" | "mint" | "sky" | "lavender" | "sage" | "cream" | "aqua" | "lilac";
 
@@ -42,14 +42,21 @@ export const KIND_COLOR_STYLES: Record<ArchivePastelKey, KindColorStyle> = {
 
 export const KIND_COLOR_KEYS: ArchivePastelKey[] = Object.keys(KIND_COLOR_STYLES) as ArchivePastelKey[];
 
-/** 기본 배분 — 다섯 분류가 한 화면에서 서로 겹치지 않는 색을 갖습니다. */
-export const DEFAULT_KIND_COLORS: Record<ArchiveKind, ArchivePastelKey> = {
+/** 기본 배분 — 다섯 기본 분류가 한 화면에서 서로 겹치지 않는 색을 갖습니다. A104: 새 분류는 이름으로 고정 색을 잡습니다. */
+export const DEFAULT_KIND_COLORS: Record<string, ArchivePastelKey> = {
   메모: "lavender",
   책: "cream",
   영화: "rose",
   레퍼런스: "sky",
   읽을거리: "sage",
 };
+
+/** A104: 사용자가 만든 분류의 기본 색 — 이름의 글자 코드 합으로 10색 중 하나를 고정 배정합니다. */
+function fallbackKindColor(kind: string): ArchivePastelKey {
+  let sum = 0;
+  for (let i = 0; i < kind.length; i += 1) sum = (sum * 31 + kind.charCodeAt(i)) >>> 0;
+  return KIND_COLOR_KEYS[sum % KIND_COLOR_KEYS.length] ?? "lavender";
+}
 
 const STORAGE_KEY = "my-diary:archive-kinds:v1";
 
@@ -62,14 +69,13 @@ interface ArchiveLookValue {
 
 const LookContext = createContext<ArchiveLookValue | null>(null);
 
-function readStored(): Partial<Record<ArchiveKind, ArchivePastelKey>> {
+function readStored(): Partial<Record<string, ArchivePastelKey>> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const out: Partial<Record<ArchiveKind, ArchivePastelKey>> = {};
-    for (const kind of ARCHIVE_KINDS) {
-      const value = parsed?.[kind];
+    const out: Partial<Record<string, ArchivePastelKey>> = {};
+    for (const [kind, value] of Object.entries(parsed ?? {})) {
       if (typeof value === "string" && value in KIND_COLOR_STYLES) out[kind] = value as ArchivePastelKey;
     }
     return out;
@@ -79,13 +85,13 @@ function readStored(): Partial<Record<ArchiveKind, ArchivePastelKey>> {
 }
 
 export function ArchiveLookProvider({ children }: { children: ReactNode }) {
-  const [custom, setCustom] = useState<Partial<Record<ArchiveKind, ArchivePastelKey>>>({});
+  const [custom, setCustom] = useState<Partial<Record<string, ArchivePastelKey>>>({});
 
   useEffect(() => {
     setCustom(readStored());
   }, []);
 
-  const persist = useCallback((next: Partial<Record<ArchiveKind, ArchivePastelKey>>) => {
+  const persist = useCallback((next: Partial<Record<string, ArchivePastelKey>>) => {
     setCustom(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -94,7 +100,10 @@ export function ArchiveLookProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const kindColor = useCallback((kind: ArchiveKind) => custom[kind] ?? DEFAULT_KIND_COLORS[kind] ?? "lavender", [custom]);
+  const kindColor = useCallback(
+    (kind: ArchiveKind) => custom[kind] ?? DEFAULT_KIND_COLORS[kind] ?? fallbackKindColor(kind),
+    [custom],
+  );
 
   const setKindColor = useCallback(
     (kind: ArchiveKind, color: ArchivePastelKey) => {

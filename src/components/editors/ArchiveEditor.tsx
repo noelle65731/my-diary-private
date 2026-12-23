@@ -3,11 +3,12 @@
 import { useRef, useState, useEffect } from "react";
 import { useData } from "@/state/store";
 import { Modal, StarRating, TextInput, Toggle } from "@/components/common/primitives";
-import { EditorFooter, ErrorNote, TagInput } from "@/components/editors/shared";
+import { EditorFooter, ErrorNote, NewKindChip, TagInput } from "@/components/editors/shared";
 import { RichDocEditor } from "@/components/editors/RichDocEditor";
 import { todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind } from "@/lib/types";
+import type { ArchiveEntry, ArchiveKind } from "@/lib/types";
+import { useArchiveKinds } from "@/state/archive-kinds";
 import { FolderChips, PhotoEditor } from "@/components/common/PhotoField";
 import { useArchiveFolders } from "@/lib/folders";
 import { docEqual, docFromMarkdown, docToMarkdown, emptyDoc, type Doc } from "@/lib/doc";
@@ -95,8 +96,7 @@ function ArchiveEditorInner({
   const initialDoc = useRef<Doc>(docFromMarkdown(existing?.body ?? ""));
   const [error, setError] = useState<string | null>(null);
   /** A16: closing the window saves what was written — compare with the opening state. */
-  const initialForm = useRef<FormState | null>(null);
-  if (initialForm.current === null) {
+  const initialForm = useRef<FormState | null>(null);  if (initialForm.current === null) {
     initialForm.current = existing
       ? {
           title: existing.title,
@@ -124,8 +124,13 @@ function ArchiveEditorInner({
         };
   }
   const closing = useRef(false);  const [showEnd, setShowEnd] = useState(Boolean(existing?.endDate || existing?.endTime));
-  const [folder, setFolder] = useState<string | null>(null);
   const { folders, add: addFolder } = useArchiveFolders();
+  const { kinds: archiveKinds, addKind } = useArchiveKinds();
+  /** A104: 기존 항목의 폴더를 초기값으로 — 태그에 폴더 이름이 들어 있으면 그 폴더를 고른 것으로 봅니다. */
+  const [folder, setFolder] = useState<string | null>(() => {
+    const names = new Set(folders.map((entry) => entry.name));
+    return existing?.tags.find((itemTag) => names.has(itemTag)) ?? null;
+  });
 
   /** A45: 저장된 서식 문서가 있으면 그것을 씁니다(없으면 `기록 데이터` 마크다운). */
   useEffect(() => {
@@ -162,7 +167,11 @@ function ArchiveEditorInner({
       photos: form.photos,
       endDate: showEnd ? form.endDate || null : null,
       endTime: showEnd ? form.endTime || null : null,
-      tags: folder && !form.tags.includes(folder) ? [...form.tags, folder] : form.tags,
+      // A104: 폴더 = 그 이름의 태그. 폴더를 바꾸면 예전 폴더 태그는 빼고 새 폴더만 남깁니다.
+      tags: [
+        ...form.tags.filter((itemTag) => !folders.some((entry) => entry.name === itemTag)),
+        ...(folder ? [folder] : []),
+      ],
     };
     let id = existing?.id ?? null;
     if (existing) {
@@ -231,7 +240,7 @@ function ArchiveEditorInner({
         />
 
         <div className="flex flex-wrap gap-1.5">
-          {ARCHIVE_KINDS.map((kind) => (
+          {archiveKinds.map((kind) => (
             <button
               key={kind}
               type="button"
@@ -246,6 +255,7 @@ function ArchiveEditorInner({
               {kind}
             </button>
           ))}
+          <NewKindChip onAdd={(name) => { addKind(name); patch("kind", name); }} />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

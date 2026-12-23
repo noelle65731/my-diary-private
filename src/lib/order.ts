@@ -12,72 +12,6 @@ const STRIDE = 10;
 
 type Sortable = { id: string; sort: number | null };
 
-/** Stored manual order: items with `sort` first (ascending), the rest in input order. */
-export function sortByStoredOrder<T extends Sortable>(items: T[]): T[] {
-  return items
-    .map((item, index) => ({ item, index }))
-    .sort((a, b) => {
-      const aSort = a.item.sort;
-      const bSort = b.item.sort;
-      if (aSort !== null && bSort !== null) return aSort - bSort || a.index - b.index;
-      if (aSort !== null) return -1;
-      if (bSort !== null) return 1;
-      return a.index - b.index;
-    })
-    .map((entry) => entry.item);
-}
-
-/**
- * New `sort` values after moving `movedId` to `insertIndex` of the full list
- * (0 = before the first item, `ordered.length` = after the last one).
- */
-export function reorderSortValues<T extends Sortable>(
-  ordered: T[],
-  movedId: string,
-  insertIndex: number,
-): Array<{ id: string; sort: number }> {
-  const from = ordered.findIndex((item) => item.id === movedId);
-  if (from === -1) return [];
-  const moved = ordered[from]!;
-  const rest = ordered.filter((item) => item.id !== movedId);
-  let index = insertIndex;
-  if (index > from) index -= 1;
-  index = Math.max(0, Math.min(rest.length, index));
-
-  const before = rest[index - 1];
-  const after = rest[index];
-  const left = before?.sort ?? null;
-  const right = after?.sort ?? null;
-
-  if (left !== null && right !== null) {
-    if (right - left > 2) return [{ id: moved.id, sort: (left + right) / 2 }];
-  } else if (left !== null) {
-    return [{ id: moved.id, sort: left + STRIDE }];
-  } else if (left === null && right !== null) {
-    // A numbered item after un-numbered ones is inconsistent: renumber instead.
-  } else if (!before && !after) {
-    return [{ id: moved.id, sort: STRIDE }];
-  }
-
-  const renumbered = [...rest.slice(0, index), moved, ...rest.slice(index)];
-  return renumbered.map((item, position) => ({ id: item.id, sort: (position + 1) * STRIDE }));
-}
-
-/** Writes only the values that really change. */
-export function applySortValues(
-  update: (resource: Resource, id: string, patch: Record<string, unknown>) => Promise<boolean>,
-  resource: Resource,
-  current: Sortable[],
-  changes: Array<{ id: string; sort: number }>,
-): void {
-  for (const change of changes) {
-    const item = current.find((entry) => entry.id === change.id);
-    if (!item) continue;
-    if (item.sort !== null && Math.abs(item.sort - change.sort) < 0.001) continue;
-    void update(resource, change.id, { sort: change.sort });
-  }
-}
-
 /* ───────────────── project content ordering ───────────────── */
 
 /** Date a task is filed under — the same one the project cards show. */
@@ -146,15 +80,6 @@ export function compareTasksNewestFirst(a: ProjectTask, b: ProjectTask): number 
   return compareTasksByDate(a, b, "far");
 }
 
-/** 가까운 날짜가 위 — 남은 할 일의 기본 순서(A28). */
-export function compareTasksNearestFirst(a: ProjectTask, b: ProjectTask): number {
-  return compareTasksByDate(a, b, "near");
-}
-
-export function sortTasksNewestFirst(tasks: ProjectTask[]): ProjectTask[] {
-  return [...tasks].sort(compareTasksNewestFirst);
-}
-
 /** A28: 남은 할 일 — 고른 방향(가까운 날짜순/먼 날짜순)으로 정렬합니다. */
 export function sortTasksByDate(tasks: ProjectTask[], order: TaskDateOrder = "near"): ProjectTask[] {
   return [...tasks].sort((a, b) => compareTasksByDate(a, b, order));
@@ -196,10 +121,4 @@ export function reorderSameDate(
   next.splice(from, 1);
   next.splice(to, 0, movedId);
   return next.map((id, index) => ({ id, sort: (index + 1) * 10 }));
-}
-
-/** Insertion index for a vertical list drop, from the target element's position. */
-export function listInsertIndex(listLength: number, targetIndex: number | null, after: boolean): number {
-  if (targetIndex === null || Number.isNaN(targetIndex)) return listLength;
-  return Math.max(0, Math.min(listLength, targetIndex + (after ? 1 : 0)));
 }

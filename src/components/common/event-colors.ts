@@ -122,8 +122,6 @@ export function eventColorTone(key: EventColorKey | null | undefined): Tone | nu
   return BY_KEY.get(key)?.tone ?? null;
 }
 
-export const EVENT_COLOR_KEYS = EVENT_COLORS.map((choice) => choice.key);
-
 /** A55: 노션 선택지로 준비해 둘 이름 — `기본`은 비우는 값이라 넣지 않습니다. */
 export const EVENT_COLOR_OPTION_LABELS = EVENT_COLORS.filter((choice) => choice.key !== "default").map(
   (choice) => choice.label,

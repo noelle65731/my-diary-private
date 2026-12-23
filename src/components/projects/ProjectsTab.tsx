@@ -8,7 +8,7 @@ import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
-import { eventPeriodIncludesDay, formatPeriod, formatShort, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
+import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { nextTaskStatus, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
@@ -1819,7 +1819,8 @@ function ProjectCard({
           ) : (
             (() => {
               const latestIso = children
-                .map((t) => (t.doneAt ?? t.updatedAt ?? "").slice(0, 10))
+                /* A104(B9): `updatedAt`은 노션 UTC ISO 라 한국 새벽 0~9시에 수정하면 어제로 잘렸습니다 — 로컬 날짜로. */
+                .map((t) => (t.doneAt ? t.doneAt.slice(0, 10) : localDayOf(t.updatedAt)))
                 .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
                 .sort()
                 .at(-1);

@@ -175,16 +175,6 @@ export function PencilIcon(props: IconProps) {
   );
 }
 
-export function MoreIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="6" cy="12" r="1.2" fill="currentColor" />
-      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-      <circle cx="18" cy="12" r="1.2" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function PaletteIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -223,17 +213,6 @@ export function InboxIcon(props: IconProps) {
   );
 }
 
-export function GridIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <rect x="4" y="4" width="7" height="7" rx="1.6" />
-      <rect x="13" y="4" width="7" height="7" rx="1.6" />
-      <rect x="4" y="13" width="7" height="7" rx="1.6" />
-      <rect x="13" y="13" width="7" height="7" rx="1.6" />
-    </svg>
-  );
-}
-
 export function ListIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -241,15 +220,6 @@ export function ListIcon(props: IconProps) {
       <circle cx="4.6" cy="7" r="1" fill="currentColor" />
       <circle cx="4.6" cy="12" r="1" fill="currentColor" />
       <circle cx="4.6" cy="17" r="1" fill="currentColor" />
-    </svg>
-  );
-}
-
-export function SunIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4" />
     </svg>
   );
 }
@@ -288,14 +258,6 @@ export function ArrowUpRightIcon(props: IconProps) {
   );
 }
 
-export function ArrowLeftIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M19 12H5M11 6l-6 6 6 6" />
-    </svg>
-  );
-}
-
 export function ImageIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -322,19 +284,6 @@ export function MoveIcon(props: IconProps) {
     <svg {...base(props)}>
       <path d="M4 7.5h6.5v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z" />
       <path d="M13.5 12h6.5M17 8.5 20.5 12 17 15.5" />
-    </svg>
-  );
-}
-
-export function DragIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="9" cy="6" r="1.1" fill="currentColor" />
-      <circle cx="15" cy="6" r="1.1" fill="currentColor" />
-      <circle cx="9" cy="12" r="1.1" fill="currentColor" />
-      <circle cx="15" cy="12" r="1.1" fill="currentColor" />
-      <circle cx="9" cy="18" r="1.1" fill="currentColor" />
-      <circle cx="15" cy="18" r="1.1" fill="currentColor" />
     </svg>
   );
 }

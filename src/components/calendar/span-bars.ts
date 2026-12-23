@@ -76,8 +76,3 @@ export function spanSegments(
 export function isSpanned(event: CalendarEvent): boolean {
   return !!event.endDate && !!event.date && event.endDate > event.date;
 }
-
-/** A44: 하루짜리 종일 일정인지 — 종일 막대로 그리므로 날짜 칸 목록에서는 뺍니다. */
-export function isAllDaySingle(event: CalendarEvent): boolean {
-  return event.allDay === true && !isSpanned(event);
-}

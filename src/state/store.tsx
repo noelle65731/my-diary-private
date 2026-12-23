@@ -622,6 +622,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const enqueue = (entry: QueuedWrite) => {
     const entries = readQueue();
+    // A104(B5): 같은 (kind, resource, id)의 update는 치환하지 않고 patch를 합칩니다 —
+    // 오프라인에서 완료→제목 변경처럼 다른 필드를 고치면 앞선 변경이 사라지던 문제.
+    if (entry.kind === "update" && entry.id) {
+      const index = entries.findIndex(
+        (item) => item.kind === "update" && item.resource === entry.resource && item.id === entry.id,
+      );
+      if (index >= 0) {
+        const previous = entries[index]!;
+        entries[index] = { ...previous, patch: { ...previous.patch, ...entry.patch }, at: entry.at };
+        writeQueue(entries);
+        return;
+      }
+    }
     // Repeating the same edit of the same item replaces the queued one — one save on reconnect.
     // A92: creates have no `id` yet, so they are deduped by tempId — with `id` every offline
     // create of the same resource (all `undefined`) replaced the previous one and only the last survived.

@@ -37,10 +37,6 @@ export function isValidISO(iso: string | null | undefined): iso is string {
   return !!iso && /^\d{4}-\d{2}-\d{2}$/.test(iso.slice(0, 10));
 }
 
-export function ensureISO(iso: string | null | undefined, fallback = todayISO()): string {
-  return isValidISO(iso) ? iso.slice(0, 10) : fallback;
-}
-
 export function addDaysISO(iso: string, n: number): string {
   const d = fromISO(iso);
   d.setDate(d.getDate() + n);
@@ -79,10 +75,6 @@ export function endOfWeekISO(iso: string, weekStartsOn: 0 | 1 = 1): string {
 export function weekDays(iso: string, weekStartsOn: 0 | 1 = 1): string[] {
   const start = startOfWeekISO(iso, weekStartsOn);
   return Array.from({ length: 7 }, (_, i) => addDaysISO(start, i));
-}
-
-export function rangeOfDays(startISO: string, count: number): string[] {
-  return Array.from({ length: count }, (_, i) => addDaysISO(startISO, i));
 }
 
 export function startOfMonthISO(iso: string): string {
@@ -140,32 +132,12 @@ export function weekKeyOf(iso: string, weekStartsOn: 0 | 1 = 1): string {
   return startOfWeekISO(iso, weekStartsOn);
 }
 
-export function weekKeyToMonday(key: string): string {
-  // A40: 새 키는 주 시작 날짜 자체입니다. 옛 `2026-W47` 만 주 번호로 풀어 줍니다.
-  if (!key.includes("-W")) return key;
-  const [yearStr, weekStr] = key.split("-W");
-  const year = Number(yearStr);
-  const week = Number(weekStr);
-  if (!year || !week) return todayISO();
-  const jan4 = new Date(year, 0, 4, 12);
-  const day = (jan4.getDay() + 6) % 7;
-  const mondayOfWeek1 = new Date(year, 0, 4 - day, 12);
-  const d = new Date(mondayOfWeek1);
-  d.setDate(mondayOfWeek1.getDate() + (week - 1) * 7);
-  return toISO(d);
-}
-
 export function weekdayKo(iso: string): string {
   return WEEKDAYS_KO[fromISO(iso).getDay()] ?? "";
 }
 
 export function weekdayIndexMon(iso: string): number {
   return (fromISO(iso).getDay() + 6) % 7;
-}
-
-export function isWeekendISO(iso: string): boolean {
-  const day = fromISO(iso).getDay();
-  return day === 0 || day === 6;
 }
 
 export function isSameISO(a: string | null, b: string | null): boolean {
@@ -214,10 +186,6 @@ let clockFormat: ClockFormat = "24";
 
 export function setClockFormat(format: ClockFormat): void {
   clockFormat = format === "ampm" ? "ampm" : "24";
-}
-
-export function clockFormatNow(): ClockFormat {
-  return clockFormat;
 }
 
 /** `HH:MM` 하나를 설정한 표기로. */
@@ -397,24 +365,6 @@ export function timeToMinutes(time: string | null | undefined): number {
 export function minutesToTime(minutes: number): string {
   const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(minutes)));
   return `${pad2(Math.floor(clamped / 60))}:${pad2(clamped % 60)}`;
-}
-
-export function roundToStep(minutes: number, step = 30): number {
-  return Math.round(minutes / step) * step;
-}
-
-export function isoDaysBetween(startISO: string, endISO: string): number {
-  return Math.max(0, diffDays(endISO, startISO));
-}
-
-export function relativeDayLabel(iso: string, today = todayISO()): string {
-  const diff = diffDays(iso, today);
-  if (diff === 0) return "오늘";
-  if (diff === 1) return "내일";
-  if (diff === -1) return "어제";
-  if (diff > 1 && diff < 7) return `${diff}일 뒤`;
-  if (diff < -1 && diff > -7) return `${Math.abs(diff)}일 전`;
-  return formatShort(iso);
 }
 
 /**

@@ -12,6 +12,8 @@ import {
   DENSITY_OPTIONS,
   type CalendarViewKey,
   type DensityKey,
+  type AppearanceKey,
+  type DoneDateBasis,
   type FontKey,
   type ThemeKey,
   type TimeFormatKey,
@@ -21,6 +23,7 @@ import { useUi } from "@/state/ui";
 import { Modal, Segmented, Toggle } from "@/components/common/primitives";
 import { cn } from "@/lib/utils";
 import { ARCHIVE_KINDS } from "@/lib/types";
+import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
 import { CATEGORY_COLOR_CHOICES, useCategoryColors } from "@/state/category-colors";
 import { useCategoryOptions } from "@/state/categories";
 import { DB_ENV_KEYS, DB_LABELS, DB_ORDER, DB_PURPOSES, DB_SETUP_STEPS, KIT_VERSION } from "@/lib/db-meta";
@@ -58,6 +61,9 @@ export function SettingsDialog() {
   /** A19: 분류별 기본 색을 직접 고르는 팔레트. */
   const categoryOptions = useCategoryOptions();
   const { colorOf, setColor, resetAll } = useCategoryColors();
+  /** A104: 아카이브 분류 — 기본 5종 + 사용자가 더한 것 + 기록이 쓰는 것. */
+  const { kinds: archiveKinds, addKind, removeKind } = useArchiveKinds();
+  const [kindDraft, setKindDraft] = useState("");
   const [section, setSection] = useState<SectionKey>("look");
 
   return (
@@ -116,6 +122,23 @@ export function SettingsDialog() {
                     이 크기로 일기와 목록이 보입니다. 눈이 편한 단계를 골라 주세요.
                   </p>
                 </div>
+              </div>
+              {/* A104(RowDay P1-5): 화면 밝기 — 밝게 / 어둡게 / 기기 설정 따르기. 기기별로 저장됩니다. */}
+              <div data-appearance-options="true">
+                <p className="label">화면 밝기</p>
+                <Segmented<AppearanceKey>
+                  value={settings.appearance}
+                  onChange={(value) => set("appearance", value)}
+                  size="sm"
+                  options={[
+                    { value: "light", label: "밝게" },
+                    { value: "dark", label: "어둡게" },
+                    { value: "auto", label: "기기 설정 따르기" },
+                  ]}
+                />
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                  어둡게를 고르면 바탕·카드·글자가 어두운 톤으로 바뀝니다. 이 설정은 기기별로 저장됩니다.
+                </p>
               </div>
               {/* A48: 색감 테마 다섯 가지 — 도트로 미리 봅니다. */}
               <div data-theme-options="true">
@@ -337,6 +360,13 @@ export function SettingsDialog() {
                 label="처음부터 숨긴 항목 표시"
                 description="끄면 숨긴 항목은 '전체' 모드에서만 보입니다"
               />
+              {/* A104(RowDay P1-4): 날짜 머리글에 음력 1일·15일만 — 음 11.15 */}
+              <Toggle
+                checked={settings.showLunar}
+                onChange={(value) => set("showLunar", value)}
+                label="음력 날짜 (1일·15일)"
+                description="주간·3일·일간 머리글 날짜 밑에 음력 1일과 15일만 작게 보여 줍니다"
+              />
               {/* A19: 분류 색깔 — 업무·개인·공부(그리고 더한 분류)의 기본 색을 직접 고릅니다. */}
               <div data-category-colors="true">
                 <div className="mb-1.5 flex items-baseline justify-between gap-2">
@@ -453,6 +483,28 @@ export function SettingsDialog() {
                 description="프로젝트 카드에서 남은 할 일 대신 완료한 할 일만 보여 줍니다"
               />
               {/* A41: 프로젝트 탭 맨 앞 `일정` 카드를 보일지 — 일정 서랍 맨 위의 스위치와 같은 값입니다. */}
+              {/* A104(RowDay P2-5): 완료일 기준 — 체크한 날 / 할 일 날짜 */}
+              <div data-done-date-basis="true">
+                <p className="label">완료일 기준</p>
+                <Segmented<DoneDateBasis>
+                  value={settings.doneDateBasis}
+                  onChange={(value) => set("doneDateBasis", value)}
+                  size="sm"
+                  options={[
+                    { value: "checked", label: "체크한 날" },
+                    { value: "scheduled", label: "할 일 날짜" },
+                  ]}
+                />
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                  할 일을 완료로 바꿀 때 노션 `완료일`에 적는 날입니다. ‘할 일 날짜’를 고르면 날짜 없는 할 일은 체크한 날로 적습니다.
+                </p>
+              </div>
+              <Toggle
+                checked={settings.showDeferCount}
+                onChange={(value) => set("showDeferCount", value)}
+                label="미룬 횟수 보기"
+                description="주간 패널 ‘밀린 할 일’에 ‘N번 미뤘어요’ 배지를 보여 줍니다"
+              />
               <div data-project-schedule-card="true">
                 <Toggle
                   checked={settings.showScheduleCard}
@@ -542,7 +594,7 @@ export function SettingsDialog() {
               <div>
               <p className="label">기본 분류</p>
               <div className="flex flex-wrap gap-1.5">
-                {(["전체", ...ARCHIVE_KINDS] as const).map((kind) => (
+                {(["전체", ...archiveKinds] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
@@ -558,6 +610,62 @@ export function SettingsDialog() {
                   </button>
                 ))}
               </div>
+              </div>
+              {/* A104: 내 아카이브 분류 — 기본 5종 뒤에 새 분류를 더합니다(노션 아카이브 `유형` select에 이름으로 저장). */}
+              <div data-archive-custom-kinds="true">
+                <p className="label">내 아카이브 분류</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {settings.customArchiveKinds.length === 0 ? (
+                    <span className="text-[calc(14px*var(--fs))] text-ink-400">아래에 이름을 적어 새 분류를 더할 수 있습니다.</span>
+                  ) : (
+                    settings.customArchiveKinds.map((kind) => (
+                      <span key={kind} className="chip border border-paper-400 bg-white/60 text-ink-600">
+                        {kind}
+                        <button
+                          type="button"
+                          onClick={() => removeKind(kind)}
+                          className="ml-1 text-ink-300 hover:text-rose-500"
+                          aria-label={`${kind} 분류 목록에서 빼기`}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <input
+                    value={kindDraft}
+                    onChange={(event) => setKindDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      const clean = cleanArchiveKind(kindDraft);
+                      if (clean) {
+                        addKind(clean);
+                        setKindDraft("");
+                      }
+                    }}
+                    placeholder="새 분류 이름"
+                    maxLength={14}
+                    className="input h-8 max-w-[10rem] text-[calc(14px*var(--fs))]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = cleanArchiveKind(kindDraft);
+                      if (!clean) return;
+                      addKind(clean);
+                      setKindDraft("");
+                    }}
+                    disabled={!cleanArchiveKind(kindDraft)}
+                    className="btn-outline btn-xs"
+                  >
+                    분류 추가
+                  </button>
+                </div>
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                  기본 분류: {ARCHIVE_KINDS.join(" · ")}. 기본이 아닌 새 분류는 노션 아카이브의 `유형` 선택지로 저장되고, 기록에 쓰이는 분류는 목록에서 빼도 그대로 보입니다.
+                </p>
               </div>
               <Toggle
                 checked={settings.archiveShowRating}

@@ -8,7 +8,7 @@
 
 import type { Resource } from "./types";
 
-export const KIT_VERSION = "v2.0";
+export const KIT_VERSION = "v2.1";
 
 export const DB_LABELS: Record<Resource, string> = {
   calendar: "Calendar 기록",
@@ -48,7 +48,7 @@ export const DB_PROPERTIES: Record<Resource, DbProperty[]> = {
   calendar: [
     { name: "제목", type: "title" },
     { name: "유형", type: "select", detail: "일정 / 주간 목표 / 주간 메모 / 월간 메모" },
-    { name: "분류", type: "select", detail: "개인 / 외부일정 / 성과 / 휴먼네트워크" },
+    { name: "분류", type: "select", detail: "개인 / 업무 / 공부 / 내가 만든 분류" },
     { name: "날짜", type: "date", detail: "시작·종료 시각 포함" },
     { name: "완료", type: "checkbox" },
     { name: "취소", type: "checkbox" },
@@ -62,12 +62,13 @@ export const DB_PROPERTIES: Record<Resource, DbProperty[]> = {
     { name: "작성 기준일", type: "date" },
     { name: "연결 프로젝트", type: "relation", detail: "프로젝트 · 할 일 DB" },
     { name: "정렬", type: "number" },
+    { name: "색", type: "select", detail: "색 1 ~ 색 9 (일정 색) — A104 기준" },
   ],
   projects: [
     { name: "제목", type: "title" },
     { name: "유형", type: "select", detail: "프로젝트 / 할 일" },
     { name: "분류", type: "select", detail: "업무 / 개인 / 공부 / 내가 만든 분류" },
-    { name: "상태", type: "status", detail: "미완료 / 대기 중 / 완료 / 취소" },
+    { name: "상태", type: "status", detail: "미완료 / 진행 중 / 대기 중 / 완료 / 취소" },
     { name: "날짜", type: "date" },
     { name: "마감일", type: "date" },
     { name: "완료일", type: "date" },
@@ -82,14 +83,14 @@ export const DB_PROPERTIES: Record<Resource, DbProperty[]> = {
     { name: "대기 내용", type: "rich_text" },
     { name: "취소 사유", type: "rich_text" },
     { name: "취소 시각", type: "date" },
-    { name: "반복 묶음 ID", type: "rich_text" },
+    { name: "반복 묶음 ID", type: "rich_text", detail: "반복 할 일 묶음 ID (A104에 다시 복구)" },
     { name: "연결 프로젝트", type: "relation", detail: "프로젝트 · 할 일 DB" },
     { name: "정렬", type: "number" },
   ],
   routines: [
     { name: "제목", type: "title" },
     { name: "유형", type: "select", detail: "루틴 / 날짜별 체크" },
-    { name: "분류", type: "select", detail: "업무 / 개인 / 공부 / 내가 만든 분류" },
+    { name: "분류", type: "select", detail: "개인 / 공부 / 내가 만든 분류" },
     { name: "날짜", type: "date" },
     { name: "반복 요일", type: "multi_select", detail: "월 / 화 / 수 / 목 / 금 / 토 / 일" },
     { name: "목표 횟수", type: "number" },
@@ -106,19 +107,16 @@ export const DB_PROPERTIES: Record<Resource, DbProperty[]> = {
     { name: "제목", type: "title" },
     { name: "유형", type: "select", detail: "일기 / 노트" },
     { name: "날짜", type: "date" },
-    { name: "링크", type: "url" },
-    { name: "태그", type: "multi_select" },
+    { name: "태그", type: "multi_select", detail: "프로젝트 연결은 `proj:<프로젝트 id>` 숨김 태그로 저장" },
     { name: "즐겨찾기", type: "checkbox" },
     { name: "아카이브 표시", type: "checkbox" },
     { name: "휴지통", type: "checkbox" },
     { name: "기록 데이터", type: "rich_text", detail: "본문" },
     { name: "사진", type: "files" },
-    { name: "연결 프로젝트", type: "relation", detail: "프로젝트 · 할 일 DB" },
-    { name: "정렬", type: "number" },
   ],
   archive: [
     { name: "제목", type: "title" },
-    { name: "유형", type: "select", detail: "메모 / 책 / 영화 / 레퍼런스 / 읽을거리" },
+    { name: "유형", type: "select", detail: "메모 / 책 / 영화 / 레퍼런스 / 읽을거리 / 내가 만든 분류" },
     { name: "날짜", type: "date" },
     { name: "작성 기준일", type: "date" },
     { name: "별점", type: "number" },
@@ -128,8 +126,6 @@ export const DB_PROPERTIES: Record<Resource, DbProperty[]> = {
     { name: "휴지통", type: "checkbox" },
     { name: "기록 데이터", type: "rich_text", detail: "본문" },
     { name: "사진", type: "files" },
-    { name: "연결 프로젝트", type: "relation", detail: "프로젝트 · 할 일 DB" },
-    { name: "정렬", type: "number" },
   ],
 };
 

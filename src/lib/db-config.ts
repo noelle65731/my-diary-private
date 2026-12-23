@@ -40,10 +40,6 @@ export function isDbConfigured(resource: ResourceKey): boolean {
   return DB_IDS[resource].length > 0;
 }
 
-export function unconfiguredResources(): ResourceKey[] {
-  return RESOURCES.filter((resource) => !isDbConfigured(resource));
-}
-
 /** Message shown in the UI and returned by the API when a DB is missing. */
 export function dbSetupMessage(resource: ResourceKey): string {
   const envKey = DB_ENV_KEYS[resource];

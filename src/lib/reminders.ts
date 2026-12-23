@@ -199,11 +199,6 @@ export function resolvePresetRemindAt(
   return addMinutesKST(`${anchorDate}T${anchorTime}`, -Math.max(0, Math.round(preset.minutesBefore)));
 }
 
-/** 예전 호출부 호환: 알림 배열만으로 본문을 만든다. */
-export function serializeRemindersBody(items: ReminderItem[]): string {
-  return serializeStateBody({ items, meta: {} });
-}
-
 export function serializeStateBody(state: ReminderState): string {
   return serializeReminderState(state);
 }

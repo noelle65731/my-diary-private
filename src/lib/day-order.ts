@@ -192,7 +192,6 @@ export function useDayOrder(): DayTimeOrder {
 
 /** 마지막으로 순서를 바꾼 시각 — 드래그 뒤의 클릭·스와이프를 잠깐 막는 데 씁니다. */
 let lastChangedAt = 0;
-export const dayOrderChangedAt = () => lastChangedAt;
 
 export function saveGroupOrder(day: string, group: string, keys: string[]): void {
   const current = dayOrderSnapshot();

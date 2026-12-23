@@ -13,12 +13,15 @@ export function FolderChips({
   selected,
   onSelect,
   onCreate,
+  onRemove,
   compact = false,
 }: {
   folders: ArchiveFolder[];
   selected?: string | null;
   onSelect?: (name: string | null) => void;
   onCreate: (name: string, emoji: string) => void;
+  /** A104(B16): 폴더 지우기 — 기기(localStorage)의 폴더 목록에서 뺍니다. 기록은 그대로 남습니다. */
+  onRemove?: (id: string) => void;
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -37,19 +40,42 @@ export function FolderChips({
     <>
       <div className={cn("flex flex-wrap items-center gap-1.5", compact && "text-[calc(14px*var(--fs))]")}>
         {folders.map((folder) => (
-          <button
+          <span
             key={folder.id}
-            type="button"
-            onClick={() => onSelect?.(selected === folder.name ? null : folder.name)}
-            aria-pressed={selected === folder.name}
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[calc(14px*var(--fs))] transition",
+              "inline-flex items-center gap-0.5 rounded-full text-[calc(14px*var(--fs))] transition",
               selected === folder.name ? "bg-ink-900 text-white" : "bg-paper-200/80 text-ink-600 hover:bg-paper-300/60",
             )}
           >
-            <span>{folder.emoji}</span>
-            {folder.name}
-          </button>
+            <button
+              type="button"
+              data-archive-folder={folder.name}
+              onClick={() => onSelect?.(selected === folder.name ? null : folder.name)}
+              aria-pressed={selected === folder.name}
+              className="inline-flex items-center gap-1 rounded-full py-1 pl-2.5 pr-1.5"
+            >
+              <span>{folder.emoji}</span>
+              {folder.name}
+            </button>
+            {onRemove ? (
+              <button
+                type="button"
+                data-archive-folder-remove={folder.id}
+                aria-label={`${folder.name} 폴더 지우기`}
+                title="폴더 지우기 (기록은 남아요)"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRemove(folder.id);
+                }}
+                className={cn(
+                  "flex h-5 w-5 flex-none items-center justify-center rounded-full text-[calc(11px*var(--fs))] transition",
+                  selected === folder.name ? "text-white/70 hover:bg-white/20 hover:text-white" : "text-ink-300 hover:bg-paper-300/70 hover:text-rose-500",
+                )}
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
         ))}
         <button
           type="button"

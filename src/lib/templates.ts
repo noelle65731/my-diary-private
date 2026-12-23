@@ -1,4 +1,4 @@
-import { addDaysISO, diffDays } from "./date";
+import { addDaysISO, diffDays, todayISO } from "./date";
 
 export interface TemplateTaskItem {
   id: string;
@@ -148,7 +148,8 @@ export function buildTemplateFromProject(params: {
     icon: params.icon,
     anchor: params.anchor ?? "start",
     tasks: templateTasks.sort((a, b) => a.offsetDays - b.offsetDays),
-    createdAt: new Date().toISOString().slice(0, 10),
+    /* A104(B10): 로컬(한국) 날짜 — 예전에는 UTC 날짜라 새벽에 어제가 찍혔습니다. */
+    createdAt: todayISO(),
   };
 }
 

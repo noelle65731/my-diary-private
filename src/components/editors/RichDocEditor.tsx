@@ -973,8 +973,3 @@ export function DocView({ doc, className }: { doc: Doc; className?: string }) {
     </div>
   );
 }
-
-/** 문서를 복제해 편집기에 넘깁니다 — 화면의 원본을 건드리지 않게. */
-export function editableCopy(doc: Doc): Doc {
-  return cloneDoc(doc);
-}

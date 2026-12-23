@@ -1122,8 +1122,6 @@ html[data-theme="mono"] {
   --density: 1;
   /* 속지 가로선 — 테마의 종이색을 조금 진하게 씁니다. */
   --paper-line: rgb(var(--c-paper-300) / 0.55);
-  --canvas: rgb(var(--c-white));
-  --ink: rgb(var(--c-ink-900));
   color-scheme: light;
 }
 
@@ -1255,10 +1253,6 @@ html[data-density="compact"] [data-week-event] {
     @apply rounded-2xl border border-paper-300 bg-white;
   }
 
-  .card-quiet {
-    @apply rounded-2xl border border-paper-300/70 bg-paper-200/60;
-  }
-
   .btn {
     @apply inline-flex select-none items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[calc(15px*var(--fs))] font-medium leading-none transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
   }
@@ -1266,11 +1260,6 @@ html[data-density="compact"] [data-week-event] {
   .btn-primary {
     @apply inline-flex select-none items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[calc(15px*var(--fs))] font-medium leading-none transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
     @apply bg-ink-900 text-white hover:bg-ink-800;
-  }
-
-  .btn-accent {
-    @apply inline-flex select-none items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[calc(15px*var(--fs))] font-medium leading-none transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
-    @apply bg-accent-500 text-white hover:bg-accent-600;
   }
 
   .btn-outline {
@@ -1300,10 +1289,6 @@ html[data-density="compact"] [data-week-event] {
     @apply w-full rounded-lg border border-transparent bg-paper-200 px-3 py-2 text-[calc(15px*var(--fs))] text-ink-900 placeholder:text-ink-300 focus:border-paper-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-paper-200;
   }
 
-  .input-flat {
-    @apply w-full rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-[calc(15px*var(--fs))] text-ink-900 placeholder:text-ink-300 hover:border-paper-300 focus:border-paper-400 focus:bg-white focus:outline-none;
-  }
-
   .label {
     @apply mb-1.5 block text-[calc(14px*var(--fs))] font-medium text-ink-600;
   }
@@ -1314,10 +1299,6 @@ html[data-density="compact"] [data-week-event] {
 
   .chip-button {
     @apply chip border border-transparent bg-paper-200 text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900;
-  }
-
-  .chip-active {
-    @apply border border-ink-900 bg-ink-900 text-white;
   }
 
   .divider {
@@ -1336,10 +1317,6 @@ html[data-density="compact"] [data-week-event] {
   .serif {
     font-family: var(--font-title);
     letter-spacing: -0.02em;
-  }
-
-  .sheet-surface {
-    @apply bg-white shadow-lift;
   }
 
   .tap-highlight-none {
@@ -1463,24 +1440,8 @@ html[data-density="compact"] [data-week-event] {
     }
   }
 
-  /* one-screen density: the calendar board never grows past the laptop viewport */
-  .board-fit {
-    height: calc(100dvh - 15.5rem);
-    min-height: 22rem;
-  }
-
-  .board-fit-tall {
-    height: calc(100dvh - 12.5rem);
-    min-height: 24rem;
-  }
-
-  /* binder: click a day and type — no ruled lines, just a caret */
   /* A48: 줄노트의 가로선과 글자 줄이 같은 간격이 되도록 line-height 를 `--doc-rule` 로
      맞춥니다. 배경(paper.ts)도 같은 값을 써서 글자가 선을 밟지 않고 줄 위에 얹힙니다. */
-  .binder-input {
-    @apply w-full resize-none border-none bg-transparent p-0 text-[calc(15px*var(--fs))] text-ink-900 outline-none placeholder:text-ink-300;
-    line-height: var(--doc-rule);
-  }
 }
 
 @layer base {
@@ -1660,12 +1621,6 @@ body.dnd-locked {
 }
 .doc-body .task {
   @apply flex items-start gap-2;
-}
-
-@media print {
-  .no-print {
-    display: none !important;
-  }
 }
 
 /* ───────────────────── A47: 손맛(micro-interaction) ─────────────────────

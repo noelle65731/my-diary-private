@@ -100,17 +100,6 @@ export async function saveReminderStateToNotion(state: ReminderState): Promise<b
   return true;
 }
 
-/** 예전 시그니처 호환 */
-export async function loadRemindersFromNotion(): Promise<{ pageId: string | null; items: ReminderItem[] }> {
-  const { pageId, state } = await loadReminderStateFromNotion();
-  return { pageId, items: state.items };
-}
-
-/** 예전 시그니처 호환 */
-export async function saveRemindersToNotion(items: ReminderItem[]): Promise<boolean> {
-  return saveReminderStateToNotion({ items, meta: {} });
-}
-
 /* ------------------------------------------------------------------ */
 /* 푸시 구독                                                            */
 /* ------------------------------------------------------------------ */

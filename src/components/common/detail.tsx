@@ -213,31 +213,6 @@ export function FieldRow({
   );
 }
 
-/** 여러 줄 블록(메모·본문)은 라벨을 위에 두고 넓게 씁니다. */
-export function DetailGroup({
-  label,
-  action,
-  children,
-  className,
-}: {
-  label?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn("pt-3.5", className)}>
-      {label || action ? (
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h3 className="text-[calc(12.5px*var(--fs))] font-semibold tracking-[0.02em] text-ink-500">{label}</h3>
-          {action}
-        </div>
-      ) : null}
-      {children}
-    </section>
-  );
-}
-
 export function DetailSection({
   title,
   action,

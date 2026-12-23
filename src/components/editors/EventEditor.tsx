@@ -145,11 +145,18 @@ function EventEditorInner({
   const [bodyEditing, setBodyEditing] = useState(false);
   const [quickDateFor, setQuickDateFor] = useState<"date" | "endDate" | null>(null);
 
+  /** A104(B2): 본문은 이 일정 id 가 바뀔 때만, 그리고 편집 중에는 불러오지 않습니다. */
+  const existingId = existing?.id ?? null;
+  const bodyEditingRef = useRef(false);
+  bodyEditingRef.current = bodyEditing;
+  const bodyLoadedIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!existing) return;
+    if (!existingId) return;
+    if (bodyLoadedIdRef.current === existingId) return;
     let alive = true;
-    void fetchBody("calendar", existing.id).then((payload) => {
-      if (!alive) return;
+    void fetchBody("calendar", existingId).then((payload) => {
+      if (!alive || bodyEditingRef.current) return;
+      bodyLoadedIdRef.current = existingId;
       const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
       setBodyDoc(loaded);
       setBodySaved(docToMarkdown(loaded));
@@ -157,7 +164,7 @@ function EventEditorInner({
     return () => {
       alive = false;
     };
-  }, [existing, fetchBody]);
+  }, [existingId, fetchBody]);
   const { colorOf, setColor } = useEventColors();
   const categories = useCategoryOptions();
   /** A16: what the window opened with, so closing saves only when something changed. */
@@ -271,9 +278,20 @@ function EventEditorInner({
         if (created.id) {
           setColor(created.id, colorKey);
           if (!isEmptyDoc(bodyDoc)) void saveBody("calendar", created.id, bodyDoc);
+          /* A104(B18): 날짜마다 따로 만들 때도 입력한 리마인더를 그 날짜마다 등록합니다. */
+          for (const rem of draftReminders) {
+            addReminder({
+              targetResource: "calendar",
+              targetId: created.id,
+              targetTitle: form.title.trim(),
+              remindAt: rem.remindAt,
+              note: rem.note,
+            });
+          }
         }
         cursor = addDaysISO(cursor, 1);
       }
+      if (ok && draftReminders.length > 0) setDraftReminders([]);
       if (!ok) {
         setError("일부 날짜를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return false;

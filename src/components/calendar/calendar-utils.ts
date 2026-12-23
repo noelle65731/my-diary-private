@@ -133,31 +133,3 @@ export function routineCountForDay(routines: Routine[], routine: Routine, day: s
   if (routine.date === day) return routine.execCount ?? 0;
   return 0;
 }
-
-export function weekdayInitial(day: string): string {
-  return weekdayKo(day);
-}
-
-export function weekdayMonIndex(day: string): number {
-  return weekdayIndexMon(day);
-}
-
-/** Number of days from the start of an event to a given day (for multi-day bars). */
-export function dayOffset(event: CalendarEvent, day: string): number {
-  return event.date ? diffDays(day, event.date) : 0;
-}
-
-export function taskIsOpen(task: ProjectTask): boolean {
-  return task.status !== "완료" && task.status !== "취소";
-}
-
-export function totalRoutineTarget(routines: Routine[], day: string): { done: number; target: number } {
-  let done = 0;
-  let target = 0;
-  for (const routine of routinesForDay(routines, day)) {
-    const count = routineCountForDay(routines, routine, day);
-    done += Math.min(count, routine.targetCount ?? 1);
-    target += routine.targetCount ?? 1;
-  }
-  return { done, target };
-}

@@ -14,12 +14,28 @@ interface StoredSettingsPayload {
   settings: Partial<Settings>;
 }
 
-/** Pick all cross-device settings (excluding device-local fontSize & density). */
+/**
+ * Pick all cross-device settings (excluding device-local ones).
+ * A104(C): 레거시 키(`allDayCollapse`·`projectCompletedPreview`·`hiddenCategories`의 `life` 옛 루틴 분류)는
+ * 여기서 빠지므로 다음 저장부터 노션 [설정목록] JSON에서도 사라집니다. 화면 밝기는 기기별 값이라 뺍니다.
+ */
 function pickSyncable(settings: Settings): Partial<Settings> {
-  const { fontSize: _f, density: _d, ...rest } = settings;
+  const { fontSize: _f, density: _d, appearance: _a, ...rest } = settings;
   void _f;
   void _d;
-  return rest;
+  void _a;
+  const legacyHidden = rest.hiddenCategories.filter((name) => name !== "life");
+  const { allDayCollapse: _x, projectCompletedPreview: _y, ...clean } = rest as Partial<Settings> & {
+    allDayCollapse?: unknown;
+    projectCompletedPreview?: unknown;
+  };
+  void _x;
+  void _y;
+  return {
+    ...clean,
+    hiddenCategories: legacyHidden,
+    customArchiveKinds: Array.isArray(rest.customArchiveKinds) ? rest.customArchiveKinds : [],
+  };
 }
 
 function serializeSettingsBody(settings: Settings): string {
@@ -68,7 +84,20 @@ export function SettingsSyncBridge() {
       if (!payload?.text) return;
       const parsed = extractJsonFence<StoredSettingsPayload>(payload.text);
       if (parsed?.settings && typeof parsed.settings === "object") {
-        applyRemote(parsed.settings);
+        // A104(C): 레거시 키와 옛 루틴 분류 `life`는 원격에서 읽을 때도 버립니다.
+        const { allDayCollapse: _a, projectCompletedPreview: _b, ...remote } = parsed.settings as Partial<Settings> & {
+          allDayCollapse?: unknown;
+          projectCompletedPreview?: unknown;
+        };
+        void _a;
+        void _b;
+        const cleaned: Partial<Settings> = {
+          ...remote,
+          ...(Array.isArray(remote.hiddenCategories)
+            ? { hiddenCategories: remote.hiddenCategories.filter((name) => name !== "life") }
+            : {}),
+        };
+        applyRemote(cleaned);
       }
     });
   }, [applyRemote, authenticated, fetchBody, settingsPageId]);

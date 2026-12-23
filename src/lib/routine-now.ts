@@ -34,11 +34,6 @@ function write(next: NowMap) {
   }
 }
 
-/** 이 브라우저에서 직접 켜고 끈 루틴의 NOW 숨김 값. */
-export function routineNowOverrides(): NowMap {
-  return read();
-}
-
 /** 한 루틴의 NOW 숨김을 이 브라우저에 적어 둡니다(노션 저장과 별개). */
 export function writeRoutineNow(id: string, hidden: boolean) {
   const current = read();

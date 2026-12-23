@@ -520,15 +520,6 @@ export function WeekBoard({
     );
   };
 
-  /** A49: 한 묶음(같은 층·같은 시각) 안에서 한 칸 위/아래로 — 시트·칸 공통. */
-  const reorderItem = (day: string, item: DayOrderItem, direction: -1 | 1) => {
-    const group = groupOf(columnOf(day), dayItemGroup(item));
-    applyGroupOrder(day, group, shiftWithinGroup(group, dayItemKey(item), direction), {
-      updateEvent: () => undefined,
-      updateTask: (id, patch) => onUpdateTask?.(id, patch),
-    });
-  };
-
   /** A49: 같은 날 같은 묶음끼리 끌어 놓았을 때 — 그 자리로 순서 바꾸기. */
   const reorderDrop = (day: string, item: DayOrderItem, targetKey: string, after: boolean): boolean => {
     const group = groupOf(columnOf(day), dayItemGroup(item));

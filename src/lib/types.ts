@@ -55,7 +55,8 @@ export interface TaskDraft {
 
 export type RoutineKind = "루틴" | "날짜별 체크";
 export type BinderKind = "일기" | "노트";
-export type ArchiveKind = "메모" | "책" | "영화" | "레퍼런스" | "읽을거리";
+/** A104: 기본 다섯 분류 + 사용자가 새로 만든 분류(노션 아카이브 `유형` select에 이름 그대로 저장). */
+export type ArchiveKind = "메모" | "책" | "영화" | "레퍼런스" | "읽을거리" | (string & {});
 
 export interface RichTextSpan {
   text: string;
@@ -230,11 +231,6 @@ export interface StatusPayload {
   unconfigured?: Resource[];
 }
 
-export const CALENDAR_KINDS: CalendarKind[] = ["일정", "주간 목표", "주간 메모", "월간 메모"];
-/** A10: the classification the app uses now (the same 업무·개인·공부 as projects). */
-export const CALENDAR_CATEGORIES: CalendarCategory[] = ["업무", "개인", "공부"];/** The old Calendar choices — no longer offered anywhere. */
-export const CALENDAR_LEGACY_CATEGORIES: CalendarCategory[] = ["외부일정", "성과", "휴먼네트워크"];
-
 /** A record still holding an old value is shown (and saved) as its current equivalent. */
 export function currentCalendarCategory(category: string | null | undefined): "업무" | "개인" | "공부" {
   if (category === "업무" || category === "공부" || category === "개인") return category;
@@ -253,13 +249,29 @@ export function isLegacyCalendarCategory(category: string | null | undefined): b
 export function calendarEventMode(category: string | null | undefined): string {
   return isLegacyCalendarCategory(category) ? currentCalendarCategory(category) : category ?? "개인";
 }
-export const TASK_KINDS: TaskKind[] = ["프로젝트", "할 일"];
 export const TASK_CATEGORIES: TaskCategory[] = ["업무", "개인", "공부"];
 /** A16: the built-in 분류 shown first in every picker and filter. */
 export const BASE_CATEGORIES: string[] = ["업무", "개인", "공부"];
 export const TASK_STATUSES: TaskStatus[] = ["미완료", "진행 중", "대기 중", "완료", "취소"];
 export const ROUTINE_DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 export const BINDER_KINDS: BinderKind[] = ["일기", "노트"];
+/** A104(RowDay P1-1): 일기·노트 DB에는 `연결 프로젝트` relation 열이 없어 프로젝트 연결을 `태그`의 `proj:<id>`로 저장합니다.
+ *  이 태그는 화면의 #태그 칩에 나타나지 않고, `BinderEntry.projectIds`로 읽힙니다(기존 노션 열 추가 없음). */
+export const BINDER_PROJECT_TAG_PREFIX = "proj:";
+export function isBinderProjectTag(tag: string): boolean {
+  return tag.startsWith(BINDER_PROJECT_TAG_PREFIX);
+}
+export function binderProjectIdOfTag(tag: string): string {
+  return isBinderProjectTag(tag) ? tag.slice(BINDER_PROJECT_TAG_PREFIX.length) : "";
+}
+export function binderProjectTag(id: string): string {
+  return `${BINDER_PROJECT_TAG_PREFIX}${id}`;
+}
+/** 화면에 보여 줄 태그 — 프로젝트 연결용 숨김 태그는 뺍니다. */
+export function visibleBinderTags(tags: string[]): string[] {
+  return tags.filter((tag) => !isBinderProjectTag(tag));
+}
+
 export const ARCHIVE_KINDS: ArchiveKind[] = ["메모", "책", "영화", "레퍼런스", "읽을거리"];
 
 /** A6: `all` (기본) · `now` · a built-in or user-made category · `custom` (주간 맞춤). */

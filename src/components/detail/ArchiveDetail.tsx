@@ -18,9 +18,11 @@ import { StarRating } from "@/components/common/primitives";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatFullKo, formatShort, todayISO, weekdayKo } from "@/lib/date";
-import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind } from "@/lib/types";
+import type { ArchiveEntry, ArchiveKind } from "@/lib/types";
+import { useArchiveKinds } from "@/state/archive-kinds";
+import { useArchiveFolders } from "@/lib/folders";
 import { notionPageUrl } from "@/lib/utils";
-import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
+import { FolderChips, PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { useArchiveSend } from "@/components/archive/use-archive-send";
 import { CalendarIcon, ListIcon } from "@/components/icons";
@@ -105,7 +107,16 @@ function ArchiveDetailInner({
 }) {
   const { update, remove, fetchBody, saveBody } = useData();
   const send = useArchiveSend();
+  /** A104: 분류·폴더를 상세에서도 고르고 바꿀 수 있습니다(폴더 = 그 이름의 태그). */
+  const { kinds: archiveKinds, addKind } = useArchiveKinds();
+  const { folders, add: addFolder } = useArchiveFolders();
   const { draft, set, markSaved, changedKeys, isDirty } = useDetailDraft(formFromEntry(entry));
+  const [folder, setFolder] = useState<string | null>(() => entry.tags.find((itemTag) => folders.some((f) => f.name === itemTag)) ?? null);
+  const chooseFolder = (name: string | null) => {
+    setFolder(name);
+    const rest = draft.tags.filter((itemTag) => !folders.some((f) => f.name === itemTag));
+    set("tags", [...rest, ...(name ? [name] : [])]);
+  };
   const [field, setField] = useState<string | null>(null);
   /** A45: 메모의 서식 문서 — 저장된 블록이 있으면 그것을, 없으면 `기록 데이터` 에서 만듭니다. */
   const [doc, setDoc] = useState<Doc>(() => docFromMarkdown(entry.body));
@@ -195,10 +206,23 @@ function ArchiveDetailInner({
         />
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <InlineChoice label="종류" value={draft.kind} options={ARCHIVE_KINDS} onChange={(value) => set("kind", value)} />
+          <InlineChoice label="종류" value={draft.kind} options={archiveKinds} onChange={(value) => set("kind", value)} onCreate={(value) => addKind(value)} />
           <InlineFlags
             flags={[{ key: "favorite", label: "즐겨찾기", on: draft.favorite }]}
             onToggle={() => set("favorite", !draft.favorite)}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[calc(13.5px*var(--fs))]" data-archive-detail-folders>
+          <span className="text-ink-400">폴더</span>
+          <FolderChips
+            folders={folders}
+            selected={folder}
+            onSelect={chooseFolder}
+            onCreate={(name, emoji) => {
+              addFolder(name, emoji);
+              chooseFolder(name);
+            }}
+            compact
           />
         </div>
 

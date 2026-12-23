@@ -54,6 +54,51 @@ export function TagInput({
   );
 }
 
+/** A104: 아카이브 분류 칩 옆에 붙는 `+ 새 분류` — 이름을 적으면 그 자리에서 분류가 더해집니다. */
+export function NewKindChip({ onAdd }: { onAdd: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const commit = () => {
+    const clean = draft.trim().replace(/^#+/, "").trim().slice(0, 14);
+    setOpen(false);
+    setDraft("");
+    if (clean) onAdd(clean);
+  };
+  if (!open) {
+    return (
+      <button
+        type="button"
+        data-archive-kind-add-inline
+        onClick={() => setOpen(true)}
+        className="chip border border-dashed border-paper-400 bg-white/40 text-ink-400 transition hover:border-ink-300 hover:text-ink-700"
+      >
+        + 새 분류
+      </button>
+    );
+  }
+  return (
+    <input
+      autoFocus
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commit();
+        }
+        if (event.key === "Escape") {
+          setDraft("");
+          setOpen(false);
+        }
+      }}
+      placeholder="새 분류 이름"
+      maxLength={14}
+      className="chip w-[6.5rem] border border-ink-400 bg-white text-ink-800 outline-none"
+    />
+  );
+}
+
 export function ProjectPicker({
   projects,
   value,

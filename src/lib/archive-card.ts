@@ -7,7 +7,7 @@
  * 도메인 뽑기, 수정 일시를 짧은 말로 적기.
  */
 
-import { addDaysISO, diffDays, formatClock, formatMonthDay, todayISO } from "@/lib/date";
+import { addDaysISO, diffDays, formatClock, formatMonthDay, localDayOf, todayISO } from "@/lib/date";
 import type { ArchiveEntry } from "@/lib/types";
 
 /* ─────────────────────────── 본문 → 카드 줄 ─────────────────────────── */
@@ -113,11 +113,6 @@ export function toggleChecklist(body: string, index: number): string {
     .join("\n");
 }
 
-/** 체크리스트 항목 수 — 카드에서 접었을 때 몇 줄만 보여 줄지 정합니다. */
-export function checklistCount(body: string): number {
-  return (body ?? "").split("\n").filter((line) => TODO_LINE.test(line.trim())).length;
-}
-
 /* ─────────────────────────── 길이에 따른 글자 크기 ─────────────────────────── */
 
 export interface CardTextFit {
@@ -179,10 +174,9 @@ export function editedLabel(iso: string | null | undefined): string {
   if (!iso) return "";
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  // 노션은 UTC(`…Z`)로 주고, 화면은 한국 시간으로 읽습니다.
-  const kst = new Date(at.getTime() + 9 * 3600 * 1000);
-  const day = kst.toISOString().slice(0, 10);
-  const time = `${String(kst.getUTCHours()).padStart(2, "0")}:${String(kst.getUTCMinutes()).padStart(2, "0")}`;
+  // A104(B11): 하드코딩 +9시간 대신 브라우저 로컬 시간대의 날짜·시각을 씁니다.
+  const day = localDayOf(iso);
+  const time = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
   const today = todayISO();
   if (day === today) return `오늘 ${formatClock(time)}`;
   if (day === addDaysISO(today, -1)) return `어제 ${formatClock(time)}`;
@@ -192,14 +186,4 @@ export function editedLabel(iso: string | null | undefined): string {
   }
   if (day.slice(0, 4) === today.slice(0, 4)) return formatMonthDay(day);
   return `${day.slice(0, 4)}. ${Number(day.slice(5, 7))}. ${Number(day.slice(8, 10))}.`;
-}
-
-/** 날짜별 아카이브 개수 — 바인더·캘린더의 하루 칸에서 `아카이브 N` 으로 보여 줍니다. */
-export function archiveCountsByDate(list: ArchiveEntry[]): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const item of list) {
-    if (item.trash || !item.date) continue;
-    map.set(item.date, (map.get(item.date) ?? 0) + 1);
-  }
-  return map;
 }

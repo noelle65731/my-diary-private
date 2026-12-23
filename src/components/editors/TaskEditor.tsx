@@ -150,11 +150,19 @@ function TaskEditorInner({
   const [bodyEditing, setBodyEditing] = useState(false);
   const [quickDateFor, setQuickDateFor] = useState<"date" | "due" | null>(null);
 
+  /** A104(B2): 본문은 이 할 일 id 가 바뀔 때만, 그리고 본문을 편집하는 중에는 불러오지 않습니다 —
+   * 2분 백그라운드 동기화로 `existing` 객체가 새로 만들어져 저장 안 한 편집을 덮어쓰던 문제. */
+  const existingId = existing?.id ?? null;
+  const bodyEditingRef = useRef(false);
+  bodyEditingRef.current = bodyEditing;
+  const bodyLoadedIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!existing) return;
+    if (!existingId) return;
+    if (bodyLoadedIdRef.current === existingId) return;
     let alive = true;
-    void fetchBody("projects", existing.id).then((payload) => {
-      if (!alive) return;
+    void fetchBody("projects", existingId).then((payload) => {
+      if (!alive || bodyEditingRef.current) return;
+      bodyLoadedIdRef.current = existingId;
       const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
       setBodyDoc(loaded);
       setBodySaved(docToMarkdown(loaded));
@@ -162,7 +170,7 @@ function TaskEditorInner({
     return () => {
       alive = false;
     };
-  }, [existing, fetchBody]);
+  }, [existingId, fetchBody]);
   /** A16: 자동 저장은 무엇이 바뀌었는지 비교할 수 있게 처음 상태를 기억합니다. */
   const initialForm = useRef<FormState | null>(null);
   if (initialForm.current === null) initialForm.current = existing ? formFromTask(existing) : formFromDraft(draft);

@@ -233,10 +233,6 @@ export function statusTone(status: TaskStatus): Tone {
   return STATUS_TONES[status] ?? STATUS_TONES["미완료"];
 }
 
-export function archiveTone(kind: ArchiveKind): Tone {
-  return ARCHIVE_TONES[kind] ?? ARCHIVE_TONES["메모"];
-}
-
 /** A54: 루틴 줄의 도는 색도 테마의 아홉 색 안에서 고릅니다. */
 export const ROUTINE_TONES: { solid: string; ring: string; soft: string; text: string; dot: string; solidText: string }[] = [
   {

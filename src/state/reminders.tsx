@@ -128,6 +128,13 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   remindersRef.current = reminders;
 
   const [activePopup, setActivePopup] = useState<ReminderItem | null>(null);
+  /** A104(B19): 같은 틱(원하는 시각)에 여러 알림이 떴을 때 하나씩 차례대로 보여 줄 대기열. */
+  const popupQueueRef = useRef<ReminderItem[]>([]);
+  const activePopupRef = useRef<ReminderItem | null>(null);
+  activePopupRef.current = activePopup;
+  const closePopup = useCallback(() => {
+    setActivePopup(popupQueueRef.current.shift() ?? null);
+  }, []);
   const [pushSupported, setPushSupported] = useState(false);
   const [isIosNonStandalone, setIsIosNonStandalone] = useState(false);
   const [pushConfigured, setPushConfigured] = useState(false);
@@ -315,10 +322,17 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
         void fetch("/api/push/dispatch", { method: "POST", cache: "no-store" }).catch(() => undefined);
       }
 
-      const first = due[0]!;
-      if (!notifiedIdsRef.current.has(first.id)) {
-        notifiedIdsRef.current.add(first.id);
-        setActivePopup(first);
+      /* A104(B19): due 전부를 순서대로 보여 줍니다 — 예전에는 due[0]만 팝업되고 나머지는 triggered 상태로만 남았습니다. */
+      const fresh = due.filter((item) => !notifiedIdsRef.current.has(item.id));
+      for (const item of fresh) notifiedIdsRef.current.add(item.id);
+      let shown: ReminderItem | null = null;
+      for (const item of fresh) {
+        if (!activePopupRef.current && !shown) shown = item;
+        else popupQueueRef.current.push(item);
+      }
+      if (!shown && !activePopupRef.current) shown = popupQueueRef.current.shift() ?? null;
+      if (shown) {
+        setActivePopup(shown);
         // PUSH 구독 중이면 서비스워커 Web Push가 이미 시스템 알림을 띄우므로
         // 브라우저 new Notification()을 중복 발송하지 않습니다.
         if (
@@ -329,11 +343,11 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
           document.visibilityState === "hidden"
         ) {
           try {
-            const kind = first.targetResource === "calendar" ? "일정" : "할 일";
-            new Notification(`[${kind}] ${first.targetTitle}`, {
-              body: first.note?.trim() || formatRemindAt(first.remindAt),
+            const kind = shown.targetResource === "calendar" ? "일정" : "할 일";
+            new Notification(`[${kind}] ${shown.targetTitle}`, {
+              body: shown.note?.trim() || formatRemindAt(shown.remindAt),
               icon: "/icons/icon-192.png",
-              tag: `reminder-${first.id}`,
+              tag: `reminder-${shown.id}`,
             });
           } catch {
             /* ignore */
@@ -420,7 +434,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
         item.id === id ? { ...item, status: "dismissed" as const } : item,
       );
       persistReminders(next);
-      setActivePopup((cur) => (cur?.id === id ? null : cur));
+      setActivePopup((cur) => (cur?.id === id ? (popupQueueRef.current.shift() ?? null) : cur));
     },
     [persistReminders],
   );
@@ -446,7 +460,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       );
       notifiedIdsRef.current.delete(id);
       persistReminders(next);
-      setActivePopup((cur) => (cur?.id === id ? null : cur));
+      setActivePopup((cur) => (cur?.id === id ? (popupQueueRef.current.shift() ?? null) : cur));
       notify(`${minutes >= 60 ? `${Math.round(minutes / 60)}시간` : `${minutes}분`} 뒤에 다시 알려드릴게요`, "success");
     },
     [notify, persistReminders],
@@ -575,7 +589,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     () => ({
       reminders,
       activePopup,
-      closePopup: () => setActivePopup(null),
+      closePopup,
       triggeredCount,
       pendingCount,
       forTarget,
@@ -600,6 +614,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       activePopup,
       addReminder,
       clearDismissed,
+      closePopup,
       deviceCount,
       disablePush,
       dismissAllTriggered,

@@ -528,11 +528,6 @@ async function cachedSchemaMap(databaseId: string): Promise<Map<string, Database
   }
 }
 
-export async function existingProperties(databaseId: string): Promise<Set<string> | null> {
-  const props = await cachedSchemaMap(databaseId);
-  return props ? new Set(props.keys()) : null;
-}
-
 /** 스키마를 다시 읽게 합니다 — 노션에서 열을 지운 직후처럼 기억이 낡았을 때. */
 export function clearSchemaCache(databaseId: string): void {
   schemaCache.delete(databaseId);

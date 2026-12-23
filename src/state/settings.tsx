@@ -26,6 +26,10 @@ export type DensityKey = "comfortable" | "compact";
 export type TimeFormatKey = "24" | "ampm";
 /** A48: 아카이브 기본 보기 — 카드형 / 한 줄 목록형. */
 export type ArchiveViewKey = "card" | "list";
+/** A104(RowDay P1-5): 화면 밝기 — 밝게 / 어둡게 / 기기 설정 따르기. */
+export type AppearanceKey = "light" | "dark" | "auto";
+/** A104(RowDay P2-5): 완료일 기준 — 체크한 날 / 할 일 날짜. */
+export type DoneDateBasis = "checked" | "scheduled";
 
 export interface Settings {
   /** A18: 1–9단계 — 1~3은 더 작은 쪽에 새로 더한 단계, 6이 기본(15px)입니다. */
@@ -64,6 +68,16 @@ export interface Settings {
   /** A24: 위클리 바인더에서 그 주의 일정·할 일 참고 창을 열어 둘지. */
   binderWeekSchedule: boolean;
   archiveDefaultCategory: "전체" | ArchiveKind;
+  /** A104: 사용자가 새로 만든 아카이브 분류(기본 5종 외) — 노션 `아카이브.유형` select에 이름으로 저장됩니다. */
+  customArchiveKinds: string[];
+  /** A104(RowDay P1-4): 주간·일간 머리글에 음력 1일·15일(음 11.15)을 보여 줄지. */
+  showLunar: boolean;
+  /** A104(RowDay P1-5): 밝게 / 어둡게 / 기기 설정 따르기 — 기기별로 저장됩니다. */
+  appearance: AppearanceKey;
+  /** A104(RowDay P2-5): 밀린 할 일에 미룬 횟수 배지를 보여 줄지. */
+  showDeferCount: boolean;
+  /** A104(RowDay P2-5): 완료 처리할 때 `완료일`에 무엇을 적을지 — 체크한 날 / 할 일 날짜. */
+  doneDateBasis: DoneDateBasis;
   /** A48: 화면 전체 색감 테마 (기본: 차분한 톤다운). */
   theme: ThemeKey;
   /** A48: 화면 글꼴 (기본: 깔끔한 고딕). */
@@ -107,6 +121,11 @@ export const DEFAULT_SETTINGS: Settings = {
   binderShowSchedule: true,
   binderWeekSchedule: false,
   archiveDefaultCategory: "전체",
+  customArchiveKinds: [],
+  showLunar: true,
+  appearance: "light",
+  showDeferCount: true,
+  doneDateBasis: "checked",
   theme: "tone",
   font: "gothic",
   density: "comfortable",
@@ -181,6 +200,14 @@ function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): st
       return value === "ruled" ? "속지를 줄노트로 했습니다" : value === "grid" ? "속지를 모눈으로 했습니다" : "속지를 무지로 했습니다";
     case "archiveDefaultCategory":
       return `아카이브 기본 분류를 ${value}로 했습니다`;
+    case "showLunar":
+      return value ? "머리글에 음력 1일·15일을 보여 줍니다" : "음력 표시를 껐습니다";
+    case "appearance":
+      return value === "dark" ? "어두운 화면으로 바꿨습니다" : value === "auto" ? "기기 설정에 따라 밝기를 바꿉니다" : "밝은 화면으로 바꿨습니다";
+    case "showDeferCount":
+      return value ? "미룬 횟수를 함께 보여 줍니다" : "미룬 횟수를 숨겼습니다";
+    case "doneDateBasis":
+      return value === "scheduled" ? "완료일을 할 일 날짜로 적습니다" : "완료일을 체크한 날로 적습니다";
     case "theme":
       return `색감을 ${THEME_OPTIONS.find((option) => option.value === value)?.label ?? ""}으로 바꿨습니다`;
     case "font":
@@ -296,6 +323,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setClockFormat(settings.timeFormat);
   }, [settings.timeFormat]);
 
+  /** A104(RowDay P1-5): 밝게/어둡게/기기 설정 따르기 — `<html data-appearance>` 로 두고 globals.css 다크 토큰이 반응합니다. */
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    const apply = () => {
+      const resolved = settings.appearance === "auto" ? (media?.matches ? "dark" : "light") : settings.appearance;
+      root.dataset.appearance = resolved;
+      root.dataset.appearanceMode = settings.appearance;
+      root.style.colorScheme = resolved;
+    };
+    apply();
+    if (settings.appearance !== "auto" || !media) return;
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [settings.appearance]);
+
   const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((current) => {
       const next = { ...current, [key]: value };
@@ -374,6 +417,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         // Keep fontSize & density device-local (PC vs mobile screen size differs)
         fontSize: current.fontSize,
         density: current.density,
+        // A104: 화면 밝기도 기기마다 다르므로 이 기기의 값을 유지합니다.
+        appearance: current.appearance,
       };
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));

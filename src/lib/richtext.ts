@@ -130,24 +130,6 @@ export function editableMemo(item: { memo: string; memoRich?: RichTextSpan[] }):
   return item.memo;
 }
 
-export function spansEqual(a: RichTextSpan[] | undefined, b: RichTextSpan[] | undefined): boolean {
-  const left = normalizeSpans(a ?? []);
-  const right = normalizeSpans(b ?? []);
-  if (left.length !== right.length) return false;
-  return left.every((span, index) => {
-    const other = right[index]!;
-    return (
-      span.text === other.text &&
-      !!span.bold === !!other.bold &&
-      !!span.italic === !!other.italic &&
-      !!span.underline === !!other.underline &&
-      !!span.strike === !!other.strike &&
-      !!span.code === !!other.code &&
-      (span.href ?? "") === (other.href ?? "")
-    );
-  });
-}
-
 /** Wraps the current selection of a textarea (or inserts a template) for the toolbar. */
 export function wrapSelection(
   value: string,

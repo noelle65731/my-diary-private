@@ -171,11 +171,14 @@ export function QuickAddPopover({
         });
         pushToast(`루틴 ‘${cleanTitle}’을(를) 추가했습니다`, "success");
       } else if (kind === "record") {
+        /* A104(B3): 빠른 추가의 기록은 본문은 `기록 데이터`(body)에, 프로젝트 연결은 `태그`의 `proj:<id>` 규칙으로
+           저장됩니다(일기·노트 DB에는 프로젝트 relation 열이 없어 이 규칙을 씁니다). 예전처럼 `memo`로 보내면
+           바인더 DB에 `기타` 열이 없어 메모가 조용히 버려졌습니다. */
         await create("binder", {
           title: cleanTitle,
           kind: "일기",
           date: date || todayISO(),
-          memo: finalMemo,
+          body: memo.trim(),
           tags: cleanTag ? [cleanTag] : [],
           projectIds: projectId ? [projectId] : [],
         });
