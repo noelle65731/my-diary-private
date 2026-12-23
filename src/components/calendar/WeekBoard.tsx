@@ -986,7 +986,7 @@ export function WeekBoard({
         )}
       >
       <section data-week-section="schedule" className="flex-none overflow-clip border-b border-paper-200">
-      <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-200 py-[3px] pl-2 pr-1.5">
+      <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-200 py-[2px] pl-2 pr-1.5">
         <span className="truncate text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
           일정{weekEventCount > 0 ? ` · ${weekEventCount}개` : ""}
         </span>
@@ -1073,13 +1073,13 @@ export function WeekBoard({
             </div>
           ) : null}
           {/* A105: 14~15인지 한 화면(높이 800~900)에서 루틴 6번째 줄까지 최대한 보이도록 시간표를 살짝 컴팩트하게. */}
-          <div className="overflow-y-auto pb-1" style={{ maxHeight: "clamp(190px, calc(100dvh - 28rem), 460px)" }}>
+          <div className="overflow-y-auto pb-1" style={{ maxHeight: "clamp(180px, calc(100dvh - 30rem), 440px)" }}>
             <Timeline
               days={days}
               events={events.filter((event) => event.kind === "일정" && !isSpanned(event))}
               startHour={settings.weekStartHour}
               endHour={settings.weekEndHour}
-              hourHeight={32}
+              hourHeight={28}
               gutterWidth={gutter}
               onOpenEvent={onOpenEvent}
               onCreate={onCreate}
@@ -1293,7 +1293,7 @@ export function WeekBoard({
         )}
       >
       <div>
-        <div className="flex items-center justify-between border-b border-paper-200 py-[3px] pl-2 pr-1.5">
+        <div className="flex items-center justify-between border-b border-paper-200 py-[2px] pl-2 pr-1.5">
           <span className="flex items-baseline gap-1.5 text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
             프로젝트
             {/* A44: `할 일` 토글이 꺼져 있어도 이 주의 할 일이 몇 개인지는 연한 회색으로 남깁니다. */}
@@ -1346,7 +1346,7 @@ export function WeekBoard({
                 data-week-project-row={key}
                 className={cn(
                   /* A104(RowDay): 진한 파스텔 바탕 칠 대신 순백 바탕 + 둥근 파스텔 아이콘 + 또렷한 이름. */
-                  "group/row relative sticky left-0 z-20 flex min-h-[2rem] items-center gap-1.5 border-r border-paper-200 bg-white px-2 py-0.5 text-left",
+                  "group/row relative sticky left-0 z-20 flex min-h-[1.85rem] items-center gap-1.5 border-r border-paper-200 bg-white px-2 py-[2px] text-left",
                 )}
               >
                 {project ? (
@@ -1701,7 +1701,7 @@ export function WeekBoard({
 
       {/* routine rows — 분류 shows as a small badge in each row, so no extra header lines */}
       <section data-week-section="routines" className="flex-none overflow-clip">
-        <div className="flex items-center justify-between gap-2 border-b border-paper-200 py-[3px] pl-2 pr-1.5">
+        <div className="flex items-center justify-between gap-2 border-b border-paper-200 py-[2px] pl-2 pr-1.5">
           <span className="text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
             루틴{routineTotal > 0 ? ` · ${routineTotal}개` : ""}
           </span>
@@ -1734,7 +1734,7 @@ export function WeekBoard({
             return (
               <div key={group.category} data-week-routine-group={group.category} className="border-t border-paper-200 first:border-t-0">
                 {/* A105(RowDay): 분류별 섹션 그룹 줄 — `루틴 · 개인` */}
-                <div className="flex items-center gap-1.5 py-[3px] pl-2.5 pr-1.5">
+                <div className="flex items-center gap-1.5 py-[2px] pl-2.5 pr-1.5">
                   <span className="text-[calc(12.5px*var(--fs))] font-medium text-ink-500">루틴</span>
                   <span className={cn("h-1.5 w-1.5 flex-none rounded-full", groupTone.dot)} aria-hidden="true" />
                   <span className="text-[calc(12.5px*var(--fs))] font-semibold text-ink-700">{group.category}</span>
@@ -1799,7 +1799,7 @@ export function WeekBoard({
                             data-week-routine-day={day}
                             data-routine-memo-cell={day}
                             className={cn(
-                              "group/cell relative flex items-center justify-center border-l border-paper-200/70 py-[3px]",
+                              "group/cell relative flex items-center justify-center border-l border-paper-200/70 py-[2px]",
                               isSameISO(day, today) && todayCell,
                             )}
                           >
