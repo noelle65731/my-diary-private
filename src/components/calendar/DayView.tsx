@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { formatFullKo, timeRangeLabel } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
+import { lunarLabel } from "@/lib/lunar";
+import { useSettings } from "@/state/settings";
 import { cn } from "@/lib/utils";
 import { routineTone, taskTone } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
@@ -64,6 +66,7 @@ export function DayView({
   showTasks = true,
 }: DayViewProps) {
   const dnd = useDnd();
+  const { settings } = useSettings();
   const { toneFor } = useEventColors();
   const categoryColor = useCategoryColors();
   const visible = events.filter((event) => !event.trash && (hiddenIncluded || !event.hidden));
@@ -104,6 +107,10 @@ export function DayView({
           <p className="mt-1 text-[calc(15px*var(--fs))] font-medium text-ink-800">
             {formatFullKo(day)}
             {holiday ? <span className="ml-1 text-[calc(14px*var(--fs))] font-normal text-red-500">{holiday}</span> : null}
+            {/* A104(RowDay P1-4): 음력 1일·15일만 작게 — 음 11.15 */}
+            {settings.showLunar && lunarLabel(day) ? (
+              <span data-lunar-label="true" className="ml-1.5 text-[calc(12.5px*var(--fs))] font-normal text-ink-400">{lunarLabel(day)}</span>
+            ) : null}
           </p>
         </div>
 

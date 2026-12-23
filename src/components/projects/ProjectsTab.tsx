@@ -8,13 +8,15 @@ import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
-import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
-import { nextTaskStatus, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
+import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo, doneDateFor } from "@/lib/date";
+import { nextTaskStatus, type BinderEntry, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { ProjectIcon } from "@/components/common/ProjectIcon";
 import { CheckIcon, ChevronRightIcon, EyeIcon, InboxIcon, PencilIcon, PlayTriIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
+import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
+import { usePrivacy } from "@/state/privacy";
 import { Switch } from "@/components/common/primitives";
 import { INDEX_DRAWER_ID, ProjectDrawer } from "@/components/projects/ProjectDrawer";
 import { ScheduleCard, ScheduleDrawer, scheduleDateLabel } from "@/components/projects/ScheduleCard";
@@ -173,7 +175,18 @@ function quadrantLabelOf(urgent: boolean, important: boolean): string {
 
 
 export function ProjectsTab() {
-  const { data, update, setRoutineCount, create, fetchBody, saveBody } = useData();
+  const { data: rawData, update, setRoutineCount, create, fetchBody, saveBody } = useData();
+  /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류의 일정·할 일·루틴만 봅니다(모든 보기·기록 공통). */
+  const privacy = usePrivacy();
+  const data = useMemo(() => {
+    if (!privacy.enabled) return rawData;
+    return {
+      ...rawData,
+      calendar: rawData.calendar.filter((event) => privacy.allowed(event.category)),
+      projects: rawData.projects.filter((task) => privacy.allowed(task.category)),
+      routines: rawData.routines.filter((routine) => privacy.allowed(routine.category)),
+    };
+  }, [rawData, privacy]);
   const { settings, set: setSetting, addCategory, removeCategory } = useSettings();
   // A16: filters and pickers share one 분류 list, so a new one shows up everywhere.
   const categoryOptions = useCategoryOptions();
@@ -538,7 +551,7 @@ export function ProjectsTab() {
     const next = nextTaskStatus(task.status, settings.taskTwoClickDone);
     void update("projects", task.id, {
       status: next,
-      doneAt: next === "완료" ? todayISO() : null,
+      doneAt: next === "완료" ? doneDateFor(task) : null,
     });
   };
 
@@ -887,6 +900,7 @@ export function ProjectsTab() {
                     key={key}
                     project={project}
                     tasks={tasks}
+                    records={data.binder}
                     taskSort={taskSort}
                     onOpenProject={setProjectId}
                     onOpenTask={(id) => void openTask(id)}
@@ -1211,6 +1225,8 @@ export function ProjectsTab() {
             >
               <EyeIcon off={settings.nowOnly} size={15} />
             </Switch>
+            {/* A104(RowDay P2-3): 프라이버시 모드 — 고른 분류만 화면에 남깁니다. */}
+            <PrivacyModeButton />
           </div>
         </div>
       </div>
@@ -1562,6 +1578,7 @@ export function ProjectsTab() {
         <HistoryView
           projects={data.projects.filter((task) => task.kind === "프로젝트")}
           tasks={data.projects.filter((task) => task.kind === "할 일")}
+          records={data.binder}
           events={data.calendar}
           routines={data.routines.filter((routine) => routine.kind === "루틴")}
           onOpenTask={(id) => void openTask(id)}
@@ -1672,6 +1689,7 @@ export function ProjectsTab() {
 function ProjectCard({
   project,
   tasks,
+  records,
   mode = "track",
   taskSort = "default",
   onOpenProject,
@@ -1687,6 +1705,8 @@ function ProjectCard({
 }: {
   project: ProjectTask;
   tasks: ProjectTask[];
+  /** A104(RowDay P1-1): 이 프로젝트에 연결된 기록(바인더 일기) — 카드 ‘최근 기록’에 함께 보입니다. */
+  records?: BinderEntry[];
   mode?: "track" | "history";
   taskSort?: CardTaskSort;
   onOpenProject: (id: string) => void;
@@ -1713,6 +1733,7 @@ function ProjectCard({
   };
 }) {
   const { create, update } = useData();
+  const { openItem } = useUi();
   const [quickAddTitle, setQuickAddTitle] = useState("");
   const [quickAddBusy, setQuickAddBusy] = useState(false);
   const { highlight, ...dragProps } = drag ?? {};
@@ -1762,6 +1783,15 @@ function ProjectCard({
   const [expanded, setExpanded] = useState(false);
   /** 기본 보기 아래 '최근 기록'은 토글과 상관없이 늘 보이고, 최근 두 개까지만 보여 줍니다. */
   const recent = doneOnly ? [] : completed.slice(0, RECENT_LOG_MAX);
+  /** A104(RowDay P1-1): 이 프로젝트에 연결된 기록(바인더 일기) — 최근 두 개. */
+  const linkedRecords = useMemo(
+    () =>
+      (records ?? [])
+        .filter((rec) => !rec.trash && rec.kind === "일기" && rec.projectIds.includes(project.id))
+        .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+        .slice(0, RECENT_LOG_MAX),
+    [records, project.id],
+  );
   const last = [...children].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
   /** A48: 제목 옆 미니 진행률 — 완료·취소를 뺀 완료 비율. */
   const donePercent = children.length > 0 ? Math.round((completed.length / children.length) * 100) : 0;
@@ -1907,6 +1937,33 @@ function ProjectCard({
       </ul>
 
       <RecentLog logKey={project.id} tasks={recent} onOpenDrawer={() => onOpenProject(project.id)} onEdit={onOpenTask} />
+
+      {/* A104(RowDay P1-1): 트랙(프로젝트) 카드에 연결된 기록 — 빠른 추가·바인더의 일기가 여기에도 보입니다. */}
+      {linkedRecords.length > 0 ? (
+        <div data-project-records={project.id} className="mt-2 border-t border-black/[0.06] pt-1.5">
+          <p className="text-[calc(13px*var(--fs))] text-ink-400">최근 일기 · 기록</p>
+          <ul className="mt-0.5 space-y-0.5">
+            {linkedRecords.map((rec) => (
+              <li key={rec.id} className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-project-record={rec.id}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openItem("binder", rec.id);
+                  }}
+                  className="min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))] text-ink-600 hover:text-ink-900"
+                >
+                  {rec.title || "기록"}
+                </button>
+                <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+                  {rec.date ? formatShort(rec.date) : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {mode === "history" ? (
         <button
@@ -2809,6 +2866,7 @@ function HistoryEventRow({
 function HistoryView({
   projects,
   tasks,
+  records,
   events,
   routines,
   onOpenTask,
@@ -2822,6 +2880,8 @@ function HistoryView({
 }: {
   projects: ProjectTask[];
   tasks: ProjectTask[];
+  /** A104(RowDay P1-1): 프로젝트 카드의 최근 기록(바인더 일기). */
+  records?: BinderEntry[];
   events: CalendarEvent[];
   routines: Routine[];
   onOpenTask: (id: string) => void;
@@ -2983,6 +3043,7 @@ function HistoryView({
                 key={project.id}
                 project={project}
                 tasks={tasks}
+                records={records}
                 mode="history"
                 restoreLabel="숨김 해제"
                 onOpenProject={onOpenProject}
@@ -3011,6 +3072,7 @@ function HistoryView({
                 key={project.id}
                 project={project}
                 tasks={tasks}
+                records={records}
                 mode="history"
                 restoreLabel="기록에서 꺼내기"
                 onOpenProject={onOpenProject}

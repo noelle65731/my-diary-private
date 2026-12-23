@@ -16,16 +16,19 @@ import {
   memoTitle,
   startOfWeekISO,
   todayISO,
+  doneDateFor,
   weekDays,
   weekKeyOf,
   weekdayKo,
   yearOptions,
 } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
-import { cn, matchesMode } from "@/lib/utils";
+import { cn, matchesMode, categoryNameOf } from "@/lib/utils";
 import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
 import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
+import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
+import { usePrivacy } from "@/state/privacy";
 import { QuickAddPopover, type QuickAddKind } from "@/components/common/QuickAddPopover";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, EyeIcon, PlusIcon } from "@/components/icons";
 import { WeekBoard } from "@/components/calendar/WeekBoard";
@@ -85,7 +88,9 @@ export function CalendarTab() {
   const { settings, addCategory, removeCategory, set: setSetting } = useSettings();
   // A16: the 분류 filter shares one list with the routine/task pickers.
   const categoryOptions = useCategoryOptions();
-  const { focus, clearFocus, openBinderForDate, setSearchOpen, setBulkOpen, openTrash, views, setView: setTabView, openTaskDraft } = useUi();
+  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setView: setTabView, openTaskDraft } = useUi();
+  /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류만 보입니다. */
+  const privacy = usePrivacy();
   /** A39: 주간·3일 게시판에서 일정 ↔ 할 일로 끌어 옮길 때의 변환(생성 후 원래 항목 정리). */
   const { eventToTask, taskToEvent } = useConvert();
   /** A49: 하루 안의 순서 저장소 — 바꾸면 모든 보기가 함께 다시 그려집니다. */
@@ -270,9 +275,10 @@ export function CalendarTab() {
         (event) =>
           (!hideHidden || (!event.hidden && !event.projectIds.some((id) => hiddenProjects.includes(id)))) &&
           (mode !== "custom" || !event.projectIds.some((id) => customHidden.projects.includes(id))) &&
-          matchesMode(mode, event, eventMode(event)),
+          matchesMode(mode, event, eventMode(event)) &&
+          privacy.allowed(eventMode(event)),
       ),
-    [data.calendar, mode, hideHidden, hiddenProjects, customHidden.projects],
+    [data.calendar, mode, hideHidden, hiddenProjects, customHidden.projects, privacy],
   );
   const tasks = useMemo(
     () =>
@@ -281,9 +287,10 @@ export function CalendarTab() {
           task.kind === "할 일" &&
           (!hideHidden || (!task.hidden && !task.projectIds.some((id) => hiddenProjects.includes(id)))) &&
           (mode !== "custom" || !task.projectIds.some((id) => customHidden.projects.includes(id))) &&
-          matchesMode(mode, task, task.category),
+          matchesMode(mode, task, task.category) &&
+          privacy.allowed(task.category),
       ),
-    [data.projects, mode, hideHidden, hiddenProjects, customHidden.projects],
+    [data.projects, mode, hideHidden, hiddenProjects, customHidden.projects, privacy],
   );
   // A6: a project sent to History never appears in the week's project rows.
   // A39: 고른 분류가 프로젝트 행에도 걸립니다(업무·개인·공부·사용자 분류).
@@ -295,17 +302,18 @@ export function CalendarTab() {
           !task.trash &&
           !task.history &&
           (!hideHidden || !task.hidden) &&
-          matchesMode(mode, task, task.category),
+          matchesMode(mode, task, task.category) &&
+          privacy.allowed(task.category),
       ),
-    [data.projects, mode, hideHidden],
+    [data.projects, mode, hideHidden, privacy],
   );
   // A6: routine rows follow the same mode filter as projects.
   const routines = useMemo(
     () =>
       data.routines.filter(
-        (routine) => !routine.trash && (!settings.nowOnly || !routine.hidden) && matchesMode(mode, routine, routine.category),
+        (routine) => !routine.trash && (!settings.nowOnly || !routine.hidden) && matchesMode(mode, routine, routine.category) && privacy.allowed(routine.category),
       ),
-    [data.routines, mode, settings.nowOnly],
+    [data.routines, mode, settings.nowOnly, privacy],
   );
   /**
    * A18: 프로젝트처럼 루틴도 NOW 스위치를 켜면 캘린더 모든 보기에서 가립니다.
@@ -314,9 +322,9 @@ export function CalendarTab() {
   const calendarRoutines = useMemo(
     () =>
       data.routines.filter(
-        (routine) => (!settings.nowOnly || !routine.hidden) && matchesMode(mode, routine, routine.category),
+        (routine) => (!settings.nowOnly || !routine.hidden) && matchesMode(mode, routine, routine.category) && privacy.allowed(routine.category),
       ),
-    [data.routines, mode, settings.nowOnly],
+    [data.routines, mode, settings.nowOnly, privacy],
   );
 
   const allWeekDays = weekDays(weekStart, settings.weekStartsOn);
@@ -390,12 +398,44 @@ export function CalendarTab() {
     const next = nextTaskStatus(task.status, settings.taskTwoClickDone);
     void update("projects", task.id, {
       status: next,
-      doneAt: next === "완료" ? todayISO() : null,
+      doneAt: next === "완료" ? doneDateFor(task) : null,
     });
   };
 
   const toggleEventDone = (event: CalendarEvent) => {
     void update("calendar", event.id, { done: !event.done });
+  };
+
+  /** A104(RowDay P1-3): 루틴 칸 한 줄 메모 — 그날 `날짜별 체크` 레코드의 기타(rich_text)에 저장합니다. */
+  const setRoutineMemo = async (routine: Routine, date: string, memo: string) => {
+    const template = routine.kind === "루틴" ? routine : (data.routines.find((item) => item.id === routine.routineIds[0]) ?? routine);
+    const check = data.routines.find(
+      (item) => item.kind === "날짜별 체크" && item.date === date && item.routineIds.includes(template.id),
+    );
+    if (check) {
+      await update("routines", check.id, { memo });
+      return;
+    }
+    if (!memo.trim()) return;
+    await create("routines", {
+      title: template.title,
+      kind: "날짜별 체크",
+      category: template.category,
+      date,
+      targetCount: template.targetCount ?? 1,
+      execCount: 0,
+      amount: template.amount,
+      unit: template.unit,
+      routineIds: [template.id],
+      memo,
+    });
+  };
+
+  /** A104(RowDay P1-2): 주간 메모 한 줄을 오늘 할 일로 — 지금 고른 분류를 따릅니다. */
+  const createTaskFromMemo = async (title: string): Promise<boolean> => {
+    const category = mode !== "all" && mode !== "custom" && mode !== "now" ? categoryNameOf(String(mode)) : "개인";
+    const created = await create("projects", { title, kind: "할 일", category, status: "미완료", date: todayISO() });
+    return Boolean(created);
   };
 
   /**
@@ -599,6 +639,7 @@ export function CalendarTab() {
       onCreateFavorite={(title) => addFavorite(title, weekStart)}
       onDeleteGoal={(goal) => void remove("calendar", goal.id)}
       onCreateMemo={createMemo}
+      onCreateTaskFromMemo={createTaskFromMemo}
       onOpenEvent={openEvent}
       onOpenTask={openTask}
       onToggleEventDone={toggleEventDone}
@@ -819,6 +860,9 @@ export function CalendarTab() {
             <EyeIcon off={settings.nowOnly} size={14} />
           </button>
 
+          {/* A104(RowDay P2-3): 프라이버시 모드(자물쇠) — 고른 분류만 화면에 남깁니다. */}
+          <PrivacyModeButton />
+
           {view !== "habit" && view !== "year" ? (
             <button
               type="button"
@@ -977,6 +1021,9 @@ export function CalendarTab() {
               events={events}
               tasks={tasks}
               projects={projects}
+              records={data.binder}
+              onOpenRecord={(id) => openItem("binder", id)}
+              onRoutineMemo={(routine, date, memo) => void setRoutineMemo(routine, date, memo)}
               showTasks={showTasks}
               onShowTasks={() => {
                 if (!showTasks) toggleTasks();
@@ -1029,6 +1076,9 @@ export function CalendarTab() {
               events={events}
               tasks={tasks}
               projects={projects}
+              records={data.binder}
+              onOpenRecord={(id) => openItem("binder", id)}
+              onRoutineMemo={(routine, date, memo) => void setRoutineMemo(routine, date, memo)}
               showTasks={showTasks}
               onShowTasks={() => {
                 if (!showTasks) toggleTasks();

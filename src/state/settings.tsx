@@ -12,7 +12,7 @@ import {
 import type { ArchiveKind } from "@/lib/types";
 import type { TaskDateOrder } from "@/lib/order";
 import { pushToast } from "@/lib/toast-bus";
-import { setClockFormat } from "@/lib/date";
+import { setClockFormat, setDoneDateBasis } from "@/lib/date";
 import { DEFAULT_REMINDER_PRESETS, normalizeReminderPresets, type ReminderPreset } from "@/lib/reminders";
 
 export type CalendarViewKey = "year" | "month" | "week" | "three" | "day" | "habit";
@@ -322,6 +322,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setClockFormat(settings.timeFormat);
   }, [settings.timeFormat]);
+
+  /** A104(RowDay P2-5): 완료일 기준 — 할 일을 완료할 때 적는 날. */
+  useEffect(() => {
+    setDoneDateBasis(settings.doneDateBasis);
+  }, [settings.doneDateBasis]);
 
   /** A104(RowDay P1-5): 밝게/어둡게/기기 설정 따르기 — `<html data-appearance>` 로 두고 globals.css 다크 토큰이 반응합니다. */
   useEffect(() => {

@@ -15,7 +15,7 @@ import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { DateInputWithDay, DetailShell, FieldRow, InlineChoice, MoreOptions, QuickDateBar, ToggleRow } from "@/components/common/detail";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
-import { formatTimeKo, todayISO } from "@/lib/date";
+import { doneDateFor, formatTimeKo, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { EyeIcon, StarIcon } from "@/components/icons";
 import {
@@ -254,7 +254,7 @@ function TaskEditorInner({
       endTime: form.timed && form.date && form.endTime && form.endTime > (form.startTime || "09:00") ? form.endTime : null,
       /* A63(B3): 마감일이 시작일보다 빠르면 저장하지 않고 비웁니다(아래에 미리 안내). */
       due: form.due && (!form.date || form.due >= form.date) ? form.due : null,
-      doneAt: completed ? existing?.doneAt ?? todayISO() : null,
+      doneAt: completed ? existing?.doneAt ?? doneDateFor({ date: form.date || null, due: form.due || null }) : null,
       urgent: form.urgent,
       important: form.important,
       hidden: form.hidden,

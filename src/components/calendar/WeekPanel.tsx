@@ -6,6 +6,7 @@ import { addDaysISO, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeri
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { isClosedTask } from "@/lib/order";
+import { useSettings } from "@/state/settings";
 import { ArrowUpRightIcon, CheckIcon, PencilIcon, PlayTriIcon, TrashIcon } from "@/components/icons";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 import { DateStampText } from "@/components/common/DateStampText";
@@ -24,6 +25,8 @@ interface WeekPanelProps {
   onDeleteGoal: (goal: CalendarEvent) => void;
   /** Creates this week's memo (title from the real writing day) with its first text. */
   onCreateMemo: (text: string) => Promise<string | null>;
+  /** A104(RowDay P1-2): 주간 메모 한 줄을 오늘 할 일로 만듭니다 — 성공하면 true. */
+  onCreateTaskFromMemo?: (title: string) => Promise<boolean> | boolean | void;
   onOpenEvent: (id: string) => void;
   onOpenTask: (id: string) => void;
   onToggleEventDone: (event: CalendarEvent) => void;
@@ -119,38 +122,112 @@ function InlineTitle({
  * A10: this week's memo is a field on the week screen itself. Typing and leaving writes
  * once; opening it and leaving without a keystroke writes nothing.
  */
-function MemoBox({
+function MemoLines({
   initial,
   placeholder,
   onCommit,
+  onCreateTask,
 }: {
   initial: string;
   placeholder: string;
   onCommit: (text: string) => void;
+  onCreateTask?: (title: string) => Promise<boolean> | boolean | void;
 }) {
   const [text, setText] = useState(initial);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setText(initial);
   }, [initial]);
 
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const commitLines = (next: string[]) => {
+    const joined = next.join("\n");
+    setText(joined);
+    if (joined !== initial) onCommit(joined);
+  };
+
+  const addLine = () => {
+    const value = draft.replace(/\s+/g, " ").trim();
+    if (!value) return;
+    setDraft("");
+    commitLines([...lines, value]);
+  };
+
+  const toTask = async (line: string, index: number) => {
+    if (!onCreateTask || busy) return;
+    setBusy(true);
+    try {
+      const ok = await onCreateTask(line);
+      if (ok !== false) commitLines(lines.filter((_, i) => i !== index));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <textarea
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => {
-        if (text !== initial) onCommit(text);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          setText(initial);
-          (event.target as HTMLTextAreaElement).blur();
-        }
-      }}
-      placeholder={placeholder}
-      aria-label="이번 주 메모"
-      className="mt-1.5 min-h-[3.4rem] w-full flex-1 resize-none rounded-xl border border-transparent bg-paper-200/70 px-2.5 py-1.5 text-[calc(14px*var(--fs))] leading-snug text-ink-700 outline-none transition focus:border-paper-400 focus:bg-white"
-    />
+    <div className="mt-1.5" data-week-memo-lines="true">
+      {lines.length === 0 ? (
+        <p className="px-1 py-1 text-[calc(13px*var(--fs))] text-ink-300">아직 메모가 없습니다. 아래에 한 줄씩 적어 보세요.</p>
+      ) : (
+        <ul className="space-y-[2px]">
+          {lines.map((line, index) => (
+            <li key={`${line}-${index}`} className="group/memo flex items-start gap-1 rounded-lg px-1.5 py-1 hover:bg-paper-200/60" data-week-memo-line={line}>
+              <span className="mt-[1px] flex-none text-ink-300" aria-hidden>
+                ·
+              </span>
+              <span className="min-w-0 flex-1 break-words text-[calc(14px*var(--fs))] leading-snug text-ink-700">{line}</span>
+              {onCreateTask ? (
+                <button
+                  type="button"
+                  data-week-memo-to-task
+                  disabled={busy}
+                  onClick={() => void toTask(line, index)}
+                  title="오늘 할 일로 만들기"
+                  className="flex-none rounded-full bg-paper-200 px-1.5 py-[1px] text-[calc(11px*var(--fs))] font-medium text-ink-500 transition hover:bg-ink-900 hover:text-white disabled:opacity-50"
+                >
+                  할 일로
+                </button>
+              ) : null}
+              <button
+                type="button"
+                data-week-memo-remove
+                onClick={() => commitLines(lines.filter((_, i) => i !== index))}
+                aria-label={`${line} 메모 삭제`}
+                title="삭제"
+                className="flex-none rounded-full px-1 text-[calc(11px*var(--fs))] text-ink-300 transition hover:bg-rose-50 hover:text-rose-500"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <textarea
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            addLine();
+          }
+          if (event.key === "Escape") {
+            setDraft("");
+            (event.target as HTMLTextAreaElement).blur();
+          }
+        }}
+        rows={1}
+        placeholder={`${placeholder}  ·  + 메모 (Enter 추가 · Shift+Enter 줄바꿈)`}
+        aria-label="주간 메모 추가"
+        data-week-memo-input
+        className="mt-1 w-full resize-none rounded-xl border border-transparent bg-paper-200/70 px-2.5 py-1.5 text-[calc(14px*var(--fs))] leading-snug text-ink-700 outline-none transition focus:border-paper-400 focus:bg-white"
+      />
+    </div>
   );
 }
 
@@ -163,6 +240,7 @@ export function WeekPanel({
   onCreateFavorite,
   onDeleteGoal,
   onCreateMemo,
+  onCreateTaskFromMemo,
   onOpenEvent,
   onOpenTask,
   onToggleEventDone,
@@ -173,6 +251,7 @@ export function WeekPanel({
   onPickDay,
   onMonth,
 }: WeekPanelProps) {
+  const { settings } = useSettings();
   const weekEnd = addDaysISO(weekStart, 6);
   const weekKey = weekKeyOf(weekStart, weekStartsOn);
   const inWeek = (date: string | null) => !!date && date >= weekStart && date <= weekEnd;
@@ -566,7 +645,7 @@ export function WeekPanel({
                           >
                             {task.title}
                           </button>
-                          {deferCount > 0 ? (
+                          {deferCount > 0 && settings.showDeferCount ? (
                             <span
                               className="flex-none whitespace-nowrap rounded-full bg-paper-200 px-1.5 py-[1px] text-[10.5px] font-medium tabular-nums text-ink-500"
                               title={`${deferCount}번 미뤘어요`}
@@ -854,11 +933,12 @@ export function WeekPanel({
                   ))}
                 </select>
               ) : null}
-              <MemoBox
+              <MemoLines
                 key={`${activeMemo?.id ?? "new"}-${weekKey}`}
                 initial={activeMemo?.memo ?? ""}
-                placeholder={savingMemo ? "저장 중…" : "이번 주 메모를 적어 두세요"}
+                placeholder={savingMemo ? "저장 중…" : "이번 주 메모"}
                 onCommit={(text) => void commitMemo(text)}
+                onCreateTask={onCreateTaskFromMemo}
               />
             </div>
 

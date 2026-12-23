@@ -12,6 +12,7 @@ import {
   CalendarIcon,
   CheckIcon,
   ClipboardCheckIcon,
+  ClockIcon,
   LayersIcon,
   ListIcon,
   PlusIcon,
@@ -33,6 +34,9 @@ import { TrashDialog } from "@/components/TrashDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { NotificationDrawer, NotificationPopup } from "@/components/NotificationDrawer";
 import { useReminders } from "@/state/reminders";
+import { FocusTimerModal } from "@/components/FocusTimerModal";
+import { MiniWindowButton } from "@/components/MiniWindow";
+import { formatRemaining, useFocusTimer } from "@/state/focus-timer";
 import { CalendarTab } from "@/components/calendar/CalendarTab";
 import { ProjectsTab } from "@/components/projects/ProjectsTab";
 import { BinderTab } from "@/components/binder/BinderTab";
@@ -79,8 +83,9 @@ export function AppShell() {
   const { status, loading, fatalError, demo, resourceErrors, refresh, data, canUndo, canRedo, undoLabel, redoLabel, undo, redo } = useData();
   const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, taskDraft, openTaskDraft, closeTaskDraft, openItem } = useUi();
   const { triggeredCount, pendingCount } = useReminders();
+  const focusTimer = useFocusTimer();
   const [notifOpen, setNotifOpen] = useState(false);
-  const [today, setToday] = useState(todayISO());
+  const [timerOpen, setTimerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quick, setQuick] = useState<QuickKind | null>(null);
   const lastTap = useRef<{ key: TabKey | null; at: number }>({ key: null, at: 0 });
@@ -141,11 +146,6 @@ export function AppShell() {
     return () => window.removeEventListener("mousemove", onMove);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chromeOpen]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setToday(todayISO()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
 
   /** Open target item when launched from a Web Push notification click (`?openResource=...&openId=...`). */
   useEffect(() => {
@@ -308,6 +308,8 @@ export function AppShell() {
               <button type="button" className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="검색">
                 <SearchIcon size={16} />
               </button>
+              {/* A104(RowDay P2-4): Chrome·Edge 데스크톱에서만 보이는 ‘작게 띄우기’ 미니 창 버튼 */}
+              <MiniWindowButton />
               <button
                 type="button"
                 data-bulk-open="chrome"
@@ -443,6 +445,25 @@ export function AppShell() {
           </div>
 
           <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 md:right-6">
+            {/* A104(RowDay P2-1): 집중 타이머 — 하단바 타이머 버튼 */}
+            <button
+              type="button"
+              data-focus-timer-open="true"
+              onClick={() => setTimerOpen(true)}
+              aria-label={focusTimer.timer ? `집중 타이머 실행 중, 남은 시간 ${formatRemaining(focusTimer.remainingMs)}` : "집중 타이머"}
+              title={focusTimer.timer ? `집중 중 · ${focusTimer.timer.task}` : "집중 타이머"}
+              className={cn(
+                "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[calc(14px*var(--fs))] font-semibold shadow-soft transition active:scale-95 md:px-3.5",
+                focusTimer.timer
+                  ? "border-ink-900 bg-ink-900 text-white"
+                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900",
+              )}
+            >
+              <ClockIcon size={17} />
+              <span className={cn("tabular-nums", focusTimer.timer ? "inline" : "hidden md:inline")}>
+                {focusTimer.timer ? formatRemaining(focusTimer.remainingMs) : "타이머"}
+              </span>
+            </button>
             <button
               type="button"
               data-notification-open="true"
@@ -533,6 +554,7 @@ export function AppShell() {
       <SettingsDialog />
       <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
       <NotificationPopup onOpenDrawer={() => setNotifOpen(true)} />
+      <FocusTimerModal open={timerOpen} onClose={() => setTimerOpen(false)} />
 
       <EventEditor open={quick === "event"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
       <RoutineEditor open={quick === "routine"} onClose={() => setQuick(null)} routineId={null} />

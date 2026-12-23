@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useData } from "@/state/store";
 import { useUi } from "@/state/ui";
-import { addDaysISO, diffDays, todayISO } from "@/lib/date";
+import { addDaysISO, diffDays, doneDateFor, todayISO } from "@/lib/date";
 import {
   currentCalendarCategory,
   type CalendarCategory,
@@ -100,7 +100,7 @@ export function useConvert(): ConvertApi {
         startTime: event.allDay ? null : event.startTime,
         endTime: event.allDay ? null : event.endTime,
         due,
-        doneAt: status === "완료" ? todayISO() : null,
+        doneAt: status === "완료" ? doneDateFor({ date: date ?? null }) : null,
         cancelReason: event.cancelReason ?? "",
         hidden: event.hidden,
         favorite: event.favorite,

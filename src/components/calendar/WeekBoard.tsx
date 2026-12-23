@@ -1,14 +1,16 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
+import type { BinderEntry, CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
+import { lunarLabel } from "@/lib/lunar";
+import { Modal } from "@/components/common/primitives";
 import { dayRoleOf, diffDays, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
 import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone } from "@/components/common/tone";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon, XIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
 import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
 import { pushToast } from "@/lib/toast-bus";
@@ -40,6 +42,11 @@ interface WeekBoardProps {
   tasks: ProjectTask[];
   projects: ProjectTask[];
   routines: Routine[];
+  /** A104(RowDay P1-1): 프로젝트에 연결된 기록(바인더 일기, `projectIds`) — 프로젝트 행 칸에 표시합니다. */
+  records?: BinderEntry[];
+  onOpenRecord?: (id: string) => void;
+  /** A104(RowDay P1-3): 루틴 칸 한 줄 메모 — `날짜별 체크` 레코드의 기타(rich_text)에 저장합니다. */
+  onRoutineMemo?: (routine: Routine, date: string, memo: string) => void;
   onSelectDay: (day: string) => void;
   /** A32: 요일 머리글·일정 칸을 누르면 그 날의 정리 목록(종일·시간 일정 + 할 일)을 엽니다. */
   onOpenDaySummary?: (day: string, startTime?: string | null) => void;
@@ -126,6 +133,9 @@ export function WeekBoard({
   tasks,
   projects,
   routines,
+  records,
+  onOpenRecord,
+  onRoutineMemo,
   onSelectDay,
   onOpenDaySummary,
   onOpenEvent,
@@ -160,7 +170,7 @@ export function WeekBoard({
   const today = todayISO();
   /** 오늘 열은 일정·프로젝트·루틴이 같은 톤으로 이어지도록 한 가지 색을 같이 씁니다.
    *  A20: #e8edf4가 너무 진하다는 요청에 흰 바탕 대비 농도를 절반으로 낮췄습니다(#f4f6fa). */
-  const todayCell = "bg-[#f4f6fa]";
+  const todayCell = "today-cell";
   /** A6: the first project row carries the collapse-all control for the whole project area. */
   const [projectsCollapsed, setProjectsCollapsed] = useState(false);
   const [postponeOpen, setPostponeOpen] = useState(false);
@@ -688,6 +698,9 @@ export function WeekBoard({
     );
   };
 
+  /** A104(RowDay P1-3): 루틴 칸 한 줄 메모 편집 팝오버(작은 모달). */
+  const [routineMemoEdit, setRoutineMemoEdit] = useState<{ routine: Routine; day: string; draft: string } | null>(null);
+
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       {/* A2: on a phone the board keeps readable column widths and scrolls sideways a little,
@@ -868,6 +881,17 @@ export function WeekBoard({
               >
                 {String(Number(day.slice(8, 10)))}
               </span>
+              {/* A104(RowDay P1-4): 음력 1일·15일만 작게 — 음 11.15 */}
+              {settings.showLunar
+                ? (() => {
+                    const lunar = lunarLabel(day);
+                    return lunar ? (
+                      <span data-lunar-label="true" className="whitespace-nowrap text-[calc(10px*var(--fs))] leading-none text-ink-400">
+                        {lunar}
+                      </span>
+                    ) : null;
+                  })()
+                : null}
             </button>
           );
         })}
@@ -1293,6 +1317,13 @@ export function WeekBoard({
                 const cell = columnOf(day)
                   .map((item) => (item.type === "task" ? item.task : null))
                   .filter((task): task is ProjectTask => !!task && rowKeyOf(task, projects) === key);
+                /** A104(RowDay P1-1): 이 프로젝트에 연결된 그날의 기록(바인더 일기) — 완료 체크 없는 칸입니다. */
+                const cellRecords =
+                  key === INBOX_KEY
+                    ? []
+                    : (records ?? []).filter(
+                        (rec) => !rec.trash && rec.kind === "일기" && rec.date === day && rec.projectIds.includes(key),
+                      );
                 return (
                   <div
                     key={day}
@@ -1316,6 +1347,22 @@ export function WeekBoard({
                     )}
                   >
                     <div className={cn(narrow ? "space-y-1.5" : "space-y-1")}>
+                      {cellRecords.map((rec) => (
+                        <button
+                          key={rec.id}
+                          type="button"
+                          data-week-record={rec.id}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onOpenRecord?.(rec.id);
+                          }}
+                          title={`${rec.title || "기록"} · 기록 (${rec.date ?? ""})`}
+                          className="flex w-full items-center gap-1 rounded-md bg-paper-100 px-1 py-[1px] text-left text-[calc(12.5px*var(--fs))] leading-tight text-ink-600 ring-1 ring-inset ring-paper-300 transition hover:bg-paper-200 hover:text-ink-900"
+                        >
+                          <BookIcon size={10} className="flex-none text-ink-400" />
+                          <span className="truncate">{rec.title || "기록"}</span>
+                        </button>
+                      ))}
                       {cell.map((task) => {
                         const done = task.status === "완료";
                         const waiting = task.status === "대기 중";
@@ -1614,31 +1661,61 @@ export function WeekBoard({
                   const scheduled = routine.repeatDays.length === 0 || routine.repeatDays.includes(weekdayKo(day));
                   const count = routineCountForDay(routines, routine, day);
                   const done = count >= target;
+                  /** A104(RowDay P1-3): 그날 `날짜별 체크` 레코드에 적은 한 줄 메모. */
+                  const checkRecord = routines.find(
+                    (item) => item.kind === "날짜별 체크" && item.date === day && item.routineIds.includes(routine.id),
+                  );
+                  const memoText = (checkRecord?.memo ?? "").split(/\r?\n/)[0]?.trim() ?? "";
                   return (
                     <div
                       key={day}
                       data-week-routine-day={day}
                       className={cn(
-                        "flex items-center justify-center border-l border-paper-300/50 py-[3px]",
+                        "flex items-center justify-center gap-0.5 border-l border-paper-300/50 py-[3px]",
                         isSameISO(day, today) && todayCell,
                       )}
                     >
                       {scheduled ? (
-                        <button
-                          type="button"
-                          onClick={() => onRoutineCount(routine, day, done ? 0 : count + 1)}
-                          title={`${routine.title} · ${count}/${target}`}
-                          className={cn(
-                            "flex h-[16px] w-[16px] items-center justify-center rounded-[4px] border text-[calc(11.5px*var(--fs))] font-semibold transition",
-                            done
-                              ? cn(tone.solid, tone.solidText)
-                              : count > 0
-                                ? cn(tone.soft, tone.text, "border-transparent")
-                                : "border-dashed border-ink-300 hover:border-ink-500",
-                          )}
-                        >
-                          {done ? <CheckIcon size={9} /> : count > 0 ? count : ""}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onRoutineCount(routine, day, done ? 0 : count + 1)}
+                            title={`${routine.title} · ${count}/${target}`}
+                            className={cn(
+                              "flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border text-[calc(11.5px*var(--fs))] font-semibold transition",
+                              done
+                                ? cn(tone.solid, tone.solidText)
+                                : count > 0
+                                  ? cn(tone.soft, tone.text, "border-transparent")
+                                  : "border-dashed border-ink-300 hover:border-ink-500",
+                            )}
+                          >
+                            {done ? <CheckIcon size={9} /> : count > 0 ? count : ""}
+                          </button>
+                          {/* 메모가 있으면 작은 점, 없으면 연한 `메모` 글자 — 누르면 한 줄 메모를 적을 수 있습니다. */}
+                          <button
+                            type="button"
+                            data-week-routine-memo={day}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setRoutineMemoEdit({ routine, day, draft: checkRecord?.memo ?? "" });
+                            }}
+                            title={memoText || "눌러서 메모"}
+                            aria-label={memoText ? `메모: ${memoText}` : `${routine.title} ${day} 눌러서 메모`}
+                            className={cn(
+                              "flex h-[16px] flex-none items-center justify-center rounded px-0.5 transition hover:bg-paper-200",
+                              memoText ? "text-ink-700" : "text-ink-300 hover:text-ink-600",
+                            )}
+                          >
+                            {memoText ? (
+                              <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden="true" />
+                            ) : (
+                              <span className={cn("leading-none", narrow ? "text-[calc(10px*var(--fs))]" : "text-[calc(10px*var(--fs))]")}>
+                                메모
+                              </span>
+                            )}
+                          </button>
+                        </>
                       ) : (
                         <span className="h-[3px] w-[3px] rounded-full bg-paper-300" />
                       )}
@@ -1811,6 +1888,61 @@ export function WeekBoard({
         </div>
       ) : null}
       <PostponeModal open={postponeOpen} onClose={() => setPostponeOpen(false)} />
+      {/* A104(RowDay P1-3): 루틴 칸 한 줄 메모 — 하루 한 줄을 그날 체크 기록의 기타에 저장합니다. */}
+      {routineMemoEdit ? (
+        <Modal
+          open
+          onClose={() => setRoutineMemoEdit(null)}
+          title={`${routineMemoEdit.routine.title} · ${Number(routineMemoEdit.day.slice(5, 7))}/${Number(routineMemoEdit.day.slice(8, 10))} 메모`}
+          subtitle="하루 한 줄 메모 — 루틴 체크 기록에 함께 저장됩니다"
+          size="sm"
+        >
+          <label className="block">
+            <span className="label">한 줄 메모</span>
+            <input
+              autoFocus
+              data-routine-memo-input
+              value={routineMemoEdit.draft}
+              onChange={(event) => setRoutineMemoEdit({ ...routineMemoEdit, draft: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, routineMemoEdit.draft.trim());
+                setRoutineMemoEdit(null);
+              }}
+              placeholder="예: 공복 유산소 30분"
+              className="input"
+            />
+          </label>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              data-routine-memo-clear
+              onClick={() => {
+                onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, "");
+                setRoutineMemoEdit(null);
+              }}
+              className="mr-auto btn-ghost btn-xs text-ink-400"
+            >
+              메모 지우기
+            </button>
+            <button type="button" onClick={() => setRoutineMemoEdit(null)} className="btn-outline btn-sm">
+              취소
+            </button>
+            <button
+              type="button"
+              data-routine-memo-save
+              onClick={() => {
+                onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, routineMemoEdit.draft.trim());
+                setRoutineMemoEdit(null);
+              }}
+              className="btn-primary btn-sm"
+            >
+              저장
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

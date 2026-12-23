@@ -1108,6 +1108,184 @@ html[data-theme="mono"] {
   --prio-other-text: #7C7065;
 }
 
+/* ───────────────── A104(RowDay P1-5): 다크 모드 — 밝게 / 어둡게 / 기기 설정 따르기 ─────────────────
+   `html[data-appearance="dark"]` 일 때만 `--c-*` 채널을 뒤집습니다. 앱의 색은 모두 이 채널을
+   거치므로 바탕(paper)은 짙게, 글자(ink)는 밝게, 카드(`bg-white`)는 어두운 표면으로 함께 바뀝니다.
+   테마 블록(html[data-theme]) 뒤에 두어 어떤 색감 테마에서도 다크가 이깁니다. */
+html[data-appearance="dark"] {
+  color-scheme: dark;
+  --c-white: 30 30 34;
+  --c-black: 245 245 245;
+  --c-paper-50: 16 16 19;
+  --c-paper-100: 24 24 28;
+  --c-paper-200: 38 38 44;
+  --c-paper-300: 56 56 64;
+  --c-paper-400: 78 78 88;
+  --c-paper-500: 132 132 142;
+  --c-ink-900: 240 238 234;
+  --c-ink-800: 224 222 217;
+  --c-ink-700: 206 204 199;
+  --c-ink-600: 186 184 179;
+  --c-ink-500: 166 164 160;
+  --c-ink-400: 146 144 140;
+  --c-ink-300: 116 116 120;
+  --c-ink-200: 86 86 92;
+  --c-line: 56 56 64;
+  --c-line-soft: 44 44 50;
+  --c-line-strong: 88 88 96;
+  --c-accent-50: 22 32 44;
+  --c-accent-100: 30 44 60;
+  --c-accent-200: 42 62 84;
+  --c-accent-300: 100 138 175;
+  --c-accent-400: 120 160 205;
+  --c-accent-500: 132 172 215;
+  --c-accent-600: 150 186 225;
+  --c-accent-700: 174 204 235;
+  --c-accent-800: 198 220 242;
+  --c-sage-50: 20 28 26;
+  --c-sage-100: 28 39 36;
+  --c-sage-200: 38 54 49;
+  --c-sage-300: 66 92 84;
+  --c-sage-400: 108 142 128;
+  --c-sage-500: 132 165 150;
+  --c-sage-600: 154 184 170;
+  --c-sage-700: 180 204 193;
+  --c-sage-800: 206 222 214;
+  --c-dusk-50: 28 23 32;
+  --c-dusk-100: 38 31 44;
+  --c-dusk-200: 52 42 62;
+  --c-dusk-300: 88 74 104;
+  --c-dusk-400: 140 122 164;
+  --c-dusk-500: 158 140 182;
+  --c-dusk-600: 178 162 200;
+  --c-dusk-700: 198 184 216;
+  --c-dusk-800: 216 205 230;
+  --c-sky-50: 18 28 36;
+  --c-sky-100: 26 40 52;
+  --c-sky-200: 38 58 74;
+  --c-sky-300: 66 94 116;
+  --c-sky-400: 104 146 176;
+  --c-sky-500: 128 168 198;
+  --c-sky-600: 150 188 216;
+  --c-sky-700: 176 206 230;
+  --c-sky-800: 200 222 240;
+  --c-blue-50: 18 26 38;
+  --c-blue-100: 26 38 56;
+  --c-blue-200: 38 56 80;
+  --c-blue-300: 66 94 130;
+  --c-blue-400: 104 144 188;
+  --c-blue-500: 128 168 210;
+  --c-blue-600: 150 188 226;
+  --c-blue-700: 176 208 238;
+  --c-blue-800: 200 224 246;
+  --c-rose-50: 34 22 22;
+  --c-rose-100: 46 30 29;
+  --c-rose-200: 62 40 38;
+  --c-rose-300: 96 60 56;
+  --c-rose-400: 180 110 98;
+  --c-rose-500: 200 128 114;
+  --c-rose-600: 222 158 144;
+  --c-rose-700: 236 188 176;
+  --c-rose-800: 246 214 206;
+  --c-red-50: 36 22 20;
+  --c-red-100: 50 30 27;
+  --c-red-200: 68 40 36;
+  --c-red-300: 104 62 56;
+  --c-red-400: 200 104 90;
+  --c-red-500: 216 124 108;
+  --c-red-600: 234 152 136;
+  --c-red-700: 244 184 170;
+  --c-red-800: 250 212 202;
+  --c-amber-50: 34 28 16;
+  --c-amber-100: 48 38 20;
+  --c-amber-200: 64 50 24;
+  --c-amber-300: 146 108 34;
+  --c-amber-400: 226 176 68;
+  --c-amber-500: 214 168 70;
+  --c-amber-600: 232 190 96;
+  --c-amber-700: 244 212 132;
+  --c-amber-800: 250 228 168;
+  --c-binder-ink: 240 238 234;
+  --c-binder-sat: 128 168 210;
+  --c-binder-sun: 214 140 126;
+  /* 파스텔(프로젝트 카드·점)은 어두운 바탕에 맞는 짙은 틴트로 — 점 색은 그대로 둡니다. */
+  --pastel-rose-bg: #3a2a2a;
+  --pastel-rose-border: #5a3a36;
+  --pastel-peach-bg: #3b2e25;
+  --pastel-peach-border: #5d4632;
+  --pastel-lemon-bg: #3a3420;
+  --pastel-lemon-border: #5e5325;
+  --pastel-mint-bg: #263133;
+  --pastel-mint-border: #3b4a4e;
+  --pastel-sky-bg: #22313b;
+  --pastel-sky-border: #345062;
+  --pastel-lavender-bg: #2a2c3c;
+  --pastel-lavender-border: #444a6b;
+  --pastel-sage-bg: #2b332a;
+  --pastel-sage-border: #47523f;
+  --pastel-cream-bg: #363026;
+  --pastel-cream-border: #56492f;
+  --pastel-aqua-bg: #203434;
+  --pastel-aqua-border: #365757;
+  --pastel-lilac-bg: #332b32;
+  --pastel-lilac-border: #554353;
+  /* 프로젝트 색 칩 팔레트의 틴트·선·글자 — 원색(hue)에서 어두운 바탕 쪽으로 섞어 만듭니다. */
+  --pal-1-soft: color-mix(in srgb, var(--pal-1) 24%, rgb(24 24 28));
+  --pal-2-soft: color-mix(in srgb, var(--pal-2) 24%, rgb(24 24 28));
+  --pal-3-soft: color-mix(in srgb, var(--pal-3) 24%, rgb(24 24 28));
+  --pal-4-soft: color-mix(in srgb, var(--pal-4) 24%, rgb(24 24 28));
+  --pal-5-soft: color-mix(in srgb, var(--pal-5) 24%, rgb(24 24 28));
+  --pal-6-soft: color-mix(in srgb, var(--pal-6) 24%, rgb(24 24 28));
+  --pal-7-soft: color-mix(in srgb, var(--pal-7) 24%, rgb(24 24 28));
+  --pal-8-soft: color-mix(in srgb, var(--pal-8) 24%, rgb(24 24 28));
+  --pal-9-soft: color-mix(in srgb, var(--pal-9) 24%, rgb(24 24 28));
+  --pal-1-text: color-mix(in srgb, var(--pal-1) 55%, white);
+  --pal-2-text: color-mix(in srgb, var(--pal-2) 55%, white);
+  --pal-3-text: color-mix(in srgb, var(--pal-3) 55%, white);
+  --pal-4-text: color-mix(in srgb, var(--pal-4) 55%, white);
+  --pal-5-text: color-mix(in srgb, var(--pal-5) 55%, white);
+  --pal-6-text: color-mix(in srgb, var(--pal-6) 55%, white);
+  --pal-7-text: color-mix(in srgb, var(--pal-7) 55%, white);
+  --pal-8-text: color-mix(in srgb, var(--pal-8) 55%, white);
+  --pal-9-text: color-mix(in srgb, var(--pal-9) 55%, white);
+  /* 우선순위 사분면 틴트·선·글자 */
+  --prio-do-tint: color-mix(in srgb, var(--prio-do) 22%, rgb(24 24 28));
+  --prio-do-line: color-mix(in srgb, var(--prio-do) 48%, rgb(24 24 28));
+  --prio-do-text: color-mix(in srgb, var(--prio-do) 55%, white);
+  --prio-plan-tint: color-mix(in srgb, var(--prio-plan) 22%, rgb(24 24 28));
+  --prio-plan-line: color-mix(in srgb, var(--prio-plan) 48%, rgb(24 24 28));
+  --prio-plan-text: color-mix(in srgb, var(--prio-plan) 55%, white);
+  --prio-urgent-tint: color-mix(in srgb, var(--prio-urgent) 22%, rgb(24 24 28));
+  --prio-urgent-line: color-mix(in srgb, var(--prio-urgent) 48%, rgb(24 24 28));
+  --prio-urgent-text: color-mix(in srgb, var(--prio-urgent) 55%, white);
+  --prio-other-tint: color-mix(in srgb, var(--prio-other) 18%, rgb(24 24 28));
+  --prio-other-line: color-mix(in srgb, var(--prio-other) 40%, rgb(24 24 28));
+  --prio-other-text: color-mix(in srgb, var(--prio-other) 55%, white);
+}
+
+/* 오늘 칸 강조 — 밝을 때는 옅은 하늘빛, 어두울 때는 조금 밝은 남회색. */
+.today-cell {
+  background-color: #f4f6fa;
+}
+html[data-appearance="dark"] .today-cell {
+  background-color: rgb(30 38 52);
+}
+/* 아카이브 빠른 메모 바 — 밝을 때의 크림색과 어두울 때의 짙은 갈색. */
+:root {
+  --qm-bg: #fbf6ec;
+  --qm-border: #d8cbb8;
+  --qm-text: #8a7355;
+  --qm-placeholder: #a89a80;
+  --qm-hover: #efe4d2;
+}
+html[data-appearance="dark"] {
+  --qm-bg: #2b2620;
+  --qm-border: #5b4e3d;
+  --qm-text: #c9b497;
+  --qm-placeholder: #8d7f6b;
+  --qm-hover: #3a3329;
+}
+
 :root {
   /* 글꼴 — 설정에서 고른 글꼴이 이 세 값을 바꿉니다. */
   --font-app: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Apple SD Gothic Neo", sans-serif;

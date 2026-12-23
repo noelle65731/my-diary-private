@@ -24,6 +24,24 @@ export function todayISO(): string {
 }
 
 /**
+ * A104(RowDay P2-5): 완료일 기준 — 체크한 날 / 할 일 날짜.
+ * 설정(SettingsProvider)이 이 값을 바꿉니다(시간 표기 `setClockFormat` 과 같은 방식).
+ */
+let doneDateBasisValue: "checked" | "scheduled" = "checked";
+export function setDoneDateBasis(basis: "checked" | "scheduled"): void {
+  doneDateBasisValue = basis;
+}
+
+/** 할 일을 완료로 바꿀 때 `완료일`에 적을 날. ‘할 일 날짜’ 기준인데 날짜가 없으면 오늘로 적습니다. */
+export function doneDateFor(task?: { date?: string | null; due?: string | null } | null): string {
+  if (doneDateBasisValue === "scheduled") {
+    const day = (task?.date ?? task?.due ?? "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+  }
+  return todayISO();
+}
+
+/**
  * A92: ISO 타임스탬프(`…Z` 포함)를 화면 시간대(브라우저 로컬)의 `YYYY-MM-DD` 로.
  * `createdAt.slice(0, 10)` 처럼 UTC 문자열을 그대로 잘라 쓰면 한국 새벽 0~9시에 어제 날짜가 됩니다.
  */

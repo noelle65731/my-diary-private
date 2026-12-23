@@ -11,7 +11,7 @@ import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colo
 import { useCategoryColors } from "@/state/category-colors";
 import { taskTone } from "@/components/common/tone";
 import { cn } from "@/lib/utils";
-import { addDaysISO, diffDays, formatPeriod, formatShort, taskPeriodLabel, todayISO } from "@/lib/date";
+import { addDaysISO, diffDays, doneDateFor, formatPeriod, formatShort, taskPeriodLabel, todayISO } from "@/lib/date";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 
 /**
@@ -207,7 +207,7 @@ export function BulkManageDialog() {
             row.id,
             {
               status: done ? "완료" : "미완료",
-              doneAt: done ? todayISO() : null,
+              doneAt: done ? doneDateFor(row as unknown as { date?: string | null; due?: string | null }) : null,
             },
             { silent: true },
           );

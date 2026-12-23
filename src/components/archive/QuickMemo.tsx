@@ -186,8 +186,8 @@ export function QuickMemoBar({
         onPickPhoto(event.dataTransfer.files);
       }}
       className={cn(
-        "pointer-events-auto mx-auto w-full max-w-[46rem] overflow-hidden rounded-2xl border bg-[#fbf6ec] shadow-[0_10px_30px_-12px_rgba(90,70,40,0.35),0_2px_6px_rgba(90,70,40,0.10)] backdrop-blur transition",
-        dragOver ? "border-ink-700 ring-2 ring-ink-900/20" : "border-[#d8cbb8]",
+        "pointer-events-auto mx-auto w-full max-w-[46rem] overflow-hidden rounded-2xl border bg-[var(--qm-bg)] shadow-[0_10px_30px_-12px_rgba(90,70,40,0.35),0_2px_6px_rgba(90,70,40,0.10)] backdrop-blur transition",
+        dragOver ? "border-ink-700 ring-2 ring-ink-900/20" : "border-[var(--qm-border)]",
       )}
     >
       {expanded ? (
@@ -200,7 +200,7 @@ export function QuickMemoBar({
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="제목"
-                className="w-full border-none bg-transparent px-0 text-[calc(16px*var(--fs))] font-semibold text-ink-900 outline-none placeholder:font-normal placeholder:text-[#a89a80]"
+                className="w-full border-none bg-transparent px-0 text-[calc(16px*var(--fs))] font-semibold text-ink-900 outline-none placeholder:font-normal placeholder:text-[var(--qm-placeholder)]"
               />
               <textarea
                 ref={bodyRef}
@@ -219,7 +219,7 @@ export function QuickMemoBar({
                 }}
                 placeholder={busy ? "사진 올리는 중…" : "메모 입력…  바깥을 누르면 저장됩니다"}
                 rows={Math.min(8, Math.max(3, body.split("\n").length))}
-                className="mt-1 w-full resize-none border-none bg-transparent px-0 text-[calc(15px*var(--fs))] leading-relaxed text-ink-800 outline-none placeholder:text-[#a89a80]"
+                className="mt-1 w-full resize-none border-none bg-transparent px-0 text-[calc(15px*var(--fs))] leading-relaxed text-ink-800 outline-none placeholder:text-[var(--qm-placeholder)]"
               />
             </div>
             <button
@@ -231,7 +231,7 @@ export function QuickMemoBar({
                 });
               }}
               aria-label="접기 (저장)"
-              className="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full text-[#a08a6a] transition hover:bg-[#efe4d2] hover:text-ink-800"
+              className="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full text-[var(--qm-placeholder)] transition hover:bg-[var(--qm-hover)] hover:text-ink-800"
             >
               <XIcon size={13} />
             </button>
@@ -240,7 +240,7 @@ export function QuickMemoBar({
           {photos.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {photos.map((photo, index) => (
-                <span key={`${photo}-${index}`} className="relative block h-14 w-14 overflow-hidden rounded-lg border border-[#d8cbb8] bg-white">
+                <span key={`${photo}-${index}`} className="relative block h-14 w-14 overflow-hidden rounded-lg border border-[var(--qm-border)] bg-white">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photoSrc(photo)} alt="" className="h-full w-full object-cover" />
                   <button
@@ -282,7 +282,7 @@ export function QuickMemoBar({
                 type="button"
                 data-quick-memo-photo
                 onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] text-[#8a7355] transition hover:bg-[#efe4d2] hover:text-ink-800"
+                className="flex items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] text-[var(--qm-text)] transition hover:bg-[var(--qm-hover)] hover:text-ink-800"
                 title="사진 첨부 (또는 Ctrl+V)"
               >
                 <ImageIcon size={12} /> 사진
@@ -301,8 +301,8 @@ export function QuickMemoBar({
             onClick={() => onExpandedChange(true)}
             className="flex min-w-0 flex-1 items-center gap-2 text-left"
           >
-            <span className="h-1.5 w-1.5 flex-none rounded-full bg-[#c1a882]" aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-[calc(14.5px*var(--fs))] text-[#a89a80]">
+            <span className="h-1.5 w-1.5 flex-none rounded-full bg-[var(--qm-text)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-[calc(14.5px*var(--fs))] text-[var(--qm-placeholder)]">
               {photos.length > 0 ? `사진 ${photos.length}장 · 메모 작성…` : "메모 작성…"}
             </span>
           </button>
@@ -310,7 +310,7 @@ export function QuickMemoBar({
             type="button"
             data-quick-memo-checklist
             onClick={startChecklist}
-            className="flex flex-none items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] text-[#8a7355] transition hover:bg-[#efe4d2] hover:text-ink-800"
+            className="flex flex-none items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] text-[var(--qm-text)] transition hover:bg-[var(--qm-hover)] hover:text-ink-800"
             title="체크리스트로 시작"
           >
             <CheckIcon size={12} /> 체크리스트
@@ -319,7 +319,7 @@ export function QuickMemoBar({
             type="button"
             data-quick-memo-photo
             onClick={() => fileRef.current?.click()}
-            className="flex flex-none items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] text-[#8a7355] transition hover:bg-[#efe4d2] hover:text-ink-800"
+            className="flex flex-none items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] text-[var(--qm-text)] transition hover:bg-[var(--qm-hover)] hover:text-ink-800"
             title="사진 첨부"
           >
             <ImageIcon size={12} /> 사진

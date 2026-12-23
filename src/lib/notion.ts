@@ -443,10 +443,16 @@ export async function readPageBody(pageId: string): Promise<PageBody> {
  */
 export async function replacePageBody(pageId: string, text: string): Promise<PageBody> {
   const before = await readPageBody(pageId);
-  const blocks = await listBlockChildren(pageId);
-  for (const block of blocks) {
-    if (block.type !== "paragraph" || block.archived) continue;
-    await deleteBlock(block.id);
+  /*
+   * A104: 설정 페이지([설정목록])에 옛 JSON 꼬리 문단 20개가 남아 있던 원인 점검 — 지우기가 중간에
+   * 끊기거나 같은 순간 다른 저장이 끼면 지운 줄 알았던 문단이 남을 수 있습니다. 문단이 더 이상
+   * 남지 않을 때까지(최대 3번) 다시 읽고 지워, 지우기가 끝난 뒤에만 새 문단을 붙입니다.
+   */
+  for (let pass = 0; pass < 3; pass += 1) {
+    const blocks = await listBlockChildren(pageId);
+    const left = blocks.filter((block) => block.type === "paragraph" && !block.archived);
+    if (left.length === 0) break;
+    for (const block of left) await deleteBlock(block.id);
   }
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") lines.pop();

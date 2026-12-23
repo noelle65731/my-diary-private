@@ -9,6 +9,8 @@ import { SettingsProvider } from "@/state/settings";
 import { SettingsSyncBridge } from "@/state/settings-sync";
 import { UiProvider } from "@/state/ui";
 import { ReminderProvider } from "@/state/reminders";
+import { PrivacyProvider } from "@/state/privacy";
+import { FocusTimerProvider } from "@/state/focus-timer";
 import { AppShell } from "@/components/AppShell";
 import { DndProvider } from "@/components/common/dnd";
 
@@ -22,10 +24,14 @@ export function AppRoot() {
               <ProjectColorProvider>
                 <ArchiveLookProvider>
                   <DndProvider>
-                    <ReminderProvider>
-                      <SettingsSyncBridge />
-                      <AppShell />
-                    </ReminderProvider>
+                    <FocusTimerProvider>
+                      <ReminderProvider>
+                        <PrivacyProvider>
+                          <SettingsSyncBridge />
+                          <AppShell />
+                        </PrivacyProvider>
+                      </ReminderProvider>
+                    </FocusTimerProvider>
                   </DndProvider>
                 </ArchiveLookProvider>
               </ProjectColorProvider>

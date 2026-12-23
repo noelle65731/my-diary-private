@@ -27,7 +27,7 @@ import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { ProjectPicker } from "@/components/editors/shared";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
-import { addDaysISO, formatShort, formatTimeKo, todayISO, weekdayKo } from "@/lib/date";
+import { addDaysISO, doneDateFor, formatShort, formatTimeKo, todayISO, weekdayKo } from "@/lib/date";
 import {
   TASK_STATUSES,
   taskStatusLabel,
@@ -119,7 +119,7 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
       : draft.history;
   if (has("status") || (projectKind && has("history"))) {
     patch.status = nextStatus;
-    patch.doneAt = nextStatus === "완료" ? task.doneAt ?? todayISO() : null;
+    patch.doneAt = nextStatus === "완료" ? task.doneAt ?? doneDateFor(task) : null;
     patch.cancelAt = nextStatus === "취소" ? task.cancelAt ?? todayISO() : null;
     if (nextStatus !== "대기 중") {
       patch.waitFor = "";
@@ -981,7 +981,7 @@ function TaskDetailInner({
               type="button"
               onClick={() => {
                 void runSequential(
-                  () => ({ status: "완료", doneAt: todayISO() }),
+                  (item) => ({ status: "완료", doneAt: doneDateFor(item) }),
                   (c) => `이후 반복 할 일 ${c}건을 완료했습니다`,
                 );
               }}

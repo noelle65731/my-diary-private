@@ -40,7 +40,7 @@ import {
   type ReviewSortBy,
   type ReviewTaskSummary,
 } from "@/lib/review";
-import { formatShort, localDayOf, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
+import { doneDateFor, formatShort, localDayOf, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { cn, uid } from "@/lib/utils";
 
 type QuadKey = "completed" | "inProgress" | "improved" | "nextSteps";
@@ -518,7 +518,10 @@ export function ReviewTab() {
             onClick={() =>
               item.isEvent
                 ? void update("calendar", item.id, { done: true })
-                : void update("projects", item.id, { status: "완료", doneAt: todayISO() })
+                : void update("projects", item.id, {
+                    status: "완료",
+                    doneAt: doneDateFor(item as unknown as { date?: string | null; due?: string | null }),
+                  })
             }
             title="완료 처리"
             aria-label={`${item.title} 완료 처리`}

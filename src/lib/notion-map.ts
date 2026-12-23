@@ -741,7 +741,8 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
     // A29: projects 에는 `즐겨찾기` 속성이 없어 favorite 를 보내지 않습니다(보내면 노션이 400).
     // 이번 주 꼭 표시는 긴급·중요로 저장됩니다 — mapTask 의 favorite 읽기를 참고하세요.
     projects: ["hidden", "trash", "memo", "sort", "projectIds"],
-    routines: ["hidden", "trash", "sort"],
+    /* A104(RowDay P1-3): 루틴 날짜별 체크의 한 줄 메모는 `기타`(rich_text)에 저장합니다. */
+    routines: ["hidden", "trash", "sort", "memo"],
     /* A45: 일기·아카이브는 `정렬`·`연결 프로젝트`·(일기는) `링크`를 화면에서 쓰지 않아
        더 이상 보내지 않습니다 — 그 열을 노션에서 지워도 저장이 그대로 됩니다. */
     binder: ["trash", "favorite"],

@@ -12,7 +12,7 @@ import { PASTELS } from "@/components/common/pastels";
 import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, EyeIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn, matchesMode } from "@/lib/utils";
-import { formatPeriod, todayISO } from "@/lib/date";
+import { doneDateFor, formatPeriod, todayISO } from "@/lib/date";
 import { nextTaskStatus, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { TaskRow } from "@/components/projects/TaskRow";
 import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon";
@@ -147,7 +147,7 @@ export function ProjectDrawer({
     const next = nextTaskStatus(task.status, settings.taskTwoClickDone);
     void update("projects", task.id, {
       status: next,
-      doneAt: next === "완료" ? todayISO() : null,
+      doneAt: next === "완료" ? doneDateFor(task) : null,
     });
   };
 
