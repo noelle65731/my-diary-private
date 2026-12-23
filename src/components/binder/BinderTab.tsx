@@ -450,7 +450,17 @@ export function BinderTab() {
       {mandalartId
         ? (() => {
             const entry = data.binder.find((item) => item.id === mandalartId);
-            return entry ? <MandalartEditor key={entry.id} entry={entry} onClose={() => setMandalartId(null)} /> : null;
+            return entry ? (
+              <MandalartEditor
+                key={entry.id}
+                entry={entry}
+                onClose={() => setMandalartId(null)}
+                onOpenDetail={(id) => {
+                  setMandalartId(null);
+                  openEntry(id);
+                }}
+              />
+            ) : null;
           })()
         : null}
     </div>

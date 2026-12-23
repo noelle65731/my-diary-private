@@ -26,7 +26,16 @@ import {
 } from "@/lib/mandalart";
 import { CheckIcon } from "@/components/icons";
 
-export function MandalartEditor({ entry, onClose }: { entry: BinderEntry; onClose: () => void }) {
+export function MandalartEditor({
+  entry,
+  onClose,
+  onOpenDetail,
+}: {
+  entry: BinderEntry;
+  onClose: () => void;
+  /** A105: 제목·날짜·즐겨찾기·삭제는 바인더 노트 상세 창에서 합니다 — 만다라트 노트도 그 창으로 열 수 있게. */
+  onOpenDetail?: (id: string) => void;
+}) {
   const { update } = useData();
   const { notify } = useUi();
   const [data, setData] = useState<Mandalart>(() => parseMandalart(entry.body) ?? createEmptyMandalart());
@@ -99,6 +108,11 @@ export function MandalartEditor({ entry, onClose }: { entry: BinderEntry; onClos
           <span className="text-ink-400">칸을 눌러 이름을 적고, 실천 칸의 ○를 눌러 도장을 찍습니다.</span>
         </div>
         <div className="flex items-center gap-2">
+          {onOpenDetail ? (
+            <button type="button" data-mandalart-open-detail="true" onClick={() => onOpenDetail(entry.id)} className="btn-outline btn-xs">
+              노트 상세
+            </button>
+          ) : null}
           <button type="button" onClick={onClose} className="btn-ghost btn-xs">
             닫기
           </button>
