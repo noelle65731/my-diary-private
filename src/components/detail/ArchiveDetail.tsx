@@ -261,6 +261,7 @@ function ArchiveDetailInner({
                   onDone={() => setField(null)}
                   display={draft.endDate ? formatFullKo(draft.endDate) : undefined}
                   placeholder="종료일 없음"
+                  onClear={() => set("endDate", "")}
                 />
                 <InlineText
                   label="종료 시간"
@@ -271,6 +272,7 @@ function ArchiveDetailInner({
                   onActivate={() => setField("endTime")}
                   onDone={() => setField(null)}
                   placeholder="종료 시간 없음"
+                  onClear={() => set("endTime", "")}
                 />
               </div>
             ) : null}

@@ -13,6 +13,7 @@ import { DateInputWithDay, FieldRow, InlineChoice, MoreOptions, QuickDateBar } f
 import { EyeIcon, StarIcon } from "@/components/icons";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
+import { hasDdayFlag, stripDdayFlag, withDdayFlag } from "@/lib/dday";
 import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryOptions } from "@/state/categories";
@@ -53,6 +54,8 @@ interface FormState {
   endTime: string;
   endDate: string;
   memo: string;
+  /** A105: 일정을 D-day 보기에 직접 올릴지 — 기타 메모의 숨김 메타 `dday:1`로 저장됩니다. */
+  dday: boolean;
   done: boolean;
   favorite: boolean;
   hidden: boolean;
@@ -75,7 +78,8 @@ function formFromEvent(event: CalendarEvent, color: EventColorKey = "default"): 
     endTime: event.endTime ?? "",
     // A multi-day event keeps its end date; a single day one ends on its own date.
     endDate: event.endDate && event.date && event.endDate > event.date ? event.endDate : "",
-    memo: event.memo,
+    memo: stripDdayFlag(event.memo),
+    dday: hasDdayFlag(event.memo),
     done: event.done,
     favorite: event.favorite,
     hidden: event.hidden,
@@ -99,7 +103,8 @@ function formFromDraft(draft?: EventDraft): FormState {
     startTime: draft?.startTime ?? "09:00",
     endTime: draft?.endTime ?? "",
     endDate: draft?.endDate ?? "",
-    memo: draft?.memo ?? "",
+    memo: stripDdayFlag(draft?.memo ?? ""),
+    dday: hasDdayFlag(draft?.memo ?? ""),
     done: false,
     favorite: draft?.favorite ?? false,
     hidden: draft?.hidden ?? false,
@@ -212,7 +217,7 @@ function EventEditorInner({
     const weekStart = startOfWeekISO(state.date, settings.weekStartsOn);
     const multi = state.kind === "일정" && !!state.endDate && state.endDate > state.date;
     const midnight = state.kind === "일정" && !state.allDay && !!state.startTime && !!state.endTime && state.endTime <= state.startTime && !multi;
-    const spans = spansFromMarkdown(state.memo);
+    const spans = spansFromMarkdown(withDdayFlag(state.memo, state.kind === "일정" ? state.dday : false));
     return {
       title: state.title.trim(),
       kind: state.kind,
@@ -524,6 +529,20 @@ function EventEditorInner({
                     >
                       여러 날
                     </button>
+                    <button
+                      type="button"
+                      data-editor-dday="true"
+                      aria-pressed={form.dday}
+                      aria-label={form.dday ? "D-day로 표시 (켜짐)" : "D-day로 표시"}
+                      title="켜면 프로젝트 탭 D-day 보기에 이 일정이 뜹니다 (끝나는 날 기준)"
+                      onClick={() => patch("dday", !form.dday)}
+                      className={cn(
+                        "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
+                        form.dday ? "border-rose-300 bg-rose-50 text-rose-600" : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
+                      )}
+                    >
+                      {form.dday ? "✓ D-day로 표시" : "D-day로 표시"}
+                    </button>
                   </>
                 ) : null}
               </div>
@@ -551,21 +570,49 @@ function EventEditorInner({
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
                     <span className="label">시작 시각</span>
-                    <input
-                      type="time"
-                      value={form.startTime}
-                      onChange={(event) => patch("startTime", event.target.value)}
-                      className="input h-8 py-0"
-                    />
+                    <span className="relative block">
+                      <input
+                        type="time"
+                        value={form.startTime}
+                        onChange={(event) => patch("startTime", event.target.value)}
+                        className="input h-8 w-full py-0 pr-7"
+                      />
+                      {form.startTime ? (
+                        <button
+                          type="button"
+                          data-event-clear="startTime"
+                          aria-label="시작 시각 비우기"
+                          title="시작 시각 비우기"
+                          onClick={() => patch("startTime", "")}
+                          className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                        >
+                          ×
+                        </button>
+                      ) : null}
+                    </span>
                   </label>
                   <label className="block">
                     <span className="label">종료 시각</span>
-                    <input
-                      type="time"
-                      value={form.endTime}
-                      onChange={(event) => patch("endTime", event.target.value)}
-                      className="input h-8 py-0"
-                    />
+                    <span className="relative block">
+                      <input
+                        type="time"
+                        value={form.endTime}
+                        onChange={(event) => patch("endTime", event.target.value)}
+                        className="input h-8 w-full py-0 pr-7"
+                      />
+                      {form.endTime ? (
+                        <button
+                          type="button"
+                          data-event-clear="endTime"
+                          aria-label="종료 시각 비우기"
+                          title="종료 시각 비우기"
+                          onClick={() => patch("endTime", "")}
+                          className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                        >
+                          ×
+                        </button>
+                      ) : null}
+                    </span>
                   </label>
                 </div>
               ) : null}
@@ -586,6 +633,7 @@ function EventEditorInner({
                       min={form.date}
                       onFocus={() => setQuickDateFor("endDate")}
                       onChange={(value) => patch("endDate", value)}
+                      onClear={() => patch("endDate", "")}
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

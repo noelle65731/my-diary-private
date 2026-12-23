@@ -38,6 +38,8 @@ import { BinderDetail } from "@/components/detail/BinderDetail";
 import { eventCoversDay, tasksForDay } from "@/components/calendar/calendar-utils";
 import type { CalendarEvent } from "@/lib/types";
 import { useDnd } from "@/components/common/dnd";
+import { MandalartEditor } from "@/components/binder/MandalartEditor";
+import { defaultMandalartBody, isMandalartBody, mandalartProgress, parseMandalart } from "@/lib/mandalart";
 
 type BinderView = "weekly" | "daily" | "notes";
 
@@ -53,6 +55,24 @@ interface AgendaItem {
   waiting: boolean;
   /** 마감이 이 날이거나 다른 날인 할 일 */
   dueNote: string;
+}
+
+/** A105: 주간 일기 `이번 주 한 줄` — 주 시작일을 키로 이 브라우저(localStorage)에 남깁니다. */
+const WEEK_LINE_KEY = "my-diary:binder-week-line:v1";
+function readWeekLines(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(WEEK_LINE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "string") out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 export function BinderTab() {
@@ -76,6 +96,20 @@ export function BinderTab() {
 
   const diaries = useMemo(() => data.binder.filter((entry) => entry.kind === "일기" && !entry.trash), [data.binder]);
   const notes = useMemo(() => data.binder.filter((entry) => entry.kind === "노트" && !entry.trash), [data.binder]);
+  /** A105: 주간 일기 한 줄 요약(주 시작일마다)과 만다라트 편집 중인 노트. */
+  const [weekLines, setWeekLines] = useState<Record<string, string>>(() => readWeekLines());
+  const [mandalartId, setMandalartId] = useState<string | null>(null);
+  const patchWeekLine = (weekKey: string, value: string) => {
+    setWeekLines((current) => {
+      const next = { ...current, [weekKey]: value };
+      try {
+        window.localStorage.setItem(WEEK_LINE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   useTabReset("binder", () => {
     setView("weekly");
@@ -283,6 +317,20 @@ export function BinderTab() {
       {view === "notes" ? <div className="mt-2 text-[calc(14px*var(--fs))] text-ink-400">{formatMonthKo(cursor)}</div> : null}
 
       {view === "weekly" ? (
+        /* A105(RowDay): 주간 보기 맨 위 `이번 주 한 줄` — 이 주에 대한 한 줄 요약을 적습니다. */
+        <div className="mt-3 flex items-center gap-2 border-b border-paper-300 pb-2" data-binder-week-line={weekStart}>
+          <span className="h-2.5 w-2.5 flex-none rounded-full border border-paper-400" aria-hidden="true" />
+          <input
+            value={weekLines[weekStart] ?? ""}
+            onChange={(event) => patchWeekLine(weekStart, event.target.value)}
+            placeholder="이번 주 한 줄"
+            aria-label="이번 주 한 줄"
+            className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[calc(15px*var(--fs))] font-medium text-ink-900 outline-none placeholder:font-normal placeholder:text-ink-300"
+          />
+        </div>
+      ) : null}
+
+      {view === "weekly" ? (
         <div
           className={cn(
             "mt-3",
@@ -348,8 +396,24 @@ export function BinderTab() {
             notes={notes}
             month={month}
             onMonth={setMonth}
-            onOpen={openEntry}
+            onOpen={(id) => {
+              const entry = data.binder.find((item) => item.id === id);
+              /* A105: 만다라트 노트는 9×9 격자 편집기로 열고, 보통 노트는 기존 편집기로 엽니다. */
+              if (entry && isMandalartBody(entry.body)) setMandalartId(id);
+              else openEntry(id);
+            }}
             onNew={() => openNew(cursor, "노트")}
+            onNewMandalart={() => {
+              void (async () => {
+                const created = await create("binder", {
+                  title: `만다라트 ${todayISO().slice(0, 4)}`,
+                  kind: "노트",
+                  date: todayISO(),
+                  body: defaultMandalartBody(),
+                });
+                if (created) setMandalartId(created.id);
+              })();
+            }}
             onPin={(note) => {
               void update("binder", note.id, { favorite: !note.favorite }, { silent: true }).then((ok) => {
                 if (ok) pushToast(note.favorite ? "상단 고정을 해제했습니다" : "맨 위에 고정했습니다");
@@ -381,6 +445,14 @@ export function BinderTab() {
           setEditorDraft(null);
         }}
       />
+
+      {/* A105: 만다라트 9×9 노트 편집기 */}
+      {mandalartId
+        ? (() => {
+            const entry = data.binder.find((item) => item.id === mandalartId);
+            return entry ? <MandalartEditor key={entry.id} entry={entry} onClose={() => setMandalartId(null)} /> : null;
+          })()
+        : null}
     </div>
   );
 }
@@ -1370,6 +1442,7 @@ function NotesView({
   onMonth,
   onOpen,
   onNew,
+  onNewMandalart,
   onPin,
 }: {
   notes: BinderEntry[];
@@ -1377,6 +1450,8 @@ function NotesView({
   onMonth: (month: string) => void;
   onOpen: (id: string) => void;
   onNew: () => void;
+  /** A105: 만다라트 9×9 노트 템플릿으로 새 노트를 만듭니다. */
+  onNewMandalart: () => void;
   /** A45: 상단 고정핀 — 노션 `즐겨찾기` 속성에 저장됩니다. */
   onPin: (note: BinderEntry) => void;
   onCreateEntry: (title: string, date: string) => Promise<void>;
@@ -1404,6 +1479,15 @@ function NotesView({
           placeholder="노트 검색"
           className="input w-auto min-w-[9rem] flex-1 py-1.5 text-[calc(15px*var(--fs))] sm:max-w-[16rem]"
         />
+        <button
+          type="button"
+          data-binder-new-mandalart="true"
+          onClick={onNewMandalart}
+          className="inline-flex items-center gap-1 rounded-full border border-paper-300 bg-white px-2.5 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          title="중앙 목표 · 8개 세부 목표 · 64개 실천 항목 만다라트 노트 만들기"
+        >
+          <PlusIcon size={12} /> 만다라트
+        </button>
         <span className="ml-auto text-[calc(13.5px*var(--fs))] text-ink-400">{filtered.length}개</span>
       </div>
 
@@ -1421,7 +1505,9 @@ function NotesView({
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((note) => {
-            const lines = previewText(note.body, 3);
+            const mandalart = isMandalartBody(note.body) ? parseMandalart(note.body) : null;
+            const mandalartStats = mandalart ? mandalartProgress(mandalart) : null;
+            const lines = mandalart ? [`중앙 목표: ${mandalart.goal || "(비어 있음)"}`, ...mandalart.subgoals.filter((s) => s.title.trim()).slice(0, 2).map((s) => `· ${s.title}`)] : previewText(note.body, 3);
             return (
               <div
                 key={note.id}
@@ -1463,6 +1549,11 @@ function NotesView({
                 <p className="mt-0.5 text-[calc(13.5px*var(--fs))] text-ink-400">
                   {note.date ? `${formatShort(note.date)} ${weekdayKo(note.date)}` : "날짜 없음"}
                   {note.tags.length > 0 ? ` · ${note.tags.map((tag) => `#${tag}`).join(" ")}` : ""}
+                  {mandalartStats ? (
+                    <span className="ml-1 rounded-full bg-rose-50 px-1.5 py-[1px] text-[calc(12px*var(--fs))] font-medium text-rose-600" data-note-mandalart={note.id}>
+                      만다라트 · 실천 {mandalartStats.done}/{mandalartStats.total}
+                    </span>
+                  ) : null}
                 </p>
                 <div className="mt-1.5 space-y-0.5">
                   {lines.length === 0 ? (

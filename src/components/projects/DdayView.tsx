@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { eventDdayTarget } from "@/lib/dday";
 import { useProjectColors } from "@/state/project-colors";
 import { cn } from "@/lib/utils";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
@@ -22,7 +23,9 @@ interface DdayEntry {
 /**
  * RowDay-style 4-column D-day board:
  *   지난 날 (< 0) | 7일 안 (0..7) | 30일 안 (8..30) | 나중에 (> 30)
- * A104: 마감일(due)이 정해진 할 일/프로젝트 + 종료일(endDate)이 정해진 일정만 표시합니다.
+ * A104: 마감일(due)이 정해진 할 일/프로젝트만 표시합니다.
+ * A105: 일정은 기간(endDate)이 있다고 무조건 D-day로 올리지 않고, 편집에서 `D-day로 표시`를
+ *      직접 켠 일정(기타 메모의 숨김 메타 `dday:1`)만 표시합니다.
  */
 export function DdayView({
   items,
@@ -72,14 +75,15 @@ export function DdayView({
     for (const event of events) {
       if (event.trash || event.hidden || event.done || event.canceled) continue;
       if (event.kind !== "일정") continue;
-      const end = (event.endDate || "").slice(0, 10);
-      if (!end) continue;
+      /* A105: 명시적으로 D-day로 표시한 일정만 (기간 일정이면 마지막 날 기준). */
+      const target = eventDdayTarget(event);
+      if (!target) continue;
       entries.push({
         kind: "event",
         id: event.id,
         title: event.title,
-        target: end,
-        daysLeft: diffDays(end, today),
+        target,
+        daysLeft: diffDays(target, today),
         ownerTitle: `일정 · ${event.category}`,
         ownerLine: "#64748b",
       });

@@ -24,7 +24,7 @@ import {
 } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode, categoryNameOf } from "@/lib/utils";
-import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskDraft } from "@/lib/types";
+import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskCategory, TaskDraft } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
 import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
 import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
@@ -173,7 +173,7 @@ export function CalendarTab() {
   /** A41 → A92: PC 주간·3일의 오른쪽 패널은 기본 접힘(중요·메모 버튼으로 열기). */
   const [panelCollapsed, setPanelCollapsed] = useState(true);
   /** A92/A95: 간략 추가 팝오버 (할 일 · 일정 · 기록 · 루틴 · 반복 · 시작 시각 보존) */
-  const [quickAdd, setQuickAdd] = useState<{ open: boolean; kind: QuickAddKind; date?: string | null; startTime?: string | null; projectId?: string }>({ open: false, kind: "event" });
+  const [quickAdd, setQuickAdd] = useState<{ open: boolean; kind: QuickAddKind; date?: string | null; startTime?: string | null; projectId?: string; category?: TaskCategory }>({ open: false, kind: "event" });
   /** A44/A95: 캘린더에 할 일·프로젝트 행 표시 — 기본 ON(RowDay 통합 뷰). */
   const [showTasks, setShowTasks] = useState(true);
   /** A41: 주간 칸의 프로젝트·index 이름을 누르면 프로젝트 탭과 같은 서랍이 열립니다. */
@@ -853,11 +853,14 @@ export function CalendarTab() {
             aria-label="NOW 숨김 가리기"
             title="켜면 NOW 숨김 항목을 가립니다"
             className={cn(
-              "inline-flex h-7 w-7 flex-none items-center justify-center rounded-full transition",
-              settings.nowOnly ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
+              "inline-flex h-7 w-7 flex-none items-center justify-center rounded-full border transition",
+              /* A105: 흐린 회색 대신 평소에도 또렷이 — 흰 바탕 + 진한 테두리·잉크색 아이콘. */
+              settings.nowOnly
+                ? "border-ink-900 bg-ink-900 text-white"
+                : "border-paper-400 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900",
             )}
           >
-            <EyeIcon off={settings.nowOnly} size={14} />
+            <EyeIcon off={settings.nowOnly} size={15} />
           </button>
 
           {/* A104(RowDay P2-3): 프라이버시 모드(자물쇠) — 고른 분류만 화면에 남깁니다. */}
@@ -1057,7 +1060,15 @@ export function CalendarTab() {
               onToggleTask={toggleTask}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
               onCreateTaskForProject={(projectId, date) =>
-                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined, startTime: null })
+                /* A105: 프로젝트 안에서 새 할 일을 열면 그 프로젝트의 분류를 그대로 물려받습니다(작성 중 바꿀 수 있음). */
+                setQuickAdd({
+                  open: true,
+                  kind: "task",
+                  projectId: projectId || undefined,
+                  category: projectId ? data.projects.find((p) => p.id === projectId)?.category : undefined,
+                  date: date || undefined,
+                  startTime: null,
+                })
               }
               onCreateRoutine={() => setRoutineId("new")}
               mode={mode}
@@ -1112,7 +1123,14 @@ export function CalendarTab() {
               onToggleTask={toggleTask}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
               onCreateTaskForProject={(projectId, date) =>
-                setQuickAdd({ open: true, kind: "task", projectId: projectId || undefined, date: date || undefined, startTime: null })
+                setQuickAdd({
+                  open: true,
+                  kind: "task",
+                  projectId: projectId || undefined,
+                  category: projectId ? data.projects.find((p) => p.id === projectId)?.category : undefined,
+                  date: date || undefined,
+                  startTime: null,
+                })
               }
               onCreateRoutine={() => setRoutineId("new")}
               mode={mode}
@@ -1153,6 +1171,7 @@ export function CalendarTab() {
               routines={calendarRoutines}
               hiddenIncluded={hiddenIncluded}
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
+              onRoutineMemo={(routine, date, memo) => void setRoutineMemo(routine, date, memo)}
               onOpenRoutine={(id) => setRoutineId(id)}
               onCreateRoutine={() => setRoutineId("new")}
             />
@@ -1366,6 +1385,7 @@ export function CalendarTab() {
         initialDate={quickAdd.date}
         initialStartTime={quickAdd.startTime}
         initialProjectId={quickAdd.projectId}
+        initialCategory={quickAdd.category}
         onClose={() => setQuickAdd((cur) => ({ ...cur, open: false }))}
         onOpenFullEvent={(draft) => setEventEditor({ open: true, id: null, draft })}
         onOpenFullTask={(draft) => openTaskDraft(draft)}

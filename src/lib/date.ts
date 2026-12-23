@@ -353,7 +353,10 @@ export function dayRoleOf(
 ): "start" | "due" | "only" | null {
   const date = task.date ? task.date.slice(0, 10) : "";
   const due = task.due ? task.due.slice(0, 10) : "";
-  const ranged = Boolean(date && due && due > date);
+  /* A105: 진행일 없이 마감일만 있는 할 일은 그 날이 곧 마감일입니다 — `마감`·D-day 배지가 뜨도록 `due`로. */
+  if (!date) return due && due === day ? "due" : null;
+  if (!due) return date === day ? "only" : null;
+  const ranged = due > date;
   if (!ranged) {
     const single = date || due;
     return single && single === day ? "only" : null;

@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { BinderEntry, CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
 import { lunarLabel } from "@/lib/lunar";
-import { Modal } from "@/components/common/primitives";
+import { RoutineMemoModal, createLongPressTracker } from "@/components/calendar/RoutineMemoModal";
 import { dayRoleOf, diffDays, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
 import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone } from "@/components/common/tone";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
+import { ProjectIcon } from "@/components/common/ProjectIcon";
 import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
 import { pushToast } from "@/lib/toast-bus";
@@ -98,6 +99,22 @@ interface WeekBoardProps {
 
 /** 프로젝트가 없는 할 일은 게시판에서 index 행으로 모입니다. */
 const INBOX_KEY = "inbox";
+/** A105: 왼쪽 이름 열 너비 — 경계를 끌어 조절하고 이 브라우저에 남깁니다. */
+const GUTTER_KEY = "my-diary:week-gutter:v1";
+const GUTTER_DEFAULT = 9;
+const GUTTER_MIN = 6;
+const GUTTER_MAX = 18;
+
+function readGutterRem(): number {
+  if (typeof window === "undefined") return GUTTER_DEFAULT;
+  try {
+    const raw = Number(window.localStorage.getItem(GUTTER_KEY));
+    if (Number.isFinite(raw) && raw >= GUTTER_MIN && raw <= GUTTER_MAX) return raw;
+  } catch {
+    /* ignore */
+  }
+  return GUTTER_DEFAULT;
+}
 /** A40: 주간·3일 보기의 프로젝트 행·루틴 행 순서는 이 브라우저에 남깁니다. */
 const ROW_ORDER_KEY = "my-diary:week-row-order:v1";
 
@@ -351,12 +368,52 @@ export function WeekBoard({
     scroller.current.scrollLeft += delta - (scroller.current.clientWidth - box.width) / 2;
   }, [narrow, dayKey]);
   /* the frozen left column: wide enough on a phone to read a project or routine name;
-     on a desktop a little wider so '브랜드 포트폴리오' is not cut to '브랜드 포…' */
-  const gutter = narrow ? "6rem" : "9rem";
+     on a desktop a little wider so '브랜드 포트폴리오' is not cut to '브랜드 포…'
+     A105: 경계를 끌어 너비를 바꾸고 이 브라우저(localStorage)에 남깁니다. */
+  const [gutterRem, setGutterRem] = useState<number>(() => readGutterRem());
+  const gutterRef = useRef(gutterRem);
+  gutterRef.current = gutterRem;
+  const gutter = narrow ? "6rem" : `${gutterRem}rem`;
   const grid = useMemo(
     () => ({ gridTemplateColumns: `${gutter} repeat(${days.length}, minmax(0, 1fr))` }),
     [days.length, gutter],
   );
+  const startGutterDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startRem = gutterRef.current;
+    const pxPerRem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 15;
+    const onMove = (moveEvent: PointerEvent) => {
+      const next = Math.max(GUTTER_MIN, Math.min(GUTTER_MAX, startRem + (moveEvent.clientX - startX) / pxPerRem));
+      const rounded = Math.round(next * 4) / 4;
+      gutterRef.current = rounded;
+      setGutterRem(rounded);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      try {
+        window.localStorage.setItem(GUTTER_KEY, String(gutterRef.current));
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+  const resetGutter = () => {
+    gutterRef.current = GUTTER_DEFAULT;
+    setGutterRem(GUTTER_DEFAULT);
+    try {
+      window.localStorage.setItem(GUTTER_KEY, String(GUTTER_DEFAULT));
+    } catch {
+      /* ignore */
+    }
+  };
 
   const visibleEvents = useMemo(() => events.filter((event) => !event.trash), [events]);
   // B4: a canceled task stays faintly in its own place (with its reason), never vanishes.
@@ -481,10 +538,13 @@ export function WeekBoard({
   })();
 
   const routineTotal = routineGroups.reduce((sum, group) => sum + group.items.length, 0);
-  /** A16: no 분류 header rows — each row carries its own badge, sorted by 분류 first. */
-  /** A40: 루틴 행도 끌어서 정한 순서를 따릅니다(정한 적 없으면 분류·원래 순서). */
-  const routineRows = [...routineGroups.flatMap((group) => group.items.map((routine) => ({ routine, category: group.category })))]
-    .sort((a, b) => orderOf(rowOrder.routines, a.routine.id) - orderOf(rowOrder.routines, b.routine.id));
+  /** A105(RowDay): 분류별 섹션 그룹(`루틴 · 개인` / `루틴 · 공부`)으로 묶고,
+   *  각 그룹 안에서는 끌어서 정한 순서(정한 적 없으면 원래 순서)를 따릅니다. */
+  const routineRows = routineGroups.flatMap((group) =>
+    [...group.items]
+      .sort((a, b) => orderOf(rowOrder.routines, a.id) - orderOf(rowOrder.routines, b.id))
+      .map((routine) => ({ routine, category: group.category })),
+  );
 
   /** A40: 행을 끌어 다른 행 앞으로 옮깁니다 — 저장된 순서 배열만 다시 적습니다. */
   const moveRow = (kind: keyof RowOrder, dragId: string, targetId: string, after = false) => {
@@ -700,6 +760,10 @@ export function WeekBoard({
 
   /** A104(RowDay P1-3): 루틴 칸 한 줄 메모 편집 팝오버(작은 모달). */
   const [routineMemoEdit, setRoutineMemoEdit] = useState<{ routine: Routine; day: string; draft: string } | null>(null);
+  /** A105: 모바일 길게 누르기 — 횟수 토글과 겹치지 않고 그날 메모 편집 창을 엽니다. */
+  const lpRef = useRef<ReturnType<typeof createLongPressTracker> | null>(null);
+  if (lpRef.current === null) lpRef.current = createLongPressTracker();
+  const longPress = lpRef.current;
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -787,7 +851,20 @@ export function WeekBoard({
         style={grid}
         data-week-header="true"
       >
-        <div className="sticky left-0 z-40 flex flex-col items-center justify-center self-stretch border-r border-paper-300 bg-white px-1 pb-1 pt-1 text-center">
+        <div className="relative sticky left-0 z-40 flex flex-col items-center justify-center self-stretch border-r border-paper-300 bg-white px-1 pb-1 pt-1 text-center">
+          {/* A105: 이름 열 오른쪽 경계를 끌어 너비 조절 · 두 번 누르면 기본(9rem) */}
+          {narrow ? null : (
+            <span
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="이름 열 너비 조절"
+              data-week-gutter-handle="true"
+              title="끌어서 이름 칸 너비 조절 · 두 번 누르면 기본"
+              onPointerDown={startGutterDrag}
+              onDoubleClick={resetGutter}
+              className="absolute -right-[4px] top-0 z-50 h-full w-[8px] cursor-col-resize touch-none select-none"
+            />
+          )}
           {(() => {
             const first = days[0];
             const last = days[days.length - 1];
@@ -902,13 +979,14 @@ export function WeekBoard({
       <div
         data-week-frame="true"
         className={cn(
-          "flex min-w-0 flex-col overflow-clip rounded-xl border-2 border-[#6b7280] bg-white",
+          "flex min-w-0 flex-col overflow-clip rounded-xl border border-paper-300/70 bg-white",
+          /* A104(RowDay): 진한 검정 테두리 대신 얇은 연회색 1px 선으로 맑게. */
           /* A18: 내용이 짧으면 남는 높이를 채우고, 길면 잘리지 않고 게시판과 함께 자랍니다. */
           narrow ? "min-h-0 flex-none" : "min-h-fit flex-1",
         )}
       >
-      <section data-week-section="schedule" className="flex-none overflow-clip border-b-2 border-[#6b7280]">
-      <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-300/70 bg-paper-50/60 py-[3px] pl-2 pr-1.5">
+      <section data-week-section="schedule" className="flex-none overflow-clip border-b border-paper-200">
+      <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-200 py-[3px] pl-2 pr-1.5">
         <span className="truncate text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
           일정{weekEventCount > 0 ? ` · ${weekEventCount}개` : ""}
         </span>
@@ -960,7 +1038,7 @@ export function WeekBoard({
       {scheduleCollapsed ? null : scheduleMode === "timeline" ? (
         <div className="border-t border-paper-200" data-week-timeline="true">
           {spanBars.length > 0 ? (
-            <div className="relative border-b border-paper-200 bg-paper-50/40" style={{ height: barsHeight + 4, marginLeft: "3.2rem" }} data-span-bars="true">
+            <div className="relative border-b border-paper-200 bg-paper-50/40" style={{ height: barsHeight + 4, marginLeft: gutter }} data-span-bars="true">
               {spanBars.map(({ event, startIdx, span, lane, cutStart, cutEnd }) => {
                 const tone = toneFor(event);
                 return (
@@ -994,14 +1072,15 @@ export function WeekBoard({
               })}
             </div>
           ) : null}
-          <div className="max-h-[420px] overflow-y-auto">
+          {/* A105: 14~15인지 한 화면(높이 800~900)에서 루틴 6번째 줄까지 최대한 보이도록 시간표를 살짝 컴팩트하게. */}
+          <div className="overflow-y-auto pb-1" style={{ maxHeight: "clamp(190px, calc(100dvh - 28rem), 460px)" }}>
             <Timeline
               days={days}
               events={events.filter((event) => event.kind === "일정" && !isSpanned(event))}
               startHour={settings.weekStartHour}
               endHour={settings.weekEndHour}
-              hourHeight={34}
-              gutterWidth="3.2rem"
+              hourHeight={32}
+              gutterWidth={gutter}
               onOpenEvent={onOpenEvent}
               onCreate={onCreate}
               onMoveEvent={onMoveEvent}
@@ -1208,13 +1287,13 @@ export function WeekBoard({
         data-week-section="projects"
         data-week-projects="true"
         className={cn(
-          "overflow-clip border-b-2 border-[#6b7280]",
+          "overflow-clip border-b border-paper-200",
           /* A44: `할 일` 토글이 꺼져 프로젝트 행이 없을 때는 머리글 줄만 남기고 자리를 비우지 않습니다. */
           narrow || !showTasks ? "flex-none" : "min-h-fit flex-1",
         )}
       >
       <div>
-        <div className="flex items-center justify-between border-b border-paper-300/70 bg-paper-50/60 py-[3px] pl-2 pr-1.5">
+        <div className="flex items-center justify-between border-b border-paper-200 py-[3px] pl-2 pr-1.5">
           <span className="flex items-baseline gap-1.5 text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
             프로젝트
             {/* A44: `할 일` 토글이 꺼져 있어도 이 주의 할 일이 몇 개인지는 연한 회색으로 남깁니다. */}
@@ -1266,8 +1345,8 @@ export function WeekBoard({
                 data-drop-project={key}
                 data-week-project-row={key}
                 className={cn(
-                  "group/row relative sticky left-0 z-20 flex min-h-[2rem] items-center justify-center border-r border-paper-300 px-1 py-0.5 text-center",
-                  project ? pastelOf(project.id).bg : "bg-white",
+                  /* A104(RowDay): 진한 파스텔 바탕 칠 대신 순백 바탕 + 둥근 파스텔 아이콘 + 또렷한 이름. */
+                  "group/row relative sticky left-0 z-20 flex min-h-[2rem] items-center gap-1.5 border-r border-paper-200 bg-white px-2 py-0.5 text-left",
                 )}
               >
                 {project ? (
@@ -1279,21 +1358,33 @@ export function WeekBoard({
                     data-week-row-grip={project.id}
                     onPointerDown={startRowDrag("projects", key, project.title)}
                     onClick={(event) => event.stopPropagation()}
-                    className="absolute left-0.5 top-1/2 -translate-y-1/2 cursor-grab touch-none select-none px-0.5 text-[calc(11px*var(--fs))] leading-none text-ink-300 opacity-40 transition hover:text-ink-700 group-hover/row:opacity-100 active:cursor-grabbing"
+                    className="absolute left-0.5 top-1/2 -translate-y-1/2 cursor-grab touch-none select-none px-0.5 text-[calc(11px*var(--fs))] leading-none text-ink-300 opacity-100 transition hover:text-ink-700 active:cursor-grabbing [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
                   >
                     ⠿
                   </span>
                 ) : null}
-                <div className="flex min-w-0 flex-1 items-center justify-center gap-1 text-center">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
                   {project ? (
-                    <span className={cn("h-2 w-2 flex-none rounded-full", tone ? tone.dot : "bg-paper-400")} aria-hidden="true" />
-                  ) : null}
+                    <span
+                      className={cn(
+                        "flex h-[22px] w-[22px] flex-none items-center justify-center overflow-hidden rounded-lg text-[calc(12px*var(--fs))] leading-none",
+                        pastelOf(project.id).bg,
+                      )}
+                      aria-hidden="true"
+                    >
+                      <ProjectIcon icon={project.icon} seed={project.id} category={project.category} className="h-full w-full text-[calc(12px*var(--fs))]" />
+                    </span>
+                  ) : (
+                    <span className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-lg bg-paper-200 text-ink-500" aria-hidden="true">
+                      <BookIcon size={12} />
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
                       onOpenProject ? onOpenProject(key) : project ? onOpenTask(project.id) : onCreateTaskForProject("")
                     }
-                    className="line-clamp-2 min-w-0 max-w-full break-keep text-center text-[calc(14px*var(--fs))] font-semibold leading-[1.15] text-ink-900 hover:text-ink-900"
+                    className="line-clamp-2 min-w-0 max-w-full break-keep text-left text-[calc(14px*var(--fs))] font-semibold leading-[1.15] text-ink-900 hover:text-ink-900"
                     title={project?.title ?? "index"}
                     aria-label={project?.title ?? "index"}
                   >
@@ -1309,6 +1400,12 @@ export function WeekBoard({
                   >
                     +
                   </button>
+                ) : null}
+                {project && !narrow ? (
+                  <span
+                    className={cn("pointer-events-none absolute -bottom-[1px] left-1 h-[2px] w-[calc(100%-0.5rem)] rounded-full opacity-70", tone ? tone.dot : "bg-paper-300")}
+                    aria-hidden="true"
+                  />
                 ) : null}
               </div>
 
@@ -1341,11 +1438,27 @@ export function WeekBoard({
                       setCellSheet({ key, title: project?.title ?? "index", day });
                     }}
                     className={cn(
-                      "min-h-[2rem] border-l border-paper-300/80 py-0.5",
-                      narrow ? "px-[3px]" : "px-1",
+                      "group/cell relative min-h-[2rem] border-l border-paper-200/80 py-0.5",
+                      narrow ? "px-[3px] pr-5" : "px-1 pr-6",
                       isSameISO(day, today) && todayCell,
                     )}
                   >
+                    {/* A105: 칸에 손가락·마우스를 올리면 오른쪽 아래에 `+`가 나타나 바로 할 일을 더합니다. */}
+                    {!narrow && project ? (
+                      <button
+                        type="button"
+                        data-week-cell-plus="true"
+                        aria-label={`${project.title} ${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))} 할 일 추가`}
+                        title="이 날에 할 일 추가"
+                        onClick={(clickEvent) => {
+                          clickEvent.stopPropagation();
+                          onCreateTaskForProject(project.id, day);
+                        }}
+                        className="absolute bottom-1 right-1 z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-paper-300 bg-white text-[calc(13px*var(--fs))] leading-none text-ink-500 opacity-0 shadow-sm transition hover:border-ink-400 hover:text-ink-900 focus-visible:opacity-100 group-hover/cell:opacity-100"
+                      >
+                        +
+                      </button>
+                    ) : null}
                     <div className={cn(narrow ? "space-y-1.5" : "space-y-1")}>
                       {cellRecords.map((rec) => (
                         <button
@@ -1472,7 +1585,7 @@ export function WeekBoard({
                                 setCellSheet({ key, title: project?.title ?? "index", day });
                               }}
                               aria-label={narrow ? `${task.title} ${done ? "완료 해제" : "완료"}` : undefined}
-                              title={narrow ? (done ? "한 번 더 누르면 완료 해제" : "한 번 누르면 완료") : undefined}
+                              title={narrow ? (done ? "한 번 더 누르면 완료 해제" : "한 번 누르면 완료") : task.title}
                               className="min-w-0 flex-1 touch-manipulation select-none text-left"
                             >
                               <span className={cn("flex gap-1", narrow ? "items-start" : "items-center", customTaskColor && !done && taskColor.text)}>
@@ -1588,7 +1701,7 @@ export function WeekBoard({
 
       {/* routine rows — 분류 shows as a small badge in each row, so no extra header lines */}
       <section data-week-section="routines" className="flex-none overflow-clip">
-        <div className="flex items-center justify-between gap-2 border-b border-paper-300/70 bg-paper-50/60 py-[3px] pl-2 pr-1.5">
+        <div className="flex items-center justify-between gap-2 border-b border-paper-200 py-[3px] pl-2 pr-1.5">
           <span className="text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
             루틴{routineTotal > 0 ? ` · ${routineTotal}개` : ""}
           </span>
@@ -1615,110 +1728,149 @@ export function WeekBoard({
         {routinesCollapsed ? null : routineRows.length === 0 ? (
           <div className="px-2 py-2 text-[calc(14px*var(--fs))] text-ink-400">이번 주에 보이는 루틴이 없습니다.</div>
         ) : (
-          routineRows.map(({ routine, category }, index) => {
-            const target = routine.targetCount ?? 1;
-            const tone = routineTone(index);
-            const categoryTone = categoryColor.toneOf(category, taskTone(category));
+          routineGroups.map((group) => {
+            const rows = routineRows.filter((row) => row.category === group.category);
+            const groupTone = categoryColor.toneOf(group.category, taskTone(group.category));
             return (
-              <div key={routine.id} className="group/row grid border-t border-paper-300/50" style={grid}>
-                <button
-                  type="button"
-                  data-drop-zone="week-routine-row"
-                  data-drop-routine={routine.id}
-                  data-week-routine-row={routine.id}
-                  onClick={() => onOpenRoutine(routine.id)}
-                  className="sticky left-0 z-20 flex min-w-0 items-center gap-1 border-r border-paper-300 bg-white py-[3px] pl-[0.9rem] pr-1 text-left hover:text-ink-900"
-                  style={{ position: "sticky" }}
-                  title={`${category} · ${routine.title}`}
-                >
-                  <span
-                    role="button"
-                    tabIndex={-1}
-                    aria-label={`${routine.title} 행 순서 바꾸기`}
-                    title="끌어서 행 순서 바꾸기"
-                    data-week-row-grip={routine.id}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      startRowDrag("routines", routine.id, routine.title)(event);
-                    }}
-                    onClick={(event) => event.stopPropagation()}
-                    className="absolute left-0.5 top-1/2 -translate-y-1/2 cursor-grab touch-none select-none px-0.5 text-[calc(11px*var(--fs))] leading-none text-ink-300 opacity-40 transition hover:text-ink-700 group-hover/row:opacity-100 active:cursor-grabbing"
+              <div key={group.category} data-week-routine-group={group.category} className="border-t border-paper-200 first:border-t-0">
+                {/* A105(RowDay): 분류별 섹션 그룹 줄 — `루틴 · 개인` */}
+                <div className="flex items-center gap-1.5 py-[3px] pl-2.5 pr-1.5">
+                  <span className="text-[calc(12.5px*var(--fs))] font-medium text-ink-500">루틴</span>
+                  <span className={cn("h-1.5 w-1.5 flex-none rounded-full", groupTone.dot)} aria-hidden="true" />
+                  <span className="text-[calc(12.5px*var(--fs))] font-semibold text-ink-700">{group.category}</span>
+                  <span className="text-[calc(12px*var(--fs))] tabular-nums text-ink-300">{group.items.length}</span>
+                  <button
+                    type="button"
+                    onClick={onCreateRoutine}
+                    aria-label={`${group.category} 루틴 추가`}
+                    title="루틴 추가"
+                    className="ml-auto rounded-full px-1.5 text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-900"
                   >
-                    ⠿
-                  </span>
-                  <span
-                    className={cn(
-                      "flex-none rounded px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.5]",
-                      categoryTone.soft,
-                      categoryTone.text,
-                    )}
-                  >
-                    {category}
-                  </span>
-                  <span className="truncate text-[calc(14px*var(--fs))] text-ink-700">{routine.title}</span>
-                </button>
-                {days.map((day) => {
-                  const scheduled = routine.repeatDays.length === 0 || routine.repeatDays.includes(weekdayKo(day));
-                  const count = routineCountForDay(routines, routine, day);
-                  const done = count >= target;
-                  /** A104(RowDay P1-3): 그날 `날짜별 체크` 레코드에 적은 한 줄 메모. */
-                  const checkRecord = routines.find(
-                    (item) => item.kind === "날짜별 체크" && item.date === day && item.routineIds.includes(routine.id),
-                  );
-                  const memoText = (checkRecord?.memo ?? "").split(/\r?\n/)[0]?.trim() ?? "";
+                    +
+                  </button>
+                </div>
+                {rows.map(({ routine }) => {
+                  const index = routineRows.findIndex((row) => row.routine.id === routine.id);
+                  const target = routine.targetCount ?? 1;
+                  const tone = routineTone(index);
                   return (
-                    <div
-                      key={day}
-                      data-week-routine-day={day}
-                      className={cn(
-                        "flex items-center justify-center gap-0.5 border-l border-paper-300/50 py-[3px]",
-                        isSameISO(day, today) && todayCell,
-                      )}
-                    >
-                      {scheduled ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onRoutineCount(routine, day, done ? 0 : count + 1)}
-                            title={`${routine.title} · ${count}/${target}`}
+                    <div key={routine.id} className="group/row grid border-t border-paper-200/60" style={grid}>
+                      <button
+                        type="button"
+                        data-drop-zone="week-routine-row"
+                        data-drop-routine={routine.id}
+                        data-week-routine-row={routine.id}
+                        onClick={() => onOpenRoutine(routine.id)}
+                        className="sticky left-0 z-20 flex min-w-0 items-center gap-1.5 border-r border-paper-200 bg-white py-[3px] pl-[0.9rem] pr-1 text-left hover:text-ink-900"
+                        style={{ position: "sticky" }}
+                        title={`${group.category} · ${routine.title}`}
+                      >
+                        <span
+                          role="button"
+                          tabIndex={-1}
+                          aria-label={`${routine.title} 행 순서 바꾸기`}
+                          title="끌어서 행 순서 바꾸기"
+                          data-week-row-grip={routine.id}
+                          onPointerDown={(event) => {
+                            event.stopPropagation();
+                            startRowDrag("routines", routine.id, routine.title)(event);
+                          }}
+                          onClick={(event) => event.stopPropagation()}
+                          className="absolute left-0.5 top-1/2 -translate-y-1/2 cursor-grab touch-none select-none px-0.5 text-[calc(11px*var(--fs))] leading-none text-ink-300 opacity-100 transition hover:text-ink-700 active:cursor-grabbing [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+                        >
+                          ⠿
+                        </span>
+                        <span className={cn("h-1.5 w-1.5 flex-none rounded-full", tone.dot)} aria-hidden="true" />
+                        <span className="truncate text-[calc(14px*var(--fs))] text-ink-800">{routine.title}</span>
+                      </button>
+                      {days.map((day) => {
+                        const scheduled = routine.repeatDays.length === 0 || routine.repeatDays.includes(weekdayKo(day));
+                        const count = routineCountForDay(routines, routine, day);
+                        const done = count >= target;
+                        /** A104(RowDay P1-3): 그날 `날짜별 체크` 레코드에 적은 한 줄 메모. */
+                        const checkRecord = routines.find(
+                          (item) => item.kind === "날짜별 체크" && item.date === day && item.routineIds.includes(routine.id),
+                        );
+                        const memoText = (checkRecord?.memo ?? "").split(/\r?\n/)[0]?.trim() ?? "";
+                        const openMemo = () => setRoutineMemoEdit({ routine, day, draft: checkRecord?.memo ?? "" });
+                        return (
+                          <div
+                            key={day}
+                            data-week-routine-day={day}
+                            data-routine-memo-cell={day}
                             className={cn(
-                              "flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border text-[calc(11.5px*var(--fs))] font-semibold transition",
-                              done
-                                ? cn(tone.solid, tone.solidText)
-                                : count > 0
-                                  ? cn(tone.soft, tone.text, "border-transparent")
-                                  : "border-dashed border-ink-300 hover:border-ink-500",
+                              "group/cell relative flex items-center justify-center border-l border-paper-200/70 py-[3px]",
+                              isSameISO(day, today) && todayCell,
                             )}
                           >
-                            {done ? <CheckIcon size={9} /> : count > 0 ? count : ""}
-                          </button>
-                          {/* 메모가 있으면 작은 점, 없으면 연한 `메모` 글자 — 누르면 한 줄 메모를 적을 수 있습니다. */}
-                          <button
-                            type="button"
-                            data-week-routine-memo={day}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setRoutineMemoEdit({ routine, day, draft: checkRecord?.memo ?? "" });
-                            }}
-                            title={memoText || "눌러서 메모"}
-                            aria-label={memoText ? `메모: ${memoText}` : `${routine.title} ${day} 눌러서 메모`}
-                            className={cn(
-                              "flex h-[16px] flex-none items-center justify-center rounded px-0.5 transition hover:bg-paper-200",
-                              memoText ? "text-ink-700" : "text-ink-300 hover:text-ink-600",
-                            )}
-                          >
-                            {memoText ? (
-                              <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden="true" />
+                            {scheduled ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onPointerDown={(event) => longPress.start(event, openMemo)}
+                                  onPointerUp={longPress.cancel}
+                                  onPointerLeave={longPress.cancel}
+                                  onPointerCancel={longPress.cancel}
+                                  onClick={() => {
+                                    /* A105: 길게 눌러 메모 창이 열렸으면 뒤따르는 click은 횟수를 바꾸지 않습니다. */
+                                    if (longPress.consume()) return;
+                                    onRoutineCount(routine, day, done ? 0 : count + 1);
+                                  }}
+                                  onDoubleClick={(event) => {
+                                    event.stopPropagation();
+                                    openMemo();
+                                  }}
+                                  title={`${routine.title} · ${count}/${target}${memoText ? ` · 메모: ${memoText}` : ""}`}
+                                  aria-label={`${routine.title} ${day} ${count}/${target}${memoText ? ` · 메모: ${memoText}` : ""}`}
+                                  className={cn(
+                                    "flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border text-[calc(11.5px*var(--fs))] font-semibold transition",
+                                    done
+                                      ? cn(tone.solid, tone.solidText)
+                                      : count > 0
+                                        ? cn(tone.soft, tone.text, "border-transparent")
+                                        : "border-dashed border-paper-400 hover:border-ink-500",
+                                  )}
+                                >
+                                  {done ? <CheckIcon size={9} /> : count > 0 ? count : ""}
+                                </button>
+                                {/* A105: 평소엔 깔끔한 점선 칸만 — 메모가 있는 칸에만 작은 점을 찍습니다. */}
+                                {memoText ? (
+                                  <button
+                                    type="button"
+                                    data-week-routine-memo={day}
+                                    data-week-routine-memo-dot="true"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      openMemo();
+                                    }}
+                                    title={`메모: ${memoText} · 눌러서 수정`}
+                                    aria-label={`${routine.title} ${day} 메모: ${memoText} · 눌러서 수정`}
+                                    className="absolute right-0.5 top-0.5 flex h-[14px] w-[14px] items-center justify-center rounded-full transition hover:bg-paper-200"
+                                  >
+                                    <span className="h-[5px] w-[5px] rounded-full bg-accent-500" aria-hidden="true" />
+                                  </button>
+                                ) : null}
+                                {/* PC에서는 셀에 마우스를 올리면 옅은 연필이 떠서 클릭으로 메모를 적습니다. */}
+                                <button
+                                  type="button"
+                                  data-week-routine-memo-edit={day}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openMemo();
+                                  }}
+                                  title={memoText ? "메모 수정" : "한 줄 메모"}
+                                  aria-label={`${routine.title} ${day} 메모 ${memoText ? "수정" : "추가"}`}
+                                  className="absolute right-0.5 top-1/2 flex h-[16px] w-[16px] -translate-y-1/2 items-center justify-center rounded text-ink-400 opacity-0 transition hover:bg-paper-200 hover:text-ink-700 focus-visible:opacity-100 group-hover/cell:opacity-100 [@media(hover:none)]:hidden [@media(hover:none)]:group-hover/cell:hidden"
+                                >
+                                  <PencilIcon size={10} />
+                                </button>
+                              </>
                             ) : (
-                              <span className={cn("leading-none", narrow ? "text-[calc(10px*var(--fs))]" : "text-[calc(10px*var(--fs))]")}>
-                                메모
-                              </span>
+                              <span className="h-[3px] w-[3px] rounded-full bg-paper-300" />
                             )}
-                          </button>
-                        </>
-                      ) : (
-                        <span className="h-[3px] w-[3px] rounded-full bg-paper-300" />
-                      )}
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })}
@@ -1890,58 +2042,13 @@ export function WeekBoard({
       <PostponeModal open={postponeOpen} onClose={() => setPostponeOpen(false)} />
       {/* A104(RowDay P1-3): 루틴 칸 한 줄 메모 — 하루 한 줄을 그날 체크 기록의 기타에 저장합니다. */}
       {routineMemoEdit ? (
-        <Modal
-          open
+        <RoutineMemoModal
+          routine={routineMemoEdit.routine}
+          day={routineMemoEdit.day}
+          initial={routineMemoEdit.draft}
+          onSave={(memo) => onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, memo)}
           onClose={() => setRoutineMemoEdit(null)}
-          title={`${routineMemoEdit.routine.title} · ${Number(routineMemoEdit.day.slice(5, 7))}/${Number(routineMemoEdit.day.slice(8, 10))} 메모`}
-          subtitle="하루 한 줄 메모 — 루틴 체크 기록에 함께 저장됩니다"
-          size="sm"
-        >
-          <label className="block">
-            <span className="label">한 줄 메모</span>
-            <input
-              autoFocus
-              data-routine-memo-input
-              value={routineMemoEdit.draft}
-              onChange={(event) => setRoutineMemoEdit({ ...routineMemoEdit, draft: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, routineMemoEdit.draft.trim());
-                setRoutineMemoEdit(null);
-              }}
-              placeholder="예: 공복 유산소 30분"
-              className="input"
-            />
-          </label>
-          <div className="mt-4 flex justify-end gap-2">
-            <button
-              type="button"
-              data-routine-memo-clear
-              onClick={() => {
-                onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, "");
-                setRoutineMemoEdit(null);
-              }}
-              className="mr-auto btn-ghost btn-xs text-ink-400"
-            >
-              메모 지우기
-            </button>
-            <button type="button" onClick={() => setRoutineMemoEdit(null)} className="btn-outline btn-sm">
-              취소
-            </button>
-            <button
-              type="button"
-              data-routine-memo-save
-              onClick={() => {
-                onRoutineMemo?.(routineMemoEdit.routine, routineMemoEdit.day, routineMemoEdit.draft.trim());
-                setRoutineMemoEdit(null);
-              }}
-              className="btn-primary btn-sm"
-            >
-              저장
-            </button>
-          </div>
-        </Modal>
+        />
       ) : null}
     </div>
   );

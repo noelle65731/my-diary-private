@@ -13,12 +13,12 @@ import { useEffect, useRef, useState } from "react";
 import type { ArchiveEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { StarRating } from "@/components/common/primitives";
-import { ArrowUpRightIcon, CheckIcon, ListIcon, PinIcon, TrashIcon } from "@/components/icons";
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ListIcon, PinIcon, TrashIcon } from "@/components/icons";
 import { photoSrc } from "@/components/common/PhotoField";
 import { useArchiveLook } from "@/state/archive-look";
 import { useData } from "@/state/store";
 import { useUi } from "@/state/ui";
-import { cardBodyLines, cardTextFit, editedLabel, linkHost, toggleChecklist } from "@/lib/archive-card";
+import { archiveStatusLabel, archiveStatusOptions, cardBodyLines, cardTextFit, editedLabel, extractUrlChips, toggleChecklist } from "@/lib/archive-card";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { useArchiveSend } from "@/components/archive/use-archive-send";
 import { formatPeriod, formatShort } from "@/lib/date";
@@ -66,6 +66,8 @@ export function ArchiveCard({
   const look = useArchiveLook();
   const send = useArchiveSend();
   const [menuOpen, setMenuOpen] = useState(false);
+  /** A105: 책·영화 상태 메뉴 — 카드 안 작은 알약 버튼에서 고릅니다. */
+  const [statusOpen, setStatusOpen] = useState(false);
   /** 체크를 바로 누를 때 화면이 즉시 바뀌도록 잠시 들고 있는 본문입니다. */
   const [localBody, setLocalBody] = useState<string | null>(null);
   const [pendingTodo, setPendingTodo] = useState<number | null>(null);
@@ -76,14 +78,15 @@ export function ArchiveCard({
   }, [item.body]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !statusOpen) return;
     const close = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target?.closest("[data-archive-menu]")) setMenuOpen(false);
+      if (!target?.closest("[data-archive-status-menu]")) setStatusOpen(false);
     };
     window.addEventListener("mousedown", close);
     return () => window.removeEventListener("mousedown", close);
-  }, [menuOpen]);
+  }, [menuOpen, statusOpen]);
 
   const body = localBody ?? item.body;
   /** 본문이 비어 있고 `기타`(짧은 설명)만 적힌 기록은 그 설명을 카드 본문으로 보여 줍니다. */
@@ -103,7 +106,10 @@ export function ArchiveCard({
   const photo = item.photos.length > 0 ? photoSrc(item.photos[0]!) : "";
   const overflow = useOverflow(bodyRef, [shownBody, drawnLines, fit.bodyPx, item.id]);
   const edited = editedLabel(item.updatedAt);
-  const host = linkHost(item.link);
+  /** A105: 본문·링크에서 찾은 주소를 도메인 칩으로 — 클릭하면 새 탭으로 엽니다. */
+  const chips = extractUrlChips(item.link, shownBody);
+  const statusOptions = archiveStatusOptions(item.kind);
+  const statusLabel = archiveStatusLabel(item.kind, item.status);
 
   const toggleTodo = async (index: number) => {
     if (pendingTodo !== null) return;
@@ -291,20 +297,24 @@ export function ArchiveCard({
             ) : null}
           </div>
 
-          {/* 링크 메모 — 목록에서 한 번에 새 탭으로 엽니다. */}
-          {item.link ? (
-            <a
-              href={item.link}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(event) => event.stopPropagation()}
-              className="mt-2 flex items-center gap-1.5 rounded-lg bg-paper-200/70 px-2 py-1 text-[calc(13px*var(--fs))] text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900"
-              title={item.link}
-            >
-              <span className="h-1.5 w-1.5 flex-none rounded-full bg-sky-500" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{host || item.link}</span>
-              <ArrowUpRightIcon size={12} className="flex-none text-ink-400" />
-            </a>
+          {/* A105: 링크 자동 인식 칩 — 본문·링크의 URL을 도메인 칩으로 보여 주고 새 탭으로 엽니다. */}
+          {chips.length > 0 ? (
+            <div className="mt-2 flex flex-wrap items-center gap-1" data-archive-link-chips={item.id}>
+              {chips.map((chip) => (
+                <a
+                  key={chip.url}
+                  href={chip.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                  title={chip.url}
+                  className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-paper-300 bg-paper-100/70 px-2 py-[1px] text-[calc(12px*var(--fs))] font-medium text-ink-600 transition hover:border-ink-400 hover:bg-paper-200 hover:text-ink-900"
+                >
+                  <span className="min-w-0 max-w-[10rem] truncate">{chip.host}</span>
+                  <ArrowUpRightIcon size={10} className="flex-none text-ink-400" />
+                </a>
+              ))}
+            </div>
           ) : null}
 
           {/* ⑤ 하단 — 분류 알약 + 수정 일시 (+ 켜 두었을 때만 별점) */}
@@ -316,6 +326,72 @@ export function ArchiveCard({
               <span className={cn("h-[5px] w-[5px] rounded-full", style.dot)} aria-hidden />
               {item.kind}
             </span>
+            {/* A105: 책·영화 상태 — 알약 배지로 보여 주고, 누르면 상태를 고릅니다(노션 `태그`의 숨김 메타). */}
+            {statusOptions.length > 0 ? (
+              <span className="relative flex-none" data-archive-status-menu onClick={(event) => event.stopPropagation()}>
+                <button
+                  type="button"
+                  data-archive-status={item.id}
+                  data-status-value={item.status || ""}
+                  aria-haspopup="menu"
+                  aria-expanded={statusOpen}
+                  aria-label={`${item.title || item.kind} 상태 ${statusLabel ? `바꾸기 (지금: ${statusLabel})` : "정하기"}`}
+                  title={statusLabel ? "상태 바꾸기" : `${item.kind} 상태 정하기`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setStatusOpen((open) => !open);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[calc(12px*var(--fs))] font-medium transition",
+                    statusLabel
+                      ? "border-accent-300 bg-accent-50 text-accent-700 hover:bg-accent-100"
+                      : "border-dashed border-paper-300 text-ink-400 hover:border-ink-400 hover:text-ink-700",
+                  )}
+                >
+                  {statusLabel || "상태"}
+                  <ChevronDownIcon size={8} />
+                </button>
+                {statusOpen ? (
+                  <span className="absolute left-0 top-6 z-30 flex w-[8.5rem] flex-col rounded-xl border border-paper-300 bg-white p-1 text-[calc(13px*var(--fs))] shadow-lift">
+                    {statusOptions.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        data-archive-status-option={option.value}
+                        aria-pressed={item.status === option.value}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setStatusOpen(false);
+                          if (item.status === option.value) return;
+                          void update("archive", item.id, { status: option.value });
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-1 rounded-lg px-2 py-1 text-left transition hover:bg-paper-100",
+                          item.status === option.value ? "font-semibold text-ink-900" : "text-ink-600",
+                        )}
+                      >
+                        {item.status === option.value ? <CheckIcon size={10} /> : null}
+                        {option.label}
+                      </button>
+                    ))}
+                    {item.status ? (
+                      <button
+                        type="button"
+                        data-archive-status-clear="true"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setStatusOpen(false);
+                          void update("archive", item.id, { status: "" });
+                        }}
+                        className="mt-0.5 rounded-lg px-2 py-1 text-left text-ink-400 transition hover:bg-paper-100 hover:text-ink-700"
+                      >
+                        상태 지우기
+                      </button>
+                    ) : null}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
             <span className="min-w-0 flex-1 truncate text-[calc(12px*var(--fs))] text-ink-400" title={item.date ? formatShort(item.date) : undefined}>
               {edited || (item.date ? formatPeriod(item.date, null, null, null, { weekday: false }) : "")}
             </span>

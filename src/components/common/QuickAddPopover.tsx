@@ -78,6 +78,8 @@ export function QuickAddPopover({
   const [due, setDue] = useState("");
   const [category, setCategory] = useState<TaskCategory>(initialCategory || "개인");
   const [projectId, setProjectId] = useState(initialProjectId || "");
+  /** A105: 프로젝트를 고르면 그 프로젝트의 분류를 물려받되, 사용자가 분류를 직접 고른 뒤에는 덮어쓰지 않습니다. */
+  const [categoryTouched, setCategoryTouched] = useState(false);
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("none");
   const [repeatEnd, setRepeatEnd] = useState("");
   const [priority, setPriority] = useState<PriorityTag>("none");
@@ -100,6 +102,7 @@ export function QuickAddPopover({
     setDue("");
     setCategory(initialCategory || categories[0] || "개인");
     setProjectId(initialProjectId || "");
+    setCategoryTouched(false);
     setFrequency("none");
     setRepeatEnd("");
     setPriority("none");
@@ -184,7 +187,11 @@ export function QuickAddPopover({
         });
         pushToast(`기록 ‘${cleanTitle}’을(를) 바인더에 추가했습니다`, "success");
       } else {
-        const dates = expandRecurrenceDates(date || todayISO(), frequency, repeatEnd || null);
+        /* A105: 할 일은 진행일(실행일)을 비워도 만들어집니다 — 마감일만 있는 ‘아직 언제 할지 모르는 할 일’도 그대로 저장.
+           일정·기록은 날짜가 필요해서 비어 있으면 오늘로 채웁니다. 반복은 시작일이 있어야 펼치므로 오늘 기준. */
+        const baseDate = date || (kind === "task" ? null : todayISO());
+        const dates: (string | null)[] =
+          frequency !== "none" ? expandRecurrenceDates(baseDate || todayISO(), frequency, repeatEnd || null) : [baseDate];
         const groupId =
           frequency !== "none" && dates.length > 1
             ? `rep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
@@ -194,18 +201,19 @@ export function QuickAddPopover({
         let failedCount = 0;
 
         for (let i = 0; i < dates.length; i++) {
-          const d = dates[i]!;
+          const d = dates[i];
           if (dates.length > 1) setProgressText(`${i + 1}/${dates.length} 생성 중…`);
 
           try {
             if (kind === "event") {
+              const day = d || todayISO();
               const created = await create(
                 "calendar",
                 {
                   title: cleanTitle,
                   kind: "일정",
                   category,
-                  date: d,
+                  date: day,
                   allDay: !startTime,
                   startTime: startTime || null,
                   memo: finalMemo,
@@ -216,7 +224,7 @@ export function QuickAddPopover({
               if (created) {
                 createdCount += 1;
                 if (selectedPresetIds.length > 0) {
-                  attachSelectedReminders("calendar", created.id, cleanTitle, d, startTime || null);
+                  attachSelectedReminders("calendar", created.id, cleanTitle, day, startTime || null);
                 }
               } else {
                 failedCount += 1;
@@ -231,8 +239,9 @@ export function QuickAddPopover({
                   kind: "할 일",
                   category,
                   status: "미완료",
+                  /* 진행일은 비울 수 있습니다 — 비우면 날짜 없이 마감일만 저장됩니다. */
                   date: d,
-                  startTime: startTime || null,
+                  startTime: d && startTime ? startTime : null,
                   due: frequency === "none" ? due || null : null,
                   memo: finalMemo,
                   urgent,
@@ -245,7 +254,7 @@ export function QuickAddPopover({
               if (created) {
                 createdCount += 1;
                 if (selectedPresetIds.length > 0) {
-                  attachSelectedReminders("projects", created.id, cleanTitle, d, startTime || null);
+                  attachSelectedReminders("projects", created.id, cleanTitle, d || due || todayISO(), d ? startTime || null : null);
                 }
               } else {
                 failedCount += 1;
@@ -297,7 +306,7 @@ export function QuickAddPopover({
       onOpenFullTask?.({
         kind: "할 일",
         title: title.trim() || undefined,
-        date: date || todayISO(),
+        date: date || null,
         startTime: startTime || null,
         due: due || null,
         category,
@@ -407,31 +416,62 @@ export function QuickAddPopover({
             />
           ) : null}
 
-          {/* Date / Time / Category / Project */}
+          {/* Date / Time / Category / Project — A105: 아이폰 사파리엔 지우기 버튼이 없어 ×로 직접 비웁니다. */}
           <div className="grid grid-cols-2 gap-2">
             {kind !== "routine" ? (
-              <input
-                type="date"
-                aria-label="날짜"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-                className="input h-8 text-[calc(13px*var(--fs))] tabular-nums"
-              />
+              <span className="relative block">
+                <input
+                  type="date"
+                  aria-label={kind === "task" ? "진행일" : "날짜"}
+                  value={date}
+                  onChange={(event) => setDate(event.target.value)}
+                  className="input h-8 w-full pr-7 text-[calc(13px*var(--fs))] tabular-nums"
+                />
+                {date ? (
+                  <button
+                    type="button"
+                    data-quick-clear="date"
+                    aria-label={kind === "task" ? "진행일 비우기" : "날짜 비우기"}
+                    title={kind === "task" ? "진행일 비우기" : "날짜 비우기"}
+                    onClick={() => setDate("")}
+                    className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </span>
             ) : null}
             {kind === "event" || kind === "task" ? (
-              <input
-                type="time"
-                aria-label="시작 시각"
-                value={startTime}
-                onChange={(event) => setStartTime(event.target.value)}
-                className="input h-8 text-[calc(13px*var(--fs))] tabular-nums"
-              />
+              <span className="relative block">
+                <input
+                  type="time"
+                  aria-label="시작 시각"
+                  value={startTime}
+                  onChange={(event) => setStartTime(event.target.value)}
+                  className="input h-8 w-full pr-7 text-[calc(13px*var(--fs))] tabular-nums"
+                />
+                {startTime ? (
+                  <button
+                    type="button"
+                    data-quick-clear="time"
+                    aria-label="시작 시각 비우기"
+                    title="시작 시각 비우기"
+                    onClick={() => setStartTime("")}
+                    className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </span>
             ) : null}
             {kind !== "record" ? (
               <select
                 aria-label="분류"
                 value={category}
-                onChange={(event) => setCategory(event.target.value)}
+                onChange={(event) => {
+                  setCategoryTouched(true);
+                  setCategory(event.target.value);
+                }}
                 className="input h-8 text-[calc(13px*var(--fs))]"
               >
                 {categories.map((cat) => (
@@ -445,7 +485,14 @@ export function QuickAddPopover({
               <select
                 aria-label="프로젝트"
                 value={projectId}
-                onChange={(event) => setProjectId(event.target.value)}
+                onChange={(event) => {
+                  const nextId = event.target.value;
+                  setProjectId(nextId);
+                  if (!categoryTouched) {
+                    const picked = projects.find((p) => p.id === nextId);
+                    if (picked) setCategory(picked.category as TaskCategory);
+                  }
+                }}
                 className="input h-8 text-[calc(13px*var(--fs))]"
               >
                 <option value="">index (미분류)</option>
@@ -460,13 +507,31 @@ export function QuickAddPopover({
 
           {kind === "task" && frequency === "none" ? (
             <label className="flex items-center gap-2 text-[calc(12.5px*var(--fs))] text-ink-500">
-              <span className="w-8 flex-none">마감</span>
-              <input
-                type="date"
-                value={due}
-                onChange={(event) => setDue(event.target.value)}
-                className="input h-8 flex-1 text-[calc(13px*var(--fs))] tabular-nums"
-              />
+              <span className="w-10 flex-none">마감일</span>
+              <span className="relative block flex-1">
+                <input
+                  type="date"
+                  aria-label="마감일"
+                  value={due}
+                  onChange={(event) => setDue(event.target.value)}
+                  className="input h-8 w-full pr-7 text-[calc(13px*var(--fs))] tabular-nums"
+                />
+                {due ? (
+                  <button
+                    type="button"
+                    data-quick-clear="due"
+                    aria-label="마감일 비우기"
+                    title="마감일 비우기"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setDue("");
+                    }}
+                    className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </span>
             </label>
           ) : null}
 

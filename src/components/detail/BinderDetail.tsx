@@ -193,6 +193,7 @@ function BinderDetailInner({
             onActivate={() => setField("date")}
             onDone={() => setField(null)}
             display={draft.date ? `${formatShort(draft.date)} ${weekdayKo(draft.date)}` : undefined}
+            onClear={() => set("date", "")}
           />
           <div>
             <p className="text-[calc(13.5px*var(--fs))] text-ink-400">표시</p>

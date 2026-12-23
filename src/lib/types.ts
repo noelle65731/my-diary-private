@@ -190,6 +190,8 @@ export interface ArchiveEntry extends BaseItem {
   rating: number | null;
   link: string;
   tags: string[];
+  /** A105: 책·영화 상태 — 노션 `태그`의 숨김 메타 `status:…`로 저장되고 화면에는 알약 배지로 보입니다. */
+  status?: string;
   body: string;
   photos: string[];
 }

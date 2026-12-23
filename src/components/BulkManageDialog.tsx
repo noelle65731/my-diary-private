@@ -12,7 +12,7 @@ import { useCategoryColors } from "@/state/category-colors";
 import { taskTone } from "@/components/common/tone";
 import { cn } from "@/lib/utils";
 import { addDaysISO, diffDays, doneDateFor, formatPeriod, formatShort, taskPeriodLabel, todayISO } from "@/lib/date";
-import type { CalendarEvent, ProjectTask } from "@/lib/types";
+import { taskStatusLabel, type CalendarEvent, type ProjectTask } from "@/lib/types";
 
 /**
  * A40: `일괄 관리` — 일정과 할 일을 한 표에서 골라 색·분류·완료·날짜·삭제를 한 번에 바꿉니다.
@@ -504,7 +504,7 @@ export function BulkManageDialog() {
                       <span className="truncate text-[calc(12.5px*var(--fs))] text-ink-500">{row.category}</span>
                       <span className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{row.period}</span>
                       <span className={cn("w-fit rounded px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6]", statusChipClass(row.status))}>
-                        {row.status}
+                        {taskStatusLabel(row.status)}
                       </span>
                     </li>
                   );
@@ -545,7 +545,7 @@ export function BulkManageDialog() {
                       </span>
                     </button>
                     <span className={cn("mt-[1px] flex-none rounded px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6]", statusChipClass(row.status))}>
-                      {row.status}
+                      {taskStatusLabel(row.status)}
                     </span>
                   </li>
                 );

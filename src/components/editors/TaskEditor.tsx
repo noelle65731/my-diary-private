@@ -195,7 +195,7 @@ function TaskEditorInner({
       ...current,
       kind: draft.kind ?? current.kind,
       category: draft.category ?? current.category,
-      date: draft.date ?? current.date,
+      date: draft.date !== undefined ? (draft.date ?? "") : current.date,
       urgent: draft.urgent ?? current.urgent,
       important: draft.important ?? current.important,
       projectIds: draft.projectIds ? [...draft.projectIds] : draft.projectId ? [draft.projectId] : current.projectIds,
@@ -207,6 +207,8 @@ function TaskEditorInner({
   const categories = useCategoryOptions();
   // A11: 분류와 프로젝트는 여기서 바로 새로 만들 수 있습니다.
   const [newCategory, setNewCategory] = useState<string | null>(null);
+  /** A105: 프로젝트를 고르면 그 프로젝트의 분류를 따라가되, 사용자가 분류를 직접 고른 뒤에는 건드리지 않습니다. */
+  const categoryTouched = useRef(false);
   const createProject = async (title: string): Promise<string | null> => {
     const created = await create("projects", { title, kind: "프로젝트", category: form.category, status: "미완료", date: todayISO() });
     return created?.id ?? null;
@@ -252,8 +254,9 @@ function TaskEditorInner({
       // 시간 지정: a start/end on the day, or the day alone when it is off.
       startTime: form.timed && form.date ? form.startTime || "09:00" : null,
       endTime: form.timed && form.date && form.endTime && form.endTime > (form.startTime || "09:00") ? form.endTime : null,
-      /* A63(B3): 마감일이 시작일보다 빠르면 저장하지 않고 비웁니다(아래에 미리 안내). */
-      due: form.due && (!form.date || form.due >= form.date) ? form.due : null,
+      /* A105: 마감일은 진행일과 별개로 적은 그대로 저장합니다(예전에는 진행일보다 빠르면 조용히 지워졌습니다).
+         진행일은 비워 둘 수 있고, 마감일만 있는 할 일도 그대로 저장됩니다. */
+      due: form.due || null,
       doneAt: completed ? existing?.doneAt ?? doneDateFor({ date: form.date || null, due: form.due || null }) : null,
       urgent: form.urgent,
       important: form.important,
@@ -519,7 +522,18 @@ function TaskEditorInner({
           {!isProject ? (
             <FieldRow label="프로젝트" align="start">
               <div className="pt-[2px]">
-                <ProjectPicker projects={projects} value={form.projectIds} onChange={(ids) => patch("projectIds", ids)} onCreate={createProject} />
+                <ProjectPicker
+                  projects={projects}
+                  value={form.projectIds}
+                  onChange={(ids) => {
+                    patch("projectIds", ids);
+                    if (!categoryTouched.current && ids.length > 0) {
+                      const picked = projects.find((project) => project.id === ids[0]);
+                      if (picked && picked.category !== form.category) patch("category", picked.category as TaskCategory);
+                    }
+                  }}
+                  onCreate={createProject}
+                />
               </div>
             </FieldRow>
           ) : null}
@@ -533,28 +547,29 @@ function TaskEditorInner({
               }}
             >
               <div className="flex flex-wrap items-center gap-1.5">
+                <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">진행일</span>
                 <DateInputWithDay
-                  ariaLabel="날짜"
+                  ariaLabel="진행일"
                   value={form.date}
                   onFocus={() => setQuickDateFor("date")}
                   onChange={(value) => patch("date", value)}
+                  onClear={() => patch("date", "")}
                 />
                 <span aria-hidden="true" className="text-paper-400">|</span>
-                <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감</span>
+                <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감일</span>
                 <DateInputWithDay
                   ariaLabel="마감일"
                   value={form.due}
                   onFocus={() => setQuickDateFor("due")}
                   onChange={(value) => patch("due", value)}
+                  onClear={() => patch("due", "")}
                 />
                 <button
                   type="button"
                   aria-pressed={form.timed}
                   aria-label={form.timed ? "시간 지정 끄기" : "시간 지정 켜기"}
-                  onClick={() => {
-                    patch("timed", !form.timed);
-                    if (!form.timed && !form.date) patch("date", todayISO());
-                  }}
+                  /* A105: 진행일을 비워 둔 채 시간 지정만 켤 수 있습니다 — 날짜를 오늘로 강제로 채우지 않습니다. */
+                  onClick={() => patch("timed", !form.timed)}
                   className={cn(
                     "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                     form.timed
@@ -565,6 +580,11 @@ function TaskEditorInner({
                   시간 지정
                 </button>
               </div>
+              {form.timed && !form.date ? (
+                <p data-timed-without-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-ink-400">
+                  진행일을 비워 두면 시각은 저장되지 않습니다. 진행일을 정하면 함께 저장됩니다.
+                </p>
+              ) : null}
               {quickDateFor ? (
                 <QuickDateBar
                   onPick={(iso) => {
@@ -575,7 +595,7 @@ function TaskEditorInner({
               ) : null}
               {form.date && form.due && form.due < form.date ? (
                 <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-                  마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
+                  마감일이 진행일보다 빠릅니다 — 적은 그대로 저장됩니다.
                 </p>
               ) : null}
               {form.timed && form.endTime && form.endTime <= (form.startTime || "09:00") ? (
@@ -586,22 +606,48 @@ function TaskEditorInner({
               {form.timed ? (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="label">시작 시간</span>
-                    <input
-                      type="time"
-                      value={form.startTime}
-                      onChange={(event) => patch("startTime", event.target.value)}
-                      className="input h-8 py-0"
-                    />
+                    <span className="label">시작 시각</span>
+                    <span className="relative block">
+                      <input
+                        type="time"
+                        value={form.startTime}
+                        onChange={(event) => patch("startTime", event.target.value)}
+                        className="input h-8 w-full py-0 pr-7"
+                      />
+                      {form.startTime ? (
+                        <button
+                          type="button"
+                          aria-label="시작 시각 비우기"
+                          title="시작 시각 비우기"
+                          onClick={() => patch("startTime", "")}
+                          className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                        >
+                          ×
+                        </button>
+                      ) : null}
+                    </span>
                   </label>
                   <label className="block">
-                    <span className="label">종료 시간</span>
-                    <input
-                      type="time"
-                      value={form.endTime}
-                      onChange={(event) => patch("endTime", event.target.value)}
-                      className="input h-8 py-0"
-                    />
+                    <span className="label">종료 시각</span>
+                    <span className="relative block">
+                      <input
+                        type="time"
+                        value={form.endTime}
+                        onChange={(event) => patch("endTime", event.target.value)}
+                        className="input h-8 w-full py-0 pr-7"
+                      />
+                      {form.endTime ? (
+                        <button
+                          type="button"
+                          aria-label="종료 시각 비우기"
+                          title="종료 시각 비우기"
+                          onClick={() => patch("endTime", "")}
+                          className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-800"
+                        >
+                          ×
+                        </button>
+                      ) : null}
+                    </span>
                   </label>
                 </div>
               ) : null}
@@ -615,7 +661,10 @@ function TaskEditorInner({
                   key={category}
                   type="button"
                   aria-pressed={form.category === category}
-                  onClick={() => patch("category", category as TaskCategory)}
+                  onClick={() => {
+                    categoryTouched.current = true;
+                    patch("category", category as TaskCategory);
+                  }}
                   className={cn(
                     "flex-none whitespace-nowrap rounded-full border px-2.5 py-[3px] text-[calc(13.5px*var(--fs))] leading-5 transition",
                     form.category === category

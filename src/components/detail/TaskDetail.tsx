@@ -139,9 +139,9 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
     patch.startTime = start;
     patch.endTime = end;
   }
-  /* A63(B3): 마감일이 시작일보다 빠르면 기간이 뒤집히므로 비워 저장하고, 화면이 미리 알려 줍니다. */
+  /* A105: 마감일은 진행일과 별개로 적은 그대로 저장합니다 — 진행일을 비워 둔 할 일도 마감일만 남깁니다. */
   if (has("due") || (has("date") && draft.due)) {
-    patch.due = draft.due && (!draft.date || draft.due >= draft.date) ? draft.due : null;
+    patch.due = draft.due || null;
   }
   if (has("urgent")) patch.urgent = draft.urgent;
   if (has("important")) patch.important = draft.important;
@@ -700,20 +700,23 @@ function TaskDetailInner({
         <FieldRow label="일시" align="start">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <InlineText
-                label="날짜"
-                bare
-                nowrap
-                type="date"
-                value={draft.date}
-                onChange={(value) => set("date", value)}
-                active={field === "date"}
-                onActivate={() => setField("date")}
-                onDone={() => setField(null)}
-                display={draft.date ? `${formatShort(draft.date)}(${weekdayKo(draft.date)})` : undefined}
-                placeholder="날짜 없음"
-                onClear={() => set("date", "")}
-              />
+              <span className="inline-flex flex-none items-center gap-1 whitespace-nowrap">
+                <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">진행일</span>
+                <InlineText
+                  label="진행일"
+                  bare
+                  nowrap
+                  type="date"
+                  value={draft.date}
+                  onChange={(value) => set("date", value)}
+                  active={field === "date"}
+                  onActivate={() => setField("date")}
+                  onDone={() => setField(null)}
+                  display={draft.date ? `${formatShort(draft.date)}(${weekdayKo(draft.date)})` : undefined}
+                  placeholder="없음"
+                  onClear={() => set("date", "")}
+                />
+              </span>
               <span aria-hidden="true" className="text-paper-400">|</span>
               <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap">
                 <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감일</span>
@@ -737,10 +740,8 @@ function TaskDetailInner({
                 type="button"
                 aria-pressed={draft.timed}
                 aria-label={draft.timed ? "시간 지정 끄기" : "시간 지정 켜기"}
-                onClick={() => {
-                  set("timed", !draft.timed);
-                  if (!draft.timed && !draft.date) set("date", todayISO());
-                }}
+                /* A105: 진행일을 비워 둔 채로도 시간 지정을 켤 수 있습니다 — 날짜를 강제로 채우지 않습니다. */
+                onClick={() => set("timed", !draft.timed)}
                 className={cn(
                   "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
                   draft.timed
@@ -781,9 +782,14 @@ function TaskDetailInner({
                 </span>
               ) : null}
             </div>
+            {draft.timed && !draft.date ? (
+              <p data-timed-without-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-ink-400">
+                진행일을 비워 두면 시각은 저장되지 않습니다. 진행일을 정하면 함께 저장됩니다.
+              </p>
+            ) : null}
             {draft.date && draft.due && draft.due < draft.date ? (
               <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-                마감일이 시작일보다 빠릅니다. 저장하면 마감일은 비워집니다.
+                마감일이 진행일보다 빠릅니다 — 적은 그대로 저장됩니다.
               </p>
             ) : null}
             {draft.timed && draft.endTime && draft.endTime <= (draft.startTime || "09:00") ? (

@@ -68,6 +68,8 @@ function toTime(minutes: number): string {
 }
 
 const snap = (minutes: number) => Math.round(minutes / 15) * 15;
+/** A105: 눈금 칸 아래 여유 — 마지막 시간 숫자가 잘리지 않게. */
+const MARK_PAD = 12;
 
 /** Minutes under the pointer inside a dropped timeline column (null when outside one). */
 export function minutesFromDrop(target: DropTarget, point: { x: number; y: number }): number | null {
@@ -290,7 +292,8 @@ export function Timeline({
         </div>
       ) : null}
       <div className="grid" style={{ gridTemplateColumns: `${gutterWidth} repeat(${days.length}, minmax(0, 1fr))` }}>
-        <div className="sticky left-0 z-20 bg-white" style={{ height: totalHeight }}>
+        {/* A105: 눈금 칸에 아래 여유(14px)를 두어 마지막 `19` 숫자가 경계선에 반 잘리지 않게 합니다. */}
+        <div className="sticky left-0 z-20 bg-white" style={{ height: totalHeight + MARK_PAD }}>
           {marks.map((minutes) => (
             <div
               key={minutes}
@@ -301,12 +304,17 @@ export function Timeline({
             </div>
           ))}
           {showNow ? (
+            /* A105: `● 지금` 알약이 시간 눈금(`09`)을 덮지 않도록 눈금 칸이 아니라 첫 요일 칸 위(줄 오른쪽)에 띄웁니다. */
             <span
-              className="absolute left-0 z-20 flex -translate-y-1/2 items-center rounded-full border border-red-300 bg-white px-1.5 py-0.5 text-[calc(12.5px*var(--fs))] font-medium text-red-500"
-              style={{ top: Math.max(6, ((nowMinutes - bounds.start) / 60) * hourHeight) }}
+              data-now-pill="true"
+              className="absolute z-30 flex -translate-y-1/2 items-center whitespace-nowrap rounded-full border border-red-300 bg-white px-1.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-red-500 shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+              style={{
+                top: Math.min(totalHeight - 10, Math.max(10, ((nowMinutes - bounds.start) / 60) * hourHeight)),
+                left: `calc(${gutterWidth} + 6px)`,
+              }}
             >
               <span className="mr-0.5 inline-block h-1.5 w-1.5 flex-none rounded-full bg-red-500" />
-              지금
+              지금 {String(now.getHours()).padStart(2, "0")}:{String(now.getMinutes()).padStart(2, "0")}
             </span>
           ) : null}
         </div>

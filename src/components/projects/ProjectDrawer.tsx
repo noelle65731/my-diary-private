@@ -13,7 +13,7 @@ import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, EyeIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn, matchesMode } from "@/lib/utils";
 import { doneDateFor, formatPeriod, todayISO } from "@/lib/date";
-import { nextTaskStatus, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft } from "@/lib/types";
+import { nextTaskStatus, taskStatusLabel, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { TaskRow } from "@/components/projects/TaskRow";
 import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { RichText } from "@/components/common/rich";
@@ -67,6 +67,9 @@ export function ProjectDrawer({
   const [filter, setFilter] = useState<Filter>("all");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  /** A105: `+ 새 일정` — 서랍 안에서 오늘 종일 일정을 바로 적어 담습니다(분류는 이 프로젝트를 따름). */
+  const [addEventOpen, setAddEventOpen] = useState(false);
+  const [eventDraft, setEventDraft] = useState("");
   /** A45: 끄는 동안 서랍과 배경을 감춥니다 — 뒤의 프로젝트 카드에 놓을 수 있게. */
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [dragHidden, setDragHidden] = useState(false);
@@ -298,6 +301,23 @@ export function ProjectDrawer({
     setBusy(false);
   };
 
+  /** A105: 서랍의 `+ 새 일정` — 오늘 종일 일정으로 담고, 분류는 이 프로젝트의 분류를 그대로 물려받습니다. */
+  const addEvent = async () => {
+    if (!project || !eventDraft.trim() || busy) return;
+    setBusy(true);
+    const title = eventDraft.trim();
+    const created = await create("calendar", {
+      title,
+      kind: "일정",
+      category: project.category,
+      date: todayISO(),
+      allDay: true,
+    });
+    if (created) notify(`일정 ‘${title}’을(를) 오늘(${project.category})로 추가했습니다`, "success");
+    setEventDraft("");
+    setBusy(false);
+  };
+
   /** 완료 / 전체 와 진행률 — 프로젝트·index 가 같은 규격으로 씁니다. */
   const progressBlock = (
     <div>
@@ -315,7 +335,7 @@ export function ProjectDrawer({
 
   /** 필터 탭 — 지난(완료한) 할 일도 여기서 한 번에 봅니다. */
   const filterBlock = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2">
       <Segmented<Filter>
         value={filter}
         onChange={setFilter}
@@ -326,7 +346,43 @@ export function ProjectDrawer({
           { value: "done", label: `완료·취소 ${done}` },
         ]}
       />
-      <div className="flex items-center gap-1.5">
+      {/* A105: `+ 새 할 일`·`+ 새 일정`을 또렷한 크기로 나란히 — 바로 아래 분류 칩 줄과 겹치는 중복 분류 배지는 뺐습니다. */}
+      <div className="flex flex-wrap items-center gap-1.5" data-drawer-actions="true">
+        {onNewTask ? (
+          <button
+            type="button"
+            data-drawer-new-task="true"
+            onClick={() =>
+              onNewTask({
+                kind: "할 일",
+                projectId: project?.id,
+                category: project ? project.category : INDEX_CATEGORY,
+                date: todayISO(),
+              })
+            }
+            className="btn-primary inline-flex h-8 items-center gap-1 whitespace-nowrap px-3 text-[calc(14px*var(--fs))]"
+            title="서랍 왼쪽에서 세부 새 할 일 추가"
+          >
+            <PlusIcon size={12} /> 새 할 일
+          </button>
+        ) : null}
+        {project ? (
+          <button
+            type="button"
+            data-drawer-new-event="true"
+            onClick={() => setAddEventOpen((open) => !open)}
+            aria-expanded={addEventOpen}
+            className={cn(
+              "inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[calc(14px*var(--fs))] font-medium transition",
+              addEventOpen
+                ? "border-ink-900 bg-ink-900 text-white"
+                : "border-paper-400 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900",
+            )}
+            title={`${project.title} 분류(${project.category})로 오늘 일정 추가`}
+          >
+            <PlusIcon size={12} /> 새 일정
+          </button>
+        ) : null}
         {project ? (
           <button
             type="button"
@@ -350,38 +406,36 @@ export function ProjectDrawer({
               saveCustomTemplates([tpl, ...existing]);
               notify(`‘${tpl.name}’ 템플릿을 저장했습니다 (${tpl.tasks.length}개 할 일)`, "success");
             }}
-            className="btn-ghost btn-xs inline-flex items-center gap-1 whitespace-nowrap"
+            className="btn-outline inline-flex h-8 items-center gap-1 whitespace-nowrap px-3 text-[calc(14px*var(--fs))]"
             title="이 프로젝트와 할 일을 재사용할 템플릿으로 저장"
           >
             템플릿 저장
           </button>
         ) : null}
-        {onNewTask ? (
-          <button
-            type="button"
-            data-drawer-new-task="true"
-            onClick={() =>
-              onNewTask({
-                kind: "할 일",
-                projectId: project?.id,
-                category: project ? project.category : INDEX_CATEGORY,
-                date: todayISO(),
-              })
-            }
-            className="btn-primary btn-xs inline-flex items-center gap-1 whitespace-nowrap"
-            title="서랍 왼쪽에서 세부 새 할 일 추가"
-          >
-            <PlusIcon size={11} /> 새 할 일
-          </button>
-        ) : null}
-        {project ? (
-          <span className={cn("chip", categoryColor.toneOf(project.category, taskTone(project.category)).bg, categoryColor.toneOf(project.category, taskTone(project.category)).solidText)}>
-            {project.category}
-          </span>
-        ) : (
-          <span className="text-[calc(13.5px*var(--fs))] text-ink-400">분류 없음</span>
-        )}
       </div>
+      {project && addEventOpen ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void addEvent();
+          }}
+          className="flex items-center gap-2 rounded-xl border border-paper-300 bg-paper-50/60 px-2 py-0.5"
+          data-drawer-event-form="true"
+        >
+          <PlusIcon size={13} className="flex-none text-ink-400" />
+          <input
+            autoFocus
+            value={eventDraft}
+            onChange={(event) => setEventDraft(event.target.value)}
+            placeholder="일정을 적고 Enter (오늘 · 종일)"
+            aria-label={`${project.title}에 새 일정 추가`}
+            className="min-w-0 flex-1 border-none bg-transparent px-1 py-1 text-[calc(15px*var(--fs))] outline-none placeholder:text-ink-400"
+          />
+          <button type="submit" disabled={!eventDraft.trim() || busy} className="btn-primary btn-xs flex-none whitespace-nowrap">
+            추가
+          </button>
+        </form>
+      ) : null}
     </div>
   );
 
@@ -402,6 +456,8 @@ export function ProjectDrawer({
           <TaskRow
             key={task.id}
             task={task}
+            /* A105: 프로젝트 서랍에서는 프로젝트와 같은 분류 배지를 숨깁니다(다를 때만 표시). index 서랍은 그대로. */
+            hideCategory={!isIndex && !!project && task.category === project.category}
             className={moveFor === task.id ? "z-20 bg-white" : undefined}
             dropAttrs={{ "data-drop-zone": "drawer-task", "data-drop-task": task.id }}
             onPointerDragStart={(event) => startTaskDrag(event, task)}
@@ -533,7 +589,7 @@ export function ProjectDrawer({
           ""
         )
       }
-      subtitle={project ? `${project.category} · ${project.status}` : isIndex ? "아직 분류되지 않은 할 일" : ""}
+      subtitle={project ? `${project.category} · ${taskStatusLabel(project.status)}` : isIndex ? "아직 분류되지 않은 할 일" : ""}
       width="lg"
       showBackdrop={showBackdrop}
       footer={
@@ -714,34 +770,56 @@ export function ProjectDrawer({
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[calc(13px*var(--fs))] text-ink-400">날짜</span>
-              <input
-                type="date"
-                value={project.date ?? ""}
-                onChange={(event) => void update("projects", project.id, { date: event.target.value || null })}
-                className="input h-7 w-[8.4rem] py-0 text-[calc(13px*var(--fs))]"
-                aria-label="프로젝트 날짜"
-              />
-              <span className="text-[calc(13px*var(--fs))] text-ink-400">마감</span>
-              <input
-                type="date"
-                value={project.due ?? ""}
-                onChange={(event) => void update("projects", project.id, { due: event.target.value || null })}
-                className="input h-7 w-[8.4rem] py-0 text-[calc(13px*var(--fs))]"
-                aria-label="프로젝트 마감일"
-              />
+              <span className="text-[calc(13px*var(--fs))] text-ink-400">진행일</span>
+              <span className="relative inline-flex items-center">
+                <input
+                  type="date"
+                  value={project.date ?? ""}
+                  onChange={(event) => void update("projects", project.id, { date: event.target.value || null })}
+                  className="input h-7 w-[8.4rem] py-0 pr-6 text-[calc(13px*var(--fs))]"
+                  aria-label="프로젝트 진행일"
+                />
+                {project.date ? (
+                  <button
+                    type="button"
+                    data-project-clear="date"
+                    aria-label="프로젝트 진행일 비우기"
+                    title="진행일 비우기"
+                    onClick={() => void update("projects", project.id, { date: null })}
+                    className="absolute right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </span>
+              <span className="text-[calc(13px*var(--fs))] text-ink-400">마감일</span>
+              <span className="relative inline-flex items-center">
+                <input
+                  type="date"
+                  value={project.due ?? ""}
+                  onChange={(event) => void update("projects", project.id, { due: event.target.value || null })}
+                  className="input h-7 w-[8.4rem] py-0 pr-6 text-[calc(13px*var(--fs))]"
+                  aria-label="프로젝트 마감일"
+                />
+                {project.due ? (
+                  <button
+                    type="button"
+                    data-project-clear="due"
+                    aria-label="프로젝트 마감일 비우기"
+                    title="마감일 비우기"
+                    onClick={() => void update("projects", project.id, { due: null })}
+                    className="absolute right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[calc(14px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </span>
             </div>
           </div>
 
           {listBlock}
 
           {addForm}
-
-          <div className="flex flex-wrap gap-1.5 text-[calc(13.5px*var(--fs))] text-ink-400">
-            {project.due ? <span className="tabular-nums">마감 {formatPeriod(project.due, null, null, null)}</span> : null}
-            {project.hidden ? <span className="chip bg-paper-200 text-ink-500">숨김</span> : null}
-            {project.history ? <span className="chip bg-paper-200 text-ink-500">기록</span> : null}
-          </div>
 
           {tasks.length > 0 && tasks.every((task) => task.status === "완료") ? (
             <p className="flex items-center gap-1 text-[calc(14px*var(--fs))] text-sage-500">

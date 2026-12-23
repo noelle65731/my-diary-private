@@ -1,23 +1,32 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Routine } from "@/lib/types";
 import { daysInMonth, formatMonthKo, isSameISO, todayISO, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { routineTone } from "@/components/common/tone";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
+import { RoutineMemoModal, createLongPressTracker } from "@/components/calendar/RoutineMemoModal";
+import { PencilIcon } from "@/components/icons";
 
 interface HabitViewProps {
   cursor: string;
   routines: Routine[];
   hiddenIncluded: boolean;
   onRoutineCount: (routine: Routine, date: string, count: number) => void;
+  /** A105: 주간·3일 보드와 같은 루틴 한 줄 메모 — 그날 `날짜별 체크` 레코드 기타에 저장합니다. */
+  onRoutineMemo?: (routine: Routine, date: string, memo: string) => void;
   onOpenRoutine: (id: string) => void;
   onCreateRoutine: () => void;
 }
 
-export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, onOpenRoutine, onCreateRoutine }: HabitViewProps) {
+export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, onRoutineMemo, onOpenRoutine, onCreateRoutine }: HabitViewProps) {
   const today = todayISO();
+  /** A105: 그날 메모 편집 창 — 주간·3일 보드와 같은 창을 그대로 씁니다. */
+  const [memoEdit, setMemoEdit] = useState<{ routine: Routine; day: string; draft: string } | null>(null);
+  const lpRef = useRef<ReturnType<typeof createLongPressTracker> | null>(null);
+  if (lpRef.current === null) lpRef.current = createLongPressTracker();
+  const longPress = lpRef.current;
   const year = Number(cursor.slice(0, 4));
   const month0 = Number(cursor.slice(5, 7)) - 1;
   const monthKey = cursor.slice(0, 7);
@@ -156,12 +165,34 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
                     const count = routineCountForDay(routines, routine, day);
                     const done = count >= target;
                     const scheduledDay = routine.repeatDays.length === 0 || routine.repeatDays.includes(weekdayKo(day));
+                    const checkRecord = routines.find(
+                      (item) => item.kind === "날짜별 체크" && item.date === day && item.routineIds.includes(routine.id),
+                    );
+                    const memoText = (checkRecord?.memo ?? "").split(/\r?\n/)[0]?.trim() ?? "";
+                    const openMemo = () => setMemoEdit({ routine, day, draft: checkRecord?.memo ?? "" });
                     return (
-                      <td key={day} className={cn("border-b border-paper-300/50 p-0.5 text-center", isSameISO(day, today) && "bg-paper-200/50")}>
+                      <td
+                        key={day}
+                        className={cn("group/cell relative border-b border-paper-300/50 p-0.5 text-center", isSameISO(day, today) && "bg-paper-200/50")}
+                      >
                         <button
                           type="button"
                           disabled={!scheduledDay}
-                          onClick={() => onRoutineCount(routine, day, done ? 0 : count + 1)}
+                          onPointerDown={(event) => {
+                            if (scheduledDay) longPress.start(event, openMemo);
+                          }}
+                          onPointerUp={longPress.cancel}
+                          onPointerLeave={longPress.cancel}
+                          onPointerCancel={longPress.cancel}
+                          onClick={() => {
+                            if (longPress.consume()) return;
+                            onRoutineCount(routine, day, done ? 0 : count + 1);
+                          }}
+                          onDoubleClick={(event) => {
+                            if (!scheduledDay) return;
+                            event.stopPropagation();
+                            openMemo();
+                          }}
                           className={cn(
                             "mx-auto flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[calc(11px*var(--fs))] transition",
                             !scheduledDay
@@ -172,10 +203,40 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
                                   ? cn(tone.soft, tone.text)
                                   : "border border-paper-300 bg-white text-ink-500 hover:border-ink-400 hover:bg-paper-200",
                           )}
-                          title={`${routine.title} · ${day} · ${count}/${target}`}
+                          title={`${routine.title} · ${day} · ${count}/${target}${memoText ? ` · 메모: ${memoText}` : ""}`}
                         >
                           {scheduledDay ? count || "" : ""}
                         </button>
+                        {scheduledDay && memoText ? (
+                          <button
+                            type="button"
+                            data-habit-memo-dot={day}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openMemo();
+                            }}
+                            title={`메모: ${memoText} · 눌러서 수정`}
+                            aria-label={`${routine.title} ${day} 메모: ${memoText} · 눌러서 수정`}
+                            className="absolute right-[1px] top-[1px] flex h-[13px] w-[13px] items-center justify-center rounded-full transition hover:bg-paper-200"
+                          >
+                            <span className="h-[4px] w-[4px] rounded-full bg-accent-500" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                        {scheduledDay && onRoutineMemo ? (
+                          <button
+                            type="button"
+                            data-habit-memo-edit={day}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openMemo();
+                            }}
+                            title={memoText ? "메모 수정" : "한 줄 메모"}
+                            aria-label={`${routine.title} ${day} 메모 ${memoText ? "수정" : "추가"}`}
+                            className="absolute right-[1px] top-[1px] flex h-[13px] w-[13px] items-center justify-center rounded text-ink-400 opacity-0 transition hover:bg-paper-200 hover:text-ink-700 focus-visible:opacity-100 group-hover/cell:opacity-100 [@media(hover:none)]:hidden [@media(hover:none)]:group-hover/cell:hidden"
+                          >
+                            <PencilIcon size={8} />
+                          </button>
+                        ) : null}
                       </td>
                     );
                   })}
@@ -186,6 +247,15 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
           </tbody>
         </table>
       )}
+      {memoEdit ? (
+        <RoutineMemoModal
+          routine={memoEdit.routine}
+          day={memoEdit.day}
+          initial={memoEdit.draft}
+          onSave={(memo) => onRoutineMemo?.(memoEdit.routine, memoEdit.day, memo)}
+          onClose={() => setMemoEdit(null)}
+        />
+      ) : null}
     </div>
   );
 }

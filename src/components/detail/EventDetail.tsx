@@ -30,6 +30,7 @@ import { CopyIcon, EyeIcon, PencilIcon, StarIcon } from "@/components/icons";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { addDaysISO, formatShort, startOfWeekISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
+import { eventDdayTarget, hasDdayFlag, stripDdayFlag, withDdayFlag } from "@/lib/dday";
 import { notionPageUrl } from "@/lib/utils";
 import {
   currentCalendarCategory,
@@ -54,6 +55,8 @@ interface EventForm {
   endTime: string;
   endDate: string;
   memo: string;
+  /** A105: 일정을 D-day 보기에 직접 올릴지 — 기타 메모의 숨김 메타 `dday:1`로 저장됩니다. */
+  dday: boolean;
   done: boolean;
   favorite: boolean;
   hidden: boolean;
@@ -74,7 +77,8 @@ function formFromEvent(event: CalendarEvent): EventForm {
     startTime: event.startTime ?? "09:00",
     endTime: event.endTime ?? "",
     endDate: event.endDate ?? "",
-    memo: editableMemo(event),
+    memo: stripDdayFlag(editableMemo(event)),
+    dday: hasDdayFlag(event.memo),
     done: event.done,
     favorite: event.favorite,
     hidden: event.hidden,
@@ -118,8 +122,8 @@ function buildPatch(
     patch.baseDate = draft.kind === "일정" ? null : weekStart;
   }
 
-  if (has("memo")) {
-    const spans = spansFromMarkdown(draft.memo);
+  if (has("memo") || has("dday")) {
+    const spans = spansFromMarkdown(withDdayFlag(draft.memo, draft.dday));
     patch.memoRich = spans;
     patch.memo = plainOfSpans(spans);
   }
@@ -243,7 +247,7 @@ function EventDetailInner({
     try {
       const ok = await run();
       if (!ok) return;
-      const spans = spansFromMarkdown(draft.memo);
+      const spans = spansFromMarkdown(withDdayFlag(draft.memo, draft.dday));
       const timed = draft.kind === "일정" && !draft.allDay;
       const isMulti = draft.kind === "일정" && !!draft.endDate && draft.endDate > draft.date;
       const weekStart = startOfWeekISO(draft.date, settings.weekStartsOn);
@@ -294,7 +298,7 @@ function EventDetailInner({
       startTime: draft.allDay ? null : draft.startTime || "09:00",
       endTime: draft.allDay ? null : draft.endTime || null,
       endDate: multiDay ? draft.endDate : "",
-      memo: draft.memo,
+      memo: withDdayFlag(draft.memo, draft.dday),
       bodyMarkdown: bodyDoc && !isEmptyDoc(bodyDoc) ? docToMarkdown(bodyDoc) : "",
       favorite: draft.favorite,
       hidden: draft.hidden,
@@ -511,6 +515,7 @@ function EventDetailInner({
                         onActivate={() => setField("startTime")}
                         onDone={() => setField(null)}
                         nowrap
+                        onClear={() => set("startTime", "")}
                       />
                       <span className="px-0.5">–</span>
                       <InlineText
@@ -524,6 +529,7 @@ function EventDetailInner({
                         onDone={() => setField(null)}
                         placeholder="종료 시각"
                         nowrap
+                        onClear={() => set("endTime", "")}
                       />
                     </span>
                   )}
@@ -544,7 +550,32 @@ function EventDetailInner({
                   onActivate={() => setField("endDate")}
                   onDone={() => setField(null)}
                   display={endDateLabel}
+                  onClear={() => set("endDate", "")}
                 />
+              </div>
+            ) : null}
+            {/* A105: 일정은 기간이 있다고 무조건 D-day에 뜨지 않습니다 — 여기서 켠 일정만. */}
+            {draft.kind === "일정" ? (
+              <div className="flex flex-wrap items-center gap-1.5" data-event-dday-row="true">
+                <button
+                  type="button"
+                  data-event-dday-toggle="true"
+                  aria-pressed={draft.dday}
+                  onClick={() => set("dday", !draft.dday)}
+                  className={cn(
+                    "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] font-medium leading-5 transition",
+                    draft.dday
+                      ? "border-rose-300 bg-rose-50 text-rose-600 hover:bg-rose-100"
+                      : "border-paper-300 bg-white text-ink-500 hover:border-ink-400 hover:text-ink-700",
+                  )}
+                >
+                  {draft.dday ? "✓ D-day로 표시" : "D-day로 표시"}
+                </button>
+                <span className="text-[calc(12px*var(--fs))] text-ink-400">
+                  {draft.dday
+                    ? `${formatShort(eventDdayTarget({ ...draft, memo: "dday:1" }))}(${weekdayKo(eventDdayTarget({ ...draft, memo: "dday:1" }))}) 기준으로 D-day 보기에 뜹니다`
+                    : "마감일이 아니라 D-day 보기에 뜨지 않습니다"}
+                </span>
               </div>
             ) : null}
           </div>

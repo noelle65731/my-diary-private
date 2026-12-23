@@ -37,11 +37,14 @@ export function PrivacyModeButton() {
         title={privacy.enabled ? `프라이버시 모드 켜짐 · ${privacy.shown.join(", ") || "보이는 분류 없음"}` : "프라이버시 모드 (자물쇠)"}
         onClick={() => setOpen(true)}
         className={cn(
-          "inline-flex h-7 w-7 items-center justify-center rounded-full transition",
-          privacy.enabled ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-900",
+          "inline-flex h-7 w-7 items-center justify-center rounded-full border transition",
+          /* A105: 흐린 회색 대신 평소에도 또렷이 — 흰 바탕 + 진한 테두리·잉크색 아이콘. */
+          privacy.enabled
+            ? "border-ink-900 bg-ink-900 text-white"
+            : "border-paper-400 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900",
         )}
       >
-        <LockIcon size={14} />
+        <LockIcon size={15} />
       </button>
 
       {open ? (
@@ -49,7 +52,8 @@ export function PrivacyModeButton() {
           open
           onClose={() => setOpen(false)}
           title="프라이버시 모드"
-          subtitle="남이 볼 수 있는 자리에서는 고른 분류만 화면에 띄웁니다. 이 기기에만 저장됩니다."
+          subtitle="남이 볼 수 있는 자리에서는 고른 분류만 보여 줍니다 · 이 기기에만 저장"
+          stackHeader
           size="sm"
         >
           <Toggle

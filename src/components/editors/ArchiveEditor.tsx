@@ -266,7 +266,24 @@ function ArchiveEditorInner({
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="label">날짜</span>
-            <input type="date" value={form.date} onChange={(event) => patch("date", event.target.value)} className="input" />
+            <span className="relative block">
+              <input type="date" value={form.date} onChange={(event) => patch("date", event.target.value)} className="input pr-8" />
+              {form.date ? (
+                <button
+                  type="button"
+                  data-archive-clear="date"
+                  aria-label="날짜 비우기"
+                  title="날짜 비우기"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    patch("date", "");
+                  }}
+                  className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+                >
+                  ×
+                </button>
+              ) : null}
+            </span>
           </label>
           <div>
             <span className="label">별점</span>
@@ -287,11 +304,45 @@ function ArchiveEditorInner({
             <div className="mt-2 grid grid-cols-2 gap-3">
               <label className="block">
                 <span className="label">종료일</span>
-                <input type="date" value={form.endDate} min={form.date} onChange={(event) => patch("endDate", event.target.value)} className="input" />
+                <span className="relative block">
+                  <input type="date" value={form.endDate} min={form.date} onChange={(event) => patch("endDate", event.target.value)} className="input pr-8" />
+                  {form.endDate ? (
+                    <button
+                      type="button"
+                      data-archive-clear="endDate"
+                      aria-label="종료일 비우기"
+                      title="종료일 비우기"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        patch("endDate", "");
+                      }}
+                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </span>
               </label>
               <label className="block">
                 <span className="label">종료 시간</span>
-                <input type="time" value={form.endTime} onChange={(event) => patch("endTime", event.target.value)} className="input" />
+                <span className="relative block">
+                  <input type="time" value={form.endTime} onChange={(event) => patch("endTime", event.target.value)} className="input pr-8" />
+                  {form.endTime ? (
+                    <button
+                      type="button"
+                      data-archive-clear="endTime"
+                      aria-label="종료 시간 비우기"
+                      title="종료 시간 비우기"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        patch("endTime", "");
+                      }}
+                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </span>
               </label>
             </div>
           ) : null}

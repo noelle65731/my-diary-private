@@ -16,6 +16,7 @@ export function TaskRow({
   onToggle,
   compact = false,
   showProjectName,
+  hideCategory = false,
   draggable,
   onDragStart,
   onDragOver,
@@ -31,6 +32,8 @@ export function TaskRow({
   onToggle: () => void;
   compact?: boolean;
   showProjectName?: string | null;
+  /** A105: 프로젝트 서랍에서 프로젝트와 같은 분류면 배지를 숨깁니다(다를 때만 표시). */
+  hideCategory?: boolean;
   /** A10: same-date manual ordering inside a project's task list. */
   draggable?: boolean;
   onDragStart?: () => void;
@@ -126,7 +129,9 @@ export function TaskRow({
         ) : null}
         {!compact ? (
           <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[calc(13px*var(--fs))] text-ink-400">
-            <span className={cn("chip py-0", categoryColor.toneOf(task.category, taskTone(task.category)).bg, categoryColor.toneOf(task.category, taskTone(task.category)).solidText)}>{task.category}</span>
+            {hideCategory ? null : (
+              <span className={cn("chip py-0", categoryColor.toneOf(task.category, taskTone(task.category)).bg, categoryColor.toneOf(task.category, taskTone(task.category)).solidText)}>{task.category}</span>
+            )}
             {showProjectName ? <span className="truncate">{showProjectName}</span> : null}
             {period ? (
               <DateStampText

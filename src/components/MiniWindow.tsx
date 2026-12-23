@@ -69,7 +69,7 @@ export function MiniWindowButton() {
         type="button"
         data-mini-window-open="true"
         onClick={() => (pipWindow ? (pipWindow.close(), setPipWindow(null)) : void open())}
-        className="icon-btn"
+        className="inline-flex h-7 items-center justify-center rounded-full border border-paper-400 bg-white px-2 text-ink-700 transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900"
         aria-label="작게 띄우기 (미니 창)"
         title="작게 띄우기 — 오늘 할 일·다음 일정 미니 창"
       >

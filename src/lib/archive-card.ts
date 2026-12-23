@@ -166,6 +166,73 @@ export function linkHost(link: string): string {
   }
 }
 
+/* ───────────────── A105: 링크 자동 인식 칩 ───────────────── */
+
+export interface UrlChip {
+  url: string;
+  host: string;
+}
+
+/**
+ * 본문과 링크 속성에서 주소를 찾아 도메인 칩으로 보여 줍니다.
+ * `https://…` 뿐 아니라 `github.com/foo` 같은 맨 도메인도 흔한 TLD에 한해 인식합니다.
+ */
+export function extractUrlChips(link: string, body: string): UrlChip[] {
+  const found: string[] = [];
+  const rawLink = (link ?? "").trim();
+  if (/^https?:\/\//i.test(rawLink)) found.push(rawLink);
+  const text = body ?? "";
+  for (const match of text.match(/https?:\/\/[^\s<>()"'\]]+/g) ?? []) {
+    found.push(match.replace(/[.,;:)\]]+$/, ""));
+  }
+  const bare = /(?:^|[\s(\[])((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|kr|me|dev|app|co\.kr)(?:\/[^\s<>()"'\]]*)?)/gi;
+  for (const match of text.matchAll(bare)) {
+    const value = (match[1] ?? "").replace(/[.,;:)\]]+$/, "");
+    if (value) found.push(`https://${value}`);
+  }
+  const seen = new Set<string>();
+  const out: UrlChip[] = [];
+  for (const url of found) {
+    const host = linkHost(url);
+    if (!host || seen.has(url)) continue;
+    seen.add(url);
+    out.push({ url, host });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+/* ───────────────── A105: 책·영화 상태(태그 숨김 메타 `status:…`) ───────────────── */
+
+export const ARCHIVE_STATUS_PREFIX = "status:";
+
+const BOOK_STATUSES = [
+  { value: "reading", label: "읽는 중" },
+  { value: "read", label: "다 읽었어요" },
+  { value: "planned", label: "읽을 예정" },
+] as const;
+
+const MOVIE_STATUSES = [
+  { value: "watching", label: "보는 중" },
+  { value: "watched", label: "다 봤어요" },
+  { value: "planned", label: "볼 예정" },
+] as const;
+
+export type ArchiveStatusOption = { value: string; label: string };
+
+/** 책·영화에만 상태 목록이 있습니다 — 다른 분류는 빈 배열. */
+export function archiveStatusOptions(kind: string): readonly ArchiveStatusOption[] {
+  if (kind === "책") return BOOK_STATUSES;
+  if (kind === "영화") return MOVIE_STATUSES;
+  return [];
+}
+
+export function archiveStatusLabel(kind: string, status: string | null | undefined): string {
+  if (!status) return "";
+  return archiveStatusOptions(kind).find((option) => option.value === status)?.label ?? "";
+}
+
+
 /**
  * 카드 아래에 작게 붙는 수정 일시 — 오늘은 `오늘 14:32`, 어제는 `어제 09:10`,
  * 그 밖에는 `11. 21`(같은 해가 아니면 `2025. 12. 31`).

@@ -80,7 +80,11 @@ export async function PATCH(
     const touchesDate = ["date", "startTime", "endTime", "endDate"].some((key) =>
       Object.prototype.hasOwnProperty.call(patch, key),
     );
-    if (expected || touchesDate || Object.prototype.hasOwnProperty.call(patch, "photos")) {
+    /* A105: 아카이브 태그/상태는 숨김 메타(`status:…`)를 보존하려면 지금 태그가 필요합니다. */
+    const touchesArchiveTags =
+      resource === "archive" &&
+      (Object.prototype.hasOwnProperty.call(patch, "tags") || Object.prototype.hasOwnProperty.call(patch, "status"));
+    if (expected || touchesDate || touchesArchiveTags || Object.prototype.hasOwnProperty.call(patch, "photos")) {
       currentPage = await retrievePage(id);
     }
     if (expected && currentPage) {

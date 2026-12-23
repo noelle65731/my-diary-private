@@ -26,6 +26,9 @@ import {
 } from "./types";
 
 const stripProjectTags = (tags: string[]) => tags.filter((tag) => !isBinderProjectTag(tag));
+/** A105: 아카이브 책·영화 상태는 `태그`의 숨김 메타(`status:reading`)로 저장합니다. */
+const ARCHIVE_STATUS_TAG = "status:";
+const isArchiveStatusTag = (tag: string) => tag.startsWith(ARCHIVE_STATUS_TAG);
 import type { NotionPage, NotionProperty, NotionRichText } from "./notion";
 
 type Props = Record<string, NotionProperty>;
@@ -554,6 +557,7 @@ export function mapBinder(page: NotionPage): BinderEntry {
 export function mapArchive(page: NotionPage): ArchiveEntry {
   const props = page.properties;
   const when = readDate(props, "날짜");
+  const rawTags = readMultiSelect(props, "태그");
   return {
     ...baseOf(page, props, "archive"),
     kind: (readSelect(props, "유형") ?? "메모") as ArchiveKind,
@@ -563,7 +567,8 @@ export function mapArchive(page: NotionPage): ArchiveEntry {
     baseDate: readDate(props, "작성 기준일").date,
     rating: readNumber(props, "별점"),
     link: readUrl(props, "링크"),
-    tags: readMultiSelect(props, "태그"),
+    tags: rawTags.filter((tag) => !isArchiveStatusTag(tag)),
+    status: (rawTags.find(isArchiveStatusTag) ?? "").slice(ARCHIVE_STATUS_TAG.length),
     body: readRichText(props, "기록 데이터"),
     photos: readFiles(props, "사진"),
   };
@@ -722,7 +727,20 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
     if (has(patch, "baseDate")) out["작성 기준일"] = dateValue(patch["baseDate"] as string | null);
     if (has(patch, "rating")) out["별점"] = number(numOrNull(patch, "rating"));
     if (has(patch, "link")) out["링크"] = url(str(patch, "link"));
-    if (has(patch, "tags")) out["태그"] = multiSelect(strArray(patch, "tags"));
+    if (has(patch, "tags") || has(patch, "status")) {
+      /* A105: 상태(`status:…`)는 태그 목록에서 숨기고, 태그를 고쳐도 상태 메타를 잃지 않습니다. */
+      const beforeTags = current ? readMultiSelect(current.properties as Props, "태그") : [];
+      const beforeStatus = beforeTags.find(isArchiveStatusTag);
+      const visible = has(patch, "tags")
+        ? strArray(patch, "tags").filter((tag) => !isArchiveStatusTag(tag))
+        : beforeTags.filter((tag) => !isArchiveStatusTag(tag));
+      let statusTag = beforeStatus;
+      if (has(patch, "status")) {
+        const next = str(patch, "status").trim();
+        statusTag = next ? `${ARCHIVE_STATUS_TAG}${next}` : undefined;
+      }
+      out["태그"] = multiSelect([...visible, ...(statusTag ? [statusTag] : [])]);
+    }
     if (has(patch, "body")) out["기록 데이터"] = richText(str(patch, "body"));
     if (has(patch, "photos")) out["사진"] = files(strArray(patch, "photos"), currentPhotos);
   }

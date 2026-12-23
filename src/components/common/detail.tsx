@@ -494,6 +494,14 @@ export function InlineText({
                 onChange(next);
                 onDone();
               }}
+              onClear={
+                !required
+                  ? () => {
+                      onChange("");
+                      onDone();
+                    }
+                  : undefined
+              }
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === "Escape") {
                   event.preventDefault();
@@ -506,28 +514,46 @@ export function InlineText({
             />
           </div>
         ) : (
-          <input
-            autoFocus
-            type={type}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onBlur={onDone}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                onDone();
-              }
-              if (event.key === "Escape") onDone();
-            }}
-            placeholder={placeholder}
-            aria-label={`${label} 입력`}
-            className={cn(
-              "input mt-0.5 h-9 py-1",
-              bare && "mt-0 h-8 bg-white text-[calc(15px*var(--fs))]",
-              invalid && "border-rose-400",
-              inputClassName,
-            )}
-          />
+          <span className="flex items-center gap-1">
+            <input
+              autoFocus
+              type={type}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              onBlur={onDone}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onDone();
+                }
+                if (event.key === "Escape") onDone();
+              }}
+              placeholder={placeholder}
+              aria-label={`${label} 입력`}
+              className={cn(
+                "input mt-0.5 h-9 py-1",
+                bare && "mt-0 h-8 bg-white text-[calc(15px*var(--fs))]",
+                invalid && "border-rose-400",
+                inputClassName,
+              )}
+            />
+            {/* A105: 아이폰 사파리 time 입력엔 지우기 버튼이 없어 편집 중에도 ×로 비웁니다. */}
+            {onClear && value ? (
+              <button
+                type="button"
+                aria-label={`${label} 비우기`}
+                title={`${label} 비우기`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onClear();
+                  onDone();
+                }}
+                className="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
         )
       ) : (
         <span className={cn(singleLine ? "flex w-full min-w-0 items-center gap-1" : "inline-flex items-center gap-1", nowrap && "flex-none whitespace-nowrap")}>
@@ -595,6 +621,7 @@ export function DateInputWithDay({
   invalid,
   onFocus,
   onKeyDown,
+  onClear,
   inputClassName,
 }: {
   value: string;
@@ -605,12 +632,14 @@ export function DateInputWithDay({
   invalid?: boolean;
   onFocus?: () => void;
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
+  /** A105: 아이폰 사파리 날짜 입력엔 지우기 버튼이 없어 ×로 직접 비웁니다. */
+  onClear?: () => void;
   inputClassName?: string;
 }) {
   const day = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? weekdayKo(value) : "";
   const holiday = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? holidayName(value) : null;
   return (
-    <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap">
+    <span className="inline-flex flex-none items-center gap-1 whitespace-nowrap">
       <input
         autoFocus={autoFocus}
         type="date"
@@ -626,6 +655,17 @@ export function DateInputWithDay({
           inputClassName,
         )}
       />
+      {onClear && value ? (
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label={`${ariaLabel} 비우기`}
+          title={`${ariaLabel} 비우기`}
+          className="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+        >
+          ×
+        </button>
+      ) : null}
       {day ? (
         <span
           aria-hidden="true"

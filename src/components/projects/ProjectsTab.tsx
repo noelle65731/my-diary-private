@@ -9,7 +9,7 @@ import { useCategoryOptions } from "@/state/categories";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
 import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo, doneDateFor } from "@/lib/date";
-import { nextTaskStatus, type BinderEntry, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
+import { nextTaskStatus, taskStatusLabel, type BinderEntry, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { ProjectIcon } from "@/components/common/ProjectIcon";
@@ -171,6 +171,24 @@ function quadrantLabelOf(urgent: boolean, important: boolean): string {
   if (important) return "중요";
   if (urgent) return "긴급";
   return "기타";
+}
+
+/** A105: 우선순위 사분면 이름 — 기본 이름을 바꿔 이 브라우저에 남깁니다(비우면 기본으로). */
+const QUAD_LABEL_KEY = "my-diary:priority-quadrant-labels:v1";
+function readQuadrantLabels(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(QUAD_LABEL_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "string" && value.trim()) out[key] = value.trim().slice(0, 24);
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 
@@ -1037,8 +1055,12 @@ export function ProjectsTab() {
             <InboxIcon size={14} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">index</span>
-            <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">아직 분류되지 않은 할 일</span>
+            {/* A105(RowDay): 프로젝트 미지정 할 일을 모아 보는 Inbox 카드로 읽히게 제목을 명시합니다. */}
+            <span className="flex items-center gap-1.5 truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">
+              Inbox
+              <span data-index-card-tag="true" className="rounded bg-paper-200 px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6] text-ink-500">index</span>
+            </span>
+            <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">미분류 · 아직 분류되지 않은 할 일</span>
           </span>
         </button>
         <button
@@ -1844,7 +1866,7 @@ function ProjectCard({
           {/* A45/A92: 기간 + 마지막 기록 경과일 표시 */}
           {mode === "history" ? (
             <p className="truncate text-[calc(14px*var(--fs))] text-ink-500">
-              {`${project.category} · ${project.history ? "기록" : project.status}`}
+              {`${project.category} · ${project.history ? "기록" : taskStatusLabel(project.status)}`}
             </p>
           ) : (
             (() => {
@@ -2349,7 +2371,10 @@ function RoutineCard({
           <RepeatIcon size={14} className="text-ink-500" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">루틴</p>
+          {/* A105(RowDay): 이번 주 월~일 체크를 모아 보는 `루틴 · 이번 주` 카드. */}
+          <p className="text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">
+            루틴 <span className="font-medium text-ink-400">· 이번 주</span>
+          </p>
           {/* A27: 분류별로 나누지 않고 전체 목록을 순서대로 세 개씩 — 어디까지 보이는지 적습니다. */}
           <p data-routine-card-range={chunkIndex} className="truncate text-[calc(14px*var(--fs))] text-ink-500">
             {totalChunks === 1 ? `전체 · ${total}개` : `${first}~${last} · ${total}개`}
@@ -2451,6 +2476,24 @@ function PriorityView({
   const { from, to } = range;
   /** 펼쳐 둔 사분면 key 목록 */
   const [expanded, setExpanded] = useState<string[]>([]);
+  /** A105: 사분면 표시 이름 — 연필로 고쳐 이 브라우저(localStorage)에 남깁니다. */
+  const [quadLabels, setQuadLabels] = useState<Record<string, string>>(() => readQuadrantLabels());
+  const [editingQuad, setEditingQuad] = useState<string | null>(null);
+  const [quadDraft, setQuadDraft] = useState("");
+  const labelOfQuad = (key: string, fallback: string) => quadLabels[key]?.trim() || fallback;
+  const saveQuadLabel = (key: string, fallback: string) => {
+    const name = quadDraft.trim() || fallback;
+    setQuadLabels((current) => {
+      const next = { ...current, [key]: name };
+      try {
+        window.localStorage.setItem(QUAD_LABEL_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+    setEditingQuad(null);
+  };
   /**
    * A24: 날짜를 한 글자씩 치는 동안 반대쪽 칸을 몰래 고치지 않습니다 — 시작일이 종료일보다
    * 늦으면 기간을 잠시 풀고 아래에 다시 골라 달라고 적습니다.
@@ -2547,10 +2590,42 @@ function PriorityView({
         }}
         className={cn("min-h-[10.5rem] rounded-xl border-2 px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
       >
-        <header className="flex items-baseline gap-1.5">
-          <h3 className="text-[calc(16px*var(--fs))] font-semibold leading-5 text-ink-900">
-            {quadrant.label}
-          </h3>
+        <header className="flex items-center gap-1.5">
+          {editingQuad === quadrant.key ? (
+            <input
+              autoFocus
+              data-quadrant-label-input={quadrant.key}
+              value={quadDraft}
+              onChange={(event) => setQuadDraft(event.target.value)}
+              onBlur={() => saveQuadLabel(quadrant.key, quadrant.label)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  saveQuadLabel(quadrant.key, quadrant.label);
+                }
+                if (event.key === "Escape") setEditingQuad(null);
+              }}
+              aria-label={`${quadrant.label} 사분면 이름`}
+              className="input h-7 w-[7.5rem] px-1.5 py-0 text-[calc(15px*var(--fs))] font-semibold"
+            />
+          ) : (
+            <h3 className="text-[calc(16px*var(--fs))] font-semibold leading-5 text-ink-900">
+              {labelOfQuad(quadrant.key, quadrant.label)}
+            </h3>
+          )}
+          <button
+            type="button"
+            data-quadrant-rename={quadrant.key}
+            onClick={() => {
+              setQuadDraft(labelOfQuad(quadrant.key, quadrant.label));
+              setEditingQuad(quadrant.key);
+            }}
+            aria-label={`${quadrant.label} 사분면 이름 편집`}
+            title="사분면 이름 편집"
+            className="rounded-full p-0.5 text-ink-300 transition hover:bg-white hover:text-ink-700"
+          >
+            <PencilIcon size={11} />
+          </button>
           <span data-quadrant-count={quadrant.key} className="text-[calc(14px*var(--fs))] text-ink-400">
             {items.length}
           </span>

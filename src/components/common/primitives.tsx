@@ -143,7 +143,8 @@ export function Modal({
   footer,
   size = "md",
   bodyClassName,
-}: ModalProps) {
+  stackHeader = false,
+}: ModalProps & { /** A105: 제목과 긴 부제를 한 줄에 말줄임하지 않고 두 줄로 나눠 보여 줍니다. */ stackHeader?: boolean }) {
   useOverlay(open, onClose);
   /** A16: 모바일에서 시트를 아래로 끌어내리면 닫힙니다 (내용이 맨 위일 때만). */
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -190,15 +191,26 @@ export function Modal({
               dragStart.current = null;
             }}
           >
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              {title ? <h2 className="flex-none whitespace-nowrap text-[calc(17px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
-              {subtitle ? (
-                <>
-                  <span aria-hidden="true" className="flex-none text-[calc(14px*var(--fs))] text-ink-300">·</span>
-                  <span className="min-w-0 truncate text-[calc(14px*var(--fs))] text-ink-500">{subtitle}</span>
-                </>
-              ) : null}
-            </div>
+            {stackHeader ? (
+              <div className="min-w-0 flex-1">
+                {title ? <h2 className="text-[calc(17px*var(--fs))] font-semibold leading-snug text-ink-900">{title}</h2> : null}
+                {subtitle ? (
+                  <p data-modal-subtitle="below" className="mt-0.5 whitespace-normal break-keep text-[calc(13.5px*var(--fs))] leading-snug text-ink-500">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                {title ? <h2 className="flex-none whitespace-nowrap text-[calc(17px*var(--fs))] font-semibold text-ink-900">{title}</h2> : null}
+                {subtitle ? (
+                  <>
+                    <span aria-hidden="true" className="flex-none text-[calc(14px*var(--fs))] text-ink-300">·</span>
+                    <span className="min-w-0 truncate text-[calc(14px*var(--fs))] text-ink-500">{subtitle}</span>
+                  </>
+                ) : null}
+              </div>
+            )}
             <button type="button" onClick={onClose} className="icon-btn -mr-1 -mt-1" aria-label="닫기">
               <XIcon size={18} />
             </button>

@@ -204,12 +204,26 @@ function BinderEditorInner({
             size="sm"
             options={BINDER_KINDS.map((kind) => ({ value: kind, label: kind }))}
           />
-          <input
-            type="date"
-            value={form.date}
-            onChange={(event) => patch("date", event.target.value)}
-            className="rounded-lg border border-paper-400 bg-white/70 px-2 py-1 text-[calc(15px*var(--fs))]"
-          />
+          <span className="relative inline-flex items-center">
+            <input
+              type="date"
+              value={form.date}
+              onChange={(event) => patch("date", event.target.value)}
+              className="rounded-lg border border-paper-400 bg-white/70 px-2 py-1 pr-8 text-[calc(15px*var(--fs))]"
+            />
+            {form.date ? (
+              <button
+                type="button"
+                data-binder-clear="date"
+                aria-label="날짜 비우기"
+                title="날짜 비우기"
+                onClick={() => patch("date", "")}
+                className="absolute right-1 flex h-6 w-6 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+              >
+                ×
+              </button>
+            ) : null}
+          </span>
         </div>
 
         <div>
