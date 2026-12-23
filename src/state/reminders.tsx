@@ -144,6 +144,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   const [pushBusy, setPushBusy] = useState(false);
 
   const syncedNotionRef = useRef(false);
+  const hydratedFromNotionRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notifiedIdsRef = useRef<Set<string>>(new Set());
 
@@ -169,13 +170,20 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   /** Notion `[알림목록]` 본문 → 로컬 목록에 합치기. */
   const syncFromNotion = useCallback(async (): Promise<{ items: ReminderItem[]; meta: Record<string, unknown> } | null> => {
     if (!authenticated || !remindersPageId) return null;
-    const payload = await fetchBody("calendar", remindersPageId);
-    if (!payload?.text) return null;
-    const { items: remote, meta } = parseReminderState(payload.text);
-    const merged = mergeFromServer(remindersRef.current, remote);
-    setReminders(merged);
-    writeLocal(merged);
-    return { items: merged, meta: meta as Record<string, unknown> };
+    try {
+      const payload = await fetchBody("calendar", remindersPageId);
+      if (!payload?.text) return null;
+      const { items: remote, meta } = parseReminderState(payload.text);
+      const merged = mergeFromServer(remindersRef.current, remote);
+      setReminders(merged);
+      writeLocal(merged);
+      // A104: 다른 기기에서 이미 확인(dismissed)한 알림이면 현재 열린 팝업도 즉시 닫습니다.
+      const dismissedIds = new Set(merged.filter((item) => item.status === "dismissed").map((item) => item.id));
+      setActivePopup((cur) => (cur && dismissedIds.has(cur.id) ? null : cur));
+      return { items: merged, meta: meta as Record<string, unknown> };
+    } finally {
+      hydratedFromNotionRef.current = true;
+    }
   }, [authenticated, fetchBody, remindersPageId]);
 
   /** Hydrate reminders from Notion once authenticated & calendar data loaded. */
@@ -305,6 +313,8 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
    */
   useEffect(() => {
     const checkDue = () => {
+      // A104: 노션 초기 동기화가 끝나기 전에는 로컬 구버전 상태로 팝업을 띄우지 않습니다.
+      if (authenticated && remindersPageId && !hydratedFromNotionRef.current) return;
       const now = nowKST();
       const current = remindersRef.current;
       const due = current.filter((item) => item.status === "pending" && item.remindAt <= now);
@@ -427,6 +437,33 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     },
     [notify, persistReminders],
   );
+
+  /** A104: 할 일·일정이 완료/취소되면 남아 있는 예정/울린 알림을 자동 확인 처리합니다. */
+  useEffect(() => {
+    const current = remindersRef.current;
+    if (current.length === 0) return;
+    const finishedEvents = new Set(
+      data.calendar.filter((e) => e.done || e.canceled || e.trash).map((e) => e.id),
+    );
+    const finishedTasks = new Set(
+      data.projects
+        .filter((t) => t.status === "완료" || t.status === "취소" || t.trash)
+        .map((t) => t.id),
+    );
+    const toDismiss = current.filter((item) => {
+      if (item.status === "dismissed") return false;
+      if (item.targetResource === "calendar") return finishedEvents.has(item.targetId);
+      if (item.targetResource === "projects") return finishedTasks.has(item.targetId);
+      return false;
+    });
+    if (toDismiss.length === 0) return;
+    const ids = new Set(toDismiss.map((i) => i.id));
+    const next = current.map((item) =>
+      ids.has(item.id) ? { ...item, status: "dismissed" as const } : item,
+    );
+    persistReminders(next);
+    setActivePopup((cur) => (cur && ids.has(cur.id) ? null : cur));
+  }, [data.calendar, data.projects, persistReminders]);
 
   const dismissReminder = useCallback(
     (id: string) => {

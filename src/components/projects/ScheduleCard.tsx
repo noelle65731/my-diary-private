@@ -511,7 +511,7 @@ export function ScheduleDrawer({
                       <CategoryBadge category={event.category} />
                       <span
                         className={cn(
-                          "min-w-0 break-keep text-[calc(15px*var(--fs))] leading-snug",
+                          "min-w-0 break-keep text-[calc(14.5px*var(--fs))] leading-snug",
                           done || event.canceled ? "text-ink-400 line-through" : "text-ink-800",
                         )}
                       >
@@ -519,7 +519,7 @@ export function ScheduleDrawer({
                       </span>
                       <ReminderBell resource="calendar" targetId={event.id} size={12} />
                     </span>
-                    <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(13px*var(--fs))] text-ink-400">
+                    <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(12.5px*var(--fs))] text-ink-400">
                       <span className="truncate">
                         <DateStampText text={scheduleDateLabel(event)} iso={event.date} isToday={isEventToday(event)} showDday={false} />
                       </span>
@@ -545,7 +545,7 @@ export function ScheduleDrawer({
             onChange={(event) => setDraft(event.target.value)}
             placeholder="일정을 적고 Enter"
             aria-label="일정 추가"
-            className="min-w-0 flex-1 border-none bg-transparent px-1 py-1 text-[calc(15px*var(--fs))] outline-none placeholder:text-ink-400"
+            className="min-w-0 flex-1 border-none bg-transparent px-1 py-1 text-[calc(14.5px*var(--fs))] outline-none placeholder:text-ink-400"
           />
           <button type="submit" disabled={!draft.trim()} className="btn-primary btn-xs flex-none whitespace-nowrap">
             추가

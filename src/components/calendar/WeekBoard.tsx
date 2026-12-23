@@ -979,8 +979,7 @@ export function WeekBoard({
       <div
         data-week-frame="true"
         className={cn(
-          "flex min-w-0 flex-col overflow-clip rounded-xl border border-paper-300/70 bg-white",
-          /* A104(RowDay): 진한 검정 테두리 대신 얇은 연회색 1px 선으로 맑게. */
+          "flex min-w-0 flex-col overflow-clip rounded-xl border-[2.5px] border-[#374151] bg-white",
           /* A18: 내용이 짧으면 남는 높이를 채우고, 길면 잘리지 않고 게시판과 함께 자랍니다. */
           narrow ? "min-h-0 flex-none" : "min-h-fit flex-1",
         )}
@@ -1093,7 +1092,7 @@ export function WeekBoard({
       /* A42: 시간표(0~24시 눈금) 없이 — 왼쪽 라벨 `일정` 하나에, 두 날 이상은 위 연결 막대,
          하루짜리는 그 아래 요일 칸 목록으로 모읍니다. */
       <div className="grid" style={grid} data-week-list-block="true">
-        <div className="sticky left-0 z-20 flex items-start justify-end border-r border-paper-300 bg-white px-2 pt-1 text-[calc(13px*var(--fs))] text-ink-400">
+        <div className="sticky left-0 z-20 flex items-start justify-end border-r border-[#cbd5e1] bg-white px-2 pt-1 text-[calc(13px*var(--fs))] text-ink-400">
           일정
         </div>
         <div className="relative min-w-0" style={{ gridColumn: `2 / span ${days.length}` }}>
@@ -1121,7 +1120,7 @@ export function WeekBoard({
                     onOpenDaySummary?.(day);
                   }}
                   className={cn(
-                    "group/daycol flex min-w-0 flex-col border-l border-paper-300 pb-1",
+                    "group/daycol flex min-w-0 flex-col border-l border-[#cbd5e1] pb-1",
                     /* 오늘 열은 배경과 얇은 테두리로만 표시합니다 — 현재 시각 빨간 선은 일간 보기에만. */
                     isToday && cn(todayCell, "ring-1 ring-inset ring-[#cdd9ea]"),
                   )}
@@ -1337,7 +1336,7 @@ export function WeekBoard({
           const project = row.project;
           const tone = project ? categoryColor.toneOf(project.category, taskTone(project.category)) : null;
           return (
-            <div key={key} className="grid border-b border-paper-300/80 last:border-b-0" style={grid}>
+            <div key={key} className="grid border-b border-[#cbd5e1] last:border-b-0" style={grid}>
               {/* A19: 프로젝트 이름(색 점 포함, index 행 포함)은 왼쪽 열 안에서 가로·세로 가운데로
                   모읍니다. 예전에는 이름이 왼쪽 벽에 붙어 있었습니다. */}
               <div
@@ -1429,7 +1428,7 @@ export function WeekBoard({
                       setCellSheet({ key, title: project?.title ?? "index", day });
                     }}
                     className={cn(
-                      "group/cell relative min-h-[2rem] border-l border-paper-200/80 py-0.5",
+                      "group/cell relative min-h-[2rem] border-l border-[#cbd5e1] py-0.5",
                       narrow ? "px-[3px] pr-5" : "px-1 pr-6",
                       isSameISO(day, today) && todayCell,
                     )}
@@ -1613,12 +1612,11 @@ export function WeekBoard({
                                 {!narrow && waiting ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
                                 ) : null}
-                                {!narrow && isDueDay ? (() => {
-                                  const dLeft = task.due ? diffDays(today, task.due.slice(0, 10)) : null;
+                                {!narrow && task.due && !done && !canceled ? (() => {
+                                  const dLeft = diffDays(task.due.slice(0, 10), today);
                                   const isTodayDue = dLeft === 0;
-                                  const isOverdueDue = dLeft !== null && dLeft < 0;
-                                  const label =
-                                    dLeft === null ? "마감" : isTodayDue ? "오늘 마감" : isOverdueDue ? `D+${Math.abs(dLeft)}` : `D-${dLeft}`;
+                                  const isOverdueDue = dLeft < 0;
+                                  const label = isTodayDue ? "오늘 마감" : isOverdueDue ? `D+${Math.abs(dLeft)}` : `D-${dLeft}`;
                                   return (
                                     <span
                                       data-due-badge="true"
@@ -1626,7 +1624,7 @@ export function WeekBoard({
                                         "flex-none whitespace-nowrap rounded px-1 text-[calc(11px*var(--fs))] font-semibold leading-[1.4]",
                                         isTodayDue || isOverdueDue
                                           ? "bg-rose-100 text-rose-700"
-                                          : dLeft !== null && dLeft <= 3
+                                          : dLeft <= 3
                                             ? "bg-amber-100 text-amber-800"
                                             : "bg-ink-900/[0.08] text-ink-600",
                                       )}
@@ -1723,7 +1721,7 @@ export function WeekBoard({
             const rows = routineRows.filter((row) => row.category === group.category);
             const groupTone = categoryColor.toneOf(group.category, taskTone(group.category));
             return (
-              <div key={group.category} data-week-routine-group={group.category} className="border-t border-paper-200 first:border-t-0">
+              <div key={group.category} data-week-routine-group={group.category} className="border-t border-[#cbd5e1] first:border-t-0">
                 {/* A105(RowDay): 분류별 섹션 그룹 줄 — `루틴 · 개인` */}
                 <div className="flex items-center gap-1.5 py-[2px] pl-2.5 pr-1.5">
                   <span className="text-[calc(12.5px*var(--fs))] font-medium text-ink-500">루틴</span>
@@ -1745,14 +1743,14 @@ export function WeekBoard({
                   const target = routine.targetCount ?? 1;
                   const tone = routineTone(index);
                   return (
-                    <div key={routine.id} className="group/row grid border-t border-paper-200/60" style={grid}>
+                    <div key={routine.id} className="group/row grid border-t border-[#cbd5e1]" style={grid}>
                       <button
                         type="button"
                         data-drop-zone="week-routine-row"
                         data-drop-routine={routine.id}
                         data-week-routine-row={routine.id}
                         onClick={() => onOpenRoutine(routine.id)}
-                        className="sticky left-0 z-20 flex min-w-0 items-center gap-1.5 border-r border-paper-200 bg-white py-[3px] pl-[0.9rem] pr-1 text-left hover:text-ink-900"
+                        className="sticky left-0 z-20 flex min-w-0 items-center gap-1.5 border-r border-[#cbd5e1] bg-white py-[3px] pl-[0.9rem] pr-1 text-left hover:text-ink-900"
                         style={{ position: "sticky" }}
                         title={`${group.category} · ${routine.title}`}
                       >

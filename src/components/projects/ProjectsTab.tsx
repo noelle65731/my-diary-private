@@ -49,6 +49,7 @@ const RECENT_LOG_MAX = 2;
 const SLOT_KEY = "my-diary:project-card-slots:v1";
 const COLS_KEY = "my-diary:project-cols:v1";
 const CAT_ORDER_KEY = "my-diary:projects-category-order:v1";
+const CAT_PROJECT_ORDER_KEY = "my-diary:projects-cat-project-order:v1";
 const HIDE_EMPTY_CATS_KEY = "my-diary:projects-hide-empty-cats:v1";
 const TASK_SORT_KEY = "my-diary:projects-task-sort:v1";
 type CardTaskSort = "default" | "date" | "due" | "priority";
@@ -258,6 +259,7 @@ export function ProjectsTab() {
   };
   /** A96: 분류별 열 순서 사용자 지정 + 빈 분류 숨기기 (기기별 localStorage 유지). */
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
+  const [catProjectOrder, setCatProjectOrder] = useState<Record<string, string[]>>({});
   const [hideEmptyCats, setHideEmptyCats] = useState(true);
   const [taskSort, setTaskSort] = useState<CardTaskSort>("default");
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -269,6 +271,11 @@ export function ProjectsTab() {
       if (savedOrder) {
         const parsed = JSON.parse(savedOrder);
         if (Array.isArray(parsed)) setCategoryOrder(parsed.filter((v): v is string => typeof v === "string"));
+      }
+      const savedProjOrder = window.localStorage.getItem(CAT_PROJECT_ORDER_KEY);
+      if (savedProjOrder) {
+        const parsed = JSON.parse(savedProjOrder);
+        if (parsed && typeof parsed === "object") setCatProjectOrder(parsed as Record<string, string[]>);
       }
       if (window.localStorage.getItem(HIDE_EMPTY_CATS_KEY) === "0") {
         setHideEmptyCats(false);
@@ -288,6 +295,37 @@ export function ProjectsTab() {
     } catch {
       /* ignore */
     }
+  };
+  const sortProjectsInCategory = (cat: string, list: ProjectTask[]) => {
+    const order = catProjectOrder[cat];
+    if (!order || order.length === 0) return list;
+    const rank = new Map<string, number>();
+    order.forEach((id, idx) => rank.set(id, idx));
+    return [...list].sort((a, b) => {
+      const ra = rank.has(a.id) ? (rank.get(a.id) as number) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.id) ? (rank.get(b.id) as number) : Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return list.indexOf(a) - list.indexOf(b);
+    });
+  };
+  const shiftProjectInCategory = (cat: string, projectIdToMove: string, delta: -1 | 1, currentList: ProjectTask[]) => {
+    const ids = currentList.map((p) => p.id);
+    const idx = ids.indexOf(projectIdToMove);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= ids.length) return;
+    const nextIds = [...ids];
+    const [moved] = nextIds.splice(idx, 1);
+    if (!moved) return;
+    nextIds.splice(targetIdx, 0, moved);
+    setCatProjectOrder((prev) => {
+      const next = { ...prev, [cat]: nextIds };
+      try {
+        window.localStorage.setItem(CAT_PROJECT_ORDER_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   };
   const saveCategoryOrder = (next: string[]) => {
     setCategoryOrder(next);
@@ -1302,7 +1340,10 @@ export function ProjectsTab() {
               const allCats = sortCategoriesByOrder([...baseCats, ...extras]);
               const assignedRoutines = new Set<number>();
               const allColCards = allCats.map((cat) => {
-                const catProjects = projects.filter((p) => p.category === cat);
+                const catProjects = sortProjectsInCategory(
+                  cat,
+                  projects.filter((p) => p.category === cat),
+                );
                 const catRoutineIndices: number[] = [];
                 routineChunks.forEach((chunk, idx) => {
                   if (assignedRoutines.has(idx)) return;
@@ -1438,7 +1479,7 @@ export function ProjectsTab() {
                           </div>
                         ) : (
                           <>
-                            {catProjects.map((project) => (
+                            {catProjects.map((project, projIdx) => (
                               <div
                                 key={project.id}
                                 draggable
@@ -1448,8 +1489,38 @@ export function ProjectsTab() {
                                   event.dataTransfer.setData("text/diary-project", project.id);
                                   event.dataTransfer.effectAllowed = "move";
                                 }}
-                                className="min-w-0 cursor-grab active:cursor-grabbing"
+                                className="group/pcard relative min-w-0 cursor-grab active:cursor-grabbing"
                               >
+                                {catProjects.length > 1 ? (
+                                  <div className="pointer-events-auto absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-full bg-white/90 px-1 py-0.5 opacity-100 shadow-sm transition sm:opacity-0 sm:group-hover/pcard:opacity-100 sm:focus-within:opacity-100">
+                                    <button
+                                      type="button"
+                                      disabled={projIdx === 0}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        shiftProjectInCategory(cat, project.id, -1, catProjects);
+                                      }}
+                                      aria-label={`${project.title} 위로 이동`}
+                                      title="위로 이동"
+                                      className="rounded px-1 text-[10.5px] leading-none text-ink-500 hover:bg-paper-200 hover:text-ink-900 disabled:opacity-25"
+                                    >
+                                      ↑
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={projIdx === catProjects.length - 1}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        shiftProjectInCategory(cat, project.id, 1, catProjects);
+                                      }}
+                                      aria-label={`${project.title} 아래로 이동`}
+                                      title="아래로 이동"
+                                      className="rounded px-1 text-[10.5px] leading-none text-ink-500 hover:bg-paper-200 hover:text-ink-900 disabled:opacity-25"
+                                    >
+                                      ↓
+                                    </button>
+                                  </div>
+                                ) : null}
                                 {renderCard(`p:${project.id}`)}
                               </div>
                             ))}
@@ -1830,12 +1901,14 @@ function ProjectCard({
         if (target?.closest("button, a, input, textarea, select, label, form")) return;
         onOpenProject(project.id);
       }}
+      style={{
+        borderColor: pastel.line,
+        backgroundColor: `color-mix(in srgb, ${pastel.line} 6%, #ffffff)`,
+      }}
       className={cn(
-        "flex min-h-[10rem] flex-col rounded-2xl border px-3.5 py-3 transition",
-        pastel.bg,
-        pastel.border,
-        mode === "track" ? "cursor-pointer hover:border-paper-400" : "cursor-pointer opacity-95",
-        highlight && "border-ink-400 ring-2 ring-ink-200 ring-offset-1",
+        "flex min-h-[10rem] flex-col rounded-2xl border-2 px-3.5 py-3 transition",
+        mode === "track" ? "cursor-pointer hover:brightness-[0.99]" : "cursor-pointer opacity-95",
+        highlight && "ring-2 ring-ink-300 ring-offset-1",
       )}
     >
       <header className="flex items-start gap-2">

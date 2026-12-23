@@ -135,6 +135,7 @@ export function CalendarTab() {
   /** A8: the week panel (꼭·목표·메모) folds open inside the week view below xl. */
   const [weekPanelOpen, setWeekPanelOpen] = useState(false);
   const [monthPanelOpen, setMonthPanelOpen] = useState(false);
+  const [monthRoutineDrawerOpen, setMonthRoutineDrawerOpen] = useState(false);
   const [monthRoutineCollapsed, setMonthRoutineCollapsed] = useState(false);
   useEffect(() => {
     try {
@@ -812,21 +813,38 @@ export function CalendarTab() {
               ) : null}
             </button>
           ) : view === "month" ? (
-            <button
-              type="button"
-              data-month-panel-toggle="true"
-              onClick={toggleMonthPanel}
-              aria-pressed={monthPanelOpen}
-              className={cn(
-                "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
-                monthPanelOpen
-                  ? "border-ink-900 bg-ink-900 text-white"
-                  : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
-              )}
-              title="이번 달 마감·디데이 및 루틴 현황"
-            >
-              이번 달
-            </button>
+            <>
+              <button
+                type="button"
+                data-month-routine-drawer-toggle="true"
+                onClick={() => setMonthRoutineDrawerOpen((open) => !open)}
+                aria-pressed={monthRoutineDrawerOpen}
+                className={cn(
+                  "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition xl:hidden",
+                  monthRoutineDrawerOpen
+                    ? "border-ink-900 bg-ink-900 text-white"
+                    : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+                )}
+                title="이번 달 루틴 체크 열기"
+              >
+                루틴
+              </button>
+              <button
+                type="button"
+                data-month-panel-toggle="true"
+                onClick={toggleMonthPanel}
+                aria-pressed={monthPanelOpen}
+                className={cn(
+                  "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+                  monthPanelOpen
+                    ? "border-ink-900 bg-ink-900 text-white"
+                    : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
+                )}
+                title="이번 달 마감·디데이 및 루틴 현황"
+              >
+                이번 달
+              </button>
+            </>
           ) : null}
 
           <button
@@ -907,24 +925,130 @@ export function CalendarTab() {
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", view === "week" && weekPanelOpen && "overflow-y-auto")}>
 
       {(view === "week" || view === "three") && weekPanelOpen ? (
-        <div className="mt-2 flex-none rounded-2xl border border-paper-300 bg-white/95 p-3 shadow-soft xl:hidden">
-          {renderWeekPanel()}
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/25 xl:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="중요·메모 패널"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setWeekPanelOpen(false);
+          }}
+        >
+          <div className="flex h-full w-[min(90vw,20.5rem)] flex-col overflow-hidden bg-white shadow-lift">
+            <div className="flex items-center justify-between border-b border-paper-200 px-3.5 py-2.5">
+              <span className="text-[calc(14.5px*var(--fs))] font-semibold text-ink-900">중요·메모</span>
+              <button
+                type="button"
+                onClick={() => setWeekPanelOpen(false)}
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+              >
+                닫기
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              {renderWeekPanel()}
+            </div>
+          </div>
         </div>
       ) : null}
 
       {view === "month" && monthPanelOpen ? (
-        <div className="mt-2 flex-none xl:hidden">
-          <MonthSidePanel
-            cursor={cursor}
-            events={data.calendar}
-            tasks={data.projects}
-            routines={calendarRoutines}
-            onOpenTask={(id) => setTaskId(id)}
-            onOpenEvent={(id) => setEventEditor({ open: true, id })}
-            onOpenRoutine={(id) => setRoutineId(id)}
-            onToggleTask={toggleTask}
-            onToggleEventDone={toggleEventDone}
-          />
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/25 xl:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="이번 달 패널"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMonthPanelOpen(false);
+          }}
+        >
+          <div className="flex h-full w-[min(90vw,20.5rem)] flex-col overflow-hidden bg-white shadow-lift">
+            <div className="flex items-center justify-between border-b border-paper-200 px-3.5 py-2.5">
+              <span className="text-[calc(14.5px*var(--fs))] font-semibold text-ink-900">이번 달</span>
+              <button
+                type="button"
+                onClick={() => setMonthPanelOpen(false)}
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+              >
+                닫기
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              <MonthSidePanel
+                cursor={cursor}
+                events={data.calendar}
+                tasks={data.projects}
+                routines={calendarRoutines}
+                onOpenTask={(id) => {
+                  setMonthPanelOpen(false);
+                  setTaskId(id);
+                }}
+                onOpenEvent={(id) => {
+                  setMonthPanelOpen(false);
+                  setEventEditor({ open: true, id });
+                }}
+                onOpenRoutine={(id) => {
+                  setMonthPanelOpen(false);
+                  setRoutineId(id);
+                }}
+                onToggleTask={toggleTask}
+                onToggleEventDone={toggleEventDone}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {view === "month" && monthRoutineDrawerOpen ? (
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/25 xl:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="이번 달 루틴 패널"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMonthRoutineDrawerOpen(false);
+          }}
+        >
+          <div className="flex h-full w-[min(90vw,20.5rem)] flex-col overflow-hidden bg-white shadow-lift">
+            <div className="flex items-center justify-between border-b border-paper-200 px-3.5 py-2.5">
+              <span className="text-[calc(14.5px*var(--fs))] font-semibold text-ink-900">루틴</span>
+              <button
+                type="button"
+                onClick={() => setMonthRoutineDrawerOpen(false)}
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+              >
+                닫기
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              {routineTemplates.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMonthRoutineDrawerOpen(false);
+                    setRoutineId("new");
+                  }}
+                  className="w-full rounded-2xl border border-dashed border-paper-300 px-3 py-8 text-[calc(14px*var(--fs))] text-ink-400 hover:border-ink-300 hover:text-ink-600"
+                >
+                  + 루틴 추가
+                </button>
+              ) : (
+                routineTemplates.map((routine, index) => (
+                  <RoutineHeat
+                    key={routine.id}
+                    routine={routine as Routine}
+                    routines={data.routines}
+                    days={Array.from({ length: Number(new Date(Number(cursor.slice(0, 4)), Number(cursor.slice(5, 7)), 0).getDate()) }, (_, i) =>
+                      `${cursor.slice(0, 7)}-${String(i + 1).padStart(2, "0")}`,
+                    )}
+                    index={index}
+                    weekStartsOn={settings.weekStartsOn}
+                    onCount={(date, count) => void setRoutineCount(routine, date, count)}
+                  />
+                ))
+              )}
+            </div>
+          </div>
         </div>
       ) : null}
 

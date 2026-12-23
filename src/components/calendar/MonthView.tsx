@@ -409,7 +409,7 @@ export function MonthView({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="grid flex-none grid-cols-7 border-b border-paper-300">
+      <div className="grid flex-none grid-cols-7 border-b border-[#cbd5e1]">
         {weekdays.map((label, index) => {
           const dow = weekStartsOn === 1 ? (index + 1) % 7 : index;
           return (
@@ -485,7 +485,7 @@ export function MonthView({
                   if (target.closest("[data-month-item]") || target.closest("[data-day-num]") || target.closest("[data-month-more]")) return;
                   onSelectWeek(weekStartDay);
                 }}
-                className="group/row relative flex min-h-0 flex-1 flex-col border-b border-paper-300 transition-colors last:border-b-0 hover:bg-[#eef1f6]/70"
+                className="group/row relative flex min-h-0 flex-1 flex-col border-b border-[#cbd5e1] transition-colors last:border-b-0 hover:bg-[#eef1f6]/70"
                 style={{ minHeight: cellMinHeight + barsHeight }}
               >
                 {/* 오늘 날짜 칸 강조 테두리 박스 — 날짜 숫자부터 항목 끝까지 한 번에 감쌉니다. */}
@@ -648,7 +648,7 @@ export function MonthView({
                         onClick={() => openCell(day)}
                         style={{ paddingTop: (dayLanes[dayIndex] ?? 0) * LANE_PITCH }}
                         className={cn(
-                          "group relative min-h-0 overflow-hidden border-r border-paper-300 px-0.5 pb-1 last:border-r-0 md:px-2 md:pb-1",
+                          "group relative min-h-0 overflow-hidden border-r border-[#cbd5e1] px-0.5 pb-1 last:border-r-0 md:px-2 md:pb-1",
                           !inMonth && "bg-paper-200/25",
                         )}
                       >
@@ -922,7 +922,7 @@ export function RoutineHeat({
     : 0;
 
   return (
-    <div className="rounded-2xl border border-paper-300 p-3">
+    <div className="rounded-2xl border border-[#cbd5e1] p-3">
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className={cn("flex h-5 w-5 flex-none items-center justify-center rounded-md text-[calc(13px*var(--fs))]", tone.soft, tone.text)}>루</span>

@@ -285,7 +285,13 @@ export function mergeFromServer(local: ReminderItem[], remote: ReminderItem[]): 
       merged.set(r.id, r);
       continue;
     }
-    if (l.remindAt !== r.remindAt) continue; // 로컬 변경(스누즈)이 더 최신
+    if (l.remindAt !== r.remindAt) {
+      // A104: 이미 울린(triggered) 로컬 항목이 원격에서 확인(dismissed)됐으면 중복 팝업 방지를 위해 원격을 따릅니다.
+      if (r.status === "dismissed" && l.status === "triggered") {
+        merged.set(r.id, { ...l, status: "dismissed", pushedAt: r.pushedAt ?? l.pushedAt ?? null });
+      }
+      continue;
+    }
     const status: ReminderStatus =
       r.status === "dismissed" || l.status === "dismissed"
         ? "dismissed"
