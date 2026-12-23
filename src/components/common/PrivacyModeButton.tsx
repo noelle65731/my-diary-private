@@ -52,7 +52,12 @@ export function PrivacyModeButton() {
           open
           onClose={() => setOpen(false)}
           title="프라이버시 모드"
-          subtitle="남이 볼 수 있는 자리에서는 고른 분류만 보여 줍니다 · 이 기기에만 저장"
+          subtitle={
+            <span className="break-keep">
+              <span className="whitespace-nowrap">고른 분류만 보여요</span> ·{" "}
+              <span className="whitespace-nowrap">이 기기에만 저장</span>
+            </span>
+          }
           stackHeader
           size="sm"
         >
@@ -85,8 +90,9 @@ export function PrivacyModeButton() {
                 );
               })}
             </div>
-            <p className="mt-1.5 text-[calc(13px*var(--fs))] leading-relaxed text-ink-400">
-              일정·할 일·프로젝트·루틴이 고른 분류에 맞을 때만 캘린더·프로젝트 화면에 보입니다.
+            <p className="mt-1.5 break-keep text-[calc(13px*var(--fs))] leading-relaxed text-ink-500">
+              <span className="block">일정·할 일·프로젝트·루틴 중 고른 분류만</span>
+              <span className="block">캘린더와 프로젝트 화면에 보여요.</span>
             </p>
           </div>
           <div className="mt-4 flex justify-end gap-2">

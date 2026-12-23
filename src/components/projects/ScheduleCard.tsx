@@ -73,13 +73,15 @@ function CancelPill() {
 function CategoryBadge({ category }: { category: string }) {
   const categoryColor = useCategoryColors();
   const tone = categoryColor.toneOf(category, taskTone(category));
+  /* A106: 일정 줄마다 `개인` 칩이 반복되던 자리 — 분류 색을 잃지 않는 작은 점으로 축소해 제목을 넓힙니다. */
   return (
     <span
       data-schedule-badge={category}
-      className={cn("flex-none rounded px-1 text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6]", tone.soft, tone.text)}
-    >
-      {category || "분류 없음"}
-    </span>
+      role="img"
+      aria-label={`${category || "분류 없음"} 분류`}
+      title={category || "분류 없음"}
+      className={cn("h-1.5 w-1.5 flex-none rounded-full", tone.dot)}
+    />
   );
 }
 

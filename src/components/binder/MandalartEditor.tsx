@@ -113,9 +113,7 @@ export function MandalartEditor({
               노트 상세
             </button>
           ) : null}
-          <button type="button" onClick={onClose} className="btn-ghost btn-xs">
-            닫기
-          </button>
+          {/* A106: 우상단 × 와 중복이던 안쪽 `닫기` 버튼은 뺐습니다(×·배경 클릭·ESC 로 닫으며 바뀐 내용은 자동 저장). */}
           <button type="button" data-mandalart-save="true" disabled={busy || !dirty} onClick={() => void save()} className="btn-primary btn-xs">
             {busy ? "저장 중…" : dirty ? "저장" : "저장됨"}
           </button>
@@ -220,9 +218,7 @@ export function MandalartEditor({
         </div>
       </div>
 
-      <p className="mt-2 text-[calc(12.5px*var(--fs))] text-ink-400">
-        실천 {progress.done}/{progress.total} · 노션 일기 · 노트의 본문(`기록 데이터`)에 JSON 블록으로 저장됩니다.
-      </p>
+      <p className="mt-2 text-[calc(12.5px*var(--fs))] text-ink-400">노트에 자동 저장돼요.</p>
     </Modal>
   );
 }

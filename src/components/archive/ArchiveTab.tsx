@@ -23,7 +23,7 @@ import { formatPeriod, formatShort, todayISO } from "@/lib/date";
 import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
 import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
 import { Modal } from "@/components/common/primitives";
-import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
+import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PaletteIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
 import { EmptyState, StarRating } from "@/components/common/primitives";
 import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
 import { FolderChips } from "@/components/common/PhotoField";
@@ -569,25 +569,22 @@ export function ArchiveTab() {
           + 담기
         </button>
 
+        {/* A106: `●●●●● 분류 색 N개` 장식 문구 제거 — 오른쪽 위에는 색 설정을 여는 작은 팔레트 버튼만 둡니다. */}
         <div className="relative ml-auto flex items-center gap-2" ref={colorRef}>
           <button
             type="button"
             data-archive-color-open
             onClick={() => setColorOpen((current) => !current)}
             aria-expanded={colorOpen}
+            aria-label="분류별 알약 색"
+            title="분류별 알약 색 바꾸기"
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition",
+              "inline-flex h-6 w-6 items-center justify-center rounded-full transition",
               colorOpen ? "bg-ink-900 text-white" : "text-ink-400 hover:bg-paper-200 hover:text-ink-700",
             )}
           >
-            <span className="flex items-center gap-0.5" aria-hidden>
-              {archiveKinds.slice(0, 8).map((kind) => (
-                <span key={kind} className={cn("h-[6px] w-[6px] rounded-full", look.styleOf(kind).dot)} />
-              ))}
-            </span>
-            분류 색
+            <PaletteIcon size={13} />
           </button>
-          <span className="text-ink-400">{items.length}개</span>
           {colorOpen ? (
             <div
               data-archive-color-menu

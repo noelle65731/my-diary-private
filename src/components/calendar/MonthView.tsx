@@ -12,7 +12,7 @@ import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { DayListPanel, type DayListItem } from "@/components/calendar/DayListPanel";
-import { spanSegments, isSpanned } from "@/components/calendar/span-bars";
+import { spanDayLanes, spanSegments, isSpanned } from "@/components/calendar/span-bars";
 import { useDnd } from "@/components/common/dnd";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import {
@@ -76,6 +76,8 @@ type CellItem = DayListItem;
 /** A41: 연결 막대 한 줄의 높이와 줄 사이 간격 */
 const BAR_HEIGHT = 18;
 const BAR_GAP = 2;
+/** A106: 막대 한 줄이 차지하는 높이(막대 18 + 간격 2) — 날짜 칸은 지나가는 막대 수 × 이 값만큼 내려서 시작합니다. */
+const LANE_PITCH = BAR_HEIGHT + BAR_GAP;
 
 export function MonthView({
   cursor,
@@ -466,7 +468,9 @@ export function MonthView({
              *  A44: 하루짜리 종일 일정도 같은 막대(형광펜 바)로 놓습니다. */
             const segments = spanSegments(activeEvents, cells, { includeAllDaySingles: true });
             const lanes = segments.reduce((max, segment) => Math.max(max, segment.lane + 1), 0);
-            const barsHeight = lanes > 0 ? lanes * BAR_HEIGHT + (lanes - 1) * BAR_GAP + 2 : 0;
+            /** A106(안 2): 날짜 칸마다 그 칸을 지나가는 막대 수 — 막대가 없는 날은 0이라 날짜 숫자 바로 밑부터 항목이 올라옵니다. */
+            const dayLanes = spanDayLanes(segments, cells.length);
+            const barsHeight = lanes * LANE_PITCH;
             return (
               <div
                 key={rowIndex}
@@ -554,10 +558,11 @@ export function MonthView({
                   })}
                 </div>
 
-                {/* A41: 여러 날 일정 — 이 줄에서는 하루씩 끊지 않고 하나의 긴 막대로. */}
-                {lanes > 0 ? (
-                  <div data-month-bars={weekStartDay} className="relative flex-none" style={{ height: barsHeight }}>
-                    {segments.map((segment) => {
+                {/* A106(안 2): 종일·기간 막대는 날짜 칸 영역 위에 겹쳐 놓고(absolute), 각 칸은 자기 위를 지나는
+                    막대 높이만큼만 padding-top 으로 비웁니다. 그래서 막대가 없는 요일은 빈 줄 없이 위로 딱 붙습니다. */}
+                <div className="relative grid min-h-0 flex-1" style={columnStyle} data-month-body={weekStartDay}>
+                  {lanes > 0
+                    ? segments.map((segment) => {
                       const tone = toneFor(segment.event);
                       const left = `calc(${(segment.startIdx * 100) / cells.length}% + 1px)`;
                       const width = `calc(${(segment.span * 100) / cells.length}% - 2px)`;
@@ -578,7 +583,7 @@ export function MonthView({
                           }}
                           title={`${segment.event.title} · ${formatPeriod(segment.event.date, segment.event.endDate, segment.event.allDay ? null : segment.event.startTime, segment.event.allDay ? null : segment.event.endTime, { weekday: false })}`}
                           className={cn(
-                            "absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
+                            "absolute z-[5] flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
                             segment.cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
                             segment.cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                             tone.bg,
@@ -587,7 +592,7 @@ export function MonthView({
                             segment.event.canceled && "line-through opacity-50",
                             segment.event.done && "line-through opacity-60",
                           )}
-                          style={{ left, width, top: segment.lane * (BAR_HEIGHT + BAR_GAP), height: BAR_HEIGHT }}
+                          style={{ left, width, top: segment.lane * LANE_PITCH, height: BAR_HEIGHT }}
                         >
                           {onResizeSpan ? (
                             <span
@@ -619,13 +624,11 @@ export function MonthView({
                           ) : null}
                         </button>
                       );
-                    })}
-                  </div>
-                ) : null}
+                    })
+                    : null}
 
-                {/* 그 날의 일정 칩·할 일 */}
-                <div className="grid min-h-0 flex-1" style={columnStyle}>
-                  {cells.map((day) => {
+                  {/* 그 날의 일정 칩·할 일 — 지나가는 막대 바로 아래에서 시작합니다. */}
+                  {cells.map((day, dayIndex) => {
                     const inMonth = day.slice(0, 7) === cursor.slice(0, 7);
                     const items = cellItemsForDay(day);
                     const visibleItems = items.slice(0, dayItems);
@@ -641,7 +644,9 @@ export function MonthView({
                         /* A33: 하루 목록 시트에서 끌어온 항목을 이 날짜로 놓을 수 있습니다. */
                         data-drop-zone="month-day"
                         data-drop-day={day}
+                        data-month-cell-lanes={dayLanes[dayIndex] ?? 0}
                         onClick={() => openCell(day)}
+                        style={{ paddingTop: (dayLanes[dayIndex] ?? 0) * LANE_PITCH }}
                         className={cn(
                           "group relative min-h-0 overflow-hidden border-r border-paper-300 px-0.5 pb-1 last:border-r-0 md:px-2 md:pb-1",
                           !inMonth && "bg-paper-200/25",

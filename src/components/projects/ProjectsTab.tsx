@@ -12,7 +12,6 @@ import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfW
 import { nextTaskStatus, taskStatusLabel, type BinderEntry, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
-import { ProjectIcon } from "@/components/common/ProjectIcon";
 import { CheckIcon, ChevronRightIcon, EyeIcon, InboxIcon, PencilIcon, PlayTriIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
 import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
@@ -259,7 +258,7 @@ export function ProjectsTab() {
   };
   /** A96: 분류별 열 순서 사용자 지정 + 빈 분류 숨기기 (기기별 localStorage 유지). */
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
-  const [hideEmptyCats, setHideEmptyCats] = useState(false);
+  const [hideEmptyCats, setHideEmptyCats] = useState(true);
   const [taskSort, setTaskSort] = useState<CardTaskSort>("default");
   const [templateOpen, setTemplateOpen] = useState(false);
   const [draggingCatCol, setDraggingCatCol] = useState<string | null>(null);
@@ -271,8 +270,8 @@ export function ProjectsTab() {
         const parsed = JSON.parse(savedOrder);
         if (Array.isArray(parsed)) setCategoryOrder(parsed.filter((v): v is string => typeof v === "string"));
       }
-      if (window.localStorage.getItem(HIDE_EMPTY_CATS_KEY) === "1") {
-        setHideEmptyCats(true);
+      if (window.localStorage.getItem(HIDE_EMPTY_CATS_KEY) === "0") {
+        setHideEmptyCats(false);
       }
       const savedSort = window.localStorage.getItem(TASK_SORT_KEY);
       if (savedSort === "date" || savedSort === "due" || savedSort === "priority" || savedSort === "default") {
@@ -1761,9 +1760,7 @@ function ProjectCard({
   const { highlight, ...dragProps } = drag ?? {};
   const { settings } = useSettings();
   const { pastelOf } = useProjectColors();
-  const categoryColor = useCategoryColors();
   const pastel = pastelOf(project.id);
-  const tone = categoryColor.toneOf(project.category, taskTone(project.category));
   // A28: 남은 할 일은 설정에서 고른 날짜 방향(기본 가까운 날짜순)으로, 완료 기록은 늘 아래에 최근 것부터.
   const children = sortProjectTaskList(
     tasks.filter((task) => !task.trash && task.projectIds.includes(project.id)),
@@ -1842,13 +1839,11 @@ function ProjectCard({
       )}
     >
       <header className="flex items-start gap-2">
-        <span className={cn("flex h-8 w-8 flex-none items-center justify-center overflow-hidden rounded-lg text-[calc(18px*var(--fs))]", pastel.dot, pastel.on)}>
-          <ProjectIcon icon={project.icon} seed={project.id} category={project.category} className="h-full w-full" />
-        </span>
         <button type="button" onClick={() => onOpenProject(project.id)} className="min-w-0 flex-1 text-left">
-          {/* A48: 진행률은 제목과 같은 줄에 작게 — 카드 세로 높이가 늘지 않습니다. */}
+          {/* A48: 진행률은 제목과 같은 줄에 작게 — 카드 세로 높이가 늘지 않습니다.
+              A106: 이모지 타일 없이 제목이 공백 포함 6자 이상 한 줄로 온전히 보이게 합니다(긴 이름만 …). */}
           <span className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">{project.title}</span>
+            <span className="min-w-0 flex-1 whitespace-nowrap truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">{project.title}</span>
             <span data-project-progress={project.id} className="flex flex-none items-center gap-1" title={`완료 ${donePercent}%`}>
               <span className="text-[calc(12px*var(--fs))] font-medium leading-none tabular-nums text-ink-500">{donePercent}%</span>
               <span
@@ -2240,15 +2235,17 @@ function RoutineWeekRow({
     <div>
       <div className="flex items-center gap-1.5">
         {showCategory ? (
+          /* A106: `개인` 칩을 줄마다 반복하던 자리 — 분류 색을 잃지 않는 작은 점으로 축소합니다. */
           <span
             data-routine-category={routine.category}
+            role="img"
+            aria-label={`${routine.category} 분류`}
+            title={routine.category}
             className={cn(
-              "flex-none rounded bg-white/70 px-1 text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6] tracking-tight",
-              categoryColor.toneOf(routine.category, taskTone(routine.category)).text,
+              "h-1.5 w-1.5 flex-none rounded-full",
+              categoryColor.toneOf(routine.category, taskTone(routine.category)).dot,
             )}
-          >
-            {routine.category}
-          </span>
+          />
         ) : null}
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-[calc(14.5px*var(--fs))] text-ink-700 hover:text-ink-900">
           {routine.title}

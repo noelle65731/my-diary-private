@@ -166,16 +166,16 @@ export function DdayView({
                         <span className="block truncate text-[calc(14px*var(--fs))] font-medium text-ink-900 hover:underline">
                           {entry.title}
                         </span>
-                        <span className="mt-0.5 flex items-center gap-1 truncate text-[calc(12px*var(--fs))] text-ink-400">
+                        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[calc(12px*var(--fs))] font-medium text-ink-600">
                           <span
-                            className="h-1.5 w-1.5 flex-none rounded-full"
+                            className="h-2 w-2 flex-none rounded-full ring-1 ring-black/10"
                             style={{ backgroundColor: entry.ownerLine }}
                           />
                           <span className="truncate">{entry.ownerTitle}</span>
                         </span>
                       </button>
 
-                      <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+                      <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] tabular-nums text-ink-500">
                         {dateStamp}
                       </span>
                     </li>

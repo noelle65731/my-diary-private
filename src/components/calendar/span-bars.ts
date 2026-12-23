@@ -72,6 +72,23 @@ export function spanSegments(
   return out;
 }
 
+/**
+ * A106: 날짜 칸마다 그 칸을 지나가는 막대의 최대 lane + 1(그 날 위에 쌓이는 막대 수).
+ * 막대가 없는 날은 0 — 월간 보기는 이 값만큼만 그 날의 일정·할 일을 아래로 내려
+ * 날짜 숫자 바로 밑부터 빈 틈 없이 보여 줍니다.
+ */
+export function spanDayLanes(segments: SpanSegment[], dayCount: number): number[] {
+  const lanes = new Array<number>(dayCount).fill(0);
+  for (const segment of segments) {
+    const from = Math.max(0, segment.startIdx);
+    const to = Math.min(dayCount, segment.startIdx + segment.span);
+    for (let index = from; index < to; index += 1) {
+      lanes[index] = Math.max(lanes[index] ?? 0, segment.lane + 1);
+    }
+  }
+  return lanes;
+}
+
 /** A41: 이 일정이 여러 날(연결 막대)로 그려지는지 — 날짜 칸 목록에서 빼야 하는지 판단합니다. */
 export function isSpanned(event: CalendarEvent): boolean {
   return !!event.endDate && !!event.date && event.endDate > event.date;

@@ -1708,6 +1708,12 @@ body.dnd-locked {
   user-select: none;
 }
 
+/* A106: 월간 막대는 날짜 칸 위에 겹쳐 있습니다 — 끌어 옮기는 동안에는 막대를 통과해
+   그 아래 날짜 칸에 놓이게 합니다(놓을 자리 찾기는 elementFromPoint 로 칸을 집습니다). */
+body[data-dnd-active="true"] [data-month-span] {
+  pointer-events: none;
+}
+
 /*
  * A33/A38: 시트에서 끌어 나오는 동안 뒤의 달력이 그대로 눌리지 않도록.
  * 시트가 열릴 때의 animate-slide-up/opacity 애니메이션이 아직 돌고 있어도 확실히 비켜나게

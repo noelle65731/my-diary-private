@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone } from "@/components/common/tone";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
-import { ProjectIcon } from "@/components/common/ProjectIcon";
 import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
 import { pushToast } from "@/lib/toast-bus";
@@ -101,8 +100,9 @@ interface WeekBoardProps {
 const INBOX_KEY = "inbox";
 /** A105: 왼쪽 이름 열 너비 — 경계를 끌어 조절하고 이 브라우저에 남깁니다. */
 const GUTTER_KEY = "my-diary:week-gutter:v1";
+/* A106: 공백 포함 6자(`체험단 방문`)가 한 줄로 온전히 보이는 최소 너비 — 이보다 좁아지지 않게 합니다. */
 const GUTTER_DEFAULT = 9;
-const GUTTER_MIN = 6;
+const GUTTER_MIN = 8;
 const GUTTER_MAX = 18;
 
 function readGutterRem(): number {
@@ -373,7 +373,7 @@ export function WeekBoard({
   const [gutterRem, setGutterRem] = useState<number>(() => readGutterRem());
   const gutterRef = useRef(gutterRem);
   gutterRef.current = gutterRem;
-  const gutter = narrow ? "6rem" : `${gutterRem}rem`;
+  const gutter = narrow ? "7rem" : `${gutterRem}rem`;
   const grid = useMemo(
     () => ({ gridTemplateColumns: `${gutter} repeat(${days.length}, minmax(0, 1fr))` }),
     [days.length, gutter],
@@ -1364,27 +1364,18 @@ export function WeekBoard({
                   </span>
                 ) : null}
                 <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                  {/* A106: 파스텔 이모지 타일을 빼고 작은 색 점만 남깁니다 — 이름이 6자 이상 한 줄로 보이도록. */}
                   {project ? (
-                    <span
-                      className={cn(
-                        "flex h-[22px] w-[22px] flex-none items-center justify-center overflow-hidden rounded-lg text-[calc(12px*var(--fs))] leading-none",
-                        pastelOf(project.id).bg,
-                      )}
-                      aria-hidden="true"
-                    >
-                      <ProjectIcon icon={project.icon} seed={project.id} category={project.category} className="h-full w-full text-[calc(12px*var(--fs))]" />
-                    </span>
+                    <span className={cn("h-2 w-2 flex-none rounded-full", pastelOf(project.id).dot)} aria-hidden="true" />
                   ) : (
-                    <span className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-lg bg-paper-200 text-ink-500" aria-hidden="true">
-                      <BookIcon size={12} />
-                    </span>
+                    <span className="h-2 w-2 flex-none rounded-full bg-ink-400" aria-hidden="true" />
                   )}
                   <button
                     type="button"
                     onClick={() =>
                       onOpenProject ? onOpenProject(key) : project ? onOpenTask(project.id) : onCreateTaskForProject("")
                     }
-                    className="line-clamp-2 min-w-0 max-w-full break-keep text-left text-[calc(14px*var(--fs))] font-semibold leading-[1.15] text-ink-900 hover:text-ink-900"
+                    className="min-w-0 flex-1 truncate whitespace-nowrap text-left text-[calc(14px*var(--fs))] font-semibold leading-tight text-ink-900 hover:text-ink-900"
                     title={project?.title ?? "index"}
                     aria-label={project?.title ?? "index"}
                   >
