@@ -96,6 +96,8 @@ export interface Settings {
   projectColors: Record<string, string>;
   categoryColors: Record<string, string>;
   taskColors: Record<string, string>;
+  /** A112: 프로젝트·index·일정 카드 하단 설명 문구 직접 수정 맵. */
+  cardSubtitles: Record<string, string>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -140,6 +142,7 @@ export const DEFAULT_SETTINGS: Settings = {
   projectColors: {},
   categoryColors: {},
   taskColors: {},
+  cardSubtitles: {},
 };
 
 /** A48/A52: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지(업무·개인·공부)를 보여 줍니다. */

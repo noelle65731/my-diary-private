@@ -12,6 +12,7 @@ import { useCategoryColors } from "@/state/category-colors";
 import { useSettings } from "@/state/settings";
 import { taskTone } from "@/components/common/tone";
 import { ReminderBell } from "@/components/common/ReminderBell";
+import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 
 /** A39: 일정 카드가 보여 주는 개수 — 프로젝트 카드와 같은 규격(5개)입니다. */
 export const SCHEDULE_PREVIEW = 5;
@@ -179,7 +180,11 @@ export function ScheduleCard({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">일정</span>
-            <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">모든 분류의 일정</span>
+            <InlineSubtitle
+              cardKey="schedule"
+              fallback="모든 분류의 일정"
+              className="text-[calc(14px*var(--fs))] text-ink-500"
+            />
           </span>
         </button>
         <button type="button" onClick={onOpenDrawer} className="flex-none text-ink-300 transition hover:text-ink-600" aria-label="일정 상세 열기">

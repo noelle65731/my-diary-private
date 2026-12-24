@@ -20,6 +20,7 @@ import { RichText } from "@/components/common/rich";
 import { reorderSameDate, sortProjectTaskList, taskSortDate } from "@/lib/order";
 import { useDnd } from "@/components/common/dnd";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
+import { ProjectCalendarPanel } from "@/components/projects/ProjectCalendarPanel";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 import { buildTemplateFromProject, loadCustomTemplates, saveCustomTemplates } from "@/lib/templates";
 
@@ -559,6 +560,15 @@ export function ProjectDrawer({
   );
 
   return (
+    <>
+    {(project || isIndex) && showBackdrop && !dragHidden ? (
+      <ProjectCalendarPanel
+        project={project ?? null}
+        tasks={tasks}
+        onOpenTask={onOpenTask}
+        onToggleTask={toggle}
+      />
+    ) : null}
     <Drawer
       open={!!project || isIndex}
       onClose={onClose}
@@ -860,5 +870,6 @@ export function ProjectDrawer({
         onEditCopy={editCopyTask}
       />
     </Drawer>
+    </>
   );
 }

@@ -1,21 +1,37 @@
 "use client";
 
 /**
- * A104(RowDay P2-4): 작게 띄우기 — 브라우저 Picture-in-Picture 미니 창.
- *
- * Chrome·Edge 데스크톱의 `documentPictureInPicture` 를 지원할 때만 버튼을 보여 줍니다
- * (iPhone·iPad Safari 등 지원하지 않는 기기에서는 버튼이 숨겨집니다).
- * 미니 창에는 오늘 할 일 N개 남음 · 다음 일정 · 오늘 할 일 체크 · + 할 일 · 메모 탭이 있습니다.
+ * A104/A112: 미니 다이어리
+ * - 기본: 독립 팝업 창(`/mini`) — Windows Snap Layouts·다른 창 뒤로 숨기 가능
+ * - 선택: Chrome/Edge `documentPictureInPicture` 항상 위(PiP) 핀 전환
+ * - 모바일·PC 공통 `MiniContent` 재사용 (오늘 일정·카테고리·오늘 마감·소속 프로젝트·
+ *   인라인 서식 메모 토글·우클릭 상세·3단계 체크박스·오늘 루틴 기본 접힘·주간 메모 연동)
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
+import { useProjectColors } from "@/state/project-colors";
+import { useCategoryColors } from "@/state/category-colors";
 import { cn } from "@/lib/utils";
-import { formatPeriod, todayISO, doneDateFor } from "@/lib/date";
-import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { CheckIcon, PlusIcon } from "@/components/icons";
+import {
+  addDaysISO,
+  diffDays,
+  doneDateFor,
+  formatClock,
+  formatShort,
+  isoWeekNumber,
+  memoTitle,
+  startOfWeekISO,
+  todayISO,
+  weekKeyOf,
+} from "@/lib/date";
+import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
+import { routineCountForDay } from "@/components/calendar/calendar-utils";
+import { categoryTone, toneVividColor } from "@/components/common/tone";
+import type { CalendarEvent, ProjectTask, TaskStatus } from "@/lib/types";
+import { CheckIcon, EyeIcon, PlayTriIcon, PlusIcon, XIcon } from "@/components/icons";
 
 type MiniDoc = Window & { document: Document };
 type DocumentPiP = { requestWindow: (options?: { width?: number; height?: number }) => Promise<Window> };
@@ -26,141 +42,415 @@ function pipApi(): DocumentPiP | null {
   return api && typeof api.requestWindow === "function" ? api : null;
 }
 
+/** A112: 3단계 체크박스 순환 — 시작 전 → 진행 중 → 완료(오늘 완료일) → 시작 전 */
+function nextThreeStage(status: TaskStatus): TaskStatus {
+  if (status === "미완료" || status === "대기 중") return "진행 중";
+  if (status === "진행 중") return "완료";
+  return "미완료";
+}
+
+/** A112: 인라인 메모 서식 단축키 (Ctrl+B / Ctrl+I / Ctrl+Shift+S) */
+function wrapSelection(
+  el: HTMLTextAreaElement,
+  marker: string,
+  onChange: (next: string) => void,
+) {
+  const start = el.selectionStart ?? 0;
+  const end = el.selectionEnd ?? 0;
+  const val = el.value;
+  const selected = val.slice(start, end);
+  const next = `${val.slice(0, start)}${marker}${selected}${marker}${val.slice(end)}`;
+  onChange(next);
+  requestAnimationFrame(() => {
+    el.focus();
+    el.setSelectionRange(start + marker.length, end + marker.length);
+  });
+}
+
 export function MiniWindowButton() {
-  const [supported, setSupported] = useState(false);
   const [pipWindow, setPipWindow] = useState<MiniDoc | null>(null);
   const busyRef = useRef(false);
 
-  useEffect(() => {
-    setSupported(Boolean(pipApi()));
-  }, []);
-
-  const open = useCallback(async () => {
+  const openPiP = useCallback(async () => {
     const api = pipApi();
     if (!api || busyRef.current) return;
     busyRef.current = true;
     try {
-      const win = (await api.requestWindow({ width: 320, height: 480 })) as MiniDoc;
-      // 스타일 복사 — Tailwind·테마 CSS 가 미니 창에서도 똑같이 적용됩니다.
+      const win = (await api.requestWindow({ width: 350, height: 640 })) as MiniDoc;
       const head = win.document.head;
       for (const node of Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))) {
         head.appendChild(node.cloneNode(true));
       }
       const source = document.documentElement;
       for (const attr of Array.from(source.attributes)) {
-        if (attr.name.startsWith("data-") || attr.name === "style") win.document.documentElement.setAttribute(attr.name, attr.value);
+        if (attr.name.startsWith("data-") || attr.name === "style") {
+          win.document.documentElement.setAttribute(attr.name, attr.value);
+        }
       }
       win.document.body.className = "m-0 bg-paper-50 text-ink-900";
-      win.document.title = "오늘 — 미니 다이어리";
+      win.document.title = "미니 다이어리";
       win.addEventListener("pagehide", () => setPipWindow(null), { once: true });
       setPipWindow(win);
     } catch {
-      /* 사용자가 닫았거나 브라우저가 막음 */
+      /* ignore */
     } finally {
       busyRef.current = false;
     }
   }, []);
 
-  if (!supported) return null;
+  const openPopup = useCallback(() => {
+    const win = window.open(
+      "/mini",
+      "my-diary-mini",
+      "popup=yes,width=360,height=720,left=0,top=40,resizable=yes,scrollbars=yes",
+    );
+    if (win) win.focus();
+    else if (pipApi()) void openPiP();
+  }, [openPiP]);
 
   return (
     <>
       <button
         type="button"
         data-mini-window-open="true"
-        onClick={() => (pipWindow ? (pipWindow.close(), setPipWindow(null)) : void open())}
+        onClick={() => (pipWindow ? (pipWindow.close(), setPipWindow(null)) : openPopup())}
         className="inline-flex h-7 items-center justify-center rounded-full border border-paper-400 bg-white px-2 text-ink-700 transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900"
-        aria-label="작게 띄우기 (미니 창)"
-        title="작게 띄우기 — 오늘 할 일·다음 일정 미니 창"
+        aria-label="미니 창 열기"
+        title="미니 창 열기 (독립 팝업 · 다른 창과 전환 가능)"
       >
         <span className="text-[11px] font-semibold leading-none">미니</span>
       </button>
-      {pipWindow ? createPortal(<MiniContent pipWindow={pipWindow} onClose={() => setPipWindow(null)} />, pipWindow.document.body) : null}
+      {pipWindow
+        ? createPortal(
+            <MiniContent
+              isPiP
+              onClose={() => {
+                pipWindow.close();
+                setPipWindow(null);
+              }}
+            />,
+            pipWindow.document.body,
+          )
+        : null}
     </>
   );
 }
 
-function MiniContent({ pipWindow, onClose }: { pipWindow: MiniDoc; onClose: () => void }) {
-  const { data, update, create } = useData();
-  void useSettings();
+export function MiniContent({
+  standalone = false,
+  isPiP = false,
+  onClose,
+}: {
+  standalone?: boolean;
+  isPiP?: boolean;
+  onClose?: () => void;
+}) {
+  const { data, update, create, setRoutineCount } = useData();
+  const { settings, set: setSetting } = useSettings();
+  const { pastelOf } = useProjectColors();
+  const categoryColors = useCategoryColors();
   const today = todayISO();
+  const weekStart = startOfWeekISO(today, settings.weekStartsOn);
+  const weekEnd = addDaysISO(weekStart, 6);
+  const weekKey = weekKeyOf(today, settings.weekStartsOn);
+  const weekNum = isoWeekNumber(weekStart);
+  const privacyOn = settings.nowOnly;
+
   const [tab, setTab] = useState<"today" | "memo">("today");
-  const [draft, setDraft] = useState("");
-  const [memo, setMemo] = useState("");
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [showRoutines, setShowRoutines] = useState(false); // 기본 접힘
+  const [openMemoIds, setOpenMemoIds] = useState<Record<string, boolean>>({});
+  const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickKind, setQuickKind] = useState<"task" | "event">("task");
+  const [quickTitle, setQuickTitle] = useState("");
+  const [weeklyDraft, setWeeklyDraft] = useState("");
+  const [detailTarget, setDetailTarget] = useState<{ type: "task" | "event"; id: string } | null>(null);
+  const [canPiP, setCanPiP] = useState(false);
 
   useEffect(() => {
-    try {
-      setMemo(window.localStorage.getItem("my-diary:mini-memo:v1") ?? "");
-    } catch {
-      /* ignore */
+    setCanPiP(Boolean(pipApi()) && standalone && !isPiP);
+  }, [standalone, isPiP]);
+
+  const hiddenProjectIds = useMemo(
+    () => new Set(data.projects.filter((p) => p.kind === "프로젝트" && p.hidden).map((p) => p.id)),
+    [data.projects],
+  );
+  const projectMap = useMemo(
+    () => new Map(data.projects.filter((p) => p.kind === "프로젝트").map((p) => [p.id, p])),
+    [data.projects],
+  );
+
+  const visibleEvents = useMemo(
+    () =>
+      data.calendar.filter(
+        (e) =>
+          e.kind === "일정" &&
+          !e.trash &&
+          !e.canceled &&
+          !(privacyOn && e.projectIds.some((id) => hiddenProjectIds.has(id))),
+      ),
+    [data.calendar, privacyOn, hiddenProjectIds],
+  );
+  const todayEvents = useMemo(
+    () =>
+      visibleEvents
+        .filter((e) => {
+          const end = (e.endDate || e.date || "").slice(0, 10);
+          return e.date <= today && end >= today;
+        })
+        .sort((a, b) => (a.allDay ? -1 : b.allDay ? 1 : (a.startTime ?? "99:99").localeCompare(b.startTime ?? "99:99"))),
+    [visibleEvents, today],
+  );
+
+  const todayTasks = useMemo(
+    () =>
+      data.projects
+        .filter((t) => {
+          if (t.kind !== "할 일" || t.trash || t.status === "취소") return false;
+          if (privacyOn && t.projectIds.some((id) => hiddenProjectIds.has(id))) return false;
+          const isDateToday = t.date === today;
+          const isDueToday = t.due === today;
+          const inSpan = Boolean(t.date && t.due && t.date <= today && t.due >= today);
+          return isDateToday || isDueToday || inSpan;
+        })
+        .sort((a, b) => {
+          const aDone = Number(a.status === "완료");
+          const bDone = Number(b.status === "완료");
+          if (aDone !== bDone) return aDone - bDone;
+          const aDue = Number(a.due === today);
+          const bDue = Number(b.due === today);
+          if (aDue !== bDue) return bDue - aDue;
+          return (a.startTime ?? "99:99").localeCompare(b.startTime ?? "99:99") || a.title.localeCompare(b.title, "ko");
+        }),
+    [data.projects, today, privacyOn, hiddenProjectIds],
+  );
+
+  const openTasks = todayTasks.filter((t) => t.status !== "완료");
+
+  /** D-0 ~ D-3 임박 1줄 (dday:1 켜진 항목만) */
+  const urgentDday = useMemo(() => {
+    const hits: { title: string; daysLeft: number }[] = [];
+    for (const t of data.projects) {
+      if (t.trash || t.history || t.status === "완료" || t.status === "취소") continue;
+      if (privacyOn && t.projectIds.some((id) => hiddenProjectIds.has(id))) continue;
+      const target = taskDdayTarget(t);
+      if (!target) continue;
+      const d = diffDays(target, today);
+      if (d >= 0 && d <= 3) hits.push({ title: t.title, daysLeft: d });
     }
-  }, []);
+    for (const e of visibleEvents) {
+      if (e.done) continue;
+      const target = eventDdayTarget(e);
+      if (!target) continue;
+      const d = diffDays(target, today);
+      if (d >= 0 && d <= 3) hits.push({ title: e.title, daysLeft: d });
+    }
+    return hits.sort((a, b) => a.daysLeft - b.daysLeft)[0] ?? null;
+  }, [data.projects, visibleEvents, today, privacyOn, hiddenProjectIds]);
 
-  const openTasks = useMemo<ProjectTask[]>(
-    () =>
-      data.projects
-        .filter(
-          (task) =>
-            task.kind === "할 일" && !task.trash && task.status !== "완료" && task.status !== "취소" && task.date === today,
-        )
-        .sort((a, b) => (a.startTime ?? "99:99").localeCompare(b.startTime ?? "99:99") || a.title.localeCompare(b.title, "ko")),
-    [data.projects, today],
-  );
-  const todayTasks = useMemo<ProjectTask[]>(
-    () =>
-      data.projects
-        .filter((task) => task.kind === "할 일" && !task.trash && task.status !== "취소" && task.date === today)
-        .sort((a, b) => Number(a.status === "완료") - Number(b.status === "완료")),
-    [data.projects, today],
-  );
-
-  /** 다음 일정 — 오늘 남은 시간 일정 중 지금보다 뒤, 없으면 다음 날 가장 가까운 일정. */
   const nextEvent = useMemo<{ event: CalendarEvent; label: string } | null>(() => {
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    const todays = data.calendar
-      .filter((event) => !event.trash && !event.canceled && event.kind === "일정" && event.date === today && !event.done)
-      .sort((a, b) => (a.startTime ?? "99:99").localeCompare(b.startTime ?? "99:99"));
-    const later = todays.find((event) => {
-      if (!event.startTime) return true;
-      const [h, m] = event.startTime.split(":").map(Number);
-      return (h ?? 0) * 60 + (m ?? 0) >= nowMin;
-    });
+    const later = todayEvents
+      .filter((e) => !e.done)
+      .find((e) => {
+        if (!e.startTime) return true;
+        const [h, m] = e.startTime.split(":").map(Number);
+        return (h ?? 0) * 60 + (m ?? 0) >= nowMin;
+      });
     if (later) {
-      const minutesAway = later.startTime
-        ? (() => {
-            const [h, m] = later.startTime.split(":").map(Number);
-            return (h ?? 0) * 60 + (m ?? 0) - nowMin;
-          })()
-        : null;
-      return {
-        event: later,
-        label: minutesAway === null ? "오늘" : minutesAway <= 0 ? "곧 시작" : `${minutesAway}분 뒤`,
-      };
+      if (!later.startTime) return { event: later, label: "오늘 종일" };
+      const [h, m] = later.startTime.split(":").map(Number);
+      const mins = (h ?? 0) * 60 + (m ?? 0) - nowMin;
+      const hrs = Math.floor(mins / 60);
+      const rem = mins % 60;
+      const label = mins <= 0 ? "곧 시작" : hrs > 0 ? `${hrs}시간 ${rem}분 뒤` : `${rem}분 뒤`;
+      return { event: later, label };
     }
-    const upcoming = data.calendar
-      .filter((event) => !event.trash && !event.canceled && event.kind === "일정" && event.date > today)
-      .sort((a, b) => `${a.date} ${a.startTime ?? ""}`.localeCompare(`${b.date} ${b.startTime ?? ""}`))[0];
-    return upcoming ? { event: upcoming, label: formatPeriod(upcoming.date, upcoming.endDate, null, null, { weekday: false }) } : null;
-  }, [data.calendar, today]);
+    return null;
+  }, [todayEvents]);
+
+  const activeRoutines = useMemo(
+    () =>
+      data.routines.filter(
+        (r) => r.kind === "루틴" && !r.trash && !r.history && !(privacyOn && r.hidden),
+      ),
+    [data.routines, privacyOn],
+  );
+
+  /** Notion 주간 메모 실시간 연동 */
+  const weeklyMemoEvent = useMemo(
+    () =>
+      data.calendar.find(
+        (e) =>
+          e.kind === "주간 메모" &&
+          !e.trash &&
+          (e.weekKey === weekKey || (e.date >= weekStart && e.date <= weekEnd)),
+      ) ?? null,
+    [data.calendar, weekKey, weekStart, weekEnd],
+  );
+  const weeklyMemoLines = useMemo(
+    () =>
+      (weeklyMemoEvent?.memo || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean),
+    [weeklyMemoEvent],
+  );
+
+  const commitWeeklyLines = async (nextLines: string[]) => {
+    const joined = nextLines.join("\n");
+    if (weeklyMemoEvent) {
+      void update("calendar", weeklyMemoEvent.id, { memo: joined });
+      return;
+    }
+    if (!joined.trim()) return;
+    await create("calendar", {
+      title: memoTitle(today, "주간 메모"),
+      kind: "주간 메모",
+      category: "개인",
+      date: weekStart,
+      weekKey,
+      baseDate: weekStart,
+      memo: joined,
+    });
+  };
 
   const toggleTask = (task: ProjectTask) => {
-    const done = task.status === "완료";
-    void update("projects", task.id, { status: done ? "미완료" : "완료", doneAt: done ? null : doneDateFor(task) });
+    const next = nextThreeStage(task.status);
+    void update("projects", task.id, {
+      status: next,
+      doneAt: next === "완료" ? doneDateFor(task) : null,
+    });
   };
 
-  const addTask = () => {
-    const title = draft.trim();
-    if (!title) return;
-    setDraft("");
-    void create("projects", { title, kind: "할 일", category: "개인", status: "미완료", date: today });
+  const toggleMemo = (key: string, currentRawMemo: string) => {
+    setOpenMemoIds((cur) => {
+      const opening = !cur[key];
+      if (opening) setMemoDrafts((d) => ({ ...d, [key]: stripDdayFlag(currentRawMemo) }));
+      return { ...cur, [key]: opening };
+    });
   };
 
-  const dates = new Date(`${today}T12:00:00`);
-  const dateLabel = `${dates.getMonth() + 1}월 ${dates.getDate()}일 ${["일", "월", "화", "수", "목", "금", "토"][dates.getDay()]}요일`;
+  const saveInlineMemo = (type: "task" | "event", item: ProjectTask | CalendarEvent, key: string) => {
+    const draft = memoDrafts[key] ?? stripDdayFlag(item.memo);
+    const keepDday = hasDdayFlag(item.memo);
+    const nextMemo = withDdayFlag(draft, keepDday);
+    if (nextMemo !== (item.memo ?? "")) {
+      void update(type === "task" ? "projects" : "calendar", item.id, { memo: nextMemo });
+    }
+  };
+
+  const handleGoMain = () => {
+    if (onClose) {
+      onClose();
+      return;
+    }
+    if (typeof window !== "undefined") {
+      if (window.opener && !window.opener.closed) {
+        window.opener.focus();
+        window.close();
+        return;
+      }
+      window.location.href = "/";
+    }
+  };
+
+  const openPiPFromStandalone = async () => {
+    const api = pipApi();
+    if (!api) return;
+    try {
+      const win = (await api.requestWindow({ width: 350, height: 640 })) as MiniDoc;
+      for (const node of Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))) {
+        win.document.head.appendChild(node.cloneNode(true));
+      }
+      win.document.body.className = "m-0 bg-paper-50 text-ink-900";
+      win.document.title = "미니 다이어리";
+      win.location.href = "/mini";
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const submitQuick = () => {
+    const clean = quickTitle.trim();
+    if (!clean) return;
+    setQuickTitle("");
+    setQuickOpen(false);
+    if (quickKind === "task") {
+      void create("projects", { title: clean, kind: "할 일", category: "개인", status: "미완료", date: today });
+    } else {
+      void create("calendar", { title: clean, kind: "일정", category: "개인", date: today, allDay: true });
+    }
+  };
+
+  const renderEventRow = (ev: CalendarEvent) => {
+    const key = `e:${ev.id}`;
+    const tone = categoryColors.toneOf(ev.category, categoryTone(ev.category));
+    const vivid = toneVividColor(tone);
+    const openMemo = Boolean(openMemoIds[key]);
+    return (
+      <li key={ev.id} className="rounded-lg border border-paper-200/80 bg-white px-2 py-1.5">
+        <div
+          onClick={() => toggleMemo(key, ev.memo)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setDetailTarget({ type: "event", id: ev.id });
+          }}
+          className="flex cursor-pointer items-center gap-1.5"
+        >
+          <span className="h-3.5 w-[3px] flex-none rounded-full" style={{ backgroundColor: vivid || "#64748b" }} />
+          {ev.startTime ? (
+            <span className="flex-none text-[11px] font-bold tabular-nums" style={vivid ? { color: vivid } : undefined}>
+              {formatClock(ev.startTime)}
+            </span>
+          ) : null}
+          <span className={cn("min-w-0 flex-1 truncate text-[13px] text-ink-900", ev.done && "text-ink-400 line-through")}>
+            {ev.title}
+          </span>
+          <span
+            className="flex-none rounded px-1 py-[0.5px] text-[10px] font-medium"
+            style={{ backgroundColor: `color-mix(in srgb, ${vivid || "#94a3b8"} 16%, transparent)`, color: vivid || "#475569" }}
+          >
+            {ev.category}
+          </span>
+        </div>
+        {openMemo ? (
+          <textarea
+            value={memoDrafts[key] ?? stripDdayFlag(ev.memo)}
+            onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
+            onBlur={() => saveInlineMemo("event", ev, key)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+                e.preventDefault();
+                wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+              } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
+                e.preventDefault();
+                wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+              } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+              }
+            }}
+            rows={2}
+            placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
+            className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500 focus:bg-white"
+          />
+        ) : null}
+      </li>
+    );
+  };
+
+  const dObj = new Date(`${today}T12:00:00`);
+  const enDate = dObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 
   return (
-    <div className="flex h-dvh flex-col bg-paper-50 px-3 py-2.5 text-ink-900" data-mini-window="true">
+    <div
+      className="relative flex h-dvh flex-col bg-paper-50 px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2.5 text-ink-900"
+      data-mini-window="true"
+    >
+      {/* 상단 바 */}
       <div className="flex items-center gap-1.5">
         <div className="flex items-center gap-0.5 rounded-full bg-paper-200 p-0.5">
           {(
@@ -174,7 +464,7 @@ function MiniContent({ pipWindow, onClose }: { pipWindow: MiniDoc; onClose: () =
               type="button"
               onClick={() => setTab(item.key)}
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-[calc(12.5px*var(--fs))] font-medium transition",
+                "rounded-full px-2.5 py-0.5 text-[12px] font-medium transition",
                 tab === item.key ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-800",
               )}
             >
@@ -182,104 +472,379 @@ function MiniContent({ pipWindow, onClose }: { pipWindow: MiniDoc; onClose: () =
             </button>
           ))}
         </div>
-        <span className="min-w-0 flex-1 truncate text-right text-[calc(11.5px*var(--fs))] text-ink-400">{dateLabel}</span>
-        <button
-          type="button"
-          data-mini-window-close
-          onClick={() => {
-            pipWindow.focus();
-            onClose();
-            pipWindow.close();
-          }}
-          className="rounded-full px-2 py-0.5 text-[calc(11.5px*var(--fs))] text-ink-500 hover:bg-paper-200 hover:text-ink-900"
-        >
-          큰 화면으로
-        </button>
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setSetting("nowOnly", !privacyOn)}
+            aria-pressed={privacyOn}
+            title={privacyOn ? "프라이버시 모드 켜짐 (눌러서 해제)" : "프라이버시 모드 시 가림"}
+            className={cn(
+              "inline-flex h-6 w-6 items-center justify-center rounded-full border transition",
+              privacyOn ? "border-ink-900 bg-ink-900 text-white" : "border-paper-300 bg-white text-ink-500 hover:border-ink-500",
+            )}
+          >
+            <EyeIcon off={privacyOn} size={12} />
+          </button>
+          {canPiP ? (
+            <button
+              type="button"
+              onClick={() => void openPiPFromStandalone()}
+              className="rounded-full border border-paper-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-ink-600 hover:border-ink-500"
+              title="항상 위(PiP) 모드로 전환"
+            >
+              항상 위
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleGoMain}
+            className="rounded-full px-2 py-0.5 text-[11px] text-ink-500 hover:bg-paper-200 hover:text-ink-900"
+          >
+            큰 화면으로
+          </button>
+        </div>
       </div>
 
       {tab === "today" ? (
-        <div className="mt-2 flex min-h-0 flex-1 flex-col gap-2">
-          <p data-mini-remaining className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">
-            오늘 할 일 {openTasks.length}개 남았어요
-          </p>
+        <div className="mt-2.5 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-14">
+          <div>
+            <p className="text-[11px] font-medium tracking-wide text-ink-400">{enDate}</p>
+            <p className="text-[17px] font-bold text-ink-900">오늘 할 일 {openTasks.length}개 남았어요</p>
+          </div>
 
-          {nextEvent ? (
-            <div className="rounded-xl border border-paper-300 bg-white px-2.5 py-2" data-mini-next-event>
-              <p className="text-[calc(11.5px*var(--fs))] text-ink-400">다음 일정 · {nextEvent.label}</p>
-              <p className="truncate text-[calc(14px*var(--fs))] font-medium text-ink-900">
-                {nextEvent.event.startTime ? `${nextEvent.event.startTime} ` : ""}
-                {nextEvent.event.title}
-              </p>
+          {urgentDday ? (
+            <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11.5px] text-rose-700">
+              <span className="font-bold">{urgentDday.daysLeft === 0 ? "D-day" : `D-${urgentDday.daysLeft}`}</span>
+              <span className="min-w-0 truncate">{urgentDday.title}</span>
             </div>
           ) : null}
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <p className="mb-1 text-[calc(11.5px*var(--fs))] text-ink-400">
-              오늘 할 일 {todayTasks.filter((t) => t.status === "완료").length} / {todayTasks.length}
-            </p>
-            <ul className="space-y-1">
+          {nextEvent ? (() => {
+            const tone = categoryColors.toneOf(nextEvent.event.category, categoryTone(nextEvent.event.category));
+            const vivid = toneVividColor(tone);
+            return (
+              <div
+                onClick={() => toggleMemo(`e:${nextEvent.event.id}`, nextEvent.event.memo)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setDetailTarget({ type: "event", id: nextEvent.event.id });
+                }}
+                className="cursor-pointer rounded-xl border border-paper-300 bg-white px-3 py-2.5"
+                style={{ borderLeftWidth: 4, borderLeftColor: vivid || "#64748b" }}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900">
+                    {nextEvent.event.startTime ? `${formatClock(nextEvent.event.startTime)} ` : ""}
+                    {nextEvent.event.title}
+                  </span>
+                  <span className="flex-none rounded px-1.5 py-[1px] text-[10px] font-medium" style={{ backgroundColor: `color-mix(in srgb, ${vivid || "#94a3b8"} 16%, transparent)`, color: vivid || "#475569" }}>
+                    {nextEvent.event.category}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11.5px] text-ink-400">다음 일정 · {nextEvent.label}</p>
+              </div>
+            );
+          })() : null}
+
+          {todayEvents.length > 0 ? (
+            <section>
+              <button
+                type="button"
+                onClick={() => setShowAllEvents((v) => !v)}
+                className="flex w-full items-center justify-between text-[11.5px] font-semibold text-ink-500 hover:text-ink-800"
+              >
+                <span>오늘 일정 {todayEvents.length}개</span>
+                <span>{showAllEvents ? "접기 ▴" : "펼치기 ▾"}</span>
+              </button>
+              {showAllEvents ? (
+                <ul className="mt-1.5 space-y-1">{todayEvents.map(renderEventRow)}</ul>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* 오늘 할 일 */}
+          <section>
+            <div className="mb-1.5 flex items-center justify-between text-[11.5px] text-ink-400">
+              <span className="font-semibold">오늘 할 일</span>
+              <span className="tabular-nums">
+                {todayTasks.filter((t) => t.status === "완료").length} / {todayTasks.length}
+              </span>
+            </div>
+            <ul className="divide-y divide-paper-200/80">
               {todayTasks.map((task) => {
+                const key = `t:${task.id}`;
                 const done = task.status === "완료";
+                const inProg = task.status === "진행 중";
+                const owner = task.projectIds[0] ? projectMap.get(task.projectIds[0]!) : undefined;
+                const projLine = owner ? pastelOf(owner.id).line : "";
+                const openMemo = Boolean(openMemoIds[key]);
                 return (
-                  <li key={task.id} className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => toggleTask(task)}
-                      aria-label={done ? "완료 해제" : "완료"}
-                      className={cn(
-                        "flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
-                        done ? "border-ink-900 bg-ink-900 text-white" : "border-ink-300 hover:border-ink-500",
-                      )}
+                  <li key={task.id} className="py-1.5">
+                    <div
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setDetailTarget({ type: "task", id: task.id });
+                      }}
+                      className="flex items-center gap-1.5"
                     >
-                      {done ? <CheckIcon size={9} /> : null}
-                    </button>
-                    <span className={cn("min-w-0 flex-1 truncate text-[calc(13.5px*var(--fs))]", done ? "text-ink-400 line-through" : "text-ink-800")}>
-                      {task.title}
-                    </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleTask(task)}
+                        aria-label={done ? "시작 전으로" : inProg ? "완료" : "진행 중"}
+                        className={cn(
+                          "flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
+                          done
+                            ? "border-transparent text-white"
+                            : inProg
+                              ? "border-sky-500 bg-sky-50 text-sky-600"
+                              : "bg-white hover:opacity-80",
+                        )}
+                        style={
+                          !inProg
+                            ? done
+                              ? { backgroundColor: projLine || "#111827", borderColor: projLine || "#111827" }
+                              : { borderColor: projLine || "#94a3b8" }
+                            : undefined
+                        }
+                      >
+                        {done ? <CheckIcon size={9} /> : inProg ? <PlayTriIcon size={8} /> : null}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleMemo(key, task.memo)}
+                        title="왼클릭: 메모 토글 / 우클릭: 세부 내역"
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-left text-[13.5px]",
+                          done ? "text-ink-400 line-through" : "text-ink-900",
+                        )}
+                      >
+                        {task.title}
+                      </button>
+                      {task.due === today && !done ? (
+                        <span className="flex-none rounded bg-rose-100 px-1.5 py-[1px] text-[10px] font-semibold text-rose-700">
+                          오늘 마감
+                        </span>
+                      ) : null}
+                      {owner ? (
+                        <span className="flex max-w-[4.8rem] flex-none items-center gap-0.5 truncate text-[10.5px] text-ink-500">
+                          <span className="h-1.5 w-1.5 flex-none rounded-full" style={{ backgroundColor: projLine }} />
+                          <span className="truncate">{owner.title}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                    {openMemo ? (
+                      <textarea
+                        value={memoDrafts[key] ?? stripDdayFlag(task.memo)}
+                        onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
+                        onBlur={() => saveInlineMemo("task", task, key)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+                            e.preventDefault();
+                            wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                          } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
+                            e.preventDefault();
+                            wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                          } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+                            e.preventDefault();
+                            wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                          }
+                        }}
+                        rows={2}
+                        placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
+                        className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-white px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500"
+                      />
+                    ) : null}
                   </li>
                 );
               })}
-              {todayTasks.length === 0 ? <li className="text-[calc(12.5px*var(--fs))] text-ink-400">오늘 할 일이 없습니다.</li> : null}
+              {todayTasks.length === 0 ? (
+                <li className="py-3 text-[12.5px] text-ink-400">오늘 할 일이 없습니다.</li>
+              ) : null}
             </ul>
-          </div>
+          </section>
 
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              addTask();
-            }}
-            className="flex items-center gap-1"
-          >
-            <input
-              data-mini-add-task
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="+ 할 일"
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-paper-200/70 px-2 py-1 text-[calc(13px*var(--fs))] text-ink-900 placeholder:text-ink-400 focus:border-paper-400 focus:bg-white focus:outline-none"
-            />
-            <button type="submit" aria-label="할 일 추가" className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-ink-900 text-white">
-              <PlusIcon size={12} />
-            </button>
-          </form>
+          {/* 오늘 루틴 (기본 접힘) */}
+          {activeRoutines.length > 0 ? (
+            <section className="border-t border-paper-200 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRoutines((v) => !v)}
+                className="flex w-full items-center justify-between text-[11.5px] font-semibold text-ink-500 hover:text-ink-800"
+              >
+                <span>오늘 루틴 {activeRoutines.length}개</span>
+                <span>{showRoutines ? "접기 ▴" : "펼치기 ▾"}</span>
+              </button>
+              {showRoutines ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {activeRoutines.map((r) => {
+                    const count = routineCountForDay(data.routines, r, today);
+                    const target = r.targetCount ?? 1;
+                    const done = count >= target;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => void setRoutineCount(r, today, done ? 0 : count + 1)}
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 text-[11.5px] font-medium transition",
+                          done
+                            ? "border-ink-900 bg-ink-900 text-white"
+                            : "border-paper-300 bg-white text-ink-700 hover:border-ink-500",
+                        )}
+                      >
+                        {r.title} {count}/{target}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
         </div>
       ) : (
-        <div className="mt-2 flex min-h-0 flex-1 flex-col">
-          <textarea
-            value={memo}
-            onChange={(event) => {
-              setMemo(event.target.value);
-              try {
-                window.localStorage.setItem("my-diary:mini-memo:v1", event.target.value);
-              } catch {
-                /* ignore */
-              }
+        /* 메모 탭 — Notion 주간 메모 실시간 연동 */
+        <div className="mt-2.5 flex min-h-0 flex-1 flex-col pb-14">
+          <p className="text-[11px] font-medium tracking-wide text-ink-400">
+            {weekStart.slice(0, 4)} WEEK {weekNum}
+          </p>
+          <p className="text-[17px] font-bold text-ink-900">
+            {formatShort(weekStart)} – {formatShort(weekEnd)}
+          </p>
+          <ul className="mt-2 min-h-0 flex-1 divide-y divide-paper-200 overflow-y-auto">
+            {weeklyMemoLines.map((line, i) => (
+              <li key={`${line}-${i}`} className="flex items-start gap-1.5 py-2 text-[13px] text-ink-800">
+                <span className="mt-[1px] text-ink-300">·</span>
+                <span className="min-w-0 flex-1 break-words">{line}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void create("projects", {
+                      title: line,
+                      kind: "할 일",
+                      category: "개인",
+                      status: "미완료",
+                      date: today,
+                    });
+                    void commitWeeklyLines(weeklyMemoLines.filter((_, idx) => idx !== i));
+                  }}
+                  className="flex-none rounded-full bg-paper-200 px-1.5 py-[1px] text-[10.5px] font-medium text-ink-600 hover:bg-ink-900 hover:text-white"
+                >
+                  할 일로
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void commitWeeklyLines(weeklyMemoLines.filter((_, idx) => idx !== i))}
+                  className="flex-none rounded px-1 text-[11px] text-ink-400 hover:bg-rose-50 hover:text-rose-600"
+                  aria-label="삭제"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+            {weeklyMemoLines.length === 0 ? (
+              <li className="py-4 text-[12.5px] text-ink-400">아직 주간 메모가 없습니다.</li>
+            ) : null}
+          </ul>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = weeklyDraft.trim();
+              if (!clean) return;
+              setWeeklyDraft("");
+              void commitWeeklyLines([...weeklyMemoLines, clean]);
             }}
-            placeholder="짧은 메모…"
-            className="min-h-0 flex-1 resize-none rounded-xl border border-paper-300 bg-white px-2.5 py-2 text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-800 outline-none focus:border-paper-400"
-          />
+            className="mt-2"
+          >
+            <input
+              value={weeklyDraft}
+              onChange={(e) => setWeeklyDraft(e.target.value)}
+              placeholder="+ 메모 추가(Enter)"
+              className="w-full rounded-xl border border-paper-300 bg-white px-3 py-2 text-[13px] outline-none focus:border-ink-600"
+            />
+          </form>
         </div>
       )}
+
+      {/* 우클릭 세부 내역 안내 팝업 (메인 창에서 열기) */}
+      {detailTarget ? (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
+          <div className="w-full max-w-[18rem] rounded-2xl border border-paper-300 bg-white p-3.5 shadow-lift">
+            <div className="flex items-center justify-between">
+              <p className="text-[13px] font-semibold text-ink-900">세부 내역 수정</p>
+              <button type="button" onClick={() => setDetailTarget(null)} className="icon-btn h-6 w-6">
+                <XIcon size={14} />
+              </button>
+            </div>
+            <p className="mt-1 text-[12px] text-ink-500">전체 속성 수정은 큰 화면에서 이어집니다.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setDetailTarget(null);
+                handleGoMain();
+              }}
+              className="mt-3 w-full rounded-xl bg-ink-900 py-2 text-[12.5px] font-medium text-white"
+            >
+              큰 화면으로 열기
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* 하단 + 빠른 생성 팝오버 */}
+      {quickOpen ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitQuick();
+          }}
+          className="absolute bottom-[calc(4.2rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 rounded-2xl border border-paper-300 bg-white p-2.5 shadow-lift"
+        >
+          <div className="mb-1.5 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setQuickKind("task")}
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                quickKind === "task" ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600",
+              )}
+            >
+              할 일
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuickKind("event")}
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                quickKind === "event" ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600",
+              )}
+            >
+              일정
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              autoFocus
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              placeholder={quickKind === "task" ? "할 일 입력 (Enter)" : "일정 입력 (Enter)"}
+              className="min-w-0 flex-1 rounded-lg bg-paper-100 px-2.5 py-1.5 text-[13px] outline-none focus:bg-white focus:ring-1 focus:ring-ink-400"
+            />
+            <button type="submit" className="rounded-lg bg-ink-900 px-2.5 py-1.5 text-[12px] font-medium text-white">
+              추가
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {/* 하단 우측 + 플로팅 버튼 */}
+      <button
+        type="button"
+        onClick={() => setQuickOpen((v) => !v)}
+        aria-label="빠른 생성"
+        className="absolute bottom-[calc(0.9rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-ink-900 text-white shadow-lift transition hover:bg-ink-800"
+      >
+        <PlusIcon size={20} />
+      </button>
     </div>
   );
 }
-

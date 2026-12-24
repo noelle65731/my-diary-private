@@ -33,6 +33,7 @@ import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicat
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { DateStampText } from "@/components/common/DateStampText";
 import { DdayView } from "@/components/projects/DdayView";
+import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 import { TemplateModal } from "@/components/projects/TemplateModal";
 import { diffDays } from "@/lib/date";
 import { hasDdayFlag } from "@/lib/dday";
@@ -1110,7 +1111,11 @@ export function ProjectsTab() {
               Inbox
               <span data-index-card-tag="true" className="rounded bg-paper-200 px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6] text-ink-500">index</span>
             </span>
-            <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">미분류 · 아직 분류되지 않은 할 일</span>
+            <InlineSubtitle
+              cardKey="index"
+              fallback="미분류 · 아직 분류되지 않은 할 일"
+              className="text-[calc(14px*var(--fs))] text-ink-500"
+            />
           </span>
         </button>
         <button
@@ -1946,13 +1951,13 @@ function ProjectCard({
               const recLabel =
                 ago === null ? "" : ago <= 0 ? "오늘 기록" : `${ago}일 전 마지막 기록`;
               const periodLabel = project.date || project.due ? formatPeriod(project.date, project.due, null, null) : "";
-              if (!periodLabel && !recLabel) return null;
+              const fallbackLabel = [periodLabel, recLabel].filter(Boolean).join(" · ");
               return (
-                <p data-project-period={project.id} className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90">
-                  {periodLabel}
-                  {periodLabel && recLabel ? " · " : ""}
-                  {recLabel}
-                </p>
+                <InlineSubtitle
+                  cardKey={`p:${project.id}`}
+                  fallback={fallbackLabel}
+                  className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90"
+                />
               );
             })()
           )}

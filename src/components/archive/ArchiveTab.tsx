@@ -20,6 +20,8 @@ import { useSettings, type ArchiveViewKey } from "@/state/settings";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, truncate } from "@/lib/utils";
 import { formatPeriod, formatShort, todayISO } from "@/lib/date";
+import { addDaysISO, isoWeekNumber } from "@/lib/date";
+import type { CalendarEvent } from "@/lib/types";
 import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
 import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
 import { Modal } from "@/components/common/primitives";
@@ -50,7 +52,7 @@ export function ArchiveTab() {
   const { data, update, destroy } = useData();
   const { settings, set: setSetting } = useSettings();
   const view = settings.archiveView;
-  const { focus, clearFocus, notify } = useUi();
+  const { focus, clearFocus, notify, setTab, setView: setTabView } = useUi();
   const dnd = useDnd();
   const look = useArchiveLook();
 
@@ -69,6 +71,21 @@ export function ArchiveTab() {
   const [editorId, setEditorId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ kind?: ArchiveKindType; date?: string } | null>(null);
   const [colorOpen, setColorOpen] = useState(false);
+  /** A112: 아카이브 '주간 메모' 보기 모드 및 상세 모달 */
+  const [weeklyMemoMode, setWeeklyMemoMode] = useState(false);
+  const [openWeeklyMemoId, setOpenWeeklyMemoId] = useState<string | null>(null);
+  const [weeklyMemoDraft, setWeeklyMemoDraft] = useState("");
+  const weeklyMemos = useMemo(
+    () =>
+      data.calendar
+        .filter((e) => e.kind === "주간 메모" && !e.trash)
+        .sort((a, b) => (b.baseDate || b.date || "").localeCompare(a.baseDate || a.date || "")),
+    [data.calendar],
+  );
+  const openWeeklyMemo = useMemo(
+    () => weeklyMemos.find((e) => e.id === openWeeklyMemoId) ?? null,
+    [weeklyMemos, openWeeklyMemoId],
+  );
   /** A51: 하단 접이식 입력 바 */
   const [memoOpen, setMemoOpen] = useState(false);
   const [memoPhotos, setMemoPhotos] = useState<string[]>([]);
@@ -503,23 +520,44 @@ export function ArchiveTab() {
               data-drop-kind={kind === "전체" ? undefined : kind}
               aria-pressed={active}
               onClick={() => {
+                setWeeklyMemoMode(false);
                 setCategory(kind);
                 setTag(null);
               }}
               className={cn(
                 "inline-flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-[calc(13.5px*var(--fs))] font-medium transition",
-                active ? "bg-ink-900 text-white" : style ? cn(style.pill, "hover:brightness-[0.97]") : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
+                active && !weeklyMemoMode ? "bg-ink-900 text-white" : style ? cn(style.pill, "hover:brightness-[0.97]") : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
                 drop && "ring-2 ring-ink-300 ring-offset-1",
               )}
             >
-              {kind !== "전체" && !active ? <span className={cn("h-[5px] w-[5px] rounded-full", style!.dot)} aria-hidden /> : null}
+              {kind !== "전체" && (!active || weeklyMemoMode) ? <span className={cn("h-[5px] w-[5px] rounded-full", style!.dot)} aria-hidden /> : null}
               {kind}
               {counts[kind] ? (
-                <span className={cn("text-[calc(12px*var(--fs))]", active ? "text-white/70" : "text-ink-400")}>{counts[kind]}</span>
+                <span className={cn("text-[calc(12px*var(--fs))]", active && !weeklyMemoMode ? "text-white/70" : "text-ink-400")}>{counts[kind]}</span>
               ) : null}
             </button>
           );
         })}
+        <button
+          type="button"
+          data-archive-weekly-memo-chip="true"
+          aria-pressed={weeklyMemoMode}
+          onClick={() => {
+            setWeeklyMemoMode(true);
+            setTag(null);
+          }}
+          className={cn(
+            "inline-flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-[calc(13.5px*var(--fs))] font-medium transition",
+            weeklyMemoMode ? "bg-ink-900 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100",
+          )}
+        >
+          주간 메모
+          {weeklyMemos.length > 0 ? (
+            <span className={cn("text-[calc(12px*var(--fs))]", weeklyMemoMode ? "text-white/70" : "text-violet-500")}>
+              {weeklyMemos.length}
+            </span>
+          ) : null}
+        </button>
         <button
           type="button"
           data-archive-kind-add
@@ -631,8 +669,133 @@ export function ArchiveTab() {
         </div>
       </div>
 
-      {/* ── 목록 ── */}
-      {items.length === 0 ? (
+      {/* ── A112: 주간 메모 보기 ── */}
+      {weeklyMemoMode ? (
+        <div className="mt-3" data-archive-weekly-memos="true">
+          {weeklyMemos.length === 0 ? (
+            <EmptyState
+              icon={<ArchiveIcon size={24} />}
+              title="저장된 주간 메모가 없습니다"
+              description="주간 캘린더나 미니 창에서 메모를 남기면 여기에 자동으로 모입니다."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {weeklyMemos.map((memo) => {
+                const start = (memo.baseDate || memo.date || "").slice(0, 10);
+                const end = start ? addDaysISO(start, 6) : "";
+                const year = start ? start.slice(0, 4) : "";
+                const rangeLabel = start && end ? `${formatShort(start)} – ${formatShort(end)}` : memo.title;
+                const lines = (memo.memo || "")
+                  .split(/\r?\n/)
+                  .map((l) => l.trim())
+                  .filter(Boolean);
+                return (
+                  <button
+                    key={memo.id}
+                    type="button"
+                    onClick={() => {
+                      setOpenWeeklyMemoId(memo.id);
+                      setWeeklyMemoDraft("");
+                    }}
+                    className="flex flex-col rounded-2xl border-[3px] border-paper-300 bg-white p-4 text-left transition hover:border-violet-400"
+                  >
+                    <span className="text-[11.5px] font-semibold text-violet-600">
+                      주간 메모{year ? ` · ${year}` : ""}
+                    </span>
+                    <span className="mt-0.5 text-[calc(16px*var(--fs))] font-semibold text-ink-900">{rangeLabel}</span>
+                    <ul className="mt-2 space-y-1 text-[calc(13.5px*var(--fs))] text-ink-700">
+                      {lines.slice(0, 5).map((line, i) => (
+                        <li key={i} className="truncate">· {line}</li>
+                      ))}
+                      {lines.length === 0 ? <li className="text-ink-400">내용 없음</li> : null}
+                      {lines.length > 5 ? <li className="text-[12px] text-ink-400">+{lines.length - 5}줄 더</li> : null}
+                    </ul>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <Modal
+            open={Boolean(openWeeklyMemo)}
+            onClose={() => setOpenWeeklyMemoId(null)}
+            title={
+              openWeeklyMemo
+                ? (() => {
+                    const start = (openWeeklyMemo.baseDate || openWeeklyMemo.date || "").slice(0, 10);
+                    return start ? `${formatShort(start)} – ${formatShort(addDaysISO(start, 6))}` : openWeeklyMemo.title;
+                  })()
+                : ""
+            }
+          >
+            {openWeeklyMemo ? (() => {
+              const start = (openWeeklyMemo.baseDate || openWeeklyMemo.date || "").slice(0, 10);
+              const year = start ? start.slice(0, 4) : "";
+              const wk = start ? isoWeekNumber(start) : "";
+              const lines = (openWeeklyMemo.memo || "")
+                .split(/\r?\n/)
+                .map((l) => l.trim())
+                .filter(Boolean);
+              const saveLines = (next: string[]) => {
+                void update("calendar", openWeeklyMemo.id, { memo: next.join("\n") });
+              };
+              return (
+                <div className="space-y-3">
+                  {year && wk ? (
+                    <p className="text-[12px] font-medium text-ink-400">{year} WEEK {wk}</p>
+                  ) : null}
+                  <ul className="divide-y divide-paper-200">
+                    {lines.map((line, i) => (
+                      <li key={`${line}-${i}`} className="flex items-start gap-2 py-2 text-[calc(14px*var(--fs))] text-ink-800">
+                        <span className="mt-[2px] text-ink-300">·</span>
+                        <span className="min-w-0 flex-1 break-words">{line}</span>
+                        <button
+                          type="button"
+                          onClick={() => saveLines(lines.filter((_, idx) => idx !== i))}
+                          className="flex-none rounded px-1.5 py-0.5 text-[11px] text-ink-400 hover:bg-rose-50 hover:text-rose-600"
+                          aria-label="삭제"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                    {lines.length === 0 ? (
+                      <li className="py-3 text-[13px] text-ink-400">메모가 비어 있습니다.</li>
+                    ) : null}
+                  </ul>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const clean = weeklyMemoDraft.trim();
+                      if (!clean) return;
+                      saveLines([...lines, clean]);
+                      setWeeklyMemoDraft("");
+                    }}
+                  >
+                    <input
+                      value={weeklyMemoDraft}
+                      onChange={(e) => setWeeklyMemoDraft(e.target.value)}
+                      placeholder="+ 메모 추가(Enter)"
+                      className="w-full rounded-xl border border-paper-300 bg-paper-100/70 px-3 py-2 text-[calc(14px*var(--fs))] text-ink-900 outline-none focus:border-ink-500 focus:bg-white"
+                    />
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenWeeklyMemoId(null);
+                      setTab("calendar");
+                      setTabView("calendar", "week");
+                    }}
+                    className="w-full rounded-xl bg-paper-100 py-2.5 text-[calc(14px*var(--fs))] font-semibold text-ink-800 transition hover:bg-paper-200"
+                  >
+                    이 주 캘린더로 가기 →
+                  </button>
+                </div>
+              );
+            })() : null}
+          </Modal>
+        </div>
+      ) : items.length === 0 ? (
         <div className="mt-3">
           {base.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2 text-[calc(15px*var(--fs))] text-ink-500">
