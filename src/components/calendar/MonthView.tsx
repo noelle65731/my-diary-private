@@ -767,7 +767,7 @@ export function MonthView({
                                     }}
                                   >
                                     {item.task.startTime ? (
-                                      <span className={cn("mr-1 hidden font-bold tabular-nums md:inline", taskColor.text)}>
+                                      <span className="mr-1 hidden font-semibold tabular-nums text-ink-900 md:inline">
                                         {formatClock(item.task.startTime)}
                                       </span>
                                     ) : null}

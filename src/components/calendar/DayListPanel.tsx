@@ -272,7 +272,7 @@ export function DayListPanel({
                     const tone = toneFor(event);
                     return (
                       <li key={`e-${event.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
-                        <span className={cn("w-[5.3rem] flex-none whitespace-nowrap pt-[1px] text-[calc(14px*var(--fs))] tabular-nums", tone.text)}>
+                        <span className={cn("w-[5.3rem] flex-none whitespace-nowrap pt-[1px] text-[calc(14px*var(--fs))] font-bold tabular-nums", tone.text)}>
                           {eventTimeLabelForDay(event, day)}
                         </span>
                         <button
@@ -282,7 +282,7 @@ export function DayListPanel({
                           onClick={() => onOpenEvent(event.id)}
                           title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                           className={cn(
-                            "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug text-ink-700",
+                            "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug text-ink-900",
                             event.canceled && "line-through opacity-50",
                             event.done && "line-through opacity-60",
                           )}
@@ -300,7 +300,7 @@ export function DayListPanel({
                   const waiting = task.status === "대기 중";
                   return (
                     <li key={`t-${task.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
-                      <span className="w-[5.3rem] flex-none whitespace-nowrap pt-[2px] text-[calc(14px*var(--fs))] tabular-nums text-ink-400">
+                      <span className="w-[5.3rem] flex-none whitespace-nowrap pt-[2px] text-[calc(14px*var(--fs))] font-semibold tabular-nums text-ink-900">
                         {timeRangeLabel(task.startTime, task.endTime)}
                       </span>
                       <button
