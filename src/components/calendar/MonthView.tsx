@@ -701,7 +701,7 @@ export function MonthView({
                             const owner = item.task.projectIds[0] ? projectById.get(item.task.projectIds[0]!) : undefined;
                             /* A19: 네모 배경 대신 프로젝트 색 밑줄 하나 — 프로젝트가 없으면 옅은 회색.
                                개별 할 일 색이 지정된 경우 그 색을 우선 적용합니다. */
-                            const underline = owner ? pastelOf(owner.id).line : "#e5e7eb";
+                            const underline = owner ? pastelOf(owner.id).line : "#94a3b8";
                             return (
                               <div
                                 key={item.task.id}
@@ -762,13 +762,9 @@ export function MonthView({
                                 >
                                   <span
                                     className="min-w-0 truncate px-0.5"
-                                    style={
-                                      taskDone
-                                        ? undefined
-                                        : {
-                                            background: `linear-gradient(transparent 66%, color-mix(in srgb, ${underline} 38%, transparent) 66%)`,
-                                          }
-                                    }
+                                    style={{
+                                      background: `linear-gradient(transparent 62%, color-mix(in srgb, ${underline} ${taskDone ? 22 : 52}%, transparent) 62%)`,
+                                    }}
                                   >
                                     {item.task.startTime ? (
                                       <span className={cn("mr-1 hidden font-bold tabular-nums md:inline", taskColor.text)}>

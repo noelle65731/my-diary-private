@@ -978,12 +978,12 @@ export function WeekBoard({
       <div
         data-week-frame="true"
         className={cn(
-          "flex min-w-0 flex-col gap-1.5 rounded-xl border-[2.5px] border-[#374151] bg-paper-50/40 p-1.5",
+          "flex min-w-0 flex-col overflow-clip rounded-xl border-[2.5px] border-[#374151] bg-white",
           /* A18: 내용이 짧으면 남는 높이를 채우고, 길면 잘리지 않고 게시판과 함께 자랍니다. */
           narrow ? "min-h-0 flex-none" : "min-h-fit flex-1",
         )}
       >
-      <section data-week-section="schedule" className="flex-none overflow-clip rounded-lg border-2 border-[#6b7280] bg-white">
+      <section data-week-section="schedule" className="flex-none overflow-clip border-b-2 border-[#475569]">
       <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-200 py-[2px] pl-2 pr-1.5">
         <span className="truncate text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
           일정{weekEventCount > 0 ? ` · ${weekEventCount}개` : ""}
@@ -1285,7 +1285,7 @@ export function WeekBoard({
         data-week-section="projects"
         data-week-projects="true"
         className={cn(
-          "overflow-clip rounded-lg border-2 border-[#6b7280] bg-white",
+          "overflow-clip border-b-2 border-[#475569]",
           /* A44: `할 일` 토글이 꺼져 프로젝트 행이 없을 때는 머리글 줄만 남기고 자리를 비우지 않습니다. */
           narrow || !showTasks ? "flex-none" : "min-h-fit flex-1",
         )}
@@ -1688,7 +1688,7 @@ export function WeekBoard({
       </section>
 
       {/* routine rows — 분류 shows as a small badge in each row, so no extra header lines */}
-      <section data-week-section="routines" className="flex-none overflow-clip rounded-lg border-2 border-[#6b7280] bg-white">
+      <section data-week-section="routines" className="flex-none overflow-clip">
         <div className="flex items-center justify-between gap-2 border-b border-paper-200 py-[2px] pl-2 pr-1.5">
           <span className="text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
             루틴{routineTotal > 0 ? ` · ${routineTotal}개` : ""}

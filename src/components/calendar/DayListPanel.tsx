@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { taskTone } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
+import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon, XIcon } from "@/components/icons";
 import { useDnd } from "@/components/common/dnd";
 import { useOverlay } from "@/components/common/primitives";
@@ -68,6 +69,7 @@ export function DayListPanel({
   startTime?: string | null;
 }) {
   const { toneFor, toneForTask, taskColorOf } = useEventColors();
+  const { pastelOf } = useProjectColors();
   const categoryColor = useCategoryColors();
   /**
    * A62: 하루 목록도 다른 창과 같은 겹으로 쌓입니다 — Esc·뒤로 가기로 이 목록만 닫히고,
@@ -325,11 +327,18 @@ export function DayListPanel({
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
                           "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug",
-                          customColor ? tone.text : "text-ink-700",
-                          task.status === "완료" && "text-ink-300 line-through",
+                          customColor ? tone.text : "text-ink-900",
+                          task.status === "완료" && "text-ink-400 line-through",
                         )}
                       >
-                        {task.title}
+                        <span
+                          className="px-0.5"
+                          style={{
+                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "#94a3b8"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
+                          }}
+                        >
+                          {task.title}
+                        </span>
                         <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                       </button>
                       {waiting ? <span className="mt-[3px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
@@ -382,11 +391,18 @@ export function DayListPanel({
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
                           "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug",
-                          customColor ? tone.text : "text-ink-700",
-                          task.status === "완료" && "text-ink-300 line-through",
+                          customColor ? tone.text : "text-ink-900",
+                          task.status === "완료" && "text-ink-400 line-through",
                         )}
                       >
-                        {task.title}
+                        <span
+                          className="px-0.5"
+                          style={{
+                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "#94a3b8"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
+                          }}
+                        >
+                          {task.title}
+                        </span>
                         <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                       </button>
                       {waiting ? <span className="mt-[1px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
