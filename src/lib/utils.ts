@@ -25,9 +25,9 @@ export function matchesMode(
   if (item.trash) return false;
   // A6: `전체` is the default on every device and shows everything, hidden included.
   if (mode === "all") return true;
-  // A6: NOW hides only the items marked with the eye icon (개인 is never auto-hidden).
-  if (item.hidden) return false;
-  if (mode === "now" || mode === "custom") return true;
+  // A112: `hidden` only filters in `now` mode — category chips (e.g. `cat:체험단`) always show all items in that category.
+  if (mode === "now") return !item.hidden;
+  if (mode === "custom") return !item.hidden;
   return categoryMode === categoryNameOf(mode);
 }
 

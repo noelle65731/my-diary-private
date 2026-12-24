@@ -275,11 +275,11 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
         </label>
 
         <div className="rounded-xl border border-paper-300/80 bg-paper-50/60 px-3 py-1">
-          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="숨김 (일코 모드 시 가림)" />
+          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="숨김 (프라이버시 모드 시 가림)" />
           <Toggle checked={form.history} onChange={(value) => patch("history", value)} label="지난 루틴으로 보내기" />
         </div>
         <p className="text-[calc(13px*var(--fs))] leading-[1.5] text-ink-400">
-          숨김을 켜면 상단 눈 아이콘(일코 모드)을 감았을 때 이 루틴이 함께 가려집니다.
+          숨김을 켜면 상단 눈 아이콘(프라이버시 모드)을 감았을 때 이 루틴이 함께 가려집니다.
         </p>
 
         <ErrorNote message={error} />

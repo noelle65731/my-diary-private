@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
-import { eventDdayTarget } from "@/lib/dday";
+import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { useProjectColors } from "@/state/project-colors";
 import { cn } from "@/lib/utils";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
@@ -55,7 +55,8 @@ export function DdayView({
     for (const item of items) {
       if (item.trash || item.history) continue;
       if (item.status === "완료" || item.status === "취소") continue;
-      const due = (item.due || "").slice(0, 10);
+      /* A112(2안): 할 일·프로젝트도 `D-day로 표시`(dday:1)를 직접 켠 항목만 D-day에 표시합니다. */
+      const due = taskDdayTarget(item);
       if (!due) continue;
       const owner = item.kind === "할 일" && item.projectIds[0] ? projectById.get(item.projectIds[0]) : undefined;
       const pastel = owner ? pastelOf(owner.id) : null;
@@ -73,7 +74,7 @@ export function DdayView({
     }
 
     for (const event of events) {
-      if (event.trash || event.hidden || event.done || event.canceled) continue;
+      if (event.trash || event.done || event.canceled) continue;
       if (event.kind !== "일정") continue;
       /* A105: 명시적으로 D-day로 표시한 일정만 (기간 일정이면 마지막 날 기준). */
       const target = eventDdayTarget(event);

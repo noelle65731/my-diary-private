@@ -92,7 +92,6 @@ export function MiniMonth({ cursor, weekStart, weekStartsOn = 1, weekMode = fals
                     >
                       {Number(day.slice(8, 10))}
                     </span>
-                    {marks?.[day] ? <span className="absolute bottom-0 h-[3px] w-[3px] rounded-full bg-sky-500" /> : null}
                   </button>
                 );
               })}

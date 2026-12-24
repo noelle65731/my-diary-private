@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { daysInMonth, diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { cn } from "@/lib/utils";
 import { routineTone } from "@/components/common/tone";
@@ -60,7 +61,8 @@ export function MonthSidePanel({
     for (const task of tasks) {
       if (task.kind !== "할 일" || task.trash || task.history) continue;
       if (task.status === "완료" || task.status === "취소") continue;
-      const target = (task.due || "").slice(0, 10);
+      /* A112(2안): D-day 표시(dday:1)를 켠 할 일만 마감·디데이에 모읍니다. */
+      const target = taskDdayTarget(task);
       if (!target || !target.startsWith(monthPrefix)) continue;
       out.push({
         kind: "task",
@@ -72,9 +74,10 @@ export function MonthSidePanel({
     }
 
     for (const event of events) {
-      if (event.trash || event.hidden || event.canceled || event.done) continue;
-      if (event.kind !== "일정" || !event.endDate) continue;
-      const target = (event.endDate || "").slice(0, 10);
+      if (event.trash || event.canceled || event.done) continue;
+      if (event.kind !== "일정") continue;
+      /* A112(2안): 종료일(endDate)이 있어도 D-day 표시(dday:1)를 켠 일정만 표시 — 요가 등 일반 일정 오노출 해결. */
+      const target = eventDdayTarget(event);
       if (!target || !target.startsWith(monthPrefix)) continue;
       out.push({
         kind: "event",
