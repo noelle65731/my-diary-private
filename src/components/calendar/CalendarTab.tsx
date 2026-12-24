@@ -88,7 +88,7 @@ export function CalendarTab() {
   const { settings, addCategory, removeCategory, set: setSetting } = useSettings();
   // A16: the 분류 filter shares one list with the routine/task pickers.
   const categoryOptions = useCategoryOptions();
-  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setView: setTabView, openTaskDraft } = useUi();
+  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setTab, setView: setTabView, openTaskDraft } = useUi();
   /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류만 보입니다. */
   const privacy = usePrivacy();
   /** A39: 주간·3일 게시판에서 일정 ↔ 할 일로 끌어 옮길 때의 변환(생성 후 원래 항목 정리). */
@@ -1360,9 +1360,33 @@ export function CalendarTab() {
       {view === "month" && !monthRoutineCollapsed ? (
         <div className="relative sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[19rem] flex-none xl:block" data-month-routine-panel="true">
           <aside className="side-panel max-h-[calc(100dvh-6.5rem)] w-full overflow-y-auto pb-8 pl-5">
+            <h3 className="mb-2 text-[calc(17px*var(--fs))] font-semibold text-ink-900">이번 달</h3>
+            <div className="mb-4 border-b border-paper-200 pb-3">
+              <MonthSidePanel
+                cursor={cursor}
+                events={data.calendar}
+                tasks={data.projects}
+                routines={calendarRoutines}
+                hideRoutines
+                onOpenTask={(id) => setTaskId(id)}
+                onOpenEvent={(id) => setEventEditor({ open: true, id })}
+                onOpenRoutine={(id) => setRoutineId(id)}
+                onToggleTask={toggleTask}
+                onToggleEventDone={toggleEventDone}
+                onViewAllDday={() => {
+                  try {
+                    window.localStorage.setItem("my-diary:projects-initial-view", "dday");
+                  } catch {
+                    /* ignore */
+                  }
+                  setTab("projects");
+                  setTabView("projects", "dday");
+                }}
+              />
+            </div>
             <div className="flex items-center justify-between">
-              <h3 className="text-[calc(18px*var(--fs))] font-semibold text-ink-900">루틴</h3>
-              <span className="text-[calc(13.5px*var(--fs))] text-ink-400">칸을 눌러 체크</span>
+              <h3 className="text-[calc(16px*var(--fs))] font-semibold text-ink-900">루틴</h3>
+              <span className="text-[calc(13px*var(--fs))] text-ink-400">칸을 눌러 체크</span>
             </div>
             <div className="mt-3 space-y-2.5">
               {routineTemplates.length === 0 ? (

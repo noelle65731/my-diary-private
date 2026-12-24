@@ -12,11 +12,13 @@ interface MonthSidePanelProps {
   events: CalendarEvent[];
   tasks: ProjectTask[];
   routines: Routine[];
+  hideRoutines?: boolean;
   onOpenTask: (id: string) => void;
   onOpenEvent: (id: string) => void;
   onOpenRoutine: (id: string) => void;
   onToggleTask?: (task: ProjectTask) => void;
   onToggleEventDone?: (event: CalendarEvent) => void;
+  onViewAllDday?: () => void;
 }
 
 export function MonthSidePanel({
@@ -24,11 +26,13 @@ export function MonthSidePanel({
   events,
   tasks,
   routines,
+  hideRoutines = false,
   onOpenTask,
   onOpenEvent,
   onOpenRoutine,
   onToggleTask,
   onToggleEventDone,
+  onViewAllDday,
 }: MonthSidePanelProps) {
   const today = todayISO();
   const year = Number(cursor.slice(0, 4));
@@ -92,7 +96,12 @@ export function MonthSidePanel({
   return (
     <aside
       data-month-side-panel="true"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-paper-300 bg-white/95 p-3.5 shadow-soft xl:w-[19rem] xl:flex-none xl:border-0 xl:border-l xl:border-paper-200 xl:bg-transparent xl:pl-4 xl:pr-0 xl:pt-1 xl:shadow-none"
+      className={cn(
+        "flex min-h-0 flex-col gap-4 overflow-y-auto",
+        hideRoutines
+          ? "w-full"
+          : "h-full rounded-2xl border border-paper-300 bg-white/95 p-3.5 shadow-soft xl:w-[19rem] xl:flex-none xl:border-0 xl:border-l xl:border-paper-200 xl:bg-transparent xl:pl-4 xl:pr-0 xl:pt-1 xl:shadow-none",
+      )}
     >
       <section>
         <div className="flex items-center justify-between">
@@ -150,8 +159,18 @@ export function MonthSidePanel({
             })}
           </ul>
         )}
+        {onViewAllDday ? (
+          <button
+            type="button"
+            onClick={onViewAllDday}
+            className="mt-2 inline-flex items-center gap-0.5 text-[calc(12.5px*var(--fs))] text-ink-400 transition hover:text-ink-700"
+          >
+            마감 모아보기 ›
+          </button>
+        ) : null}
       </section>
 
+      {hideRoutines ? null : (
       <section className="border-t border-paper-200 pt-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[calc(14px*var(--fs))] font-semibold text-ink-800">이번 달 루틴</h2>
@@ -196,6 +215,7 @@ export function MonthSidePanel({
           </ul>
         )}
       </section>
+      )}
     </aside>
   );
 }

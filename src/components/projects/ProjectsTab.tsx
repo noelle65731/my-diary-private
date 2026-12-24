@@ -249,6 +249,18 @@ export function ProjectsTab() {
       /* ignore */
     }
   }, []);
+  useEffect(() => {
+    try {
+      const requested = window.localStorage.getItem("my-diary:projects-initial-view");
+      if (requested === "dday") {
+        window.localStorage.removeItem("my-diary:projects-initial-view");
+        setView("dday");
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const pickGroupMode = (next: "grid" | "category") => {
     setGroupMode(next);
     try {
@@ -1903,10 +1915,10 @@ function ProjectCard({
       }}
       style={{
         borderColor: pastel.line,
-        backgroundColor: `color-mix(in srgb, ${pastel.line} 6%, #ffffff)`,
+        backgroundColor: `color-mix(in srgb, ${pastel.line} 3%, #ffffff)`,
       }}
       className={cn(
-        "flex min-h-[10rem] flex-col rounded-2xl border-2 px-3.5 py-3 transition",
+        "flex min-h-[10rem] flex-col rounded-2xl border-[2.5px] px-3.5 py-3 transition",
         mode === "track" ? "cursor-pointer hover:brightness-[0.99]" : "cursor-pointer opacity-95",
         highlight && "ring-2 ring-ink-300 ring-offset-1",
       )}

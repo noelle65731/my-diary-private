@@ -189,28 +189,28 @@ export type PriorityKey = "긴급·중요" | "중요" | "긴급" | "기타";
  */
 export const PRIORITY_TONES: Record<PriorityKey, { badge: string; label: string; accent: string; panel: string }> = {
   "긴급·중요": {
-    badge: "bg-[var(--prio-do)] text-[color:var(--prio-do-on)]",
+    badge: "bg-red-100 text-red-700",
     label: "긴급·중요",
-    accent: "text-[color:var(--prio-do-text)]",
-    panel: "bg-white border-[var(--prio-do)]",
+    accent: "text-red-600",
+    panel: "bg-white border-red-500",
   },
   중요: {
-    badge: "bg-[var(--prio-plan)] text-[color:var(--prio-plan-on)]",
+    badge: "bg-blue-100 text-blue-700",
     label: "중요",
-    accent: "text-[color:var(--prio-plan-text)]",
-    panel: "bg-white border-[var(--prio-plan)]",
+    accent: "text-blue-600",
+    panel: "bg-white border-blue-500",
   },
   긴급: {
-    badge: "bg-[var(--prio-urgent)] text-[color:var(--prio-urgent-on)]",
+    badge: "bg-emerald-100 text-emerald-700",
     label: "긴급",
-    accent: "text-[color:var(--prio-urgent-text)]",
-    panel: "bg-white border-[var(--prio-urgent)]",
+    accent: "text-emerald-600",
+    panel: "bg-white border-emerald-500",
   },
   기타: {
     badge: "bg-[var(--prio-other)] text-[color:var(--prio-other-on)]",
     label: "기타",
     accent: "text-[color:var(--prio-other-text)]",
-    panel: "bg-white border-[var(--prio-other)]",
+    panel: "bg-white border-paper-400",
   },
 };
 

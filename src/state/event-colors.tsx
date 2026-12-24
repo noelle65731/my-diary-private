@@ -11,6 +11,7 @@ import {
   type EventColorKey,
 } from "@/components/common/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
+import { useSettings } from "@/state/settings";
 import { useData } from "@/state/store";
 
 /**
@@ -85,12 +86,33 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
   const [notionReady, setNotionReady] = useState(false);
   /** A19: 분류에 직접 고른 색이 있으면 분류 기본색 대신 그 색을 씁니다. */
   const categoryColors = useCategoryColors();
+  const { settings, set: setSetting } = useSettings();
   const authenticated = status?.authenticated === true && !demo;
 
   useEffect(() => {
     setColors(readMap(STORAGE_KEY));
     setTaskColors(readMap(TASK_STORAGE_KEY));
   }, []);
+
+  /** A108: 노션 [설정목록]에서 내려온 개별 할 일 색을 합쳐 기기 간 동기화합니다. */
+  useEffect(() => {
+    const remote = settings.taskColors;
+    if (!remote || Object.keys(remote).length === 0) return;
+    setTaskColors((current) => {
+      let changed = false;
+      const next: ColorMap = { ...current };
+      for (const [id, value] of Object.entries(remote)) {
+        const key = eventColorKeyOf(typeof value === "string" ? value : null);
+        if (key && key !== "default" && next[id] !== key) {
+          next[id] = key;
+          changed = true;
+        }
+      }
+      if (!changed) return current;
+      writeMap(TASK_STORAGE_KEY, next);
+      return next;
+    });
+  }, [settings.taskColors]);
 
   /**
    * A40: 일정 색을 노션에 남길 수 있는지 한 번 확인합니다. `색` 속성이 없으면 서버가
@@ -181,15 +203,19 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
     [categoryColors, colors],
   );
 
-  const applyTaskColor = useCallback((id: string, key: EventColorKey) => {
-    setTaskColors((current) => {
-      const next = { ...current };
-      if (key === "default") delete next[id];
-      else next[id] = key;
-      writeMap(TASK_STORAGE_KEY, next);
-      return next;
-    });
-  }, []);
+  const applyTaskColor = useCallback(
+    (id: string, key: EventColorKey) => {
+      setTaskColors((current) => {
+        const next = { ...current };
+        if (key === "default") delete next[id];
+        else next[id] = key;
+        writeMap(TASK_STORAGE_KEY, next);
+        setSetting("taskColors", next);
+        return next;
+      });
+    },
+    [setSetting],
+  );
 
   const setTaskColor = useCallback(
     (id: string, key: EventColorKey, options?: { skipHistory?: boolean }) => {

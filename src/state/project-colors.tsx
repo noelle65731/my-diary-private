@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useData } from "@/state/store";
+import { useSettings } from "@/state/settings";
 import { pushToast } from "@/lib/toast-bus";
 import { PASTELS, pastelByKey, type Pastel, type PastelKey } from "@/components/common/pastels";
 
@@ -55,11 +56,32 @@ const ProjectColorContext = createContext<ProjectColorContextValue | null>(null)
 
 export function ProjectColorProvider({ children }: { children: ReactNode }) {
   const { data } = useData();
+  const { settings, set: setSetting } = useSettings();
   const [colors, setColors] = useState<ColorMap>({});
 
   useEffect(() => {
     setColors(read());
   }, []);
+
+  /** A108: 노션 [설정목록]에서 내려온 프로젝트 색을 로컬과 합쳐 기기 간 동기화합니다. */
+  useEffect(() => {
+    const remote = settings.projectColors;
+    if (!remote || Object.keys(remote).length === 0) return;
+    setColors((current) => {
+      let changed = false;
+      const next: ColorMap = { ...current };
+      for (const [id, value] of Object.entries(remote)) {
+        const pastel = pastelByKey(value);
+        if (pastel && next[id] !== pastel.key) {
+          next[id] = pastel.key;
+          changed = true;
+        }
+      }
+      if (!changed) return current;
+      save(next);
+      return next;
+    });
+  }, [settings.projectColors]);
 
   /** 프로젝트가 화면에 놓이는 순서 — 이 순서대로 파스텔을 하나씩 돌려 씁니다. */
   const order = useMemo(() => {
@@ -86,17 +108,21 @@ export function ProjectColorProvider({ children }: { children: ReactNode }) {
 
   const chosenOf = useCallback((id: string) => colors[id] ?? null, [colors]);
 
-  const setColor = useCallback((id: string, key: PastelKey | null) => {
-    /* A41: 색을 바꾼 것도 데이터 변경 — 짧게 알립니다. */
-    pushToast(key ? "프로젝트 색을 바꿨습니다" : "프로젝트 색을 자동으로 되돌렸습니다");
-    setColors((current) => {
-      const next = { ...current };
-      if (!key) delete next[id];
-      else next[id] = key;
-      save(next);
-      return next;
-    });
-  }, []);
+  const setColor = useCallback(
+    (id: string, key: PastelKey | null) => {
+      /* A41: 색을 바꾼 것도 데이터 변경 — 짧게 알립니다. */
+      pushToast(key ? "프로젝트 색을 바꿨습니다" : "프로젝트 색을 자동으로 되돌렸습니다");
+      setColors((current) => {
+        const next = { ...current };
+        if (!key) delete next[id];
+        else next[id] = key;
+        save(next);
+        setSetting("projectColors", next);
+        return next;
+      });
+    },
+    [setSetting],
+  );
 
   const value = useMemo<ProjectColorContextValue>(
     () => ({ colors, pastelOf, chosenOf, setColor }),

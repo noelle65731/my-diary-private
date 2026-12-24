@@ -526,15 +526,53 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const load = useCallback(async (fresh = false, quiet = false) => {
-    if (!quiet) setLoading(true);
+    const CACHE_KEY = "my-diary:data-cache:v1";
+    let showedCached = false;
+    if (!quiet && !fresh && typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(CACHE_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw) as Partial<AllData>;
+          if (cached && Array.isArray(cached.calendar) && Array.isArray(cached.projects)) {
+            setData({
+              calendar: normalizeList(cached.calendar ?? []),
+              projects: normalizeList(cached.projects ?? []),
+              routines: applyRoutineNow(normalizeList(cached.routines ?? [])),
+              binder: normalizeList(cached.binder ?? []),
+              archive: normalizeList(cached.archive ?? []),
+            });
+            setLoading(false);
+            showedCached = true;
+          }
+        }
+      } catch {
+        /* ignore corrupt cache */
+      }
+    }
+    if (!quiet && !showedCached) setLoading(true);
     setFatalError(null);
     setResourceErrors({});
     try {
-      const nextStatus = await requestJson<StatusPayload>(`/api/status${fresh ? "?fresh=1" : ""}`);
+      // A108: /api/status 와 /api/notion/all 을 병렬로 호출해 초기 대기 시간을 절반으로 줄입니다.
+      const statusPromise = requestJson<StatusPayload>(`/api/status${fresh ? "?fresh=1" : ""}`);
+      const allPromise = requestJson<{
+        ok: boolean;
+        data: AllData;
+        needsToken?: boolean;
+        errors?: Partial<Record<Resource, string>>;
+        error?: { message?: string };
+      }>("/api/notion/all").catch((err) => ({ __err: err as unknown }));
+
+      const nextStatus = await statusPromise;
       setStatus(nextStatus);
       if (!nextStatus.authenticated) {
         setDemo(false);
         setData(emptyData());
+        try {
+          window.localStorage.removeItem(CACHE_KEY);
+        } catch {
+          /* ignore */
+        }
         return;
       }
       if (nextStatus.needsToken) {
@@ -542,29 +580,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setData(buildDemoData());
         return;
       }
-      const result = await requestJson<{
-        ok: boolean;
-        data: AllData;
-        needsToken?: boolean;
-        errors?: Partial<Record<Resource, string>>;
-        error?: { message?: string };
-      }>("/api/notion/all");
+      const result = await allPromise;
+      if ("__err" in result) throw result.__err;
       if (result.needsToken) {
         setDemo(true);
         setData(buildDemoData());
         return;
       }
       setDemo(false);
-      setData({
+      const nextData: AllData = {
         calendar: normalizeList(result.data?.calendar ?? []),
         projects: normalizeList(result.data?.projects ?? []),
         routines: applyRoutineNow(normalizeList(result.data?.routines ?? [])),
         binder: normalizeList(result.data?.binder ?? []),
         archive: normalizeList(result.data?.archive ?? []),
-      });
+      };
+      setData(nextData);
       setResourceErrors(result.errors ?? {});
+      try {
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify(result.data));
+      } catch {
+        /* ignore quota exceeded */
+      }
     } catch (error) {
-      if (!quiet) setFatalError(error instanceof Error ? error.message : "데이터를 불러오지 못했습니다.");
+      if (!quiet && !showedCached) setFatalError(error instanceof Error ? error.message : "데이터를 불러오지 못했습니다.");
     } finally {
       if (!quiet) setLoading(false);
     }

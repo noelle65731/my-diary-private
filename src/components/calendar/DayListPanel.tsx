@@ -190,16 +190,16 @@ export function DayListPanel({
   return (
     <div
       ref={sheet}
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-start sm:justify-end"
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-start sm:justify-end lg:pointer-events-none"
       data-day-list={day}
       data-sheet-dragging={dragging ? "true" : undefined}
     >
-      <button type="button" aria-label="닫기" onClick={onClose} className="absolute inset-0 bg-ink-900/10" />
+      <button type="button" aria-label="닫기" onClick={onClose} className="absolute inset-0 bg-ink-900/10 lg:hidden" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`${formatShort(day)} 하루 목록`}
-        className="relative z-10 flex max-h-[72dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-paper-300 bg-white pb-[env(safe-area-inset-bottom)] shadow-lift animate-slide-up sm:mt-20 sm:mr-6 sm:max-h-[calc(100dvh-8rem)] sm:w-[22rem] sm:animate-pop-in sm:rounded-2xl sm:pb-0"
+        className="relative z-10 flex max-h-[72dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-paper-300 bg-white pb-[env(safe-area-inset-bottom)] shadow-lift animate-slide-up sm:mt-20 sm:mr-6 sm:max-h-[calc(100dvh-8rem)] sm:w-[22rem] sm:animate-pop-in sm:rounded-2xl sm:pb-0 lg:pointer-events-auto"
       >
         <div className="flex items-start gap-3 border-b border-paper-300/80 px-4 pb-2.5 pt-3">
           <div className="min-w-0 flex-1">
@@ -221,13 +221,9 @@ export function DayListPanel({
             </p>
           ) : null}
 
-          {/* 1층 — 종일 일정 */}
+          {/* A108 1안: 소제목('종일 일정') 없이 위에서 자연스럽게 나열 */}
           {allDay.length > 0 ? (
-            <section className="mb-3" data-day-layer="allday">
-              <p className="mb-1 flex items-baseline justify-between text-[calc(13.5px*var(--fs))] text-ink-400">
-                <span>종일 일정 {allDay.length}</span>
-                {allDay.length > 1 ? <span className="text-[calc(13px*var(--fs))] text-ink-300">↑↓ 로 순서 바꾸기</span> : null}
-              </p>
+            <section className="mb-1.5" data-day-layer="allday">
               <ul className="space-y-1">
                 {allDay.map(({ event }) => {
                   const tone = toneFor(event);
@@ -264,13 +260,9 @@ export function DayListPanel({
             </section>
           ) : null}
 
-          {/* 2층 — 시간이 있는 일정 + 할 일을 시각 순으로 섞어서 */}
+          {/* A108 1안: 소제목('시간 지정') 없이 시간만 굵은 색으로 표시 */}
           {timed.length > 0 ? (
-            <section className="mb-3" data-day-layer="timed">
-              <p className="mb-1 flex items-baseline justify-between text-[calc(13.5px*var(--fs))] text-ink-400">
-                <span>시간 지정 {timed.length}</span>
-                {timed.length > 1 ? <span className="text-[calc(13px*var(--fs))] text-ink-300">↑↓ 로 순서 바꾸기</span> : null}
-              </p>
+            <section className="mb-2" data-day-layer="timed">
               <ul className="space-y-1">
                 {timed.map((item) => {
                   if (item.type === "event") {

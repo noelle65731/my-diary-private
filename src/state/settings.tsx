@@ -92,6 +92,10 @@ export interface Settings {
   archiveShowRating: boolean;
   /** A89: 일정·할 일 알림 영역의 빠른 프리셋 버튼 목록 (설정에서 추가·삭제·순서 변경). */
   reminderPresets: ReminderPreset[];
+  /** A108: 기기 간 동기화되는 색상 맵(프로젝트·분류·개별 할 일). */
+  projectColors: Record<string, string>;
+  categoryColors: Record<string, string>;
+  taskColors: Record<string, string>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -133,6 +137,9 @@ export const DEFAULT_SETTINGS: Settings = {
   archiveView: "card",
   archiveShowRating: false,
   reminderPresets: DEFAULT_REMINDER_PRESETS,
+  projectColors: {},
+  categoryColors: {},
+  taskColors: {},
 };
 
 /** A48/A52: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지(업무·개인·공부)를 보여 줍니다. */

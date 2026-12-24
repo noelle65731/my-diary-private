@@ -138,6 +138,8 @@ export function MonthView({
 
   /** A day list opened from a cell — the month stays on screen behind it. */
   const [openDay, setOpenDay] = useState<string | null>(null);
+  /** A108: 마우스 오버 시 해당 일정 색의 연한 배경으로 강조. */
+  const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
 
   useEffect(() => {
     if (closeDayListSignal === 0) return;
@@ -668,20 +670,27 @@ export function MonthView({
                                   data-drop-group={dayItemGroup(item)}
                                   data-drop-day={day}
                                   onPointerDown={(pointerEvent) => startItemDrag(pointerEvent, item, day)}
+                                  onMouseEnter={() => setHoveredEventId(item.event.id)}
+                                  onMouseLeave={() => setHoveredEventId((cur) => (cur === item.event.id ? null : cur))}
                                   onClick={(event) => {
+                                    // A108: 개별 일정은 중간 목록을 거치지 않고 바로 상세/수정 창을 엽니다.
                                     event.stopPropagation();
-                                    openCell(day);
+                                    onOpenEvent(item.event.id);
                                   }}
                                   className={cn(
-                                    "flex w-full items-start gap-1 rounded px-0.5 py-[1px] text-left text-[calc(13px*var(--fs))] leading-[1.3] md:px-1 md:text-[calc(14px*var(--fs))] md:leading-[1.35]",
-                                    tone.text,
+                                    "flex w-full items-start gap-1 rounded px-0.5 py-[1px] text-left text-[calc(13px*var(--fs))] leading-[1.3] text-ink-900 transition md:px-1 md:text-[calc(14px*var(--fs))] md:leading-[1.35]",
+                                    hoveredEventId === item.event.id && tone.soft,
                                     item.event.canceled && "line-through opacity-50",
                                     /* A34: 완료한 일정도 할 일처럼 제목에 줄을 긋습니다. */
                                     item.event.done && "line-through opacity-60",
                                   )}
                                 >
-                                  {item.event.startTime ? <span className="hidden flex-none tabular-nums opacity-80 md:inline">{formatClock(item.event.startTime)}</span> : null}
-                                  <span className="min-w-0 line-clamp-2 md:line-clamp-1">{item.event.title}</span>
+                                  {item.event.startTime ? (
+                                    <span className={cn("hidden flex-none font-bold tabular-nums md:inline", tone.text)}>
+                                      {formatClock(item.event.startTime)}
+                                    </span>
+                                  ) : null}
+                                  <span className="min-w-0 line-clamp-2 text-ink-900 md:line-clamp-1">{item.event.title}</span>
                                   <ReminderBell resource="calendar" targetId={item.event.id} size={11} compact className="mt-[2px]" />
                                 </button>
                               );
@@ -740,22 +749,29 @@ export function MonthView({
                                 <button
                                   type="button"
                                   onClick={(event) => {
+                                    // A108: 개별 할 일도 중간 목록을 거치지 않고 바로 상세/수정 창을 엽니다.
                                     event.stopPropagation();
-                                    openCell(day);
+                                    onOpenTask(item.task.id);
                                   }}
                                   className={cn(
-                                    "flex min-w-0 flex-1 items-center gap-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
-                                    customTaskColor ? taskColor.text : "text-ink-500",
-                                    taskDone && "text-ink-300 line-through",
+                                    "flex min-w-0 flex-1 items-center gap-0.5 rounded px-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] transition hover:bg-black/[0.04] md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
+                                    customTaskColor ? taskColor.text : "text-ink-900",
+                                    taskDone && "text-ink-400 line-through",
                                   )}
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
                                   <span
-                                    className={cn("min-w-0 truncate border-b-2 pb-[0.5px]", customTaskColor && taskColor.border)}
-                                    style={customTaskColor ? undefined : { borderColor: underline }}
+                                    className="min-w-0 truncate px-0.5"
+                                    style={
+                                      taskDone
+                                        ? undefined
+                                        : {
+                                            background: `linear-gradient(transparent 66%, color-mix(in srgb, ${underline} 38%, transparent) 66%)`,
+                                          }
+                                    }
                                   >
                                     {item.task.startTime ? (
-                                      <span className="mr-1 hidden tabular-nums opacity-80 md:inline">
+                                      <span className={cn("mr-1 hidden font-bold tabular-nums md:inline", taskColor.text)}>
                                         {formatClock(item.task.startTime)}
                                       </span>
                                     ) : null}

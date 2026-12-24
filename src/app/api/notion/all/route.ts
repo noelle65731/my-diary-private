@@ -10,7 +10,7 @@ import type { AllData } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** One round trip for the whole app — five Notion queries, sequentially. */
+/** A108: One round trip for the whole app — all five Notion DBs queried in parallel. */
 export async function GET(request: NextRequest) {
   if (!(await isAuthorized(request))) {
     return NextResponse.json({ ok: false, error: { message: "로그인이 필요합니다.", code: "unauthorized" } }, { status: 401 });
@@ -28,19 +28,26 @@ export async function GET(request: NextRequest) {
   const errors: Partial<Record<ResourceKey, string>> = {};
   let fatal: string | null = null;
 
-  for (const resource of RESOURCES) {
-    if (!DB_IDS[resource]) continue;
-    try {
+  const configured = RESOURCES.filter((resource) => DB_IDS[resource].length > 0);
+  const settled = await Promise.allSettled(
+    configured.map(async (resource) => {
       const pages = await queryDatabase(DB_IDS[resource]);
       const map = mappers[resource] as (page: import("@/lib/notion").NotionPage) => unknown;
-      const items = pages.filter((p) => !p.archived).map((p) => map(p));
-      (data[resource] as unknown[]) = items;
-    } catch (error) {
+      return { resource, items: pages.filter((p) => !p.archived).map((p) => map(p)) };
+    }),
+  );
+
+  for (let i = 0; i < settled.length; i += 1) {
+    const resource = configured[i]!;
+    const result = settled[i]!;
+    if (result.status === "fulfilled") {
+      (data[resource] as unknown[]) = result.value.items;
+    } else {
+      const error = result.reason;
       const message = error instanceof NotionError ? error.message : "Notion을 불러오지 못했습니다.";
       errors[resource] = message;
       if (error instanceof NotionError && (error.status === 401 || error.code === "missing_token")) {
         fatal = message;
-        break;
       }
     }
   }

@@ -2,6 +2,7 @@
 
 import { pushToast } from "@/lib/toast-bus";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSettings } from "@/state/settings";
 import type { Tone } from "@/components/common/tone";
 import { EVENT_COLORS, eventColorKeyOf, eventColorTone, type EventColorKey } from "@/components/common/event-colors";
 
@@ -46,20 +47,49 @@ interface CategoryColorContextValue {
 const CategoryColorContext = createContext<CategoryColorContextValue | null>(null);
 
 export function CategoryColorProvider({ children }: { children: ReactNode }) {
+  const { settings, set: setSetting } = useSettings();
   const [colors, setColors] = useState<CategoryColorMap>({});
 
   useEffect(() => {
     setColors(read());
   }, []);
 
-  const write = useCallback((next: CategoryColorMap) => {
-    setColors(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* 저장 공간이 없으면 이번 화면에서만 유지됩니다. */
-    }
-  }, []);
+  /** A108: 노션 [설정목록]에서 내려온 분류 색을 합쳐 기기 간 동기화합니다. */
+  useEffect(() => {
+    const remote = settings.categoryColors;
+    if (!remote || Object.keys(remote).length === 0) return;
+    setColors((current) => {
+      let changed = false;
+      const next: CategoryColorMap = { ...current };
+      for (const [category, value] of Object.entries(remote)) {
+        const key = eventColorKeyOf(typeof value === "string" ? value : null);
+        if (key && key !== "default" && next[category] !== key) {
+          next[category] = key;
+          changed = true;
+        }
+      }
+      if (!changed) return current;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* noop */
+      }
+      return next;
+    });
+  }, [settings.categoryColors]);
+
+  const write = useCallback(
+    (next: CategoryColorMap) => {
+      setColors(next);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* 저장 공간이 없으면 이번 화면에서만 유지됩니다. */
+      }
+      setSetting("categoryColors", next);
+    },
+    [setSetting],
+  );
 
   const setColor = useCallback(
     (category: string, key: EventColorKey) => {
@@ -74,10 +104,11 @@ export function CategoryColorProvider({ children }: { children: ReactNode }) {
         } catch {
           /* noop */
         }
+        setSetting("categoryColors", next);
         return next;
       });
     },
-    [],
+    [setSetting],
   );
 
   const resetAll = useCallback(() => {
