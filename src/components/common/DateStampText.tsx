@@ -13,12 +13,14 @@ export function DateStampText({
   iso,
   isToday = false,
   showDday = true,
+  urgentImportant = false,
   className,
 }: {
   text: string;
   iso?: string | null;
   isToday?: boolean;
   showDday?: boolean;
+  urgentImportant?: boolean;
   className?: string;
 }) {
   if (!text) return null;
@@ -53,8 +55,10 @@ export function DateStampText({
       ) : ddayLabel ? (
         <span
           className={cn(
-            "mr-1 inline-block rounded px-1 py-[0.5px] text-[0.82em] font-medium leading-tight",
-            ddayDelta !== null && ddayDelta < 0 ? "bg-rose-50 text-rose-500" : "bg-paper-200/80 text-ink-500",
+            "mr-1 inline-block rounded px-1.5 py-[0.5px] text-[0.84em] leading-tight",
+            urgentImportant || (ddayDelta !== null && ddayDelta < 0)
+              ? "bg-rose-100 font-bold text-rose-700"
+              : "bg-ink-900/[0.12] font-semibold text-ink-800",
           )}
         >
           {ddayLabel}

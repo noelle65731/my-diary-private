@@ -81,7 +81,7 @@ export function ProjectDrawer({
   const [dragHidden, setDragHidden] = useState(false);
   /** A45: 연필 옆 작은 `이동` 버튼이 열어 둔 할 일 id. */
   const [moveFor, setMoveFor] = useState<string | null>(null);
-  /** 우클릭 메뉴 (바로 복사 · 수정해서 복사) */
+  /** 우클릭 메뉴 (그대로 복사 · 수정해서 복사) */
   const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
   const dnd = useDnd();
 

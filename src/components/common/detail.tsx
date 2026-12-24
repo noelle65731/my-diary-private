@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Portal, useOverlay } from "@/components/common/primitives";
@@ -52,7 +52,7 @@ export function DetailShell({
   onTrash?: () => void;
   onRestore?: () => void;
   trashLabel?: string;
-  /** 하단 액션 줄에 함께 놓을 추가 버튼 (예: 바로 복사 · 수정해서 복사). */
+  /** 하단 액션 줄에 함께 놓을 추가 버튼 (예: 그대로 복사 · 수정해서 복사). */
   extraActions?: ReactNode;
   /** 예전 그대로 쓰는 화면을 위해 남겨 둔 자리 — 있으면 아래 액션 줄 대신 그립니다. */
   footer?: ReactNode;

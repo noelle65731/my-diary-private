@@ -12,7 +12,7 @@ export interface TaskContextMenuState {
 }
 
 /**
- * 할 일 우클릭 메뉴 — `바로 복사`와 `수정해서 복사` 두 가지로 깔끔하게 나눕니다.
+ * 할 일 우클릭 메뉴 — `그대로 복사`와 `수정해서 복사` 두 가지로 깔끔하게 나눕니다.
  */
 export function TaskContextMenu({
   state,
@@ -86,7 +86,7 @@ export function TaskContextMenu({
           className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] text-ink-800 transition hover:bg-paper-100"
         >
           <CopyIcon size={14} className="flex-none text-ink-500" />
-          바로 복사
+          그대로 복사
         </button>
         <button
           type="button"

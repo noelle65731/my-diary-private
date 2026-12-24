@@ -68,14 +68,19 @@ export function ProjectCalendarPanel({
 
   const tasksOnDay = (day: string) =>
     activeTasks.filter((t) => {
-      /* A113: 완료된 할 일은 완료일(doneAt) 하루에만 표시 */
-      if (t.status === "완료" && t.doneAt) {
-        return t.doneAt.slice(0, 10) === day;
+      const start = (t.date || "").slice(0, 10);
+      const due = (t.due || "").slice(0, 10);
+      /* A114: 완료 항목은 예정일(date)이 있으면 예정일에 표시(맛찌네 12/10 유지),
+         예정일이 없고 완료일(doneAt)만 있을 때 완료일에 표시(본아이에프 12/24). */
+      if (t.status === "완료") {
+        if (start) return start === day;
+        if (t.doneAt) return t.doneAt.slice(0, 10) === day;
+        return due === day;
       }
-      const start = (t.date || t.due || "").slice(0, 10);
-      const end = (t.due || t.date || "").slice(0, 10);
-      if (!start) return false;
-      return day >= start && day <= (end >= start ? end : start);
+      const first = start || due;
+      const last = due || start;
+      if (!first) return false;
+      return day >= first && day <= (last >= first ? last : first);
     });
 
   const shift = (dir: -1 | 1) => {
@@ -127,7 +132,7 @@ export function ProjectCalendarPanel({
           onClick={() => onOpenTask(task.id)}
           title={task.title}
           className={cn(
-            "min-w-0 flex-1 truncate text-left text-[calc(12.5px*var(--fs))] leading-snug text-ink-900 hover:underline",
+            "min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))] leading-snug text-ink-900 hover:underline",
             done && "text-ink-400 line-through",
           )}
         >

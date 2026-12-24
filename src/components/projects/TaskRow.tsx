@@ -3,6 +3,7 @@
 import type { ProjectTask } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { dueBadge, taskPeriodIncludesDay, taskPeriodLabel, todayISO } from "@/lib/date";
+import { taskDdayTarget } from "@/lib/dday";
 import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, FlagIcon, PlayTriIcon } from "@/components/icons";
@@ -41,7 +42,7 @@ export function TaskRow({
   onDrop?: () => void;
   /** A45: 서래에서 손끝·마우스로 꾸울어 다른 프로젝트로 보내는 끌기. */
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>) => void;
-  /** 우클릭 메뉴 (바로 복사 · 수정해서 복사) */
+  /** 우클릭 메뉴 (그대로 복사 · 수정해서 복사) */
   onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void;
   /** A45: 줄 오른쪽에 붙는 버튼(빠른 `이동`). */
   trailing?: React.ReactNode;
@@ -53,10 +54,11 @@ export function TaskRow({
   const done = task.status === "완료";
   const inProgress = task.status === "진행 중";
   const overdue = task.due && task.due < todayISO() && !done && task.status !== "취소";
-  /* A63: 시작일~마감일을 기간으로. 기간이면 `마감` 배지는 겹치므로 생략합니다. */
+  /* A63/A114: D-day 배지가 이미 붙으면 중복 `마감 12/26 토` 문구는 생략합니다. */
   const ranged = Boolean(task.date && task.due && task.due > task.date);
+  const hasDday = !done && task.status !== "취소" && Boolean(taskDdayTarget(task));
   const period = taskPeriodLabel(task);
-  const badge = ranged ? "" : dueBadge(task);
+  const badge = ranged || hasDday ? "" : dueBadge(task);
   /** A92: 기간(`date`~`due`)이 오늘을 품으면 강조 — 완료·취소는 지난 기록이라 제외합니다. */
   const todayFlag = !done && task.status !== "취소" && taskPeriodIncludesDay(task);
   return (

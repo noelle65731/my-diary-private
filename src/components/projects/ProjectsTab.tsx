@@ -2181,7 +2181,7 @@ function TaskLine({
   onOpenDrawer: () => void;
   /** A42: 연필을 눌렀을 때만 바로 수정(세부내역)으로. */
   onEdit?: () => void;
-  /** 우클릭 메뉴 (바로 복사 · 수정해서 복사) */
+  /** 우클릭 메뉴 (그대로 복사 · 수정해서 복사) */
   onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void;
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>, task: ProjectTask) => void;
 }) {
@@ -2252,6 +2252,7 @@ function TaskLine({
             iso={task.due ?? task.date}
             isToday={!done && !canceled && taskPeriodIncludesDay(task)}
             showDday={!done && !canceled && Boolean(taskDdayTarget(task))}
+            urgentImportant={Boolean(task.urgent && task.important)}
           />
         </span>
       ) : null}

@@ -240,7 +240,7 @@ function EventDetailInner({
     });
   };
 
-  /** 바로 복사 — 원본 날짜·메모·내용 그대로 복제 후 새 일정 상세로 이동 */
+  /** 그대로 복사 — 원본 날짜·메모·내용 그대로 복제 후 새 일정 상세로 이동 */
   const handleQuickCopy = async () => {
     if (copying) return;
     setCopying(true);
@@ -370,13 +370,13 @@ function EventDetailInner({
               data-event-detail-copy="quick"
               disabled={copying}
               onClick={() => void handleQuickCopy()}
-              aria-label="바로 복사"
+              aria-label="그대로 복사"
               title="같은 내용으로 즉시 복사하고 새 일정으로 이동"
               className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
             >
               <CopyIcon size={13} />
               <span className="sm:hidden">바로복사</span>
-              <span className="hidden sm:inline">바로 복사</span>
+              <span className="hidden sm:inline">그대로 복사</span>
             </button>
             <button
               type="button"

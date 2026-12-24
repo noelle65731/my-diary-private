@@ -90,6 +90,7 @@ export function AppShell() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [quick, setQuick] = useState<QuickKind | null>(null);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateTab, setQuickCreateTab] = useState<"event" | "task" | "routine">("event");
   const lastTap = useRef<{ key: TabKey | null; at: number }>({ key: null, at: 0 });
   const quickRef = useRef<HTMLDivElement | null>(null);
   /** The top bar stays out of the way until the pointer reaches the top edge. */
@@ -222,9 +223,10 @@ export function AppShell() {
 
   const startQuick = (kind: QuickKind) => {
     setQuickOpen(false);
-    // A30: 할 일은 다른 화면의 + new 와 같은 플로팅 창에서 만듭니다.
-    if (kind === "task") {
-      openTaskDraft({ kind: "할 일", date: todayISO() });
+    // A114: 바인더·아카이브·회고 등 어느 탭에서든 일정/할 일/루틴은 통합 3탭 QuickCreateModal 로 엽니다.
+    if (kind === "event" || kind === "task" || kind === "routine") {
+      setQuickCreateTab(kind);
+      setQuickCreateOpen(true);
       return;
     }
     setQuick(kind);
@@ -549,6 +551,7 @@ export function AppShell() {
                 // A112: 캘린더·프로젝트 탭에서는 우하단 `+` 버튼이 일정|할 일|루틴 3탭 통합 생성 모달을 바로 엽니다.
                 if (tab === "calendar" || tab === "projects") {
                   setQuickOpen(false);
+                  setQuickCreateTab(tab === "projects" ? "task" : "event");
                   setQuickCreateOpen(true);
                   return;
                 }
@@ -580,7 +583,7 @@ export function AppShell() {
       <ArchiveEditor open={quick === "memo"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
       <QuickCreateModal
         open={quickCreateOpen}
-        initialTab={tab === "projects" ? "task" : "event"}
+        initialTab={quickCreateTab}
         onClose={() => setQuickCreateOpen(false)}
       />
 

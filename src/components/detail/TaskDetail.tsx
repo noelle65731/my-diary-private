@@ -200,7 +200,7 @@ export function TaskDetail({
   sideBySide?: boolean;
   onBack: () => void;
   onCloseDetail: () => void;
-  /** 바로 복사 후 새로 만들어진 할 일 상세로 즉시 이동할 때 사용 */
+  /** 그대로 복사 후 새로 만들어진 할 일 상세로 즉시 이동할 때 사용 */
   onSelectTask?: (id: string) => void;
   /** 수정해서 복사 시 새 할 일 창을 열어 줄 때 사용 */
   onCopyEdit?: (draft: TaskDraft) => void;
@@ -328,7 +328,7 @@ function TaskDetailInner({
     });
   };
 
-  /** 바로 복사 — 현재 내용 그대로 복제한 뒤 새로 생긴 할 일 상세로 즉시 이동합니다. */
+  /** 그대로 복사 — 현재 내용 그대로 복제한 뒤 새로 생긴 할 일 상세로 즉시 이동합니다. */
   const handleQuickCopy = async () => {
     if (copying || isProject) return;
     setCopying(true);
@@ -463,13 +463,13 @@ function TaskDetailInner({
               data-task-detail-copy="quick"
               disabled={copying}
               onClick={() => void handleQuickCopy()}
-              aria-label="바로 복사"
+              aria-label="그대로 복사"
               title="같은 내용으로 즉시 복사하고 새 할 일로 이동"
               className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
             >
               <CopyIcon size={13} />
               <span className="sm:hidden">바로복사</span>
-              <span className="hidden sm:inline">바로 복사</span>
+              <span className="hidden sm:inline">그대로 복사</span>
             </button>
             <button
               type="button"

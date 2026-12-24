@@ -274,7 +274,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
           className={cn(
             "pointer-events-auto relative z-10 flex max-h-[calc(100dvh-0.5rem)] w-full animate-slide-up flex-col overflow-hidden rounded-t-3xl border border-paper-300 bg-white shadow-lift sm:my-0 sm:max-h-none sm:animate-slide-in-right sm:rounded-none sm:rounded-l-3xl sm:border-y-0 sm:border-r-0",
             width === "wide"
-              ? "sm:w-[min(58vw,920px)]"
+              ? "sm:w-[min(88vw,1280px)]"
               : width === "lg"
                 ? "sm:w-[520px]"
                 : "sm:w-[420px]",
