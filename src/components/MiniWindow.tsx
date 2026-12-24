@@ -28,6 +28,8 @@ import {
   weekKeyOf,
 } from "@/lib/date";
 import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
+import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
+import { RichText } from "@/components/common/rich";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { categoryTone, toneVividColor } from "@/components/common/tone";
 import type { CalendarEvent, ProjectTask, TaskStatus } from "@/lib/types";
@@ -145,7 +147,7 @@ export function MiniContent({
   isPiP?: boolean;
   onClose?: () => void;
 }) {
-  const { data, update, create, setRoutineCount } = useData();
+  const { data, update, create, remove, setRoutineCount } = useData();
   const { settings, set: setSetting } = useSettings();
   const { pastelOf } = useProjectColors();
   const categoryColors = useCategoryColors();
@@ -158,15 +160,23 @@ export function MiniContent({
 
   const [tab, setTab] = useState<"today" | "memo">("today");
   const [showAllEvents, setShowAllEvents] = useState(false);
+  const [showUrgentDday, setShowUrgentDday] = useState(true);
   const [showRoutines, setShowRoutines] = useState(false); // 기본 접힘
   const [openMemoIds, setOpenMemoIds] = useState<Record<string, boolean>>({});
+  const [editingMemoIds, setEditingMemoIds] = useState<Record<string, boolean>>({});
   const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickKind, setQuickKind] = useState<"task" | "event">("task");
   const [quickTitle, setQuickTitle] = useState("");
   const [weeklyDraft, setWeeklyDraft] = useState("");
   const [detailTarget, setDetailTarget] = useState<{ type: "task" | "event"; id: string } | null>(null);
+  const [detailTitle, setDetailTitle] = useState("");
+  const [detailDate, setDetailDate] = useState("");
+  const [detailStartTime, setDetailStartTime] = useState("");
+  const [detailDue, setDetailDue] = useState("");
+  const [detailMemo, setDetailMemo] = useState("");
   const [canPiP, setCanPiP] = useState(false);
+  const [pipPortalWin, setPipPortalWin] = useState<MiniDoc | null>(null);
 
   useEffect(() => {
     setCanPiP(Boolean(pipApi()) && standalone && !isPiP);
@@ -336,10 +346,66 @@ export function MiniContent({
   const saveInlineMemo = (type: "task" | "event", item: ProjectTask | CalendarEvent, key: string) => {
     const draft = memoDrafts[key] ?? stripDdayFlag(item.memo);
     const keepDday = hasDdayFlag(item.memo);
-    const nextMemo = withDdayFlag(draft, keepDday);
+    const spans = draft.trim() ? spansFromMarkdown(draft) : [];
+    const plain = spans.length > 0 ? plainOfSpans(spans) : draft;
+    const nextMemo = withDdayFlag(plain, keepDday);
     if (nextMemo !== (item.memo ?? "")) {
-      void update(type === "task" ? "projects" : "calendar", item.id, { memo: nextMemo });
+      void update(type === "task" ? "projects" : "calendar", item.id, {
+        memo: nextMemo,
+        memoRich: spans.length > 0 ? spans : undefined,
+      });
     }
+    setEditingMemoIds((cur) => ({ ...cur, [key]: false }));
+  };
+
+  const openInlineDetail = (type: "task" | "event", id: string) => {
+    const found =
+      type === "task"
+        ? data.projects.find((t) => t.id === id)
+        : data.calendar.find((e) => e.id === id);
+    if (!found) return;
+    setDetailTarget({ type, id });
+    setDetailTitle(found.title);
+    setDetailDate(found.date ?? "");
+    setDetailStartTime(found.startTime ?? "");
+    setDetailDue(type === "task" ? (found as ProjectTask).due ?? "" : (found as CalendarEvent).endDate ?? "");
+    setDetailMemo(stripDdayFlag(found.memo));
+  };
+
+  const saveInlineDetail = () => {
+    if (!detailTarget) return;
+    const found =
+      detailTarget.type === "task"
+        ? data.projects.find((t) => t.id === detailTarget.id)
+        : data.calendar.find((e) => e.id === detailTarget.id);
+    if (!found) {
+      setDetailTarget(null);
+      return;
+    }
+    const spans = detailMemo.trim() ? spansFromMarkdown(detailMemo) : [];
+    const plain = spans.length > 0 ? plainOfSpans(spans) : detailMemo;
+    const nextMemo = withDdayFlag(plain, hasDdayFlag(found.memo));
+    if (detailTarget.type === "task") {
+      void update("projects", detailTarget.id, {
+        title: detailTitle.trim() || found.title,
+        date: detailDate || null,
+        startTime: detailStartTime || null,
+        due: detailDue || null,
+        memo: nextMemo,
+        memoRich: spans.length > 0 ? spans : undefined,
+      });
+    } else {
+      void update("calendar", detailTarget.id, {
+        title: detailTitle.trim() || found.title,
+        date: detailDate || found.date,
+        startTime: detailStartTime || null,
+        allDay: !detailStartTime,
+        endDate: detailDue || detailDate || found.date,
+        memo: nextMemo,
+        memoRich: spans.length > 0 ? spans : undefined,
+      });
+    }
+    setDetailTarget(null);
   };
 
   const handleGoMain = () => {
@@ -365,9 +431,16 @@ export function MiniContent({
       for (const node of Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))) {
         win.document.head.appendChild(node.cloneNode(true));
       }
+      const source = document.documentElement;
+      for (const attr of Array.from(source.attributes)) {
+        if (attr.name.startsWith("data-") || attr.name === "style") {
+          win.document.documentElement.setAttribute(attr.name, attr.value);
+        }
+      }
       win.document.body.className = "m-0 bg-paper-50 text-ink-900";
       win.document.title = "미니 다이어리";
-      win.location.href = "/mini";
+      win.addEventListener("pagehide", () => setPipPortalWin(null), { once: true });
+      setPipPortalWin(win);
     } catch {
       /* ignore */
     }
@@ -390,13 +463,14 @@ export function MiniContent({
     const tone = categoryColors.toneOf(ev.category, categoryTone(ev.category));
     const vivid = toneVividColor(tone);
     const openMemo = Boolean(openMemoIds[key]);
+    const isEditingMemo = Boolean(editingMemoIds[key]);
     return (
       <li key={ev.id} className="rounded-lg border border-paper-200/80 bg-white px-2 py-1.5">
         <div
           onClick={() => toggleMemo(key, ev.memo)}
           onContextMenu={(e) => {
             e.preventDefault();
-            setDetailTarget({ type: "event", id: ev.id });
+            openInlineDetail("event", ev.id);
           }}
           className="flex cursor-pointer items-center gap-1.5"
         >
@@ -417,26 +491,40 @@ export function MiniContent({
           </span>
         </div>
         {openMemo ? (
-          <textarea
-            value={memoDrafts[key] ?? stripDdayFlag(ev.memo)}
-            onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
-            onBlur={() => saveInlineMemo("event", ev, key)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-                e.preventDefault();
-                wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-              } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
-                e.preventDefault();
-                wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-              } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
-                e.preventDefault();
-                wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-              }
-            }}
-            rows={2}
-            placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
-            className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500 focus:bg-white"
-          />
+          isEditingMemo ? (
+            <textarea
+              autoFocus
+              value={memoDrafts[key] ?? stripDdayFlag(ev.memo)}
+              onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
+              onBlur={() => saveInlineMemo("event", ev, key)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+                  e.preventDefault();
+                  wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
+                  e.preventDefault();
+                  wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+                  e.preventDefault();
+                  wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                }
+              }}
+              rows={2}
+              placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
+              className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500 focus:bg-white"
+            />
+          ) : (
+            <div
+              onClick={() => setEditingMemoIds((cur) => ({ ...cur, [key]: true }))}
+              className="mt-1.5 cursor-text rounded-md border border-paper-200 bg-paper-50/70 px-2 py-1.5 text-[12px] leading-relaxed text-ink-800"
+            >
+              {stripDdayFlag(ev.memo) ? (
+                <RichText spans={ev.memoRich} value={stripDdayFlag(ev.memo)} />
+              ) : (
+                <span className="text-ink-400">눌러서 메모 작성</span>
+              )}
+            </div>
+          )
         ) : null}
       </li>
     );
@@ -513,9 +601,16 @@ export function MiniContent({
           </div>
 
           {urgentDday ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11.5px] text-rose-700">
-              <span className="font-bold">{urgentDday.daysLeft === 0 ? "D-day" : `D-${urgentDday.daysLeft}`}</span>
-              <span className="min-w-0 truncate">{urgentDday.title}</span>
+            <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11.5px] text-rose-700">
+              <button
+                type="button"
+                onClick={() => setShowUrgentDday((v) => !v)}
+                className="flex w-full items-center gap-1.5 text-left"
+              >
+                <span className="font-bold">{urgentDday.daysLeft === 0 ? "D-day" : `D-${urgentDday.daysLeft}`}</span>
+                <span className="min-w-0 flex-1 truncate">{showUrgentDday ? urgentDday.title : "임박 D-day"}</span>
+                <span className="flex-none text-[10px] opacity-70">{showUrgentDday ? "접기" : "펼치기"}</span>
+              </button>
             </div>
           ) : null}
 
@@ -527,7 +622,7 @@ export function MiniContent({
                 onClick={() => toggleMemo(`e:${nextEvent.event.id}`, nextEvent.event.memo)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  setDetailTarget({ type: "event", id: nextEvent.event.id });
+                  openInlineDetail("event", nextEvent.event.id);
                 }}
                 className="cursor-pointer rounded-xl border border-paper-300 bg-white px-3 py-2.5"
                 style={{ borderLeftWidth: 4, borderLeftColor: vivid || "#64748b" }}
@@ -546,21 +641,27 @@ export function MiniContent({
             );
           })() : null}
 
-          {todayEvents.length > 0 ? (
-            <section>
-              <button
-                type="button"
-                onClick={() => setShowAllEvents((v) => !v)}
-                className="flex w-full items-center justify-between text-[11.5px] font-semibold text-ink-500 hover:text-ink-800"
-              >
-                <span>오늘 일정 {todayEvents.length}개</span>
-                <span>{showAllEvents ? "접기 ▴" : "펼치기 ▾"}</span>
-              </button>
-              {showAllEvents ? (
-                <ul className="mt-1.5 space-y-1">{todayEvents.map(renderEventRow)}</ul>
-              ) : null}
-            </section>
-          ) : null}
+          {(() => {
+            const restEvents = nextEvent
+              ? todayEvents.filter((e) => e.id !== nextEvent.event.id)
+              : todayEvents;
+            if (restEvents.length === 0) return null;
+            return (
+              <section>
+                <button
+                  type="button"
+                  onClick={() => setShowAllEvents((v) => !v)}
+                  className="flex w-full items-center justify-between text-[11.5px] font-semibold text-ink-500 hover:text-ink-800"
+                >
+                  <span>오늘 일정 {restEvents.length}개 더</span>
+                  <span>{showAllEvents ? "접기 ▴" : "펼치기 ▾"}</span>
+                </button>
+                {showAllEvents ? (
+                  <ul className="mt-1.5 space-y-1">{restEvents.map(renderEventRow)}</ul>
+                ) : null}
+              </section>
+            );
+          })()}
 
           {/* 오늘 할 일 */}
           <section>
@@ -583,7 +684,7 @@ export function MiniContent({
                     <div
                       onContextMenu={(e) => {
                         e.preventDefault();
-                        setDetailTarget({ type: "task", id: task.id });
+                        openInlineDetail("task", task.id);
                       }}
                       className="flex items-center gap-1.5"
                     >
@@ -633,26 +734,40 @@ export function MiniContent({
                       ) : null}
                     </div>
                     {openMemo ? (
-                      <textarea
-                        value={memoDrafts[key] ?? stripDdayFlag(task.memo)}
-                        onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
-                        onBlur={() => saveInlineMemo("task", task, key)}
-                        onKeyDown={(e) => {
-                          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-                            e.preventDefault();
-                            wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                          } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
-                            e.preventDefault();
-                            wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                          } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
-                            e.preventDefault();
-                            wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                          }
-                        }}
-                        rows={2}
-                        placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
-                        className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-white px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500"
-                      />
+                      editingMemoIds[key] ? (
+                        <textarea
+                          autoFocus
+                          value={memoDrafts[key] ?? stripDdayFlag(task.memo)}
+                          onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
+                          onBlur={() => saveInlineMemo("task", task, key)}
+                          onKeyDown={(e) => {
+                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+                              e.preventDefault();
+                              wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
+                              e.preventDefault();
+                              wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+                              e.preventDefault();
+                              wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
+                            }
+                          }}
+                          rows={2}
+                          placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
+                          className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-white px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500"
+                        />
+                      ) : (
+                        <div
+                          onClick={() => setEditingMemoIds((cur) => ({ ...cur, [key]: true }))}
+                          className="mt-1.5 cursor-text rounded-md border border-paper-200 bg-paper-50/70 px-2 py-1.5 text-[12px] leading-relaxed text-ink-800"
+                        >
+                          {stripDdayFlag(task.memo) ? (
+                            <RichText spans={task.memoRich} value={stripDdayFlag(task.memo)} />
+                          ) : (
+                            <span className="text-ink-400">눌러서 메모 작성</span>
+                          )}
+                        </div>
+                      )
                     ) : null}
                   </li>
                 );
@@ -765,30 +880,91 @@ export function MiniContent({
         </div>
       )}
 
-      {/* 우클릭 세부 내역 안내 팝업 (메인 창에서 열기) */}
+      {/* A115: 우클릭 미니 창 내 직접 수정 모달 */}
       {detailTarget ? (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-          <div className="w-full max-w-[18rem] rounded-2xl border border-paper-300 bg-white p-3.5 shadow-lift">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/25 p-3">
+          <div className="w-full max-w-[20rem] space-y-2 rounded-2xl border border-paper-300 bg-white p-3.5 shadow-lift">
             <div className="flex items-center justify-between">
-              <p className="text-[13px] font-semibold text-ink-900">세부 내역 수정</p>
+              <p className="text-[13px] font-bold text-ink-900">
+                {detailTarget.type === "task" ? "할 일 수정" : "일정 수정"}
+              </p>
               <button type="button" onClick={() => setDetailTarget(null)} className="icon-btn h-6 w-6">
                 <XIcon size={14} />
               </button>
             </div>
-            <p className="mt-1 text-[12px] text-ink-500">전체 속성 수정은 큰 화면에서 이어집니다.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setDetailTarget(null);
-                handleGoMain();
-              }}
-              className="mt-3 w-full rounded-xl bg-ink-900 py-2 text-[12.5px] font-medium text-white"
-            >
-              큰 화면으로 열기
-            </button>
+            <input
+              value={detailTitle}
+              onChange={(e) => setDetailTitle(e.target.value)}
+              className="w-full rounded-lg border border-paper-300 px-2.5 py-1.5 text-[13px] font-semibold outline-none focus:border-ink-600"
+            />
+            <div className="flex items-center gap-1.5 text-[12px]">
+              <input
+                type="date"
+                value={detailDate}
+                onChange={(e) => setDetailDate(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-paper-300 px-1.5 py-1 text-[11.5px] tabular-nums"
+              />
+              <input
+                type="time"
+                value={detailStartTime}
+                onChange={(e) => setDetailStartTime(e.target.value)}
+                className="w-[5.8rem] flex-none rounded-lg border border-paper-300 px-1.5 py-1 text-[11.5px] tabular-nums"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 text-[12px]">
+              <span className="flex-none whitespace-nowrap text-ink-500">
+                {detailTarget.type === "task" ? "마감" : "종료"}
+              </span>
+              <input
+                type="date"
+                value={detailDue}
+                onChange={(e) => setDetailDue(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-paper-300 px-1.5 py-1 text-[11.5px] tabular-nums"
+              />
+            </div>
+            <textarea
+              value={detailMemo}
+              onChange={(e) => setDetailMemo(e.target.value)}
+              rows={3}
+              placeholder="메모 (링크·서식 지원)"
+              className="w-full resize-none rounded-lg border border-paper-300 px-2.5 py-1.5 text-[12px] outline-none focus:border-ink-600"
+            />
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  void remove(detailTarget.type === "task" ? "projects" : "calendar", detailTarget.id);
+                  setDetailTarget(null);
+                }}
+                className="text-[12px] font-semibold text-rose-600 hover:underline"
+              >
+                삭제
+              </button>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => setDetailTarget(null)} className="rounded-lg border border-paper-300 px-2.5 py-1 text-[12px]">
+                  취소
+                </button>
+                <button type="button" onClick={saveInlineDetail} className="rounded-lg bg-ink-900 px-3 py-1 text-[12px] font-semibold text-white">
+                  저장
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}
+
+      {pipPortalWin
+        ? createPortal(
+            <MiniContent
+              isPiP
+              onClose={() => {
+                pipPortalWin.close();
+                setPipPortalWin(null);
+              }}
+            />,
+            pipPortalWin.document.body,
+          )
+        : null}
 
       {/* 하단 + 빠른 생성 팝오버 */}
       {quickOpen ? (

@@ -8,6 +8,7 @@ import { useCategoryOptions } from "@/state/categories";
 import { useProjectColors } from "@/state/project-colors";
 import { todayISO } from "@/lib/date";
 import { withDdayFlag } from "@/lib/dday";
+import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatReminderPresetLabel, resolvePresetRemindAt } from "@/lib/reminders";
 import { expandRecurrenceRule, plusOneHour, type RecurrenceFreq } from "@/lib/recurrence";
 import { cn, uid } from "@/lib/utils";
@@ -211,7 +212,9 @@ export function QuickCreateModal({
         return;
       }
 
-      const finalMemo = withDdayFlag(memo.trim(), canDday && ddayOn);
+      const rawMemo = memo.trim();
+      const memoSpans = rawMemo ? spansFromMarkdown(rawMemo) : [];
+      const finalMemo = withDdayFlag(memoSpans.length > 0 ? plainOfSpans(memoSpans) : rawMemo, canDday && ddayOn);
       const baseStart = date || due || today;
       const dates =
         showRepeat && repeatFreq !== "none"
@@ -265,6 +268,7 @@ export function QuickCreateModal({
             cancelReason: status === "취소" ? cancelReason.trim() : "",
             projectIds: projectId ? [projectId] : [],
             memo: finalMemo,
+            memoRich: memoSpans.length > 0 ? memoSpans : undefined,
           });
           if (created) registerRemindersFor("calendar", created.id, d || today);
         }
@@ -287,6 +291,7 @@ export function QuickCreateModal({
             repeatGroupId: groupId,
             doneAt: status === "완료" ? doneAt || today : null,
             memo: finalMemo,
+            memoRich: memoSpans.length > 0 ? memoSpans : undefined,
           });
           if (created) registerRemindersFor("projects", created.id, d || due || null);
         }

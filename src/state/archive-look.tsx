@@ -51,11 +51,26 @@ export const DEFAULT_KIND_COLORS: Record<string, ArchivePastelKey> = {
   읽을거리: "sage",
 };
 
-/** A104: 사용자가 만든 분류의 기본 색 — 이름의 글자 코드 합으로 10색 중 하나를 고정 배정합니다. */
+/** A115: 사용자가 만든 분류의 기본 색 — 붉은색 쏠림을 피하고 차분한 10색에 고르게 분산합니다. */
+const BALANCED_FALLBACK_KEYS: ArchivePastelKey[] = [
+  "sky",
+  "mint",
+  "lavender",
+  "lemon",
+  "aqua",
+  "sage",
+  "peach",
+  "lilac",
+  "cream",
+  "rose",
+];
 function fallbackKindColor(kind: string): ArchivePastelKey {
-  let sum = 0;
-  for (let i = 0; i < kind.length; i += 1) sum = (sum * 31 + kind.charCodeAt(i)) >>> 0;
-  return KIND_COLOR_KEYS[sum % KIND_COLOR_KEYS.length] ?? "lavender";
+  let sum = 2166136261;
+  for (let i = 0; i < kind.length; i += 1) {
+    sum ^= kind.charCodeAt(i);
+    sum = Math.imul(sum, 16777619) >>> 0;
+  }
+  return BALANCED_FALLBACK_KEYS[sum % BALANCED_FALLBACK_KEYS.length] ?? "sky";
 }
 
 const STORAGE_KEY = "my-diary:archive-kinds:v1";

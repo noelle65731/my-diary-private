@@ -38,6 +38,9 @@ import { QuickMemoBar } from "@/components/archive/QuickMemo";
 import { usePhotoAttach } from "@/components/archive/use-photo-attach";
 import { useArchiveLook, KIND_COLOR_KEYS, KIND_COLOR_STYLES } from "@/state/archive-look";
 import { plainBodyText } from "@/lib/archive-card";
+import { RichText } from "@/components/common/rich";
+
+const ARCHIVE_KIND_ORDER_KEY = "my-diary:archive-kind-order:v1";
 
 type SortKey = "recent" | "rating" | "title";
 
@@ -59,8 +62,46 @@ export function ArchiveTab() {
   const [category, setCategory] = useState<"전체" | ArchiveKindType>(settings.archiveDefaultCategory);
   const [folder, setFolder] = useState<string | null>(null);
   const { folders, add: addFolder, remove: removeFolder } = useArchiveFolders();
-  /** A104: 기본 5종 + 사용자가 만든 분류 + 기록이 쓰는 분류 — 한 목록을 여기서도 같이 씁니다. */
-  const { kinds: archiveKinds, addKind, removeKind } = useArchiveKinds();
+  /** A104/A115: 기본 5종 + 사용자가 만든 분류 + 사용자 지정 순서(localStorage 유지). */
+  const { kinds: rawArchiveKinds, addKind, removeKind } = useArchiveKinds();
+  const [kindOrder, setKindOrder] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ARCHIVE_KIND_ORDER_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setKindOrder(parsed.filter((v): v is string => typeof v === "string"));
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const archiveKinds = useMemo(() => {
+    if (kindOrder.length === 0) return rawArchiveKinds;
+    const rank = new Map<string, number>();
+    kindOrder.forEach((k, i) => rank.set(k, i));
+    return [...rawArchiveKinds].sort((a, b) => {
+      const ra = rank.has(a) ? rank.get(a)! : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b) ? rank.get(b)! : Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return rawArchiveKinds.indexOf(a) - rawArchiveKinds.indexOf(b);
+    });
+  }, [rawArchiveKinds, kindOrder]);
+  const shiftArchiveKind = (kind: string, delta: -1 | 1) => {
+    const next = [...archiveKinds];
+    const idx = next.indexOf(kind);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= next.length) return;
+    const [moved] = next.splice(idx, 1);
+    if (!moved) return;
+    next.splice(target, 0, moved);
+    setKindOrder(next);
+    try {
+      window.localStorage.setItem(ARCHIVE_KIND_ORDER_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
   const [kindModal, setKindModal] = useState(false);
   const [kindName, setKindName] = useState("");
   const [tag, setTag] = useState<string | null>(null);
@@ -535,6 +576,34 @@ export function ArchiveTab() {
               {counts[kind] ? (
                 <span className={cn("text-[calc(12px*var(--fs))]", active && !weeklyMemoMode ? "text-white/70" : "text-ink-400")}>{counts[kind]}</span>
               ) : null}
+              {kind !== "전체" && archiveKinds.length > 1 ? (
+                <span className="ml-0.5 inline-flex items-center gap-0 opacity-60 hover:opacity-100">
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${kind} 왼쪽으로 이동`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      shiftArchiveKind(kind, -1);
+                    }}
+                    className="rounded px-0.5 text-[10px] leading-none hover:bg-black/10"
+                  >
+                    ‹
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${kind} 오른쪽으로 이동`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      shiftArchiveKind(kind, 1);
+                    }}
+                    className="rounded px-0.5 text-[10px] leading-none hover:bg-black/10"
+                  >
+                    ›
+                  </span>
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -705,7 +774,7 @@ export function ArchiveTab() {
                     <span className="mt-0.5 text-[calc(16px*var(--fs))] font-semibold text-ink-900">{rangeLabel}</span>
                     <ul className="mt-2 space-y-1 text-[calc(13.5px*var(--fs))] text-ink-700">
                       {lines.slice(0, 5).map((line, i) => (
-                        <li key={i} className="truncate">· {line}</li>
+                        <li key={i} className="truncate">· <RichText value={line} /></li>
                       ))}
                       {lines.length === 0 ? <li className="text-ink-400">내용 없음</li> : null}
                       {lines.length > 5 ? <li className="text-[12px] text-ink-400">+{lines.length - 5}줄 더</li> : null}
@@ -748,7 +817,7 @@ export function ArchiveTab() {
                     {lines.map((line, i) => (
                       <li key={`${line}-${i}`} className="flex items-start gap-2 py-2 text-[calc(14px*var(--fs))] text-ink-800">
                         <span className="mt-[2px] text-ink-300">·</span>
-                        <span className="min-w-0 flex-1 break-words">{line}</span>
+                        <span className="min-w-0 flex-1 break-words"><RichText value={line} /></span>
                         <button
                           type="button"
                           onClick={() => saveLines(lines.filter((_, idx) => idx !== i))}

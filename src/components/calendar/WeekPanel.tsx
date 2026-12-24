@@ -11,6 +11,7 @@ import { useSettings } from "@/state/settings";
 import { ArrowUpRightIcon, CheckIcon, PencilIcon, PlayTriIcon, TrashIcon } from "@/components/icons";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 import { DateStampText } from "@/components/common/DateStampText";
+import { RichText } from "@/components/common/rich";
 
 interface WeekPanelProps {
   weekStart: string;
@@ -182,7 +183,9 @@ function MemoLines({
               <span className="mt-[1px] flex-none text-ink-300" aria-hidden>
                 ·
               </span>
-              <span className="min-w-0 flex-1 break-words text-[calc(14px*var(--fs))] leading-snug text-ink-700">{line}</span>
+              <span className="min-w-0 flex-1 break-words text-[calc(14px*var(--fs))] leading-snug text-ink-700">
+                <RichText value={line} />
+              </span>
               {onCreateTask ? (
                 <button
                   type="button"

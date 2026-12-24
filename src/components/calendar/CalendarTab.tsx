@@ -921,7 +921,7 @@ export function CalendarTab() {
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 items-stretch gap-6 xl:gap-8">
+      <div className="flex min-h-0 flex-1 items-stretch gap-2.5 xl:gap-3">
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", view === "week" && weekPanelOpen && "overflow-y-auto")}>
 
       {(view === "week" || view === "three") && weekPanelOpen ? (

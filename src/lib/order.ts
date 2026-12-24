@@ -14,9 +14,12 @@ type Sortable = { id: string; sort: number | null };
 
 /* ───────────────── project content ordering ───────────────── */
 
-/** Date a task is filed under — the same one the project cards show. */
+/** Date a task is filed under — open items use date/due (near first); closed items use doneAt/cancelAt/date/due (newest first). */
 export function taskSortDate(task: ProjectTask): string {
-  return (task.doneAt ?? "").slice(0, 10) || (task.due ?? "") || (task.date ?? "");
+  if (task.status === "완료" || task.status === "취소") {
+    return (task.doneAt ?? "").slice(0, 10) || (task.cancelAt ?? "").slice(0, 10) || (task.date ?? "").slice(0, 10) || (task.due ?? "").slice(0, 10);
+  }
+  return (task.date ?? "").slice(0, 10) || (task.due ?? "").slice(0, 10);
 }
 
 function taskCreatedKey(task: ProjectTask): string {
