@@ -36,7 +36,7 @@ import { DdayView } from "@/components/projects/DdayView";
 import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 import { TemplateModal } from "@/components/projects/TemplateModal";
 import { diffDays } from "@/lib/date";
-import { hasDdayFlag } from "@/lib/dday";
+import { taskDdayTarget } from "@/lib/dday";
 
 /** A52/A92: 진행 · 우선순위 · D-day · 기록 네 탭입니다. */
 type ProjectView = "tracks" | "priority" | "dday" | "history";
@@ -1951,12 +1951,12 @@ function ProjectCard({
               const recLabel =
                 ago === null ? "" : ago <= 0 ? "오늘 기록" : `${ago}일 전 마지막 기록`;
               const periodLabel = project.date || project.due ? formatPeriod(project.date, project.due, null, null) : "";
-              const fallbackLabel = [periodLabel, recLabel].filter(Boolean).join(" · ");
+              /* A113: 자동 "오늘 기록" / "N일 전 마지막 기록" 문구를 비우고, 사용자가 필요 시 직접 입력 */
               return (
                 <InlineSubtitle
                   cardKey={`p:${project.id}`}
-                  fallback={fallbackLabel}
-                  className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90"
+                  fallback={periodLabel}
+                  className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-600"
                 />
               );
             })()
@@ -1995,7 +1995,7 @@ function ProjectCard({
         </button>
       </header>
 
-      <p className="mt-1.5 text-[calc(14px*var(--fs))] text-ink-500">
+      <p className="mt-1.5 text-[calc(14px*var(--fs))] font-medium text-ink-700">
         {doneOnly ? `완료·취소한 할 일 ${completed.length}` : `남은 할 일 ${open.length}`}
       </p>
       <ul className="mt-1 space-y-1.5">
@@ -2246,12 +2246,12 @@ function TaskLine({
       </button>
       <ReminderBell resource="projects" targetId={task.id} size={11} compact />
       {taskDateLabel(task) ? (
-        <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
+        <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-600">
           <DateStampText
             text={taskDateLabel(task)}
             iso={task.due ?? task.date}
             isToday={!done && !canceled && taskPeriodIncludesDay(task)}
-            showDday={!done && !canceled && hasDdayFlag(task.memo) && Boolean(task.due || task.date)}
+            showDday={!done && !canceled && Boolean(taskDdayTarget(task))}
           />
         </span>
       ) : null}

@@ -174,7 +174,7 @@ function MemoLines({
   return (
     <div className="mt-1.5" data-week-memo-lines="true">
       {lines.length === 0 ? (
-        <p className="px-1 py-1 text-[calc(13px*var(--fs))] text-ink-300">아직 메모가 없습니다. 아래에 한 줄씩 적어 보세요.</p>
+        <p className="px-1 py-1 text-[calc(13px*var(--fs))] text-ink-400">아직 메모가 없습니다.</p>
       ) : (
         <ul className="space-y-[2px]">
           {lines.map((line, index) => (
@@ -990,7 +990,7 @@ export function WeekPanel({
                     </button>
                   </li>
                 ))}
-                {goals.length === 0 ? <li className="text-[calc(13.5px*var(--fs))] text-ink-400">아직 없습니다.</li> : null}
+                {goals.length === 0 ? <li className="text-[calc(13.5px*var(--fs))] text-ink-400">아직 목표가 없습니다.</li> : null}
               </ul>
               <form
                 onSubmit={(event) => {

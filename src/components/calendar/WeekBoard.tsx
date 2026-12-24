@@ -849,7 +849,7 @@ export function WeekBoard({
       ) : null}
       {/* week day header — frozen at the top while the projects and routines scroll (mobile) */}
       <div
-        className="sticky top-0 z-30 grid flex-none items-end border-b border-paper-300 bg-white pb-1"
+        className="sticky top-0 z-30 grid flex-none items-end border-x-[2.5px] border-b border-x-transparent border-b-paper-300 bg-white pb-1"
         style={grid}
         data-week-header="true"
       >
@@ -1533,23 +1533,38 @@ export function WeekBoard({
                             title={canceled ? `취소${task.cancelReason ? ` · ${task.cancelReason}` : ""}` : "끌어서 다른 날짜로 옮기기"}
                             className={cn("flex items-start", narrow ? "gap-0.5" : "gap-1", canceled && "opacity-45")}
                           >
-                            {narrow ? null : (
-                              <button
-                                type="button"
-                                onClick={() => onToggleTask(task)}
-                                aria-label={done ? "완료 취소" : task.status === "진행 중" ? "진행 중 · 눌러서 완료" : "완료"}
-                                className={cn(
-                                  "mt-[1px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
-                                  done
-                                    ? cn(taskColor.solid, taskColor.solidText, "border-transparent")
-                                    : task.status === "진행 중"
-                                      ? "border-sky-500 bg-sky-50 text-sky-600"
-                                      : "border-dashed border-ink-300 hover:border-ink-500",
-                                )}
-                              >
-                                {done ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
-                              </button>
-                            )}
+                            {narrow ? null : (() => {
+                              const ownerId = task.projectIds[0];
+                              const projLine = ownerId ? pastelOf(ownerId).line : "";
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleTask(task)}
+                                  aria-label={done ? "완료 취소" : task.status === "진행 중" ? "진행 중 · 눌러서 완료" : "완료"}
+                                  className={cn(
+                                    "mt-[1px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
+                                    done
+                                      ? projLine
+                                        ? "border-transparent text-white"
+                                        : cn(taskColor.solid, taskColor.solidText, "border-transparent")
+                                      : task.status === "진행 중"
+                                        ? "border-sky-500 bg-sky-50 text-sky-600"
+                                        : projLine
+                                          ? "bg-white hover:opacity-80"
+                                          : "border-dashed border-ink-300 hover:border-ink-500",
+                                  )}
+                                  style={
+                                    projLine && task.status !== "진행 중"
+                                      ? done
+                                        ? { backgroundColor: projLine, borderColor: projLine }
+                                        : { borderColor: projLine }
+                                      : undefined
+                                  }
+                                >
+                                  {done ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
+                                </button>
+                              );
+                            })()}
                             <button
                               type="button"
                               onPointerDown={

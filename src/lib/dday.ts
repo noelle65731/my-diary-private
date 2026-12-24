@@ -9,34 +9,42 @@
  */
 
 export const DDAY_FLAG = "dday:1";
+export const DDAY_OFF_FLAG = "dday:0";
 
 const FLAG_LINE = /(^|\r?\n)[ \t]*dday:[ \t]*1[ \t]*(?=$|\r?\n)/i;
+const OFF_LINE = /(^|\r?\n)[ \t]*dday:[ \t]*0[ \t]*(?=$|\r?\n)/i;
 
 export function hasDdayFlag(memo: string | null | undefined): boolean {
   return FLAG_LINE.test(memo ?? "");
 }
 
-/** 화면에 보여 줄 메모에서 `dday:1` 줄을 뺍니다. */
+export function hasDdayOffFlag(memo: string | null | undefined): boolean {
+  return OFF_LINE.test(memo ?? "");
+}
+
+/** 화면에 보여 줄 메모에서 `dday:1` / `dday:0` 줄을 뺍니다. */
 export function stripDdayFlag(memo: string | null | undefined): string {
   return (memo ?? "")
     .replace(FLAG_LINE, "$1")
+    .replace(OFF_LINE, "$1")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/\s+$/, "");
 }
 
-/** 메모 끝에 `dday:1` 줄을 붙이거나 뺍니다. */
+/** 메모 끝에 `dday:1` 줄을 붙이거나(`on=true`) `dday:0` 줄을 남깁니다(`on=false`). */
 export function withDdayFlag(memo: string, on: boolean): string {
   const clean = stripDdayFlag(memo);
-  if (!on) return clean;
-  return clean ? `${clean}\n${DDAY_FLAG}` : DDAY_FLAG;
+  const flag = on ? DDAY_FLAG : DDAY_OFF_FLAG;
+  return clean ? `${clean}\n${flag}` : flag;
 }
 
-/** A112(2안): 할 일의 D-day 기준 날짜 — `D-day로 표시`(dday:1)를 직접 켰을 때만 (마감일 우선, 없으면 예정일). */
+/** A112: 할 일의 D-day 기준 날짜 — `dday:1`이거나 기존 `마감일(due)`이 있는 항목(명시적으로 끈 `dday:0` 제외). */
 export function taskDdayTarget(task: { date?: string | null; due?: string | null; memo?: string | null }): string {
-  if (!hasDdayFlag(task.memo)) return "";
+  if (hasDdayOffFlag(task.memo)) return "";
   const due = (task.due ?? "").slice(0, 10);
   const start = (task.date ?? "").slice(0, 10);
-  return due || start;
+  if (hasDdayFlag(task.memo)) return due || start;
+  return due;
 }
 
 /** 일정의 D-day 기준 날짜 — 명시적으로 표시를 켰을 때만 (기간 일정이면 마지막 날, 아니면 그날). */

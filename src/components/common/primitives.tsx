@@ -234,7 +234,7 @@ export interface DrawerProps {
   subtitle?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  width?: "md" | "lg";
+  width?: "md" | "lg" | "wide";
   /** A4: a detail open beside the list keeps the list clickable, so its dim layer goes away. */
   showBackdrop?: boolean;
   /** A45: 드래그하는 동안 서랍을 통째로 감추기 위해 바깥에서 잡는 참조. */
@@ -273,7 +273,11 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
           aria-label={typeof title === "string" && title ? title : "목록"}
           className={cn(
             "pointer-events-auto relative z-10 flex max-h-[calc(100dvh-0.5rem)] w-full animate-slide-up flex-col overflow-hidden rounded-t-3xl border border-paper-300 bg-white shadow-lift sm:my-0 sm:max-h-none sm:animate-slide-in-right sm:rounded-none sm:rounded-l-3xl sm:border-y-0 sm:border-r-0",
-            width === "lg" ? "sm:w-[520px]" : "sm:w-[420px]",
+            width === "wide"
+              ? "sm:w-[min(58vw,920px)]"
+              : width === "lg"
+                ? "sm:w-[520px]"
+                : "sm:w-[420px]",
             hidden && "pointer-events-none",
           )}
         >

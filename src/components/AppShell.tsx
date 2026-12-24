@@ -535,6 +535,14 @@ export function AppShell() {
                 })}
               </div>
             ) : null}
+            <a
+              href="/mini"
+              aria-label="미니 뷰 열기"
+              title="미니 뷰(/mini)"
+              className="flex h-8 items-center justify-center rounded-full border border-paper-300 bg-white px-2 text-[11px] font-semibold text-ink-700 hover:bg-paper-100 md:hidden"
+            >
+              미니
+            </a>
             <button
               type="button"
               onClick={() => {

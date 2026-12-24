@@ -86,6 +86,7 @@ export function InlineSubtitle({
       }}
       className={cn(
         "block cursor-text truncate rounded px-0.5 transition hover:bg-black/[0.04]",
+        !shown && "text-[calc(11.5px*var(--fs))] text-ink-300 opacity-0 group-hover:opacity-100 hover:opacity-100",
         className,
       )}
     >

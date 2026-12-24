@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { useUi } from "@/state/ui";
@@ -66,6 +66,11 @@ export function ProjectDrawer({
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [iconOpen, setIconOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
+  /** A113 (B안 확장): 기본은 목록 서랍, '캘린더로 보기' 클릭 시 중앙(58%)까지 확장. */
+  const [drawerView, setDrawerView] = useState<"list" | "week" | "month">("list");
+  useEffect(() => {
+    setDrawerView("list");
+  }, [projectId]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   /** A105: `+ 새 일정` — 서랍 안에서 오늘 종일 일정을 바로 적어 담습니다(분류는 이 프로젝트를 따름). */
@@ -560,15 +565,6 @@ export function ProjectDrawer({
   );
 
   return (
-    <>
-    {(project || isIndex) && showBackdrop && !dragHidden ? (
-      <ProjectCalendarPanel
-        project={project ?? null}
-        tasks={tasks}
-        onOpenTask={onOpenTask}
-        onToggleTask={toggle}
-      />
-    ) : null}
     <Drawer
       open={!!project || isIndex}
       onClose={onClose}
@@ -586,21 +582,51 @@ export function ProjectDrawer({
             >
               <ProjectIcon icon={project.icon} seed={project.id} category={project.category} className="h-full w-full" />
             </button>
-            <span className="truncate">{project.title}</span>
+            <span className="min-w-0 flex-1 truncate">{project.title}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDrawerView((cur) => (cur === "list" ? "week" : "list"));
+              }}
+              className={cn(
+                "flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                drawerView !== "list"
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
+              )}
+            >
+              {drawerView === "list" ? "📅 캘린더로 보기" : "목록으로"}
+            </button>
           </span>
         ) : isIndex ? (
           <span className="flex items-center gap-2" data-index-drawer-title="true">
             <span className="flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-paper-200 text-ink-500">
               <InboxIcon size={14} />
             </span>
-            <span className="truncate">index</span>
+            <span className="min-w-0 flex-1 truncate">index</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDrawerView((cur) => (cur === "list" ? "week" : "list"));
+              }}
+              className={cn(
+                "flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                drawerView !== "list"
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
+              )}
+            >
+              {drawerView === "list" ? "📅 캘린더로 보기" : "목록으로"}
+            </button>
           </span>
         ) : (
           ""
         )
       }
       subtitle={project ? `${project.category} · ${taskStatusLabel(project.status)}` : isIndex ? "아직 분류되지 않은 할 일" : ""}
-      width="lg"
+      width={drawerView === "list" ? "lg" : "wide"}
       showBackdrop={showBackdrop}
       footer={
         project ? (
@@ -643,7 +669,17 @@ export function ProjectDrawer({
         ) : null
       }
     >
-      {project ? (
+      {project && drawerView !== "list" ? (
+        <ProjectCalendarPanel
+          project={project}
+          tasks={tasks}
+          mode={drawerView}
+          onModeChange={setDrawerView}
+          onBackToList={() => setDrawerView("list")}
+          onOpenTask={onOpenTask}
+          onToggleTask={toggle}
+        />
+      ) : project ? (
         <div className="space-y-4">
           {/* 프로젝트 색 — 자동 배정된 파스텔을 직접 바꿀 수 있습니다. */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -839,6 +875,16 @@ export function ProjectDrawer({
 
           {moveMenu}
         </div>
+      ) : isIndex && drawerView !== "list" ? (
+        <ProjectCalendarPanel
+          project={null}
+          tasks={tasks}
+          mode={drawerView}
+          onModeChange={setDrawerView}
+          onBackToList={() => setDrawerView("list")}
+          onOpenTask={onOpenTask}
+          onToggleTask={toggle}
+        />
       ) : isIndex ? (
         /* A38: index 서랍 — 분류되지 않은 할 일의 지난 기록까지 한 화면에서 봅니다. */
         <div className="space-y-4" data-index-drawer="true">
@@ -870,6 +916,5 @@ export function ProjectDrawer({
         onEditCopy={editCopyTask}
       />
     </Drawer>
-    </>
   );
 }

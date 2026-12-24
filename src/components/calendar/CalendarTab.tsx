@@ -1322,10 +1322,10 @@ export function CalendarTab() {
 
       {(view === "week" || view === "three") && !panelCollapsed ? (
         /* A42: 오른쪽 패널 왼쪽 경계에 `>` 손잡이를 붙입니다 — 누르면 접히고, 접히면 화면 오른쪽 끝에 `<` 만 남습니다. */
-        <div className="relative sticky top-12 hidden h-[calc(100dvh-8rem)] w-[19rem] flex-none xl:block" data-week-panel="true">
+        <div className="relative sticky top-12 hidden h-[calc(100dvh-8rem)] w-[18.25rem] flex-none xl:block" data-week-panel="true">
           <aside
             onScroll={weekPanelBar.onScroll}
-            className={cn("side-panel h-full w-full overflow-y-auto pb-2 pl-5", weekPanelBar.className)}
+            className={cn("side-panel h-full w-full overflow-y-auto pb-2 pl-2", weekPanelBar.className)}
           >
             {renderWeekPanel()}
           </aside>
@@ -1336,9 +1336,9 @@ export function CalendarTab() {
             aria-pressed={false}
             aria-label="오른쪽 패널 접기"
             title="오른쪽 패널 접기"
-            className="absolute -left-[13px] top-24 z-20 flex h-16 w-[13px] items-center justify-center rounded-l-lg border border-r-0 border-paper-400 bg-white text-ink-500 shadow-soft transition-[width,background-color,color] hover:w-[17px] hover:bg-paper-200 hover:text-ink-900"
+            className="absolute -left-[11px] top-24 z-20 flex h-16 w-[11px] items-center justify-center rounded-l-lg border border-r-0 border-paper-400 bg-white text-ink-500 shadow-soft transition-[width,background-color,color] hover:w-[15px] hover:bg-paper-200 hover:text-ink-900"
           >
-            <ChevronRightIcon size={12} />
+            <ChevronRightIcon size={11} />
           </button>
         </div>
       ) : null}
@@ -1358,8 +1358,8 @@ export function CalendarTab() {
       ) : null}
 
       {view === "month" && !monthRoutineCollapsed ? (
-        <div className="relative sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[19rem] flex-none xl:block" data-month-routine-panel="true">
-          <aside className="side-panel max-h-[calc(100dvh-6.5rem)] w-full overflow-y-auto pb-8 pl-5">
+        <div className="relative sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[18.25rem] flex-none xl:block" data-month-routine-panel="true">
+          <aside className="side-panel max-h-[calc(100dvh-6.5rem)] w-full overflow-y-auto pb-8 pl-2">
             <h3 className="mb-2 text-[calc(17px*var(--fs))] font-semibold text-ink-900">이번 달</h3>
             <div className="mb-4 border-b border-paper-200 pb-3">
               <MonthSidePanel

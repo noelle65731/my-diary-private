@@ -6,7 +6,6 @@ import {
   addDaysISO,
   addMonthsISO,
   diffDays,
-  doneDateFor,
   formatMonthKo,
   formatShort,
   monthMatrix,
@@ -15,20 +14,31 @@ import {
   weekDays,
   weekdayKo,
 } from "@/lib/date";
-import { hasDdayFlag, taskDdayTarget } from "@/lib/dday";
+import { taskDdayTarget } from "@/lib/dday";
 import { useSettings } from "@/state/settings";
 import { useProjectColors } from "@/state/project-colors";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlayTriIcon } from "@/components/icons";
 
+/**
+ * A113 (B안 확장): 프로젝트 서랍 안쪽에서 펼쳐지는 주간/월간 캘린더.
+ * - 완료된 할 일은 `doneAt`(완료일) 하루에만 표시해 미래 칸 중복 취소선을 막습니다.
+ * - 미완료 할 일은 `예정일 ~ 마감일` 기간(또는 단일 날짜)으로 표시합니다.
+ */
 export function ProjectCalendarPanel({
   project,
   tasks,
+  mode,
+  onModeChange,
+  onBackToList,
   onOpenTask,
   onToggleTask,
 }: {
   project: ProjectTask | null;
   tasks: ProjectTask[];
+  mode: "week" | "month";
+  onModeChange: (next: "week" | "month") => void;
+  onBackToList?: () => void;
   onOpenTask: (id: string) => void;
   onToggleTask: (task: ProjectTask) => void;
 }) {
@@ -36,10 +46,9 @@ export function ProjectCalendarPanel({
   const { pastelOf } = useProjectColors();
   const today = todayISO();
   const weekStartsOn = settings.weekStartsOn;
-  const [mode, setMode] = useState<"week" | "month">("week");
   const [cursor, setCursor] = useState(today);
 
-  const projLine = project ? pastelOf(project.id).line : "#64748b";
+  const projLine = project ? pastelOf(project.id).line : "#2563eb";
   const weekStart = startOfWeekISO(cursor, weekStartsOn);
   const days = useMemo(() => weekDays(weekStart, weekStartsOn), [weekStart, weekStartsOn]);
   const monthRows = useMemo(
@@ -53,12 +62,16 @@ export function ProjectCalendarPanel({
     [tasks],
   );
   const undatedTasks = useMemo(
-    () => activeTasks.filter((t) => !t.date && !t.due),
+    () => activeTasks.filter((t) => !t.date && !t.due && !(t.status === "완료" && t.doneAt)),
     [activeTasks],
   );
 
   const tasksOnDay = (day: string) =>
     activeTasks.filter((t) => {
+      /* A113: 완료된 할 일은 완료일(doneAt) 하루에만 표시 */
+      if (t.status === "완료" && t.doneAt) {
+        return t.doneAt.slice(0, 10) === day;
+      }
       const start = (t.date || t.due || "").slice(0, 10);
       const end = (t.due || t.date || "").slice(0, 10);
       if (!start) return false;
@@ -75,7 +88,7 @@ export function ProjectCalendarPanel({
   const renderTaskChip = (task: ProjectTask) => {
     const done = task.status === "완료";
     const inProg = task.status === "진행 중";
-    const ddayTarget = !done && hasDdayFlag(task.memo) ? taskDdayTarget(task) : "";
+    const ddayTarget = !done ? taskDdayTarget(task) : "";
     const ddayDelta = ddayTarget ? diffDays(ddayTarget, today) : null;
     const ddayBadge =
       ddayDelta === null ? null : ddayDelta === 0 ? "오늘" : ddayDelta > 0 ? `D-${ddayDelta}` : `D+${Math.abs(ddayDelta)}`;
@@ -135,35 +148,36 @@ export function ProjectCalendarPanel({
   };
 
   return (
-    <div
-      data-project-side-calendar="true"
-      className="fixed bottom-4 left-4 top-4 right-[min(32rem,42vw)] z-40 hidden flex-col overflow-hidden rounded-2xl border-[3px] bg-white shadow-lift lg:flex"
-      style={{ borderColor: projLine }}
-    >
-      <header className="flex items-center justify-between gap-2 border-b border-paper-200 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: projLine }} />
-          <h2 className="truncate text-[calc(16px*var(--fs))] font-semibold text-ink-900">
-            {project ? project.title : "Inbox"}
-          </h2>
-          <div className="seg-track ml-2 inline-flex">
+    <div data-project-drawer-calendar="true" className="flex h-full min-h-[24rem] flex-col">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <div className="seg-track inline-flex">
             <button
               type="button"
-              onClick={() => setMode("week")}
+              onClick={() => onModeChange("week")}
               className={cn("seg-item text-[12px]", mode === "week" && "seg-item-active")}
             >
               주간
             </button>
             <button
               type="button"
-              onClick={() => setMode("month")}
+              onClick={() => onModeChange("month")}
               className={cn("seg-item text-[12px]", mode === "month" && "seg-item-active")}
             >
               월간
             </button>
           </div>
+          {onBackToList ? (
+            <button
+              type="button"
+              onClick={onBackToList}
+              className="rounded-full border border-paper-300 bg-white px-2.5 py-1 text-[12px] font-medium text-ink-700 hover:bg-paper-100"
+            >
+              목록으로
+            </button>
+          ) : null}
         </div>
-        <div className="flex flex-none items-center gap-1">
+        <div className="flex items-center gap-1">
           <button type="button" onClick={() => shift(-1)} className="icon-btn h-7 w-7" aria-label="이전">
             <ChevronLeftIcon size={15} />
           </button>
@@ -178,11 +192,11 @@ export function ProjectCalendarPanel({
             <ChevronRightIcon size={15} />
           </button>
         </div>
-      </header>
+      </div>
 
-      <div className="min-h-0 flex-1 overflow-auto p-3">
+      <div className="min-h-0 flex-1 overflow-auto">
         {mode === "week" ? (
-          <div className="grid h-full min-h-[20rem] grid-cols-8 divide-x divide-paper-200 rounded-xl border border-paper-300">
+          <div className="grid min-h-[22rem] grid-cols-8 divide-x divide-paper-200 rounded-xl border border-paper-300">
             {days.map((day) => {
               const isToday = day === today;
               const dow = new Date(`${day}T12:00:00`).getDay();
@@ -198,7 +212,7 @@ export function ProjectCalendarPanel({
                   <div className="mb-1.5 flex items-center justify-between border-b border-paper-200/70 pb-1">
                     <span
                       className={cn(
-                        "text-[12px] font-semibold tabular-nums",
+                        "text-[11.5px] font-semibold tabular-nums",
                         isToday
                           ? "rounded-full bg-ink-900 px-1.5 py-0.5 text-white"
                           : dow === 0
@@ -210,21 +224,21 @@ export function ProjectCalendarPanel({
                     >
                       {weekdayKo(day)} {Number(day.slice(8, 10))}
                     </span>
-                    {isToday ? <span className="text-[10px] font-semibold text-ink-500">오늘</span> : null}
+                    {isToday ? <span className="text-[10px] font-semibold text-ink-600">오늘</span> : null}
                   </div>
                   <div className="space-y-1">{list.map(renderTaskChip)}</div>
                 </div>
               );
             })}
             <div className="flex min-w-0 flex-col bg-paper-50/60 p-1.5">
-              <div className="mb-1.5 border-b border-paper-200/70 pb-1 text-[12px] font-semibold text-ink-500">
+              <div className="mb-1.5 border-b border-paper-200/70 pb-1 text-[11.5px] font-semibold text-ink-500">
                 날짜 없음
               </div>
               <div className="space-y-1">{undatedTasks.map(renderTaskChip)}</div>
             </div>
           </div>
         ) : (
-          <div className="flex h-full min-h-[22rem] flex-col rounded-xl border border-paper-300">
+          <div className="flex min-h-[24rem] flex-col rounded-xl border border-paper-300">
             <div className="grid grid-cols-7 border-b border-paper-200 text-center">
               {weekdayHeaders.map((lbl) => (
                 <div
@@ -273,7 +287,7 @@ export function ProjectCalendarPanel({
                         </span>
                         <div className="space-y-0.5 overflow-hidden">{list.slice(0, 3).map(renderTaskChip)}</div>
                         {list.length > 3 ? (
-                          <span className="mt-0.5 pl-1 text-[10px] text-ink-400">+{list.length - 3}</span>
+                          <span className="mt-0.5 pl-1 text-[10px] text-ink-500">+{list.length - 3}</span>
                         ) : null}
                       </div>
                     );
