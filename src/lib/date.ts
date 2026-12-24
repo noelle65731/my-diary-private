@@ -266,19 +266,19 @@ export function formatPeriod(
   const withWeekday = options.weekday !== false;
   const end = isValidISO(endDate) && endDate.slice(0, 10) > start ? endDate.slice(0, 10) : "";
 
-  // 하루 — `12/9(수)`
+  // 하루 — `12/9 수`
   if (!end) {
-    const day = withWeekday ? `${periodStamp(start, false)}(${weekdayKo(start)})` : periodStamp(start, false);
+    const day = withWeekday ? `${periodStamp(start, false)} ${weekdayKo(start)}` : periodStamp(start, false);
     const head = startTime ? formatClock(startTime) : "";
     if (!head) return day;
     const tail = endTime && endTime > startTime! ? formatClock(endTime) : "";
     return tail ? `${day} ${head}~${tail}` : `${day} ${head}`;
   }
 
-  // 여러 날 — 해가 다르면 양쪽에 연도를 붙입니다. `12/9(수) ~ 12/11(금)`
+  // 여러 날 — 해가 다르면 양쪽에 연도를 붙입니다. `12/9 수 ~ 12/11 금`
   const crossYear = start.slice(0, 4) !== end.slice(0, 4);
-  const startDay = withWeekday ? `${periodStamp(start, crossYear)}(${weekdayKo(start)})` : periodStamp(start, crossYear);
-  const endDay = withWeekday ? `${periodStamp(end, crossYear)}(${weekdayKo(end)})` : periodStamp(end, crossYear);
+  const startDay = withWeekday ? `${periodStamp(start, crossYear)} ${weekdayKo(start)}` : periodStamp(start, crossYear);
+  const endDay = withWeekday ? `${periodStamp(end, crossYear)} ${weekdayKo(end)}` : periodStamp(end, crossYear);
   const head = startTime ? `${startDay} ${formatClock(startTime)}` : startDay;
   const tail = endTime ? `${endDay} ${formatClock(endTime)}` : endDay;
   return `${head} ~ ${tail}`;
@@ -307,7 +307,7 @@ export function taskPeriodLabel(
 export function dueBadge(task: { date?: string | null; due?: string | null }): string {
   if (!task.due) return "";
   if (task.date && task.due.slice(0, 10) <= task.date.slice(0, 10)) return "";
-  return `마감 ${periodStamp(task.due, false)}(${weekdayKo(task.due)})`;
+  return `마감 ${periodStamp(task.due, false)} ${weekdayKo(task.due)}`;
 }
 
 /**

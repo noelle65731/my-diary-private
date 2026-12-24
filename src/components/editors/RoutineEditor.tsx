@@ -247,39 +247,25 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
           <p className="mt-1 text-[calc(14px*var(--fs))] text-ink-400">요일을 모두 끄면 '언제든' 루틴이 됩니다.</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="label">하루 목표 횟수</span>
-            <TextInput
-              type="number"
-              min={1}
-              value={form.targetCount}
-              onChange={(event) => patch("targetCount", event.target.value)}
-            />
-          </label>
-          <label className="block">
-            <span className="label">한 번의 양 (선택)</span>
-            <TextInput
-              type="number"
-              min={0}
-              value={form.amount}
-              onChange={(event) => patch("amount", event.target.value)}
-              placeholder="예: 10"
-            />
-          </label>
-        </div>
-
         <label className="block">
-          <span className="label">단위</span>
-          <TextInput value={form.unit} onChange={(event) => patch("unit", event.target.value)} placeholder="예: 컵, 쪽, 회" />
+          <span className="label">하루 목표 횟수</span>
+          <TextInput
+            type="number"
+            min={1}
+            value={form.targetCount}
+            onChange={(event) => patch("targetCount", event.target.value)}
+          />
         </label>
 
         <div className="rounded-xl border border-paper-300/80 bg-paper-50/60 px-3 py-1">
-          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="숨김 (일코 모드 시 가림)" />
-          <Toggle checked={form.history} onChange={(value) => patch("history", value)} label="지난 루틴으로 보내기" />
+          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="프라이버시 모드 시 가림" />
+          {/* A112: 지난 루틴으로 보내기 토글은 수정 모드에서만 노출 */}
+          {routineId ? (
+            <Toggle checked={form.history} onChange={(value) => patch("history", value)} label="지난 루틴으로 보내기" />
+          ) : null}
         </div>
         <p className="text-[calc(13px*var(--fs))] leading-[1.5] text-ink-400">
-          숨김을 켜면 상단 눈 아이콘(일코 모드)을 감았을 때 이 루틴이 함께 가려집니다.
+          켜 두면 상단 눈 아이콘(프라이버시 모드)을 감았을 때 이 루틴이 함께 가려집니다.
         </p>
 
         <ErrorNote message={error} />

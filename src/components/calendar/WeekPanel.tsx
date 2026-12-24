@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { addDaysISO, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
+import { addDaysISO, diffDays, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
+import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { isClosedTask } from "@/lib/order";
@@ -222,7 +223,7 @@ function MemoLines({
           }
         }}
         rows={1}
-        placeholder={`${placeholder}  ·  + 메모 (Enter 추가 · Shift+Enter 줄바꿈)`}
+        placeholder={placeholder === "저장 중…" ? "저장 중…" : "+ 메모 추가(Enter)"}
         aria-label="주간 메모 추가"
         data-week-memo-input
         className="mt-1 w-full resize-none rounded-xl border border-transparent bg-paper-200/70 px-2.5 py-1.5 text-[calc(14px*var(--fs))] leading-snug text-ink-700 outline-none transition focus:border-paper-400 focus:bg-white"
@@ -279,33 +280,18 @@ export function WeekPanel({
     };
 
     for (const event of events) {
-      // A104(B7): 취소한 일정은 이번 주 꼭에 남기지 않습니다.
-      if (!event.favorite || !visible(event) || event.canceled) continue;
+      // A104/A112: 취소한 일정은 이번 주 꼭에 남기지 않습니다.
+      if (!event.favorite || event.trash || event.canceled) continue;
       if (rangeInWeek(event.date, event.endDate)) push("event", event);
     }
 
     for (const task of tasks) {
-      if (!visible(task) || task.kind !== "할 일") continue;
+      if (task.trash || task.kind !== "할 일") continue;
       const date = task.date ?? task.due;
       const due = task.due ?? task.date;
       const isDueThisWeek = Boolean(task.due && task.due >= weekStart && task.due <= weekEnd);
       const isUrgentImportant = Boolean(task.urgent && task.important);
       const isOpen = task.status !== "완료" && task.status !== "취소";
-
-      // A104(B7): 완료·취소한 할 일은 즐겨찾기여도 ‘이번 주 꼭’에 남기지 않습니다.
-      if (task.favorite && isOpen) {
-        if (rangeInWeek(date, due)) {
-          push("task", task);
-          continue;
-        }
-        if (!date && !due) {
-          const created = createdOn(task.createdAt);
-          if (created && created >= weekStart && created <= weekEnd) {
-            push("task", task);
-            continue;
-          }
-        }
-      }
       if (isOpen && (isDueThisWeek || (isUrgentImportant && (!date || rangeInWeek(date, due))))) {
         push("task", task);
       }
@@ -545,47 +531,48 @@ export function WeekPanel({
               <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
             ) : null}
           </button>
-          {focusTab === "overdue" && overdueTasks.length > 0 && onMoveTask ? (
-            <div className="ml-auto flex flex-none items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectMode((cur) => {
-                    if (cur) {
-                      setSelectedOverdue([]);
-                      setBulkDateOpen(false);
-                    }
-                    return !cur;
-                  });
-                }}
-                className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11px] font-medium transition",
-                  selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
-                )}
-              >
-                {selectMode ? "취소" : "골라서"}
-              </button>
-              {!selectMode ? (
-                <button
-                  type="button"
-                  disabled={bulkMoving}
-                  onClick={() => {
-                    void moveManyTasks(
-                      overdueTasks.map((t) => t.id),
-                      today,
-                    );
-                  }}
-                  className="rounded-full bg-ink-900 px-2 py-0.5 text-[11px] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
-                >
-                  {bulkMoving ? "이동 중…" : "모두 오늘로"}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
         </header>
 
+        {focusTab === "overdue" && overdueTasks.length > 0 && onMoveTask ? (
+          <div className="mt-1.5 flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectMode((cur) => {
+                  if (cur) {
+                    setSelectedOverdue([]);
+                    setBulkDateOpen(false);
+                  }
+                  return !cur;
+                });
+              }}
+              className={cn(
+                "whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium transition",
+                selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
+              )}
+            >
+              {selectMode ? "취소" : "골라서"}
+            </button>
+            {!selectMode ? (
+              <button
+                type="button"
+                disabled={bulkMoving}
+                onClick={() => {
+                  void moveManyTasks(
+                    overdueTasks.map((t) => t.id),
+                    today,
+                  );
+                }}
+                className="whitespace-nowrap rounded-full bg-ink-900 px-2 py-0.5 text-[11px] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+              >
+                {bulkMoving ? "이동 중…" : "모두 오늘로"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {focusTab === "overdue" ? (
-          <div className="mt-1 flex h-[196px] flex-col">
+          <div className="mt-1 flex max-h-[196px] flex-col">
             {overdueTasks.length === 0 ? (
               <div className="py-2">
                 <p className="text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">밀린 할 일이 없습니다.</p>
@@ -604,7 +591,7 @@ export function WeekPanel({
                 <ul className="min-h-0 flex-1 divide-y divide-paper-300/60 overflow-y-auto overscroll-contain">
                   {(overdueExpanded ? overdueTasks : overdueTasks.slice(0, 5)).map((task) => {
                     const rawDate = (task.due || task.date || "").slice(0, 10);
-                    const stamp = rawDate ? `${formatShort(rawDate)}(${weekdayKo(rawDate)})` : "";
+                    const stamp = rawDate ? `${formatShort(rawDate)} ${weekdayKo(rawDate)}` : "";
                     const checked = selectedOverdue.includes(task.id);
                     const deferCount = deferCounts[task.id] ?? 0;
                     return (
@@ -685,7 +672,7 @@ export function WeekPanel({
                                 onMoveTask(task.id, target);
                                 incrementDeferCount([task.id]);
                               }}
-                              className="h-6 flex-none rounded-full border border-paper-300 bg-white px-1.5 text-[11px] font-medium text-ink-600 transition hover:border-ink-500"
+                              className="h-5 w-[3.4rem] flex-none appearance-none rounded-full border border-paper-300 bg-white px-1 text-center text-[10.5px] font-medium text-ink-600 transition hover:border-ink-500"
                             >
                               <option value="">옮기기</option>
                               <option value="today">오늘</option>
@@ -810,13 +797,13 @@ export function WeekPanel({
             )}
           </div>
         ) : (
-          <div className="mt-1 flex h-[196px] flex-col">
+          <div className="mt-1 flex max-h-[196px] flex-col">
         <p className="text-[calc(12.5px*var(--fs))] leading-snug text-ink-400">
           ‘긴급·중요’ 할 일과 이번 주 마감이 모여요.
         </p>
 
         {favorites.length === 0 ? (
-          <p className="mt-1 flex-1 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">아직 없습니다.</p>
+          <p className="mt-1 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">아직 없습니다.</p>
         ) : (
           <ul
             onScroll={favoriteBar.onScroll}
@@ -828,18 +815,37 @@ export function WeekPanel({
           >
             {favorites.map(({ kind, item }) => {
               const done = kind === "event" ? (item as CalendarEvent).done : (item as ProjectTask).status === "완료";
-              /* A63: 일정은 date~endDate, 할 일은 date~due 를 한 기간으로 적습니다. */
+              const ddayTarget =
+                kind === "event"
+                  ? eventDdayTarget(item as CalendarEvent)
+                  : !isClosedTask(item as ProjectTask)
+                    ? taskDdayTarget(item as ProjectTask)
+                    : "";
+              const ddayDelta = ddayTarget ? diffDays(ddayTarget, today) : null;
+              const ddayLabel =
+                ddayDelta === null ? null : ddayDelta === 0 ? "오늘" : ddayDelta > 0 ? `D-${ddayDelta}` : `D+${Math.abs(ddayDelta)}`;
+              /* A112: 괄호 없이 "12/26 토" 형식 */
               const period =
                 kind === "event"
                   ? (() => {
                       const event = item as CalendarEvent;
                       return formatPeriod(event.date, event.endDate, event.allDay ? null : event.startTime, event.allDay ? null : event.endTime, {
-                        weekday: false,
+                        weekday: true,
                       });
                     })()
-                  : taskPeriodLabel(item as ProjectTask, { weekday: false });
+                  : taskPeriodLabel(item as ProjectTask, { weekday: true });
               return (
-                <li key={`${kind}-${item.id}`} className="flex items-center gap-2 py-[4px]">
+                <li key={`${kind}-${item.id}`} className="flex items-center gap-1.5 py-[4px]">
+                  {ddayLabel ? (
+                    <span
+                      className={cn(
+                        "flex-none rounded-full px-1.5 py-[1px] text-[10.5px] font-semibold tabular-nums",
+                        ddayDelta !== null && ddayDelta <= 1 ? "bg-rose-100 text-rose-700" : "bg-paper-200 text-ink-600",
+                      )}
+                    >
+                      {ddayLabel}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => (kind === "event" ? onToggleEventDone(item as CalendarEvent) : onToggleTask(item as ProjectTask))}
@@ -870,21 +876,16 @@ export function WeekPanel({
                     {item.title}
                   </button>
                   {period ? (
-                    <span className="flex-none text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
+                    <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">
                       <DateStampText
                         text={period}
                         iso={kind === "event" ? (item as CalendarEvent).date : ((item as ProjectTask).due ?? (item as ProjectTask).date)}
-                        showDday={kind === "task" && !isClosedTask(item as ProjectTask) && Boolean((item as ProjectTask).due)}
-                        isToday={
-                          !done &&
-                          (kind === "event"
-                            ? eventPeriodIncludesDay(item as CalendarEvent)
-                            : taskPeriodIncludesDay(item as ProjectTask))
-                        }
+                        showDday={false}
+                        isToday={false}
                       />
                     </span>
                   ) : (
-                    <span className="flex-none text-[calc(13px*var(--fs))] text-ink-300">index</span>
+                    <span className="flex-none text-[calc(12.5px*var(--fs))] text-ink-300">index</span>
                   )}
                 </li>
               );

@@ -1920,6 +1920,8 @@ export function WeekBoard({
                     const canceled = task.status === "취소";
                     const waiting = task.status === "대기 중";
                     const tone = toneForTask(task);
+                    const ownerId = task.projectIds[0];
+                    const projLine = ownerId ? pastelOf(ownerId).line : "";
                     const memoLine = task.memo ? task.memo.split(/\r?\n/)[0]!.trim() : "";
                     return (
                       <li key={task.id} data-week-cell-task={task.id} className="flex items-start gap-2">
@@ -1931,11 +1933,22 @@ export function WeekBoard({
                           className={cn(
                             "mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
                             done
-                              ? cn(tone.solid, tone.solidText, "border-transparent")
+                              ? projLine
+                                ? "border-transparent text-white"
+                                : cn(tone.solid, tone.solidText, "border-transparent")
                               : task.status === "진행 중"
                                 ? "border-sky-500 bg-sky-50 text-sky-600"
-                                : "border-dashed border-ink-300 hover:border-ink-500",
+                                : projLine
+                                  ? "bg-white hover:opacity-80"
+                                  : "border-dashed border-ink-300 hover:border-ink-500",
                           )}
+                          style={
+                            projLine && task.status !== "진행 중"
+                              ? done
+                                ? { backgroundColor: projLine, borderColor: projLine }
+                                : { borderColor: projLine }
+                              : undefined
+                          }
                         >
                           {done ? <CheckIcon size={9} /> : task.status === "진행 중" ? <PlayTriIcon size={8} /> : null}
                         </button>

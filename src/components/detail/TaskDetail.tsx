@@ -552,7 +552,7 @@ function TaskDetailInner({
           data-task-now="true"
           aria-pressed={draft.hidden}
           aria-label={draft.hidden ? "숨김 해제" : "숨김"}
-          title={draft.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 일코 모드에서 이 항목을 가립니다"}
+          title={draft.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 프라이버시 모드에서 이 항목을 가립니다"}
           onClick={() => set("hidden", !draft.hidden)}
           className={cn(
             "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",
@@ -1019,7 +1019,7 @@ function TaskDetailInner({
         <ToggleRow
           checked={draft.hidden}
           onChange={(value) => set("hidden", value)}
-          label="숨김 (일코 모드)"
+          label="프라이버시 모드 시 가림"
           description="상단 눈 아이콘을 감았을 때 이 항목을 가립니다"
         />
         <ToggleRow

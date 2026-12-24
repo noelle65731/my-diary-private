@@ -416,7 +416,7 @@ function EventEditorInner({
             data-editor-now="true"
             aria-pressed={form.hidden}
             aria-label={form.hidden ? "숨김 해제" : "숨김"}
-            title={form.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 일코 모드에서 이 일정을 가립니다"}
+            title={form.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 프라이버시 모드에서 이 일정을 가립니다"}
             onClick={() => patch("hidden", !form.hidden)}
             className={cn(
               "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",

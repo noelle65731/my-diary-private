@@ -17,6 +17,7 @@ import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { doneDateFor, formatTimeKo, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
+import { hasDdayFlag, withDdayFlag } from "@/lib/dday";
 import { EyeIcon, StarIcon } from "@/components/icons";
 import {
   TASK_STATUSES,
@@ -441,7 +442,7 @@ function TaskEditorInner({
             data-editor-now="true"
             aria-pressed={form.hidden}
             aria-label={form.hidden ? "숨김 해제" : "숨김"}
-            title={form.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 일코 모드에서 이 항목을 가립니다"}
+            title={form.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 프라이버시 모드에서 이 항목을 가립니다"}
             onClick={() => patch("hidden", !form.hidden)}
             className={cn(
               "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",
@@ -783,7 +784,16 @@ function TaskEditorInner({
               ]}
             />
           </FieldRow>
-          <ToggleRow checked={form.hidden} onChange={(value) => patch("hidden", value)} label="숨김 (일코 모드)" description="상단 눈 아이콘을 감았을 때 이 항목을 가립니다" />
+          {isProject ? (
+            <ToggleRow checked={form.hidden} onChange={(value) => patch("hidden", value)} label="프라이버시 모드 시 가림" description="상단 눈 아이콘을 감았을 때 이 프로젝트와 하위 항목을 가립니다" />
+          ) : (
+            <ToggleRow
+              checked={hasDdayFlag(form.memo) && Boolean(form.date || form.due)}
+              onChange={(value) => patch("memo", withDdayFlag(form.memo, value && Boolean(form.date || form.due)))}
+              label="D-day로 표시"
+              description={form.date || form.due ? "프로젝트 D-day 탭과 월간 마감·디데이에 표시합니다" : "예정일 또는 마감일을 먼저 입력해 주세요"}
+            />
+          )}
           <ToggleRow
             checked={form.history}
             onChange={(value) => {

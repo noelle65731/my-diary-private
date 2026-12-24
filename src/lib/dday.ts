@@ -31,6 +31,14 @@ export function withDdayFlag(memo: string, on: boolean): string {
   return clean ? `${clean}\n${DDAY_FLAG}` : DDAY_FLAG;
 }
 
+/** A112(2안): 할 일의 D-day 기준 날짜 — `D-day로 표시`(dday:1)를 직접 켰을 때만 (마감일 우선, 없으면 예정일). */
+export function taskDdayTarget(task: { date?: string | null; due?: string | null; memo?: string | null }): string {
+  if (!hasDdayFlag(task.memo)) return "";
+  const due = (task.due ?? "").slice(0, 10);
+  const start = (task.date ?? "").slice(0, 10);
+  return due || start;
+}
+
 /** 일정의 D-day 기준 날짜 — 명시적으로 표시를 켰을 때만 (기간 일정이면 마지막 날, 아니면 그날). */
 export function eventDdayTarget(event: { date?: string | null; endDate?: string | null; memo?: string | null }): string {
   if (!hasDdayFlag(event.memo)) return "";

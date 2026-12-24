@@ -47,6 +47,7 @@ import { TaskEditor } from "@/components/editors/TaskEditor";
 import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { BinderEditor } from "@/components/editors/BinderEditor";
 import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
+import { QuickCreateModal } from "@/components/editors/QuickCreateModal";
 
 const TABS: { key: TabKey; label: string; icon: typeof CalendarIcon }[] = [
   { key: "calendar", label: "캘린더", icon: CalendarIcon },
@@ -88,6 +89,7 @@ export function AppShell() {
   const [timerOpen, setTimerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quick, setQuick] = useState<QuickKind | null>(null);
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const lastTap = useRef<{ key: TabKey | null; at: number }>({ key: null, at: 0 });
   const quickRef = useRef<HTMLDivElement | null>(null);
   /** The top bar stays out of the way until the pointer reaches the top edge. */
@@ -535,11 +537,19 @@ export function AppShell() {
             ) : null}
             <button
               type="button"
-              onClick={() => setQuickOpen((current) => !current)}
+              onClick={() => {
+                // A112: 캘린더·프로젝트 탭에서는 우하단 `+` 버튼이 일정|할 일|루틴 3탭 통합 생성 모달을 바로 엽니다.
+                if (tab === "calendar" || tab === "projects") {
+                  setQuickOpen(false);
+                  setQuickCreateOpen(true);
+                  return;
+                }
+                setQuickOpen((current) => !current);
+              }}
               aria-label="빠른 추가"
               className={cn(
                 "flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-white transition hover:bg-ink-800 active:scale-95 md:h-10 md:w-10",
-                quickOpen && "rotate-45",
+                (quickOpen || quickCreateOpen) && "rotate-45",
               )}
             >
               <PlusIcon size={17} />
@@ -560,6 +570,11 @@ export function AppShell() {
       <RoutineEditor open={quick === "routine"} onClose={() => setQuick(null)} routineId={null} />
       <BinderEditor open={quick === "diary" || quick === "note"} onClose={() => setQuick(null)} draft={{ date: todayISO(), kind: quick === "note" ? "노트" : "일기" }} />
       <ArchiveEditor open={quick === "memo"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
+      <QuickCreateModal
+        open={quickCreateOpen}
+        initialTab={tab === "projects" ? "task" : "event"}
+        onClose={() => setQuickCreateOpen(false)}
+      />
 
       {/* A30: 새 할 일·프로젝트 — 탭을 옮겨도 유지되는 비차단 플로팅 창 */}
       <TaskEditor open={taskDraft !== null} draft={taskDraft ?? undefined} onClose={closeTaskDraft} />

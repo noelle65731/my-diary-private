@@ -432,11 +432,11 @@ export function CalendarTab() {
     });
   };
 
-  /** A104(RowDay P1-2): 주간 메모 한 줄을 오늘 할 일로 — 지금 고른 분류를 따릅니다. */
+  /** A104/A112: 주간 메모 한 줄을 할 일로 — 내용이 채워진 상태로 할 일 세부 설정/생성 모달을 엽니다. */
   const createTaskFromMemo = async (title: string): Promise<boolean> => {
     const category = mode !== "all" && mode !== "custom" && mode !== "now" ? categoryNameOf(String(mode)) : "개인";
-    const created = await create("projects", { title, kind: "할 일", category, status: "미완료", date: todayISO() });
-    return Boolean(created);
+    openTaskDraft({ title, kind: "할 일", category, status: "미완료", date: todayISO() });
+    return false;
   };
 
   /**

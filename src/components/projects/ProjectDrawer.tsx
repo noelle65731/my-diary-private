@@ -20,6 +20,7 @@ import { RichText } from "@/components/common/rich";
 import { reorderSameDate, sortProjectTaskList, taskSortDate } from "@/lib/order";
 import { useDnd } from "@/components/common/dnd";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
+import { ProjectCalendarPanel } from "@/components/projects/ProjectCalendarPanel";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 import { buildTemplateFromProject, loadCustomTemplates, saveCustomTemplates } from "@/lib/templates";
 
@@ -559,6 +560,15 @@ export function ProjectDrawer({
   );
 
   return (
+    <>
+    {(project || isIndex) && showBackdrop && !dragHidden ? (
+      <ProjectCalendarPanel
+        project={project ?? null}
+        tasks={tasks}
+        onOpenTask={onOpenTask}
+        onToggleTask={toggle}
+      />
+    ) : null}
     <Drawer
       open={!!project || isIndex}
       onClose={onClose}
@@ -751,7 +761,7 @@ export function ProjectDrawer({
                   project.hidden ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
                 )}
                 aria-pressed={project.hidden}
-                title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 켜기 (일코 모드 시 가림)"}
+                title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "프라이버시 모드 시 가림"}
               >
                 <EyeIcon off={project.hidden} size={13} />
                 숨김
@@ -860,5 +870,6 @@ export function ProjectDrawer({
         onEditCopy={editCopyTask}
       />
     </Drawer>
+    </>
   );
 }

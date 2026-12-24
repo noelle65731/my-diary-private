@@ -33,8 +33,10 @@ import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicat
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { DateStampText } from "@/components/common/DateStampText";
 import { DdayView } from "@/components/projects/DdayView";
+import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 import { TemplateModal } from "@/components/projects/TemplateModal";
 import { diffDays } from "@/lib/date";
+import { hasDdayFlag } from "@/lib/dday";
 
 /** A52/A92: 진행 · 우선순위 · D-day · 기록 네 탭입니다. */
 type ProjectView = "tracks" | "priority" | "dday" | "history";
@@ -1089,7 +1091,7 @@ export function ProjectsTab() {
       {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
       onClick={openIndexDrawerFromCard}
       className={cn(
-        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border-[2px] px-3.5 py-3 transition",
+        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border-[3px] px-3.5 py-3 transition",
         dropCard === "index" ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-ink-300/65 hover:border-ink-400/80",
       )}
     >
@@ -1109,7 +1111,11 @@ export function ProjectsTab() {
               Inbox
               <span data-index-card-tag="true" className="rounded bg-paper-200 px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6] text-ink-500">index</span>
             </span>
-            <span className="block truncate text-[calc(14px*var(--fs))] text-ink-500">미분류 · 아직 분류되지 않은 할 일</span>
+            <InlineSubtitle
+              cardKey="index"
+              fallback="미분류 · 아직 분류되지 않은 할 일"
+              className="text-[calc(14px*var(--fs))] text-ink-500"
+            />
           </span>
         </button>
         <button
@@ -1344,7 +1350,7 @@ export function ProjectsTab() {
 
             {/* 분류별 세로 컬럼 (categoryOptions 밖의 옛 분류도 누락 없이 표시 + 루틴 카드 배치 + 열 순서 이동 + 터치 드래그) */}
             {(() => {
-              const baseCats = mode === "all" || mode === "custom" ? categoryOptions : [mode];
+              const baseCats = mode === "all" || mode === "now" || mode === "custom" ? categoryOptions : [categoryNameOf(mode)];
               const extras =
                 mode === "all" || mode === "custom"
                   ? Array.from(new Set(projects.map((p) => p.category).filter((c) => c && !baseCats.includes(c))))
@@ -1945,13 +1951,13 @@ function ProjectCard({
               const recLabel =
                 ago === null ? "" : ago <= 0 ? "오늘 기록" : `${ago}일 전 마지막 기록`;
               const periodLabel = project.date || project.due ? formatPeriod(project.date, project.due, null, null) : "";
-              if (!periodLabel && !recLabel) return null;
+              const fallbackLabel = [periodLabel, recLabel].filter(Boolean).join(" · ");
               return (
-                <p data-project-period={project.id} className="truncate text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90">
-                  {periodLabel}
-                  {periodLabel && recLabel ? " · " : ""}
-                  {recLabel}
-                </p>
+                <InlineSubtitle
+                  cardKey={`p:${project.id}`}
+                  fallback={fallbackLabel}
+                  className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500/90"
+                />
               );
             })()
           )}
@@ -1970,7 +1976,7 @@ function ProjectCard({
             )}
             aria-label={project.hidden ? `${project.title} 숨김 해제` : `${project.title} 숨기기`}
             aria-pressed={!!project.hidden}
-            title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 켜기 (일코 모드 시 가림)"}
+            title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "프라이버시 모드 시 가림"}
           >
             <EyeIcon off={!!project.hidden} size={13} />
           </button>
@@ -2245,7 +2251,7 @@ function TaskLine({
             text={taskDateLabel(task)}
             iso={task.due ?? task.date}
             isToday={!done && !canceled && taskPeriodIncludesDay(task)}
-            showDday={!done && !canceled && Boolean(task.due)}
+            showDday={!done && !canceled && hasDdayFlag(task.memo) && Boolean(task.due || task.date)}
           />
         </span>
       ) : null}
@@ -2344,7 +2350,7 @@ function RoutineWeekRow({
           }}
           aria-pressed={!!routine.hidden}
           aria-label={routine.hidden ? `${routine.title} 숨김 해제` : `${routine.title} 숨기기`}
-          title={routine.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 켜기 (일코 모드 시 가림)"}
+          title={routine.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "프라이버시 모드 시 가림"}
           className={cn(
             "inline-flex h-[22px] w-[26px] flex-none items-center justify-center rounded-full transition",
             routine.hidden ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-400 hover:bg-paper-300/70 hover:text-ink-700",
@@ -2431,7 +2437,7 @@ function RoutineCard({
       data-drop-zone="routine-card"
       data-routine-card-index={chunkIndex}
       onPointerDown={onCardPointerDown}
-      className="rounded-2xl border-[2px] border-ink-300/65 px-3 py-3"
+      className="rounded-2xl border-[3px] border-ink-300/65 px-3 py-3"
     >
       <header className="flex items-start gap-2">
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[calc(15px*var(--fs))]">
@@ -2655,7 +2661,7 @@ function PriorityView({
           // B6: a quadrant drop changes 긴급·중요 only.
           moveToQuadrant(id, quadrant.urgent, quadrant.important);
         }}
-        className={cn("min-h-[10.5rem] rounded-xl border-2 px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
+        className={cn("min-h-[10.5rem] rounded-xl border-[3px] px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
       >
         <header className="flex items-center gap-1.5">
           {editingQuad === quadrant.key ? (

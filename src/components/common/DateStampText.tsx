@@ -25,18 +25,24 @@ export function DateStampText({
   const holiday = iso ? holidayName(iso) : null;
   const normalizedIso = iso ? iso.slice(0, 10) : "";
   const hasIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(normalizedIso);
+  const dow = hasIsoDate ? new Date(`${normalizedIso}T12:00:00`).getDay() : -1;
+  const isSun = dow === 0 || /\(일\)|\s일(?=$|\s|~)/.test(text);
+  const isSat = dow === 6 || /\(토\)|\s토(?=$|\s|~)/.test(text);
+  const isRed = Boolean(holiday) || isSun;
+  const isBlue = !isRed && isSat;
   const ddayDelta = !isToday && showDday && hasIsoDate && !/D[+-]\d+/.test(text) ? diffDays(normalizedIso, todayISO()) : null;
   const ddayLabel = ddayDelta === null || ddayDelta === 0 ? null : ddayDelta > 0 ? `D-${ddayDelta}` : `D+${Math.abs(ddayDelta)}`;
-  const parts = text.split(/(\(토\)|\(일\))/g);
   return (
     <span
       title={holiday ?? undefined}
       className={cn(
         "tabular-nums",
-        holiday && "font-medium text-rose-500",
+        /* A112: 일요일·공휴일은 날짜+요일 전체 빨강, 토요일은 전체 파랑으로 통일 */
+        isRed && "font-medium text-rose-500",
+        isBlue && "font-medium text-blue-500",
         /* A92: 오늘이 공휴일이어도 `오늘` 배지와 굵은 강조는 그대로 유지합니다. */
         isToday && "font-semibold",
-        isToday && !holiday && "text-ink-900",
+        isToday && !isRed && !isBlue && "text-ink-900",
         className,
       )}
     >
@@ -54,23 +60,7 @@ export function DateStampText({
           {ddayLabel}
         </span>
       ) : null}
-      {parts.map((part, idx) => {
-        if (part === "(토)") {
-          return (
-            <span key={idx} className="font-medium text-blue-500">
-              {part}
-            </span>
-          );
-        }
-        if (part === "(일)") {
-          return (
-            <span key={idx} className="font-medium text-rose-500">
-              {part}
-            </span>
-          );
-        }
-        return <span key={idx}>{part}</span>;
-      })}
+      <span>{text}</span>
     </span>
   );
 }

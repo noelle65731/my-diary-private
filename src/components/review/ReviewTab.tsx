@@ -1061,7 +1061,7 @@ export function ReviewTab() {
       >
         {/* 1. Completed — 테마 세이지 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
           style={{ borderColor: q1.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1121,7 +1121,7 @@ export function ReviewTab() {
 
         {/* 2. In Progress — 테마 앰버 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
           style={{ borderColor: q2.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1181,7 +1181,7 @@ export function ReviewTab() {
 
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
           style={{ borderColor: q3.border }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1332,7 +1332,7 @@ export function ReviewTab() {
 
         {/* 4. Next Steps — 테마 스카이 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-2 bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
           style={{ borderColor: q4.border }}
         >
           <div className="flex items-center justify-between gap-2">

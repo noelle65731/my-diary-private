@@ -11,6 +11,7 @@ import { useCategoryColors } from "@/state/category-colors";
 import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
+import { MonthSidePanel } from "@/components/calendar/MonthSidePanel";
 import { DayListPanel, type DayListItem } from "@/components/calendar/DayListPanel";
 import { spanDayLanes, spanSegments, isSpanned } from "@/components/calendar/span-bars";
 import { useDnd } from "@/components/common/dnd";
@@ -752,11 +753,22 @@ export function MonthView({
                                   className={cn(
                                     "flex h-[10px] w-[10px] flex-none items-center justify-center rounded-[2px] border transition md:h-[11px] md:w-[11px] md:rounded-[3px]",
                                     taskDone
-                                      ? cn(taskColor.solid, taskColor.solidText, "border-transparent")
+                                      ? owner
+                                        ? "border-transparent text-white"
+                                        : cn(taskColor.solid, taskColor.solidText, "border-transparent")
                                       : item.task.status === "진행 중"
                                         ? "border-sky-500 bg-sky-50 text-sky-600"
-                                        : "border-ink-300 hover:border-ink-500",
+                                        : owner
+                                          ? "bg-white hover:opacity-80"
+                                          : "border-ink-300 hover:border-ink-500",
                                   )}
+                                  style={
+                                    owner && item.task.status !== "진행 중"
+                                      ? taskDone
+                                        ? { backgroundColor: underline, borderColor: underline }
+                                        : { borderColor: underline }
+                                      : undefined
+                                  }
                                 >
                                   {taskDone ? <CheckIcon size={7} /> : item.task.status === "진행 중" ? <PlayTriIcon size={7} /> : null}
                                 </button>
@@ -880,16 +892,30 @@ export function MonthView({
         </div>
       </div>
 
-      {routineTemplates.length > 0 ? (
-        <div className="mt-2 max-h-[26%] flex-none space-y-2 overflow-y-auto xl:hidden">
-          <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 달 루틴</h3>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
-            {routineTemplates.map((routine, index) => (
-              <RoutineHeat key={routine.id} routine={routine} routines={routines} days={days} index={index} onCount={(date, count) => onRoutineCount(routine, date, count)} />
-            ))}
+      {/* A112: 모바일 월간 하단에 '이번 달 마감·디데이'를 '이번 달 루틴'보다 먼저 표시 */}
+      <div className="mt-2 max-h-[36%] flex-none space-y-3 overflow-y-auto xl:hidden">
+        <MonthSidePanel
+          cursor={cursor}
+          events={activeEvents}
+          tasks={activeTasks}
+          routines={routineTemplates}
+          hideRoutines
+          onOpenTask={onOpenTask}
+          onOpenEvent={onOpenEvent}
+          onOpenRoutine={() => {}}
+          onToggleTask={onToggleTask}
+        />
+        {routineTemplates.length > 0 ? (
+          <div className="space-y-2 border-t border-paper-200 pt-2">
+            <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이번 달 루틴</h3>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
+              {routineTemplates.map((routine, index) => (
+                <RoutineHeat key={routine.id} routine={routine} routines={routines} days={days} index={index} onCount={(date, count) => onRoutineCount(routine, date, count)} />
+              ))}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {openDayDate ? (
         <DayListPanel
