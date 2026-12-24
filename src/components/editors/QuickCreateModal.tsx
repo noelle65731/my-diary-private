@@ -16,31 +16,10 @@ import { Modal } from "@/components/common/primitives";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
 import type { TaskCategory, TaskStatus } from "@/lib/types";
 
-type TabKind = "event" | "task" | "routine";
+import { ENTRY_THEME, wrapMemoSelection as wrapSelection, type EntryKind as TabKind } from "@/components/editors/entry-theme";
+
 const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
 const WEEKDAY_INDEX = [1, 2, 3, 4, 5, 6, 0];
-
-const BAR_COLOR: Record<TabKind, string> = {
-  event: "#6366f1",
-  task: "#0f766e",
-  routine: "#f59e0b",
-};
-
-function wrapSelection(
-  el: HTMLTextAreaElement,
-  marker: string,
-  onChange: (next: string) => void,
-) {
-  const start = el.selectionStart ?? 0;
-  const end = el.selectionEnd ?? 0;
-  const val = el.value;
-  const next = `${val.slice(0, start)}${marker}${val.slice(start, end)}${marker}${val.slice(end)}`;
-  onChange(next);
-  requestAnimationFrame(() => {
-    el.focus();
-    el.setSelectionRange(start + marker.length, end + marker.length);
-  });
-}
 
 /**
  * A114: 통합 생성 모달 (일정=보라 · 할 일=그린 · 루틴=오렌지)
@@ -305,7 +284,7 @@ export function QuickCreateModal({
   return (
     <Modal open={open} onClose={onClose} title="" size="md">
       <div className="-mx-5 -mt-4 overflow-hidden rounded-t-2xl">
-        <div className="h-[6px] w-full transition-colors" style={{ backgroundColor: BAR_COLOR[tab] }} />
+        <div className="h-[6px] w-full transition-colors" style={{ backgroundColor: ENTRY_THEME[tab].bar }} />
       </div>
 
       <div className="mt-3 space-y-3">
@@ -413,10 +392,10 @@ export function QuickCreateModal({
               className={cn(
                 "flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md border-2 transition",
                 status === "완료"
-                  ? "border-teal-700 bg-teal-700 text-white"
+                  ? "border-[#00492C] bg-[#00492C] text-white"
                   : status === "진행 중"
-                    ? "border-sky-500 bg-sky-50 text-sky-700"
-                    : "border-teal-700 bg-white",
+                    ? "border-[#00492C] bg-emerald-50 text-[#00492C]"
+                    : "border-[#00492C] bg-white",
               )}
             >
               {status === "완료" ? <CheckIcon size={12} /> : status === "진행 중" ? <PlayTriIcon size={10} /> : null}
@@ -569,11 +548,14 @@ export function QuickCreateModal({
                       setStartTime("");
                       setEndTime("");
                     }}
+                    style={
+                      isAllDay
+                        ? { backgroundColor: ENTRY_THEME.event.activeBg, color: ENTRY_THEME.event.activeText }
+                        : undefined
+                    }
                     className={cn(
                       "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition",
-                      isAllDay
-                        ? "bg-indigo-600 text-white"
-                        : "border border-paper-300 bg-paper-50 text-ink-500 hover:border-ink-500",
+                      !isAllDay && "border border-paper-300 bg-paper-50 text-ink-500 hover:border-ink-500",
                     )}
                   >
                     {isAllDay ? "● 종일" : "○ 종일"}
@@ -674,7 +656,7 @@ export function QuickCreateModal({
 
             {tab === "task" ? (
               <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[12.5px]">
-                <span className="w-9 flex-none whitespace-nowrap font-semibold text-teal-700">완료일</span>
+                <span className="w-9 flex-none whitespace-nowrap font-semibold text-[#00492C]">완료일</span>
                 <input
                   type="date"
                   value={doneAt}
@@ -702,9 +684,18 @@ export function QuickCreateModal({
                       onClick={() =>
                         setRepeatDays((cur) => (cur.includes(lbl) ? cur.filter((d) => d !== lbl) : [...cur, lbl]))
                       }
+                      style={
+                        active
+                          ? {
+                              backgroundColor: ENTRY_THEME.routine.activeBg,
+                              borderColor: ENTRY_THEME.routine.border,
+                              color: ENTRY_THEME.routine.activeText,
+                            }
+                          : undefined
+                      }
                       className={cn(
                         "h-9 w-9 rounded-full border text-[13px] font-bold transition",
-                        active ? "border-amber-500 bg-amber-500 text-white" : "border-paper-300 bg-white text-ink-500",
+                        !active && "border-paper-300 bg-white text-ink-500",
                       )}
                     >
                       {lbl}
@@ -732,7 +723,7 @@ export function QuickCreateModal({
                 type="checkbox"
                 checked={routineHidden}
                 onChange={(e) => setRoutineHidden(e.target.checked)}
-                className="h-4 w-4 accent-amber-500"
+                className="h-4 w-4 accent-[#1E3F7A]"
               />
             </label>
           </div>
@@ -917,8 +908,8 @@ export function QuickCreateModal({
             type="button"
             disabled={!title.trim() || busy}
             onClick={() => void submit()}
-            className="rounded-lg px-4 py-1.5 text-[13px] font-bold text-white transition disabled:opacity-40"
-            style={{ backgroundColor: BAR_COLOR[tab] }}
+            className="rounded-lg px-4 py-1.5 text-[13px] font-bold transition disabled:opacity-40"
+            style={{ backgroundColor: ENTRY_THEME[tab].activeBg, color: ENTRY_THEME[tab].activeText }}
           >
             {busy ? "저장 중…" : "추가"}
           </button>

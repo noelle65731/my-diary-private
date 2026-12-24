@@ -3,31 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useEventColors } from "@/state/event-colors";
+import { useProjectColors } from "@/state/project-colors";
 import { EVENT_COLORS } from "@/components/common/event-colors";
 import { ReminderField } from "@/components/common/ReminderField";
+import { Modal } from "@/components/common/primitives";
 import {
-  DetailSection,
-  DetailShell,
-  EmptyEditable,
-  FieldRow,
-  InlineChoice,
-  InlineFlags,
-  InlineStatus,
-  InlineText,
-  InlineTitle,
-  MoreOptions,
   SaveState,
-  ToggleRow,
   useCommitOnLeave,
   useDetailDraft,
   type SavePhase,
 } from "@/components/common/detail";
-import { InlineMemo } from "@/components/editors/MemoField";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
-import { ProjectPicker } from "@/components/editors/shared";
+import { ENTRY_THEME, wrapMemoSelection } from "@/components/editors/entry-theme";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
-import { addDaysISO, doneDateFor, formatShort, formatTimeKo, todayISO, weekdayKo } from "@/lib/date";
+import { hasDdayFlag, stripDdayFlag, withDdayFlag } from "@/lib/dday";
+import { plusOneHour } from "@/lib/recurrence";
+import { addDaysISO, doneDateFor, todayISO } from "@/lib/date";
 import {
   TASK_STATUSES,
   taskStatusLabel,
@@ -45,7 +37,7 @@ import { cn, notionPageUrl } from "@/lib/utils";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useUi } from "@/state/ui";
-import { CopyIcon, EyeIcon, PencilIcon, StarIcon } from "@/components/icons";
+import { CheckIcon, CopyIcon, EyeIcon, PencilIcon, PlayTriIcon } from "@/components/icons";
 
 interface TaskForm {
   title: string;
@@ -53,11 +45,11 @@ interface TaskForm {
   category: TaskCategory;
   status: TaskStatus;
   date: string;
-  /** 시간 지정 — off keeps the task all-day (the day is saved without a clock). */
-  timed: boolean;
   startTime: string;
   endTime: string;
   due: string;
+  doneAt: string;
+  dday: boolean;
   urgent: boolean;
   important: boolean;
   hidden: boolean;
@@ -69,7 +61,6 @@ interface TaskForm {
   cancelReason: string;
   projectIds: string[];
   icon: ItemIcon | null;
-  /** B2: properties added to the Notion DB later. */
   extra: ExtraProperty[];
 }
 
@@ -80,15 +71,16 @@ function formFromTask(task: ProjectTask): TaskForm {
     category: task.category,
     status: task.status,
     date: task.date ?? "",
-    timed: !!task.startTime,
-    startTime: task.startTime ?? "09:00",
+    startTime: task.startTime ?? "",
     endTime: task.endTime ?? "",
     due: task.due ?? "",
+    doneAt: task.doneAt ?? "",
+    dday: hasDdayFlag(task.memo) || (!!task.due && !/dday\s*[:=]\s*0\b/i.test(task.memo ?? "")),
     urgent: task.urgent,
     important: task.important,
     hidden: task.hidden,
     history: task.history,
-    memo: editableMemo(task),
+    memo: stripDdayFlag(editableMemo(task)),
     waitFor: task.waitFor,
     waitNote: task.waitNote,
     checkedAt: task.checkedAt ?? "",
@@ -106,9 +98,13 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
   if (has("title")) patch.title = draft.title.trim();
   if (has("kind")) patch.kind = draft.kind;
   if (has("category")) patch.category = draft.category;
-  /** A52: 프로젝트는 `완료`와 `기록(히스토리)`이 함께 움직입니다 — 한 번만 누르면 됩니다. */
+
   const projectKind = task.kind === "프로젝트";
-  const nextStatus = has("status") ? draft.status : projectKind && has("history") && draft.history ? ("완료" as TaskStatus) : draft.status;
+  const nextStatus = has("status")
+    ? draft.status
+    : projectKind && has("history") && draft.history
+      ? ("완료" as TaskStatus)
+      : draft.status;
   const nextHistory =
     projectKind && has("status")
       ? draft.status === "완료"
@@ -117,9 +113,13 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
           ? draft.history
           : false
       : draft.history;
-  if (has("status") || (projectKind && has("history"))) {
+
+  if (has("status") || has("doneAt") || (projectKind && has("history"))) {
     patch.status = nextStatus;
-    patch.doneAt = nextStatus === "완료" ? task.doneAt ?? doneDateFor(task) : null;
+    patch.doneAt =
+      nextStatus === "완료"
+        ? draft.doneAt || task.doneAt || doneDateFor(task)
+        : null;
     patch.cancelAt = nextStatus === "취소" ? task.cancelAt ?? todayISO() : null;
     if (nextStatus !== "대기 중") {
       patch.waitFor = "";
@@ -128,21 +128,21 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
     if (nextStatus !== "취소") patch.cancelReason = "";
     if (projectKind) patch.history = nextHistory;
   }
-  if (has("date") || has("timed") || has("startTime") || has("endTime")) {
-    // 시간 지정: `date` stays the day, the clock goes to Notion as start/end of that day.
-    // Turning 시간 지정 off writes the day alone again.
+
+  if (has("date") || has("startTime") || has("endTime")) {
     const day = draft.date;
-    const timed = draft.timed && !!day;
-    const start = timed ? draft.startTime || "09:00" : null;
-    const end = timed && draft.endTime && draft.endTime > (draft.startTime || "09:00") ? draft.endTime : null;
+    const timed = !!day && !!draft.startTime;
+    const start = timed ? draft.startTime : null;
+    const end = timed && draft.endTime && draft.endTime > draft.startTime ? draft.endTime : null;
     patch.date = day || null;
     patch.startTime = start;
     patch.endTime = end;
   }
-  /* A105: 마감일은 진행일과 별개로 적은 그대로 저장합니다 — 진행일을 비워 둔 할 일도 마감일만 남깁니다. */
+
   if (has("due") || (has("date") && draft.due)) {
     patch.due = draft.due || null;
   }
+
   if (has("urgent")) patch.urgent = draft.urgent;
   if (has("important")) patch.important = draft.important;
   if (has("hidden")) patch.hidden = draft.hidden;
@@ -151,17 +151,20 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
   if (has("waitNote")) patch.waitNote = draft.waitNote;
   if (has("cancelReason")) patch.cancelReason = draft.cancelReason;
   if (has("checkedAt")) patch.checkedAt = draft.checkedAt || null;
+
   if (has("extra")) {
-    // B2: only writable properties are sent; formulas are read-only in Notion.
     patch.extraEntries = draft.extra
       .filter((prop) => !prop.readOnly && !prop.type.startsWith("formula"))
       .map((prop) => ({ name: prop.name, type: prop.type, value: prop.value }));
   }
-  if (has("memo")) {
-    const spans = spansFromMarkdown(draft.memo);
+
+  if (has("memo") || has("dday")) {
+    const memoWithFlag = withDdayFlag(draft.memo, draft.dday);
+    const spans = spansFromMarkdown(memoWithFlag);
     patch.memoRich = spans;
     patch.memo = plainOfSpans(spans);
   }
+
   if (has("projectIds")) patch.projectIds = draft.projectIds;
   if (has("icon")) patch.icon = draft.icon;
   return patch;
@@ -172,18 +175,10 @@ function requiredField(draft: TaskForm): string | null {
   return null;
 }
 
-/** A10: waiting is amber, canceled is rose, done is sage — three distinct pills. */
-function statusPill(status: TaskStatus): string {
-  if (status === "진행 중") return "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100";
-  if (status === "대기 중") return "border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-100";
-  if (status === "취소") return "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-50";
-  if (status === "완료") return "border-sage-400 bg-sage-400 text-white hover:bg-sage-400";
-  return "border-ink-900 bg-ink-900 text-white hover:bg-ink-800";
-}
-
 /**
- * A4: a task opens as a readable page. Every shown value edits in place, the status
- * opens its choices on one tap, and only real changes reach Notion.
+ * Unified Task / Project Edit modal — matches QuickCreateModal layout pixel-for-pixel,
+ * themed with 할 일 = #00492C (deep forest green). Auto-saves on change & leave.
+ * Fixes leaked `dday:0`/`dday:1` in memo via `stripDdayFlag` / `withDdayFlag`.
  */
 export function TaskDetail({
   open,
@@ -200,9 +195,7 @@ export function TaskDetail({
   sideBySide?: boolean;
   onBack: () => void;
   onCloseDetail: () => void;
-  /** 그대로 복사 후 새로 만들어진 할 일 상세로 즉시 이동할 때 사용 */
   onSelectTask?: (id: string) => void;
-  /** 수정해서 복사 시 새 할 일 창을 열어 줄 때 사용 */
   onCopyEdit?: (draft: TaskDraft) => void;
   registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
 }) {
@@ -239,33 +232,43 @@ function TaskDetailInner({
   onCopyEdit?: (draft: TaskDraft) => void;
   registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
 }) {
-  const { data, update, remove, fetchBody, saveBody, fetchSchema, demo, create } = useData();
+  const { data, update, remove, fetchBody, saveBody, fetchSchema, create } = useData();
   const { openTaskDraft, openItem, notify } = useUi();
   const { taskColorOf, setTaskColor } = useEventColors();
+  const { pastelOf } = useProjectColors();
   const { addCategory } = useSettings();
-  const [copying, setCopying] = useState(false);
-  // A16: the same 분류 list as the top filters and the routine window.
   const categoryOptions = useCategoryOptions();
   const [schema, setSchema] = useState<SchemaMap>({});
   const { draft, set, markSaved, reset, changedKeys, isDirty } = useDetailDraft(formFromTask(task));
-  const [field, setField] = useState<string | null>(null);
-  const [phase, setPhase] = useState<SavePhase>("idle");
 
+  const [copying, setCopying] = useState(false);
+  const [phase, setPhase] = useState<SavePhase>("idle");
   const [bodyDoc, setBodyDoc] = useState<Doc | null>(null);
   const [bodySaved, setBodySaved] = useState("");
   const [preserved, setPreserved] = useState<string[]>([]);
   const [bodyEditing, setBodyEditing] = useState(false);
+  const [memoFocused, setMemoFocused] = useState(false);
 
-  /** Switching to another task in the right list swaps the content in place. */
+  const [showAlarm, setShowAlarm] = useState(false);
+  const [showBody, setShowBody] = useState(false);
+  const [showColor, setShowColor] = useState((taskColorOf(task.id) ?? "default") !== "default");
+  const [showExtra, setShowExtra] = useState((task.extra ?? []).length > 0);
+
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
+  const [creatingProj, setCreatingProj] = useState(false);
+  const [newProjName, setNewProjName] = useState("");
+
   const loadedId = useRef(task.id);
   useEffect(() => {
     if (loadedId.current === task.id) return;
     loadedId.current = task.id;
     reset(formFromTask(task));
-    setField(null);
     setBodyDoc(null);
     setBodyEditing(false);
-  }, [task, reset]);
+    setShowColor((taskColorOf(task.id) ?? "default") !== "default");
+    setShowExtra((task.extra ?? []).length > 0);
+  }, [task, reset, taskColorOf]);
 
   useEffect(() => {
     let alive = true;
@@ -285,6 +288,7 @@ function TaskDetailInner({
       setBodyDoc(loaded);
       setBodySaved(docToMarkdown(loaded));
       setPreserved(payload?.preserved ?? []);
+      if (!isEmptyDoc(loaded)) setShowBody(true);
     });
     return () => {
       alive = false;
@@ -293,6 +297,13 @@ function TaskDetailInner({
 
   const bodyDirty = bodyDoc !== null && docToMarkdown(bodyDoc) !== bodySaved;
   const invalidField = requiredField(draft);
+  const isProject = draft.kind === "프로젝트";
+  const statusOptions = isProject ? TASK_STATUSES.filter((s) => s !== "대기 중") : TASK_STATUSES;
+  const weeklyMust = draft.urgent && draft.important;
+  const canDday = !!draft.date || !!draft.due;
+  const projects = data.projects.filter((item) => item.kind === "프로젝트" && !item.trash && item.id !== task.id);
+  const selectedProjectId = draft.projectIds[0] ?? "";
+  const selectedProject = selectedProjectId ? projects.find((p) => p.id === selectedProjectId) ?? null : null;
 
   const commit = async (): Promise<boolean> => {
     if (isDirty) {
@@ -312,7 +323,7 @@ function TaskDetailInner({
   const run = useCommitOnLeave({
     isDirty: isDirty || bodyDirty,
     invalid: invalidField,
-    onInvalid: () => setField(invalidField ?? "title"),
+    onInvalid: () => {},
     commit,
     onPhase: setPhase,
   });
@@ -322,32 +333,74 @@ function TaskDetailInner({
     return () => registerFlush?.(null);
   }, [registerFlush, run]);
 
+  // 자동 저장 (입력 멈춤 600ms 후 저장)
+  useEffect(() => {
+    if ((!isDirty && !bodyDirty) || invalidField) return;
+    const timer = window.setTimeout(() => {
+      void run();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [isDirty, bodyDirty, invalidField, draft, bodyDoc, run]);
+
   const leave = (action: () => void) => {
     void run().then((ok) => {
       if (ok) action();
     });
   };
 
-  /** 그대로 복사 — 현재 내용 그대로 복제한 뒤 새로 생긴 할 일 상세로 즉시 이동합니다. */
+  const cycleTaskChk = () => {
+    if (draft.status === "미완료" || draft.status === "대기 중" || draft.status === "취소") {
+      set("status", "진행 중");
+    } else if (draft.status === "진행 중") {
+      set("status", "완료");
+      set("doneAt", draft.doneAt || todayISO());
+    } else {
+      set("status", "미완료");
+      set("doneAt", "");
+    }
+  };
+
+  const handleCreateCategory = () => {
+    const name = newCatName.trim();
+    if (!name) return;
+    addCategory(name);
+    set("category", name as TaskCategory);
+    setNewCatName("");
+    setCreatingCat(false);
+  };
+
+  const handleCreateProject = async () => {
+    const name = newProjName.trim();
+    if (!name) return;
+    const created = await create("projects", {
+      title: name,
+      kind: "프로젝트",
+      category: draft.category,
+      status: "미완료",
+      date: todayISO(),
+    });
+    if (created) set("projectIds", [created.id]);
+    setNewProjName("");
+    setCreatingProj(false);
+  };
+
   const handleQuickCopy = async () => {
     if (copying || isProject) return;
     setCopying(true);
     try {
       const ok = await run();
       if (!ok) return;
-      const spans = spansFromMarkdown(draft.memo);
+      const spans = spansFromMarkdown(withDdayFlag(draft.memo, draft.dday));
       const day = draft.date || null;
-      const timed = draft.timed && !!day;
-      const start = timed ? draft.startTime || "09:00" : null;
-      const end = timed && draft.endTime && draft.endTime > (draft.startTime || "09:00") ? draft.endTime : null;
+      const timed = !!day && !!draft.startTime;
       const created = await create("projects", {
         title: draft.title.trim() || "제목 없음",
         kind: "할 일",
         category: draft.category,
         status: "미완료",
         date: day,
-        startTime: start,
-        endTime: end,
+        startTime: timed ? draft.startTime : null,
+        endTime: timed && draft.endTime && draft.endTime > draft.startTime ? draft.endTime : null,
         due: draft.due || null,
         doneAt: null,
         urgent: draft.urgent,
@@ -375,7 +428,6 @@ function TaskDetailInner({
     }
   };
 
-  /** 수정해서 복사 — 원본 날짜와 내용을 채운 새 할 일 창을 열어 프로젝트·내용을 고쳐 추가합니다. */
   const handleEditCopy = async () => {
     if (copying || isProject) return;
     const ok = await run();
@@ -386,14 +438,14 @@ function TaskDetailInner({
       category: draft.category,
       status: "미완료",
       date: draft.date,
-      startTime: draft.timed && draft.date ? draft.startTime || "09:00" : null,
-      endTime: draft.timed && draft.date && draft.endTime ? draft.endTime : null,
+      startTime: draft.date && draft.startTime ? draft.startTime : null,
+      endTime: draft.date && draft.startTime && draft.endTime ? draft.endTime : null,
       due: draft.due,
       projectIds: [...draft.projectIds],
       urgent: draft.urgent,
       important: draft.important,
       hidden: draft.hidden,
-      memo: draft.memo,
+      memo: withDdayFlag(draft.memo, draft.dday),
       bodyMarkdown: bodyDoc && !isEmptyDoc(bodyDoc) ? docToMarkdown(bodyDoc) : "",
       isCopy: true,
     };
@@ -405,489 +457,438 @@ function TaskDetailInner({
     }
   };
 
-  const project = task.projectIds.length > 0 ? data.projects.find((item) => item.id === task.projectIds[0]) ?? null : null;
-  const categories = categoryOptions;
-  /** 새 프로젝트를 만들고 이 할 일에 바로 연결합니다 (Notion DB에 생성). */
-  const createProject = async (title: string): Promise<string | null> => {
-    const created = await create("projects", {
-      title,
-      kind: "프로젝트",
-      category: draft.category,
-      status: "미완료",
-      date: todayISO(),
-    });
-    if (!created) return null;
-    return created.id;
-  };
-  /** A10: a project itself carries no 대기/긴급/중요 — only its tasks do. */
-  const isProject = draft.kind === "프로젝트";
-  const statusOptions = isProject ? TASK_STATUSES.filter((status) => status !== "대기 중") : TASK_STATUSES;
-  /** A29: 할 일의 `이번 주 꼭` 은 긴급·중요를 함께 켠 표시입니다. */
-  const weeklyMust = draft.urgent && draft.important;
+  const notionUrl = notionPageUrl(task);
+  const theme = ENTRY_THEME.task;
 
-  const badges = [
-    /* A41: 프로젝트 자체에는 긴급·중요가 없습니다 — 배지도 개별 할 일에만 붙입니다. */
-    !isProject && (draft.urgent || draft.important)
-      ? [draft.urgent ? "긴급" : "", draft.important ? "중요" : ""].filter(Boolean).join("·")
-      : null,
-    draft.hidden ? "숨김" : null,
-    draft.history ? "기록" : null,
-    draft.extra.length > 0 ? `추가 속성 ${draft.extra.length}` : null,
-    isProject ? "프로젝트" : null,
-  ].filter((badge): badge is string => !!badge);
-
-  return (
-    <DetailShell
-      open
-      onBack={() => leave(onBack)}
-      onClose={() => leave(onCloseDetail)}
-      label={isProject ? "프로젝트" : "할 일"}
-      ariaLabel={`${task.kind} · ${draft.category}`}
-      subtitle={project ? project.title : undefined}
-      notionUrl={notionPageUrl(task)}
-      sideBySide={sideBySide}
-      status={
-        <SaveState
-          dirty={isDirty || bodyDirty}
-          saving={phase === "saving"}
-          saved={phase === "saved"}
-          error={invalidField === "title" && field !== "title" ? "제목을 입력해 주세요" : null}
-        />
-      }
-      trashed={task.trash}
-      extraActions={
-        !isProject && !task.trash ? (
-          <>
-            <button
-              type="button"
-              data-task-detail-copy="quick"
-              disabled={copying}
-              onClick={() => void handleQuickCopy()}
-              aria-label="그대로 복사"
-              title="같은 내용으로 즉시 복사하고 새 할 일로 이동"
-              className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
-            >
-              <CopyIcon size={13} />
-              <span className="sm:hidden">바로복사</span>
-              <span className="hidden sm:inline">그대로 복사</span>
-            </button>
-            <button
-              type="button"
-              data-task-detail-copy="edit"
-              disabled={copying}
-              onClick={() => void handleEditCopy()}
-              aria-label="수정해서 복사"
-              title="내용·프로젝트를 수정해서 복사"
-              className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[calc(13px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200 hover:text-ink-900 disabled:opacity-40 sm:text-[calc(13.5px*var(--fs))]"
-            >
-              <PencilIcon size={13} />
-              <span className="sm:hidden">수정복사</span>
-              <span className="hidden sm:inline">수정해서 복사</span>
-            </button>
-          </>
-        ) : null
-      }
-      onRestore={() => void update("projects", task.id, { trash: false })}
-      onTrash={() => {
-        void remove("projects", task.id);
-        onCloseDetail();
-      }}
-    >
-      <div className="pt-1">
-        <InlineTitle
-          value={draft.title}
-          onChange={(value) => set("title", value)}
-          active={field === "title"}
-          onActivate={() => setField("title")}
-          onDone={() => setField(null)}
-          invalid={invalidField === "title"}
-          placeholder={isProject ? "프로젝트 이름" : "제목 없음"}
-        />
+  const content = (
+    <>
+      {/* 상단 컬러 바 (할 일 = 딥 그린 #00492C) */}
+      <div className="-mx-5 -mt-4 overflow-hidden rounded-t-2xl">
+        <div className="h-[6px] w-full" style={{ backgroundColor: theme.bar }} />
       </div>
 
-      {isProject ? (
-        <div className="mt-1">
+      <div className="mt-3 space-y-3">
+        {/* 상단 헤더: 뒤로가기 · 할 일 배지 · 자동 저장 상태 */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => leave(onBack)}
+              aria-label="뒤로"
+              className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-paper-300 bg-white text-[14px] text-ink-600 transition hover:bg-paper-100 hover:text-ink-900"
+            >
+              ‹
+            </button>
+            <span
+              className="inline-flex flex-none items-center rounded-lg px-2.5 py-1 text-[12.5px] font-bold"
+              style={{ backgroundColor: theme.activeBg, color: theme.activeText }}
+            >
+              {isProject ? "프로젝트" : "할 일"}
+            </span>
+            {selectedProject ? (
+              <span className="truncate text-[12px] font-medium text-ink-500">· {selectedProject.title}</span>
+            ) : null}
+          </div>
+          <SaveState
+            dirty={isDirty || bodyDirty}
+            saving={phase === "saving"}
+            saved={phase === "saved"}
+            error={invalidField === "title" ? "제목을 입력해 주세요" : null}
+          />
+        </div>
+
+        {/* 상태 | 긴급 / 중요 / 이번 주 꼭 */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={draft.status}
+            onChange={(e) => {
+              const next = e.target.value as TaskStatus;
+              set("status", next);
+              if (next === "완료" && !draft.doneAt) set("doneAt", todayISO());
+              if (next !== "완료") set("doneAt", "");
+              if (isProject) set("history", next === "완료");
+            }}
+            aria-label="진행 상태"
+            className="h-7 rounded-lg border border-paper-300 bg-white px-2 text-[12.5px] font-semibold text-ink-900"
+          >
+            {statusOptions.map((s) => (
+              <option key={s} value={s}>{taskStatusLabel(s)}</option>
+            ))}
+          </select>
+          {!isProject ? (
+            <>
+              <span className="mx-0.5 h-3.5 w-px bg-paper-300" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => set("urgent", !draft.urgent)}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition",
+                  draft.urgent ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-paper-300 bg-white text-ink-600",
+                )}
+              >
+                긴급
+              </button>
+              <button
+                type="button"
+                onClick={() => set("important", !draft.important)}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition",
+                  draft.important ? "border-blue-500 bg-blue-50 text-blue-700" : "border-paper-300 bg-white text-ink-600",
+                )}
+              >
+                중요
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !weeklyMust;
+                  set("urgent", next);
+                  set("important", next);
+                }}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition",
+                  weeklyMust ? "border-rose-500 bg-rose-50 font-semibold text-rose-700" : "border-paper-300 bg-white text-ink-600",
+                )}
+              >
+                ★ 이번 주 꼭
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="mx-0.5 h-3.5 w-px bg-paper-300" aria-hidden="true" />
+              <button
+                type="button"
+                data-task-now="true"
+                aria-pressed={draft.hidden}
+                title="프라이버시 모드 시 이 프로젝트 전체 가림"
+                onClick={() => set("hidden", !draft.hidden)}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition",
+                  draft.hidden
+                    ? "border-ink-900 bg-ink-900 text-white"
+                    : "border-paper-300 bg-white text-ink-600",
+                )}
+              >
+                <EyeIcon off={draft.hidden} size={13} />
+                프라이버시 가림
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* 대기 중 상세 */}
+        {draft.status === "대기 중" && !isProject ? (
+          <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5 text-[12px]">
+            <div className="flex items-center gap-2">
+              <span className="w-14 flex-none font-semibold text-amber-800">대기 대상</span>
+              <input
+                value={draft.waitFor}
+                onChange={(e) => set("waitFor", e.target.value)}
+                placeholder="누구·무엇을 기다리는지"
+                className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-14 flex-none font-semibold text-amber-800">대기 내용</span>
+              <input
+                value={draft.waitNote}
+                onChange={(e) => set("waitNote", e.target.value)}
+                placeholder="다음에 할 일"
+                className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-14 flex-none font-semibold text-amber-800">확인일</span>
+              <input
+                type="date"
+                value={draft.checkedAt}
+                onChange={(e) => set("checkedAt", e.target.value)}
+                className="h-7 w-[9.2rem] rounded-lg border border-paper-300 bg-white px-2 text-[12px] tabular-nums outline-none"
+              />
+              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 3))} className="btn-outline btn-xs">3일 뒤</button>
+              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 7))} className="btn-outline btn-xs">1주 뒤</button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* 취소 사유 */}
+        {draft.status === "취소" ? (
+          <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/50 px-2.5 py-1.5">
+            <span className="flex-none whitespace-nowrap text-[12px] font-semibold text-rose-700">취소 사유</span>
+            <input
+              value={draft.cancelReason}
+              onChange={(e) => set("cancelReason", e.target.value)}
+              placeholder="간단한 취소 사유 입력"
+              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink-900 outline-none placeholder:text-rose-300"
+            />
+          </div>
+        ) : null}
+
+        {/* 제목 + 3단계 체크박스 */}
+        <div className="flex items-center gap-2.5 border-b border-paper-300 pb-2">
+          {!isProject ? (
+            <button
+              type="button"
+              onClick={cycleTaskChk}
+              aria-label="상태 전환"
+              className={cn(
+                "flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md border-2 transition",
+                draft.status === "완료"
+                  ? "border-[#00492C] bg-[#00492C] text-white"
+                  : draft.status === "진행 중"
+                    ? "border-[#00492C] bg-emerald-50 text-[#00492C]"
+                    : "border-[#00492C] bg-white",
+              )}
+            >
+              {draft.status === "완료" ? <CheckIcon size={12} /> : draft.status === "진행 중" ? <PlayTriIcon size={10} /> : null}
+            </button>
+          ) : null}
+          <input
+            value={draft.title}
+            onChange={(e) => set("title", e.target.value)}
+            placeholder={isProject ? "프로젝트 이름" : "할 일 제목"}
+            className={cn(
+              "min-w-0 flex-1 bg-transparent text-[calc(19px*var(--fs))] font-bold text-ink-900 outline-none placeholder:text-ink-300",
+              invalidField === "title" && "placeholder:text-rose-400",
+            )}
+          />
+        </div>
+
+        {/* 프로젝트 아이콘 선택 (프로젝트 카드 전용) */}
+        {isProject ? (
           <ProjectIconPicker
             value={draft.icon}
             onChange={(next) => set("icon", next)}
             seed={task.id}
             category={draft.category}
           />
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* 상태 | 긴급·중요 | NOW·이번 주 꼭 */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <InlineStatus
-          value={draft.status}
-          options={statusOptions}
-          toneOf={statusPill}
-          labelOf={taskStatusLabel}
-          onChange={(value) => {
-            set("status", value);
-            /* A52: 프로젝트를 완료로 바꾸면 기록으로도 함께 넘어갑니다. */
-            if (isProject) set("history", value === "완료");
-            setField(null);
-          }}
-        />
-        {!isProject ? (
-          <>
-            <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
-            <InlineFlags
-              flags={[
-                { key: "urgent", label: "긴급", on: draft.urgent },
-                { key: "important", label: "중요", on: draft.important },
-              ]}
-              onToggle={(key) => {
-                if (key === "urgent") set("urgent", !draft.urgent);
-                if (key === "important") set("important", !draft.important);
+        {/* 분류(왼쪽) ↔ 프로젝트(오른쪽) */}
+        <div className={cn("grid grid-cols-1 gap-2", !isProject && "sm:grid-cols-2")}>
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+            <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
+            <select
+              value={draft.category}
+              onChange={(e) => {
+                if (e.target.value === "__new__") {
+                  setCreatingCat(true);
+                  return;
+                }
+                set("category", e.target.value as TaskCategory);
               }}
-            />
-          </>
-        ) : null}
-        <span aria-hidden="true" className="mx-0.5 text-paper-300">|</span>
-        {/* 숨김 토글 — 눈 뜸(보임) / 눈 감김(일코 시 숨김) */}
-        <button
-          type="button"
-          data-task-now="true"
-          aria-pressed={draft.hidden}
-          aria-label={draft.hidden ? "숨김 해제" : "숨김"}
-          title={draft.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 누르면 프라이버시 모드에서 이 항목을 가립니다"}
-          onClick={() => set("hidden", !draft.hidden)}
-          className={cn(
-            "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-full border transition",
-            draft.hidden
-              ? "border-ink-900 bg-ink-900 text-white"
-              : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-          )}
-        >
-          <EyeIcon off={draft.hidden} size={14} />
-        </button>
-        {!isProject ? (
-          <button
-            type="button"
-            aria-pressed={weeklyMust}
-            aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
-            title="이번 주 꼭 — 긴급과 중요를 함께 켭니다. 주간 화면 위쪽에 고정됩니다."
-            onClick={() => {
-              set("urgent", !weeklyMust);
-              set("important", !weeklyMust);
-            }}
-            className={cn(
-              "inline-flex h-[26px] flex-none whitespace-nowrap items-center gap-1 rounded-full border px-2 text-[calc(13.5px*var(--fs))] transition",
-              weeklyMust
-                ? "border-amber-300 bg-amber-50 text-amber-700"
-                : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-            )}
-          >
-            <StarIcon size={13} filled={weeklyMust} className={weeklyMust ? "text-amber-400" : undefined} />
-            이번 주 꼭
-          </button>
-        ) : null}
-      </div>
-
-      {draft.status === "대기 중" && !isProject ? (
-        <DetailSection
-          title={
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              기다리는 중
-            </span>
-          }
-        >
-          <FieldRow label="대기 대상">
-            <InlineText
-              label="대기 대상"
-              bare
-              value={draft.waitFor}
-              onChange={(value) => set("waitFor", value)}
-              active={field === "waitFor"}
-              onActivate={() => setField("waitFor")}
-              onDone={() => setField(null)}
-              placeholder="누구·무엇을 기다리는지"
-            />
-          </FieldRow>
-          <FieldRow label="대기 내용">
-            <InlineText
-              label="대기 내용"
-              bare
-              value={draft.waitNote}
-              onChange={(value) => set("waitNote", value)}
-              active={field === "waitNote"}
-              onActivate={() => setField("waitNote")}
-              onDone={() => setField(null)}
-              placeholder="다음에 할 일"
-            />
-          </FieldRow>
-          <FieldRow label="확인일">
-            <div className="flex flex-wrap items-center gap-1">
-              <InlineText
-                label="확인일"
-                bare
-                nowrap
-                type="date"
-                value={draft.checkedAt}
-                onChange={(value) => set("checkedAt", value)}
-                active={field === "checkedAt"}
-                onActivate={() => setField("checkedAt")}
-                onDone={() => setField(null)}
-                display={draft.checkedAt ? `${formatShort(draft.checkedAt)}(${weekdayKo(draft.checkedAt)})` : undefined}
-                placeholder="확인일 없음"
-              />
-              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 3))} className="btn-outline btn-xs whitespace-nowrap">
-                3일 뒤
-              </button>
-              <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 7))} className="btn-outline btn-xs whitespace-nowrap">
-                1주 뒤
-              </button>
-              {draft.checkedAt ? (
-                <button type="button" onClick={() => set("checkedAt", "")} className="btn-ghost btn-xs whitespace-nowrap">
-                  지우기
-                </button>
-              ) : null}
-            </div>
-          </FieldRow>
-        </DetailSection>
-      ) : null}
-
-      {draft.status === "취소" ? (
-        <DetailSection title="취소 사유">
-          <InlineText
-            label="취소 사유"
-            bare
-            singleLine
-            value={draft.cancelReason}
-            onChange={(value) => set("cancelReason", value)}
-            active={field === "cancelReason"}
-            onActivate={() => setField("cancelReason")}
-            onDone={() => setField(null)}
-            placeholder="왜 취소되었나요? (선택)"
-          />
-          <div className="mt-1 flex flex-wrap gap-1">
-            {["일정 변경", "필요 없어짐", "다른 일 우선", "외부 사정"].map((reason) => (
-              <button
-                key={reason}
-                type="button"
-                onClick={() => set("cancelReason", reason)}
-                className={cn(
-                  "rounded-full border px-2 py-[2px] text-[calc(13px*var(--fs))] transition",
-                  draft.cancelReason === reason
-                    ? "border-ink-900 bg-ink-900 text-paper-50"
-                    : "border-paper-300 bg-white text-ink-400 hover:border-ink-400",
-                )}
-              >
-                {reason}
-              </button>
-            ))}
-          </div>
-        </DetailSection>
-      ) : null}
-
-      <div className="mt-2.5 border-t border-paper-200 pt-1.5">
-        {!isProject ? (
-          <FieldRow label="프로젝트" align="start">
-            <div className="pt-[2px]">
-              <ProjectPicker
-                projects={data.projects.filter((item) => item.kind === "프로젝트" && !item.trash && item.id !== task.id)}
-                value={draft.projectIds}
-                onChange={(ids) => set("projectIds", ids)}
-                onCreate={createProject}
-              />
-            </div>
-          </FieldRow>
-        ) : null}
-
-        <FieldRow label="일시" align="start">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="inline-flex flex-none items-center gap-1 whitespace-nowrap">
-                <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">진행일</span>
-                <InlineText
-                  label="진행일"
-                  bare
-                  nowrap
-                  type="date"
-                  value={draft.date}
-                  onChange={(value) => set("date", value)}
-                  active={field === "date"}
-                  onActivate={() => setField("date")}
-                  onDone={() => setField(null)}
-                  display={draft.date ? `${formatShort(draft.date)}(${weekdayKo(draft.date)})` : undefined}
-                  placeholder="없음"
-                  onClear={() => set("date", "")}
-                />
-              </span>
-              <span aria-hidden="true" className="text-paper-400">|</span>
-              <span className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap">
-                <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] text-ink-400">마감일</span>
-                <InlineText
-                  label="마감일"
-                  bare
-                  nowrap
-                  type="date"
-                  value={draft.due}
-                  onChange={(value) => set("due", value)}
-                  active={field === "due"}
-                  onActivate={() => setField("due")}
-                  onDone={() => setField(null)}
-                  display={draft.due ? `${formatShort(draft.due)}(${weekdayKo(draft.due)})` : undefined}
-                  placeholder="없음"
-                  onClear={() => set("due", "")}
-                />
-              </span>
-              <span aria-hidden="true" className="text-paper-400">|</span>
-              <button
-                type="button"
-                aria-pressed={draft.timed}
-                aria-label={draft.timed ? "시간 지정 끄기" : "시간 지정 켜기"}
-                /* A105: 진행일을 비워 둔 채로도 시간 지정을 켤 수 있습니다 — 날짜를 강제로 채우지 않습니다. */
-                onClick={() => set("timed", !draft.timed)}
-                className={cn(
-                  "flex-none whitespace-nowrap rounded-full border px-2 py-[2px] text-[calc(12.5px*var(--fs))] leading-5 transition",
-                  draft.timed
-                    ? "border-ink-900 bg-ink-900 text-paper-50"
-                    : "border-paper-300 bg-white text-ink-400 hover:border-ink-400 hover:text-ink-700",
-                )}
-              >
-                시간 지정
-              </button>
-              {draft.timed ? (
-                <span className="flex flex-nowrap items-center gap-0.5">
-                  <InlineText
-                    label="시작"
-                    bare
-                    type="time"
-                    value={draft.startTime}
-                    onChange={(value) => set("startTime", value)}
-                    active={field === "startTime"}
-                    onActivate={() => setField("startTime")}
-                    onDone={() => setField(null)}
-                    display={formatTimeKo(draft.startTime)}
-                    nowrap
+              className="min-w-0 bg-transparent font-semibold text-ink-900 outline-none"
+            >
+              {categoryOptions.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+              <option value="__new__">+ 새로 만들기</option>
+            </select>
+          </label>
+          {!isProject ? (
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+              <span className="flex-none whitespace-nowrap text-ink-500">프로젝트</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {selectedProject ? (
+                  <span
+                    className="h-2.5 w-2.5 flex-none rounded-full"
+                    style={{ backgroundColor: pastelOf(selectedProject.id).line }}
                   />
-                  <span className="px-0.5 text-[calc(13.5px*var(--fs))] text-ink-300">–</span>
-                  <InlineText
-                    label="종료"
-                    bare
-                    type="time"
-                    value={draft.endTime}
-                    onChange={(value) => set("endTime", value)}
-                    active={field === "endTime"}
-                    onActivate={() => setField("endTime")}
-                    onDone={() => setField(null)}
-                    display={draft.endTime ? formatTimeKo(draft.endTime) : undefined}
-                    placeholder="종료"
-                    nowrap
-                  />
-                </span>
-              ) : null}
-            </div>
-            {draft.timed && !draft.date ? (
-              <p data-timed-without-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-ink-400">
-                진행일을 비워 두면 시각은 저장되지 않습니다. 진행일을 정하면 함께 저장됩니다.
-              </p>
-            ) : null}
-            {draft.date && draft.due && draft.due < draft.date ? (
-              <p data-due-before-date="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-                마감일이 진행일보다 빠릅니다 — 적은 그대로 저장됩니다.
-              </p>
-            ) : null}
-            {draft.timed && draft.endTime && draft.endTime <= (draft.startTime || "09:00") ? (
-              <p data-end-before-start="true" className="text-[calc(12.5px*var(--fs))] leading-snug text-rose-600">
-                종료가 시작보다 빠릅니다. 할 일은 자정을 넘길 수 없어 종료 시간 없이 저장됩니다.
-              </p>
-            ) : null}
-          </div>
-        </FieldRow>
-
-        <FieldRow label="분류">
-          <InlineChoice<string>
-            label="분류"
-            bare
-            value={draft.category}
-            options={categories}
-            onChange={(value) => set("category", value as TaskCategory)}
-            onCreate={(name) => addCategory(name)}
-          />
-        </FieldRow>
-
-        {!isProject ? (
-          <FieldRow label="색">
-            <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-              {EVENT_COLORS.map((choice) => {
-                const current = taskColorOf(task.id) ?? "default";
-                const active = current === choice.key;
-                return (
-                  <button
-                    key={choice.key}
-                    type="button"
-                    data-task-detail-color={choice.key}
-                    onClick={() => setTaskColor(task.id, choice.key)}
-                    aria-label={choice.key === "default" ? "기본색(프로젝트·분류 따름)" : choice.label}
-                    aria-pressed={active}
-                    title={choice.key === "default" ? "기본색(프로젝트·분류 따름)" : choice.label}
-                    className={cn(
-                      "h-5 w-5 rounded-full border border-black/10 transition",
-                      choice.swatch,
-                      active ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
-                    )}
-                  />
-                );
-              })}
-              {taskColorOf(task.id) ? (
-                <button
-                  type="button"
-                  onClick={() => setTaskColor(task.id, "default")}
-                  className="ml-1 rounded-full bg-paper-200 px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-500 transition hover:bg-paper-300"
+                ) : null}
+                <select
+                  value={selectedProjectId}
+                  onChange={(e) => {
+                    if (e.target.value === "__new__") {
+                      setCreatingProj(true);
+                      return;
+                    }
+                    set("projectIds", e.target.value ? [e.target.value] : []);
+                  }}
+                  className="min-w-0 truncate bg-transparent font-semibold text-ink-900 outline-none"
                 >
-                  기본색
-                </button>
-              ) : (
-                <span className="text-[calc(12px*var(--fs))] text-ink-400">분류 기본색</span>
+                  <option value="">없음 (Inbox)</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>{p.title}</option>
+                  ))}
+                  <option value="__new__">+ 새로 만들기</option>
+                </select>
+              </span>
+            </label>
+          ) : null}
+        </div>
+
+        {/* 인라인 새 분류 / 새 프로젝트 */}
+        {creatingCat ? (
+          <div className="flex items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 px-2.5 py-1.5">
+            <input
+              autoFocus
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleCreateCategory();
+                }
+              }}
+              placeholder="새 분류 이름"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+            />
+            <button type="button" onClick={handleCreateCategory} className="btn-primary btn-xs px-2.5">추가</button>
+            <button type="button" onClick={() => setCreatingCat(false)} className="btn-ghost btn-xs px-2">취소</button>
+          </div>
+        ) : null}
+        {creatingProj ? (
+          <div className="flex items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 px-2.5 py-1.5">
+            <input
+              autoFocus
+              value={newProjName}
+              onChange={(e) => setNewProjName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleCreateProject();
+                }
+              }}
+              placeholder="새 프로젝트 이름"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+            />
+            <button type="button" onClick={() => void handleCreateProject()} className="btn-primary btn-xs px-2.5">추가</button>
+            <button type="button" onClick={() => setCreatingProj(false)} className="btn-ghost btn-xs px-2">취소</button>
+          </div>
+        ) : null}
+
+        {/* 일시 카드 (단일 줄) */}
+        <div className="space-y-2 rounded-xl border border-paper-300 bg-white p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="whitespace-nowrap text-[12.5px] font-bold text-ink-700">일시</span>
+            <button
+              type="button"
+              disabled={!canDday}
+              onClick={() => set("dday", !draft.dday)}
+              className={cn(
+                "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                !canDday && "cursor-not-allowed opacity-40",
+                canDday && draft.dday ? "bg-ink-900 text-white" : "border border-paper-300 bg-paper-50 text-ink-600",
               )}
-            </div>
-          </FieldRow>
-        ) : null}
+            >
+              {canDday && draft.dday ? "● D-day 켜짐" : "○ D-day 꺼짐"}
+            </button>
+          </div>
 
-        {!isProject ? (
-          <FieldRow label="알림" align="start">
-            <div className="pt-[2px]">
-              <ReminderField
-                resource="projects"
-                targetId={task.id}
-                targetTitle={draft.title || task.title}
-                baseDate={draft.date || draft.due || task.date || task.due}
-                baseTime={draft.timed && draft.date ? draft.startTime || task.startTime : null}
-              />
-            </div>
-          </FieldRow>
-        ) : null}
-      </div>
-
-      {/* 메모(위) · 내용(아래) — 왼쪽 라벨 + 오른쪽 입력칸(비어 있으면 1줄, 작성 시 내용만큼 확장) */}
-      <div className="mt-2 border-t border-paper-200 pt-1.5">
-        <FieldRow label="메모" align="start">
-          <div className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5">
-              <InlineMemo
-              label="메모"
-              value={draft.memo}
-              onChange={(value) => set("memo", value)}
-              active={field === "memo"}
-              onActivate={() => setField("memo")}
-              onDone={() => setField(null)}
-              showLabel={false}
-              bare
-              placeholder="눌러서 메모 · 링크 적기"
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12.5px]">
+            <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">예정</span>
+            <input
+              type="date"
+              value={draft.date}
+              onChange={(e) => set("date", e.target.value)}
+              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => set("date", "")}
+              className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+              aria-label="예정일 지우기"
+            >
+              ×
+            </button>
+            <input
+              type="time"
+              value={draft.startTime}
+              onChange={(e) => {
+                const v = e.target.value;
+                set("startTime", v);
+                if (v && !draft.endTime) set("endTime", plusOneHour(v));
+              }}
+              className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
             />
           </div>
-        </FieldRow>
 
-        <FieldRow label="내용" align="start">
-          <div className="w-full">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12.5px]">
+            <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">마감</span>
+            <input
+              type="date"
+              value={draft.due}
+              onChange={(e) => set("due", e.target.value)}
+              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => set("due", "")}
+              className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+              aria-label="마감일 지우기"
+            >
+              ×
+            </button>
+            <span className="ml-auto whitespace-nowrap text-[11px] text-ink-400">D-day 전용</span>
+          </div>
+
+          <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[12.5px]">
+            <span className="w-9 flex-none whitespace-nowrap font-semibold text-[#00492C]">완료일</span>
+            <input
+              type="date"
+              value={draft.doneAt}
+              onChange={(e) => set("doneAt", e.target.value)}
+              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+            />
+            <span className="ml-auto whitespace-nowrap text-[11px] text-ink-400">체크 2번 시 자동</span>
+          </div>
+        </div>
+
+        {/* 메모 (dday 메타 완전 제거 + 포커스 시 서식 툴바 노출) */}
+        <div
+          className="space-y-1"
+          onFocus={() => setMemoFocused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMemoFocused(false);
+          }}
+        >
+          {memoFocused ? (
+            <div className="flex items-center gap-1 text-[11px] text-ink-500">
+              <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 font-bold">Ctrl+B</span>
+              <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 italic">Ctrl+I</span>
+              <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 line-through">Ctrl+Shift+S</span>
+              <span className="ml-auto text-[10.5px] text-ink-400">자동 저장</span>
+            </div>
+          ) : null}
+          <textarea
+            value={draft.memo}
+            onChange={(e) => set("memo", e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+                e.preventDefault();
+                wrapMemoSelection(e.currentTarget, "**", (next) => set("memo", next));
+              } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
+                e.preventDefault();
+                wrapMemoSelection(e.currentTarget, "*", (next) => set("memo", next));
+              } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                wrapMemoSelection(e.currentTarget, "~~", (next) => set("memo", next));
+              }
+            }}
+            rows={3}
+            placeholder="메모"
+            className="w-full resize-y rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(14px*var(--fs))] text-ink-900 outline-none focus:border-ink-600"
+          />
+        </div>
+
+        {/* 동적 섹션: 알림 */}
+        {showAlarm ? (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
+            <ReminderField
+              resource="projects"
+              targetId={task.id}
+              targetTitle={draft.title || task.title}
+              baseDate={draft.date || task.date || task.due}
+              baseTime={draft.startTime || task.startTime}
+            />
+          </div>
+        ) : null}
+
+        {/* 동적 섹션: 내용 (Notion 본문) */}
+        {showBody ? (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
             {bodyDoc === null ? (
-              <p className="rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-[calc(13px*var(--fs))] text-ink-300">
-                불러오는 중…
-              </p>
+              <p className="text-[12.5px] text-ink-400">불러오는 중…</p>
             ) : bodyEditing ? (
               <div>
                 <RichDocEditor
@@ -903,7 +904,7 @@ function TaskDetailInner({
                   onBlurOutside={() => setBodyEditing(false)}
                 />
                 {preserved.length > 0 ? (
-                  <p className="mt-1 text-[calc(12px*var(--fs))] text-ink-400">
+                  <p className="mt-1 text-[11.5px] text-ink-400">
                     보존된 노션 블록: {preserved.slice(0, 3).join(", ")}
                   </p>
                 ) : null}
@@ -912,8 +913,7 @@ function TaskDetailInner({
               <button
                 type="button"
                 onClick={() => setBodyEditing(true)}
-                aria-label="내용 수정"
-                className="w-full rounded-xl border border-paper-300/80 bg-paper-50/70 px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 transition hover:bg-paper-100"
+                className="w-full text-left text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-700"
               >
                 <DocView doc={bodyDoc} />
               </button>
@@ -924,121 +924,184 @@ function TaskDetailInner({
                   if (!bodyDoc) setBodyDoc(emptyDoc());
                   setBodyEditing(true);
                 }}
-                className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
+                className="w-full text-left text-[12.5px] text-ink-400 hover:text-ink-700"
               >
                 눌러서 내용 적기 (Notion 본문)
               </button>
             )}
           </div>
-        </FieldRow>
-      </div>
+        ) : null}
 
-      {/* A92/A95: 반복 할 일 묶음 일괄 관리 (순차 실행 + 빈 날짜 가드 + 속성 전체 동기화) */}
-      {task.repeatGroupId ? (() => {
-        const currentDate = (task.date || task.due || "").slice(0, 10);
-        const hasValidDate = /^\d{4}-\d{2}-\d{2}$/.test(currentDate);
-        const upcoming = data.projects.filter((item) => {
-          if (item.trash || item.repeatGroupId !== task.repeatGroupId) return false;
-          if (!hasValidDate) return item.id === task.id;
-          const itemDate = (item.date || item.due || "").slice(0, 10);
-          return Boolean(itemDate && itemDate >= currentDate);
-        });
-        if (upcoming.length <= 1) return null;
-        const runSequential = async (
-          fn: (item: ProjectTask) => Record<string, unknown> | null,
-          doneMsg: (count: number) => string,
-        ) => {
-          let count = 0;
-          for (const item of upcoming) {
-            const patch = fn(item);
-            if (!patch) continue;
-            await update("projects", item.id, patch, { silent: true });
-            count += 1;
-            await new Promise((resolve) => setTimeout(resolve, 120));
-          }
-          notify(doneMsg(count), "success");
-        };
-        return (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50/70 px-3 py-2 text-[calc(12.5px*var(--fs))]" data-repeat-bulk="true">
-            <span className="font-medium text-ink-700">반복 할 일 · 이후 {upcoming.length}건</span>
-            <button
-              type="button"
-              onClick={() => {
-                void runSequential(
-                  (item) =>
-                    item.id === task.id
-                      ? null
-                      : {
-                          title: draft.title.trim() || item.title,
-                          memo: draft.memo,
-                          category: draft.category,
-                          startTime: draft.timed ? draft.startTime || null : null,
-                          urgent: draft.urgent,
-                          important: draft.important,
-                        },
-                  (c) => `이후 반복 할 일 ${c}건에 내용을 일괄 적용했습니다`,
-                );
-              }}
-              className="btn-outline btn-xs bg-white"
-            >
-              이후 모두 내용·속성 적용
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void runSequential(
-                  (item) => ({ status: "완료", doneAt: doneDateFor(item) }),
-                  (c) => `이후 반복 할 일 ${c}건을 완료했습니다`,
-                );
-              }}
-              className="btn-outline btn-xs bg-white"
-            >
-              이후 모두 완료
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void runSequential(
-                  () => ({ trash: true }),
-                  (c) => `이후 반복 할 일 ${c}건을 휴지통으로 옮겼습니다`,
-                ).then(() => onCloseDetail?.());
-              }}
-              className="btn-ghost btn-xs text-rose-500 hover:bg-rose-50"
-            >
-              이후 모두 삭제
-            </button>
-          </div>
-        );
-      })() : null}
-
-      {/* 자주 쓰지 않는 설정 — 기본은 접힘, 켜 둔 값은 배지로 보입니다. */}
-      <MoreOptions badges={badges}>
-        <FieldRow label="유형">
-          <InlineChoice label="유형" bare value={draft.kind} options={["할 일", "프로젝트"]} onChange={(value) => set("kind", value)} />
-        </FieldRow>
-        <ToggleRow
-          checked={draft.hidden}
-          onChange={(value) => set("hidden", value)}
-          label="프라이버시 모드 시 가림"
-          description="상단 눈 아이콘을 감았을 때 이 항목을 가립니다"
-        />
-        <ToggleRow
-          checked={draft.history}
-          onChange={(value) => {
-            set("history", value);
-            /* A52: 기록으로 보내면 프로젝트는 완료로 함께 바뀝니다. */
-            if (isProject && value) set("status", "완료");
-          }}
-          label="기록"
-          description="끝난 기록으로 옮겨 목록에서 감춥니다 — 프로젝트는 완료로 함께 바뀝니다"
-        />
-        {draft.extra.length > 0 ? (
-          <div className="pt-1.5">
-            <p className="mb-1 text-[calc(13px*var(--fs))] text-ink-400">추가 속성 (Notion)</p>
-            <DynamicProperties extra={draft.extra} schema={schema} onChange={(next) => set("extra", next)} />
+        {/* 동적 섹션: 색상 */}
+        {showColor ? (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 p-2.5">
+            {EVENT_COLORS.map((choice) => {
+              const active = (taskColorOf(task.id) ?? "default") === choice.key;
+              return (
+                <button
+                  key={choice.key}
+                  type="button"
+                  data-task-color={choice.key}
+                  aria-label={choice.label}
+                  aria-pressed={active}
+                  title={choice.label}
+                  onClick={() => setTaskColor(task.id, choice.key)}
+                  className={cn(
+                    "h-[20px] w-[20px] rounded-full border border-black/10 transition",
+                    choice.swatch,
+                    active ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
+                  )}
+                />
+              );
+            })}
           </div>
         ) : null}
-      </MoreOptions>
-    </DetailShell>
+
+        {/* 동적 섹션: 세부 속성 */}
+        {showExtra ? (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
+            <DynamicProperties
+              extra={draft.extra}
+              schema={schema}
+              onChange={(next) => set("extra", next)}
+            />
+          </div>
+        ) : null}
+
+        {/* 점선 동적 버튼 */}
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowAlarm((v) => !v)}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 알림
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowBody((v) => !v);
+              if (!showBody && bodyDoc && isEmptyDoc(bodyDoc)) setBodyEditing(true);
+            }}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              showBody && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 내용(본문)
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowColor((v) => !v)}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              showColor && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 색상
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowExtra((v) => !v)}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              showExtra && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 세부 속성
+          </button>
+        </div>
+
+        {/* 하단 푸터 (4개 액션 유지) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-paper-200 pt-3">
+          <div className="flex flex-wrap items-center gap-1">
+            {notionUrl ? (
+              <a
+                href={notionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900"
+              >
+                ↗ 노션에서 열기
+              </a>
+            ) : null}
+            {!isProject && !task.trash ? (
+              <>
+                <button
+                  type="button"
+                  data-task-detail-copy="quick"
+                  disabled={copying}
+                  onClick={() => void handleQuickCopy()}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
+                >
+                  <CopyIcon size={12} /> 그대로 복사
+                </button>
+                <button
+                  type="button"
+                  data-task-detail-copy="edit"
+                  disabled={copying}
+                  onClick={() => void handleEditCopy()}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
+                >
+                  <PencilIcon size={12} /> 수정해서 복사
+                </button>
+              </>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {task.trash ? (
+              <button
+                type="button"
+                onClick={() => void update("projects", task.id, { trash: false })}
+                className="rounded-lg border border-paper-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-ink-700 hover:bg-paper-100"
+              >
+                복원
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  void remove("projects", task.id);
+                  onCloseDetail();
+                }}
+                className="rounded-lg px-2.5 py-1 text-[12px] font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                삭제
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
+  if (sideBySide) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="false"
+        aria-label={`${task.kind} · ${draft.category}`}
+        className="fixed left-4 top-1/2 z-50 max-h-[88vh] w-[min(92vw,520px)] -translate-y-1/2 overflow-y-auto rounded-2xl border border-paper-300 bg-paper-50 px-5 pb-4 pt-4 shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={() => leave(onCloseDetail)}
+          aria-label="닫기"
+          className="absolute right-3.5 top-3.5 z-10 flex h-7 w-7 items-center justify-center rounded-full text-ink-500 transition hover:bg-paper-200 hover:text-ink-900"
+        >
+          ×
+        </button>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <Modal open onClose={() => leave(onCloseDetail)} title="" size="md">
+      {content}
+    </Modal>
   );
 }
