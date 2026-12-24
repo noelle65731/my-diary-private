@@ -1,7 +1,7 @@
 "use client";
 
 import { pushToast } from "@/lib/toast-bus";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSettings } from "@/state/settings";
 import type { Tone } from "@/components/common/tone";
 import { EVENT_COLORS, eventColorKeyOf, eventColorTone, type EventColorKey } from "@/components/common/event-colors";
@@ -47,39 +47,66 @@ interface CategoryColorContextValue {
 const CategoryColorContext = createContext<CategoryColorContextValue | null>(null);
 
 export function CategoryColorProvider({ children }: { children: ReactNode }) {
-  const { settings, set: setSetting } = useSettings();
+  const { settings, set: setSetting, revision } = useSettings();
   const [colors, setColors] = useState<CategoryColorMap>({});
+  const colorsRef = useRef<CategoryColorMap>({});
+  colorsRef.current = colors;
+  const didInitialSync = useRef(false);
+  const localLoaded = useRef(false);
 
   useEffect(() => {
-    setColors(read());
+    const initial = read();
+    colorsRef.current = initial;
+    localLoaded.current = true;
+    setColors(initial);
   }, []);
 
-  /** A108: 노션 [설정목록]에서 내려온 분류 색을 합쳐 기기 간 동기화합니다. */
+  /** A108/A111: 노션 [설정목록]과 쌍방 동기화 — 최초 1회 PC 로컬 색을 올리고, 이후에는 원격(삭제 포함)을 따릅니다. */
   useEffect(() => {
-    const remote = settings.categoryColors;
-    if (!remote || Object.keys(remote).length === 0) return;
-    setColors((current) => {
-      let changed = false;
-      const next: CategoryColorMap = { ...current };
-      for (const [category, value] of Object.entries(remote)) {
+    if (!localLoaded.current) return;
+    const rawRemote = settings.categoryColors;
+    const remote: CategoryColorMap = {};
+    if (rawRemote && typeof rawRemote === "object") {
+      for (const [category, value] of Object.entries(rawRemote)) {
         const key = eventColorKeyOf(typeof value === "string" ? value : null);
-        if (key && key !== "default" && next[category] !== key) {
-          next[category] = key;
-          changed = true;
-        }
+        if (key && key !== "default") remote[category] = key;
       }
-      if (!changed) return current;
+    }
+    const local = colorsRef.current;
+
+    if (!didInitialSync.current) {
+      if (revision === 0 && Object.keys(remote).length === 0) return;
+      didInitialSync.current = true;
+      const merged: CategoryColorMap = { ...local, ...remote };
+      const missingOnRemote = Object.keys(local).some((k) => !(k in remote));
+      colorsRef.current = merged;
+      setColors(merged);
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
       } catch {
         /* noop */
       }
-      return next;
-    });
-  }, [settings.categoryColors]);
+      if (missingOnRemote) setSetting("categoryColors", merged);
+      return;
+    }
+
+    const same =
+      Object.keys(local).length === Object.keys(remote).length &&
+      Object.entries(remote).every(([k, v]) => local[k] === v);
+    if (same) return;
+    colorsRef.current = remote;
+    setColors(remote);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+    } catch {
+      /* noop */
+    }
+  }, [settings.categoryColors, revision, setSetting]);
 
   const write = useCallback(
     (next: CategoryColorMap) => {
+      didInitialSync.current = true;
+      colorsRef.current = next;
       setColors(next);
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -95,20 +122,12 @@ export function CategoryColorProvider({ children }: { children: ReactNode }) {
     (category: string, key: EventColorKey) => {
       /* A41: 분류 색 변경도 바로 알립니다. */
       pushToast(`${category} 분류 색을 바꿨습니다`);
-      setColors((current) => {
-        const next = { ...current };
-        if (!key || key === "default") delete next[category];
-        else next[category] = key;
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          /* noop */
-        }
-        setSetting("categoryColors", next);
-        return next;
-      });
+      const next = { ...colorsRef.current };
+      if (!key || key === "default") delete next[category];
+      else next[category] = key;
+      write(next);
     },
-    [setSetting],
+    [write],
   );
 
   const resetAll = useCallback(() => {

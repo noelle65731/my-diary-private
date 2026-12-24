@@ -9,7 +9,7 @@ import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
-import { priorityOf, projectEmoji, routineTone, taskTone } from "@/components/common/tone";
+import { priorityOf, projectEmoji, routineTone, taskTone, toneVividColor } from "@/components/common/tone";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
 import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
@@ -740,7 +740,10 @@ export function WeekBoard({
           className={cn("pointer-events-none absolute bottom-[2px] left-0 top-[2px] w-[3px] rounded-full", tone.solid)}
         />
         {timeText ? (
-          <span className={cn("flex-none whitespace-nowrap text-[calc(11px*var(--fs))] font-bold leading-none tabular-nums", tone.text)}>
+          <span
+            className="flex-none whitespace-nowrap text-[calc(11px*var(--fs))] font-bold leading-none tabular-nums"
+            style={toneVividColor(tone) ? { color: toneVividColor(tone) } : undefined}
+          >
             {timeText}
           </span>
         ) : null}

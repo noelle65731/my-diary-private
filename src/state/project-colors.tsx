@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { pushToast } from "@/lib/toast-bus";
@@ -56,32 +56,53 @@ const ProjectColorContext = createContext<ProjectColorContextValue | null>(null)
 
 export function ProjectColorProvider({ children }: { children: ReactNode }) {
   const { data } = useData();
-  const { settings, set: setSetting } = useSettings();
+  const { settings, set: setSetting, revision } = useSettings();
   const [colors, setColors] = useState<ColorMap>({});
+  const colorsRef = useRef<ColorMap>({});
+  colorsRef.current = colors;
+  const didInitialSync = useRef(false);
+  const localLoaded = useRef(false);
 
   useEffect(() => {
-    setColors(read());
+    const initial = read();
+    colorsRef.current = initial;
+    localLoaded.current = true;
+    setColors(initial);
   }, []);
 
-  /** A108: 노션 [설정목록]에서 내려온 프로젝트 색을 로컬과 합쳐 기기 간 동기화합니다. */
+  /** A108/A111: 노션 [설정목록]과 쌍방 동기화 — 최초 1회 PC 로컬 색을 올리고, 이후에는 원격(삭제 포함)을 따릅니다. */
   useEffect(() => {
-    const remote = settings.projectColors;
-    if (!remote || Object.keys(remote).length === 0) return;
-    setColors((current) => {
-      let changed = false;
-      const next: ColorMap = { ...current };
-      for (const [id, value] of Object.entries(remote)) {
+    if (!localLoaded.current) return;
+    const rawRemote = settings.projectColors;
+    const remote: ColorMap = {};
+    if (rawRemote && typeof rawRemote === "object") {
+      for (const [id, value] of Object.entries(rawRemote)) {
         const pastel = pastelByKey(value);
-        if (pastel && next[id] !== pastel.key) {
-          next[id] = pastel.key;
-          changed = true;
-        }
+        if (pastel) remote[id] = pastel.key;
       }
-      if (!changed) return current;
-      save(next);
-      return next;
-    });
-  }, [settings.projectColors]);
+    }
+    const local = colorsRef.current;
+
+    if (!didInitialSync.current) {
+      if (revision === 0 && Object.keys(remote).length === 0) return;
+      didInitialSync.current = true;
+      const merged: ColorMap = { ...local, ...remote };
+      const missingOnRemote = Object.keys(local).some((k) => !(k in remote));
+      colorsRef.current = merged;
+      setColors(merged);
+      save(merged);
+      if (missingOnRemote) setSetting("projectColors", merged);
+      return;
+    }
+
+    const same =
+      Object.keys(local).length === Object.keys(remote).length &&
+      Object.entries(remote).every(([k, v]) => local[k] === v);
+    if (same) return;
+    colorsRef.current = remote;
+    setColors(remote);
+    save(remote);
+  }, [settings.projectColors, revision, setSetting]);
 
   /** 프로젝트가 화면에 놓이는 순서 — 이 순서대로 파스텔을 하나씩 돌려 씁니다. */
   const order = useMemo(() => {
@@ -112,14 +133,14 @@ export function ProjectColorProvider({ children }: { children: ReactNode }) {
     (id: string, key: PastelKey | null) => {
       /* A41: 색을 바꾼 것도 데이터 변경 — 짧게 알립니다. */
       pushToast(key ? "프로젝트 색을 바꿨습니다" : "프로젝트 색을 자동으로 되돌렸습니다");
-      setColors((current) => {
-        const next = { ...current };
-        if (!key) delete next[id];
-        else next[id] = key;
-        save(next);
-        setSetting("projectColors", next);
-        return next;
-      });
+      didInitialSync.current = true;
+      const next = { ...colorsRef.current };
+      if (!key) delete next[id];
+      else next[id] = key;
+      colorsRef.current = next;
+      setColors(next);
+      save(next);
+      setSetting("projectColors", next);
     },
     [setSetting],
   );

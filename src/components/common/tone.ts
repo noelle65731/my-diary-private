@@ -20,6 +20,12 @@ export interface Tone {
   solidText: string;
 }
 
+/** A111: `tone.solid`(`bg-[var(--...)]`)에서 원색 CSS 변수를 꺼내 시간 글자·hover 틴트에 재사용합니다. */
+export function toneVividColor(tone: Pick<Tone, "solid">): string {
+  const match = /var\(--[^)]+\)/.exec(tone.solid);
+  return match ? match[0] : "";
+}
+
 export const CATEGORY_TONES: Record<CalendarCategory, Tone> = {
   업무: {
     text: "text-[color:var(--cat-work-text)]",

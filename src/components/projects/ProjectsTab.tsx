@@ -1089,8 +1089,8 @@ export function ProjectsTab() {
       {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
       onClick={openIndexDrawerFromCard}
       className={cn(
-        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border px-3.5 py-3 transition",
-        dropCard === "index" ? "border-ink-300 bg-paper-200/60 ring-2 ring-ink-200" : "border-paper-300 hover:border-paper-400",
+        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border-[2px] px-3.5 py-3 transition",
+        dropCard === "index" ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-ink-300/65 hover:border-ink-400/80",
       )}
     >
       <header className="flex items-start gap-2">
@@ -1504,7 +1504,7 @@ export function ProjectsTab() {
                                 className="group/pcard relative min-w-0 cursor-grab active:cursor-grabbing"
                               >
                                 {catProjects.length > 1 ? (
-                                  <div className="pointer-events-auto absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-full bg-white/90 px-1 py-0.5 opacity-100 shadow-sm transition sm:opacity-0 sm:group-hover/pcard:opacity-100 sm:focus-within:opacity-100">
+                                  <div className="pointer-events-auto absolute -top-2.5 right-3 z-20 flex items-center gap-0.5 rounded-full border border-paper-300 bg-white px-1.5 py-0.5 opacity-100 shadow-sm transition sm:opacity-0 sm:group-hover/pcard:opacity-100 sm:focus-within:opacity-100">
                                     <button
                                       type="button"
                                       disabled={projIdx === 0}
@@ -1584,62 +1584,47 @@ export function ProjectsTab() {
 
       {view === "tracks" && groupMode === "grid" ? (
         <div className="mt-4 space-y-2">
-          {/* A41: 진짜 격자 칸 — 빈 칸까지 포함해 어느 칸으로든 카드를 끌어 놓습니다.
-              index 는 1행 1열 고정, 폰(1열)은 빈 칸을 건너뛰고 카드 순서대로만 깔립니다. */}
-          <div className="slot-grid" style={{ "--slot-cols": cols } as React.CSSProperties}>
-            {slots.map((slotKey, slotIndex) => {
-              if (slotIndex === INDEX_SLOT) {
-                return (
-                  <div key="slot-index" data-card-slot={slotIndex} className="min-w-0">
-                    {indexCardNode}
-                  </div>
-                );
-              }
-              if (!slotKey) {
-                return (
-                  <div
-                    key={`slot-empty-${slotIndex}`}
-                    data-drop-zone="card-slot"
-                    data-drop-slot={slotIndex}
-                    data-card-slot={slotIndex}
-                    aria-hidden
-                    className={cn(
-                      "hidden rounded-2xl border border-dashed transition lg:block",
-                      cardDragging ? "min-h-[10rem] border-ink-300 bg-paper-200/40" : "border-paper-300/40",
-                    )}
-                  />
-                );
-              }
-              return (
-                <div key={slotKey} data-card-slot={slotIndex} className="min-w-0">
-                  {renderCard(slotKey)}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* A41: 한 줄 더 내려 카드를 놓거나, 통째로 빈 마지막 줄을 접습니다. */}
-          <div className="flex flex-wrap items-center gap-2" data-card-rows="true">
-            <button
-              type="button"
-              data-card-add-row="true"
-              onClick={addRow}
-              className="rounded-full bg-paper-200 px-2.5 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-300/70 hover:text-ink-900"
-            >
-              + 줄 추가
-            </button>
-            {lastRowEmpty && rows > 1 ? (
-              <button
-                type="button"
-                data-card-trim-row="true"
-                onClick={trimRow}
-                className="rounded-full px-2 py-1 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:text-ink-700"
+          {/* A111: 격자 보기를 열별 Masonry(자동 밀착)로 배치해, 높은 카드 때문에 생기는 아래 줄 빈 여백을 제거합니다. */}
+          {(() => {
+            const orderedKeys = slots.filter((k): k is string => Boolean(k));
+            const buckets: { key: string; slotIndex: number }[][] = Array.from({ length: cols }, () => []);
+            orderedKeys.forEach((key, idx) => {
+              buckets[idx % cols]!.push({ key, slotIndex: idx });
+            });
+            return (
+              <div
+                data-masonry-grid="true"
+                className={cn(
+                  "grid items-start gap-3",
+                  cols === 3
+                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                    : cols === 5
+                      ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-5"
+                      : "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
+                )}
               >
-                빈 줄 접기
-              </button>
-            ) : null}
-            <span className="ml-auto text-[calc(13px*var(--fs))] tabular-nums text-ink-300">
-              {cols}칸 · {rows}줄 · 카드 {Math.max(0, slots.filter(Boolean).length - 1)}장
+                {buckets.map((bucket, colIdx) => (
+                  <div key={`masonry-col-${colIdx}`} className="flex min-w-0 flex-col gap-3">
+                    {bucket.map(({ key, slotIndex }) =>
+                      key === "index" ? (
+                        <div key="slot-index" data-card-slot={slotIndex} className="min-w-0">
+                          {indexCardNode}
+                        </div>
+                      ) : (
+                        <div key={key} data-card-slot={slotIndex} className="min-w-0">
+                          {renderCard(key)}
+                        </div>
+                      ),
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+
+          <div className="flex flex-wrap items-center justify-end gap-2" data-card-rows="true">
+            <span className="text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
+              {cols}칸 · 자동 밀착 정렬 · 카드 {Math.max(0, slots.filter(Boolean).length - 1)}장
             </span>
           </div>
         </div>
@@ -1918,7 +1903,7 @@ function ProjectCard({
         backgroundColor: `color-mix(in srgb, ${pastel.line} 3%, #ffffff)`,
       }}
       className={cn(
-        "flex min-h-[10rem] flex-col rounded-2xl border-[2.5px] px-3.5 py-3 transition",
+        "flex min-h-[10rem] flex-col rounded-2xl border-[3px] px-3.5 py-3 transition",
         mode === "track" ? "cursor-pointer hover:brightness-[0.99]" : "cursor-pointer opacity-95",
         highlight && "ring-2 ring-ink-300 ring-offset-1",
       )}
@@ -2446,7 +2431,7 @@ function RoutineCard({
       data-drop-zone="routine-card"
       data-routine-card-index={chunkIndex}
       onPointerDown={onCardPointerDown}
-      className="rounded-2xl border border-paper-300 px-3 py-3"
+      className="rounded-2xl border-[2px] border-ink-300/65 px-3 py-3"
     >
       <header className="flex items-start gap-2">
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[calc(15px*var(--fs))]">

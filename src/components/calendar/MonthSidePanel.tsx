@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
-import { daysInMonth, diffDays, formatShort, todayISO } from "@/lib/date";
+import { daysInMonth, diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { cn } from "@/lib/utils";
 import { routineTone } from "@/components/common/tone";
@@ -73,8 +73,8 @@ export function MonthSidePanel({
 
     for (const event of events) {
       if (event.trash || event.hidden || event.canceled || event.done) continue;
-      if (event.kind !== "일정" || !event.favorite) continue;
-      const target = (event.date || "").slice(0, 10);
+      if (event.kind !== "일정" || !event.endDate) continue;
+      const target = (event.endDate || "").slice(0, 10);
       if (!target || !target.startsWith(monthPrefix)) continue;
       out.push({
         kind: "event",
@@ -121,7 +121,15 @@ export function MonthSidePanel({
                     : `D+${Math.abs(item.daysLeft)}`;
               const urgent = item.daysLeft <= 1;
               return (
-                <li key={`${item.kind}-${item.id}`} className="flex items-center gap-2 py-1.5">
+                <li key={`${item.kind}-${item.id}`} className="flex items-center gap-1.5 py-1.5">
+                  <span
+                    className={cn(
+                      "w-[2.4rem] flex-none rounded-full px-1 py-[1px] text-center text-[10.5px] font-semibold tabular-nums",
+                      urgent ? "bg-rose-100 text-rose-700" : "bg-paper-200 text-ink-600",
+                    )}
+                  >
+                    {badge}
+                  </span>
                   {(item.kind === "task" && onToggleTask) || (item.kind === "event" && onToggleEventDone) ? (
                     <button
                       type="button"
@@ -145,20 +153,30 @@ export function MonthSidePanel({
                   >
                     {item.title}
                   </button>
-                  <span className="flex-none text-[11px] tabular-nums text-ink-400">{formatShort(item.date)}</span>
-                  <span
-                    className={cn(
-                      "flex-none rounded-full px-1.5 py-[1px] text-[10.5px] font-semibold tabular-nums",
-                      urgent ? "bg-rose-100 text-rose-700" : "bg-paper-200 text-ink-600",
-                    )}
-                  >
-                    {badge}
+                  <span className="flex-none whitespace-nowrap text-[11px] tabular-nums text-ink-400">
+                    {formatShort(item.date)} {weekdayKo(item.date)}
                   </span>
                 </li>
               );
             })}
           </ul>
         )}
+        {ddayItems.length > 12 ? (
+          <p className="mt-1.5 text-[11.5px] text-ink-400">
+            외{" "}
+            {onViewAllDday ? (
+              <button
+                type="button"
+                onClick={onViewAllDday}
+                className="font-medium text-ink-600 underline-offset-2 hover:underline"
+              >
+                {ddayItems.length - 12}건 더 보기
+              </button>
+            ) : (
+              <span>{ddayItems.length - 12}건</span>
+            )}
+          </p>
+        ) : null}
         {onViewAllDday ? (
           <button
             type="button"

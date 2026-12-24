@@ -5,7 +5,7 @@ import { calendarEventMode, type CalendarEvent, type ModeFilter, type ProjectTas
 import { addDaysISO, dayRoleOf, daysInMonth, diffDays, formatClock, formatPeriod, formatShort, isSameISO, monthMatrix, todayISO, weekdayKo } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode } from "@/lib/utils";
-import { routineTone, taskTone } from "@/components/common/tone";
+import { routineTone, taskTone, toneVividColor } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
 import { useProjectColors } from "@/state/project-colors";
@@ -138,8 +138,9 @@ export function MonthView({
 
   /** A day list opened from a cell — the month stays on screen behind it. */
   const [openDay, setOpenDay] = useState<string | null>(null);
-  /** A108: 마우스 오버 시 해당 일정 색의 연한 배경으로 강조. */
+  /** A108/A111: 마우스 오버 시 해당 일정·할 일 색의 연한 배경으로 강조. */
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
+  const [hoveredTaskId, setHoveredTaskId] = useState<string | null>(null);
 
   useEffect(() => {
     if (closeDayListSignal === 0) return;
@@ -487,7 +488,7 @@ export function MonthView({
                   if (target.closest("[data-month-item]") || target.closest("[data-day-num]") || target.closest("[data-month-more]")) return;
                   onSelectWeek(weekStartDay);
                 }}
-                className="group/row relative flex min-h-0 flex-1 flex-col border-b border-[#cbd5e1] transition-colors last:border-b-0 hover:bg-[#eef1f6]/70"
+                className="group/row relative flex min-h-0 flex-1 flex-col border-b border-[#cbd5e1] transition-colors last:border-b-0"
                 style={{ minHeight: cellMinHeight + barsHeight }}
               >
                 {/* 오늘 날짜 칸 강조 테두리 박스 — 날짜 숫자부터 항목 끝까지 한 번에 감쌉니다. */}
@@ -546,7 +547,7 @@ export function MonthView({
                                   : inMonth
                                     ? "text-ink-700"
                                     : "text-ink-300",
-                            !isToday && "hover:bg-paper-200 group-hover/row:bg-paper-200/80",
+                            !isToday && "hover:bg-paper-200",
                             "hover:ring-1 hover:ring-inset hover:ring-ink-900/15",
                           )}
                         >
@@ -658,6 +659,10 @@ export function MonthView({
                           {visibleItems.map((item) => {
                             if (item.type === "event") {
                               const tone = toneFor(item.event);
+                              const vivid = toneVividColor(tone);
+                              const evTitle = item.event.startTime
+                                ? `${formatClock(item.event.startTime)} ${item.event.title}`
+                                : item.event.title;
                               return (
                                 <button
                                   key={item.event.id}
@@ -669,6 +674,7 @@ export function MonthView({
                                   data-drop-key={dayItemKey(item)}
                                   data-drop-group={dayItemGroup(item)}
                                   data-drop-day={day}
+                                  title={evTitle}
                                   onPointerDown={(pointerEvent) => startItemDrag(pointerEvent, item, day)}
                                   onMouseEnter={() => setHoveredEventId(item.event.id)}
                                   onMouseLeave={() => setHoveredEventId((cur) => (cur === item.event.id ? null : cur))}
@@ -679,14 +685,21 @@ export function MonthView({
                                   }}
                                   className={cn(
                                     "flex w-full items-start gap-1 rounded px-0.5 py-[1px] text-left text-[calc(13px*var(--fs))] leading-[1.3] text-ink-900 transition md:px-1 md:text-[calc(14px*var(--fs))] md:leading-[1.35]",
-                                    hoveredEventId === item.event.id && tone.soft,
                                     item.event.canceled && "line-through opacity-50",
                                     /* A34: 완료한 일정도 할 일처럼 제목에 줄을 긋습니다. */
                                     item.event.done && "line-through opacity-60",
                                   )}
+                                  style={
+                                    hoveredEventId === item.event.id && vivid
+                                      ? { backgroundColor: `color-mix(in srgb, ${vivid} 15%, transparent)` }
+                                      : undefined
+                                  }
                                 >
                                   {item.event.startTime ? (
-                                    <span className={cn("hidden flex-none font-bold tabular-nums md:inline", tone.text)}>
+                                    <span
+                                      className="hidden flex-none font-bold tabular-nums md:inline"
+                                      style={vivid ? { color: vivid } : undefined}
+                                    >
                                       {formatClock(item.event.startTime)}
                                     </span>
                                   ) : null}
@@ -696,12 +709,13 @@ export function MonthView({
                               );
                             }
                             const taskDone = item.task.status === "완료";
-                            const customTaskColor = taskColorOf(item.task.id);
                             const taskColor = toneForTask(item.task);
                             const owner = item.task.projectIds[0] ? projectById.get(item.task.projectIds[0]!) : undefined;
-                            /* A19: 네모 배경 대신 프로젝트 색 밑줄 하나 — 프로젝트가 없으면 옅은 회색.
-                               개별 할 일 색이 지정된 경우 그 색을 우선 적용합니다. */
+                            /* A19: 네모 배경 대신 프로젝트 색 밑줄 하나 — 프로젝트가 없으면 옅은 회색. */
                             const underline = owner ? pastelOf(owner.id).line : "#94a3b8";
+                            const taskTip = item.task.startTime
+                              ? `${formatClock(item.task.startTime)} ${item.task.title}`
+                              : item.task.title;
                             return (
                               <div
                                 key={item.task.id}
@@ -748,16 +762,23 @@ export function MonthView({
                                 </button>
                                 <button
                                   type="button"
+                                  title={taskTip}
+                                  onMouseEnter={() => setHoveredTaskId(item.task.id)}
+                                  onMouseLeave={() => setHoveredTaskId((cur) => (cur === item.task.id ? null : cur))}
                                   onClick={(event) => {
                                     // A108: 개별 할 일도 중간 목록을 거치지 않고 바로 상세/수정 창을 엽니다.
                                     event.stopPropagation();
                                     onOpenTask(item.task.id);
                                   }}
                                   className={cn(
-                                    "flex min-w-0 flex-1 items-center gap-0.5 rounded px-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] transition hover:bg-black/[0.04] md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
-                                    customTaskColor ? taskColor.text : "text-ink-900",
+                                    "flex min-w-0 flex-1 items-center gap-0.5 rounded px-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] text-ink-900 transition md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
                                     taskDone && "text-ink-400 line-through",
                                   )}
+                                  style={
+                                    hoveredTaskId === item.task.id
+                                      ? { backgroundColor: `color-mix(in srgb, ${underline} 16%, transparent)` }
+                                      : undefined
+                                  }
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
                                   <span

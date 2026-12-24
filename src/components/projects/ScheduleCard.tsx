@@ -162,8 +162,8 @@ export function ScheduleCard({
         onOpenDrawer();
       }}
       className={cn(
-        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border px-3.5 py-3 transition",
-        highlight ? "border-ink-300 bg-paper-200/60 ring-2 ring-ink-200" : "border-paper-300 bg-white/70 hover:border-paper-400",
+        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border-[2px] px-3.5 py-3 transition",
+        highlight ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-ink-300/65 bg-white/70 hover:border-ink-400/80",
         open && "ring-2 ring-ink-200",
       )}
     >

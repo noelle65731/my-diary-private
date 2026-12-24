@@ -86,33 +86,52 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
   const [notionReady, setNotionReady] = useState(false);
   /** A19: 분류에 직접 고른 색이 있으면 분류 기본색 대신 그 색을 씁니다. */
   const categoryColors = useCategoryColors();
-  const { settings, set: setSetting } = useSettings();
+  const { settings, set: setSetting, revision } = useSettings();
   const authenticated = status?.authenticated === true && !demo;
+  const didInitialTaskSync = useRef(false);
+  const localLoaded = useRef(false);
 
   useEffect(() => {
     setColors(readMap(STORAGE_KEY));
-    setTaskColors(readMap(TASK_STORAGE_KEY));
+    const initialTasks = readMap(TASK_STORAGE_KEY);
+    taskColorsRef.current = initialTasks;
+    localLoaded.current = true;
+    setTaskColors(initialTasks);
   }, []);
 
-  /** A108: 노션 [설정목록]에서 내려온 개별 할 일 색을 합쳐 기기 간 동기화합니다. */
+  /** A108/A111: 노션 [설정목록]과 할 일 색 쌍방 동기화 — 최초 1회 PC 로컬 색 업로드, 이후 원격(삭제 포함) 기준. */
   useEffect(() => {
-    const remote = settings.taskColors;
-    if (!remote || Object.keys(remote).length === 0) return;
-    setTaskColors((current) => {
-      let changed = false;
-      const next: ColorMap = { ...current };
-      for (const [id, value] of Object.entries(remote)) {
+    if (!localLoaded.current) return;
+    const rawRemote = settings.taskColors;
+    const remote: ColorMap = {};
+    if (rawRemote && typeof rawRemote === "object") {
+      for (const [id, value] of Object.entries(rawRemote)) {
         const key = eventColorKeyOf(typeof value === "string" ? value : null);
-        if (key && key !== "default" && next[id] !== key) {
-          next[id] = key;
-          changed = true;
-        }
+        if (key && key !== "default") remote[id] = key;
       }
-      if (!changed) return current;
-      writeMap(TASK_STORAGE_KEY, next);
-      return next;
-    });
-  }, [settings.taskColors]);
+    }
+    const local = taskColorsRef.current;
+
+    if (!didInitialTaskSync.current) {
+      if (revision === 0 && Object.keys(remote).length === 0) return;
+      didInitialTaskSync.current = true;
+      const merged: ColorMap = { ...local, ...remote };
+      const missingOnRemote = Object.keys(local).some((k) => !(k in remote));
+      taskColorsRef.current = merged;
+      setTaskColors(merged);
+      writeMap(TASK_STORAGE_KEY, merged);
+      if (missingOnRemote) setSetting("taskColors", merged);
+      return;
+    }
+
+    const same =
+      Object.keys(local).length === Object.keys(remote).length &&
+      Object.entries(remote).every(([k, v]) => local[k] === v);
+    if (same) return;
+    taskColorsRef.current = remote;
+    setTaskColors(remote);
+    writeMap(TASK_STORAGE_KEY, remote);
+  }, [settings.taskColors, revision, setSetting]);
 
   /**
    * A40: 일정 색을 노션에 남길 수 있는지 한 번 확인합니다. `색` 속성이 없으면 서버가
@@ -205,14 +224,14 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
 
   const applyTaskColor = useCallback(
     (id: string, key: EventColorKey) => {
-      setTaskColors((current) => {
-        const next = { ...current };
-        if (key === "default") delete next[id];
-        else next[id] = key;
-        writeMap(TASK_STORAGE_KEY, next);
-        setSetting("taskColors", next);
-        return next;
-      });
+      didInitialTaskSync.current = true;
+      const next = { ...taskColorsRef.current };
+      if (key === "default") delete next[id];
+      else next[id] = key;
+      taskColorsRef.current = next;
+      setTaskColors(next);
+      writeMap(TASK_STORAGE_KEY, next);
+      setSetting("taskColors", next);
     },
     [setSetting],
   );
@@ -254,29 +273,32 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
           delete next[id];
         }
       }
+      didInitialTaskSync.current = true;
+      taskColorsRef.current = next;
       setTaskColors(next);
       writeMap(TASK_STORAGE_KEY, next);
+      setSetting("taskColors", next);
       pushHistory({
         label: `할 일 색상 초기화 (${targetIds.length}개)`,
         undo: () => {
-          setTaskColors((cur) => {
-            const restored = { ...cur, ...removed };
-            writeMap(TASK_STORAGE_KEY, restored);
-            return restored;
-          });
+          const restored = { ...taskColorsRef.current, ...removed };
+          taskColorsRef.current = restored;
+          setTaskColors(restored);
+          writeMap(TASK_STORAGE_KEY, restored);
+          setSetting("taskColors", restored);
         },
         redo: () => {
-          setTaskColors((cur) => {
-            const cleared = { ...cur };
-            for (const id of targetIds) delete cleared[id];
-            writeMap(TASK_STORAGE_KEY, cleared);
-            return cleared;
-          });
+          const cleared = { ...taskColorsRef.current };
+          for (const id of targetIds) delete cleared[id];
+          taskColorsRef.current = cleared;
+          setTaskColors(cleared);
+          writeMap(TASK_STORAGE_KEY, cleared);
+          setSetting("taskColors", cleared);
         },
       });
       return targetIds.length;
     },
-    [pushHistory],
+    [pushHistory, setSetting],
   );
 
   const value = useMemo<EventColorContextValue>(

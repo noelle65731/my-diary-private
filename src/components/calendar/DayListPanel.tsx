@@ -5,7 +5,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { dayRoleOf, formatClock, formatShort, timeRangeLabel, weekdayKo } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
-import { taskTone } from "@/components/common/tone";
+import { taskTone, toneVividColor } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
 import { useCategoryColors } from "@/state/category-colors";
 import { useProjectColors } from "@/state/project-colors";
@@ -262,7 +262,7 @@ export function DayListPanel({
             </section>
           ) : null}
 
-          {/* A108 1안: 소제목('시간 지정') 없이 시간만 굵은 색으로 표시 */}
+          {/* A108 1안 / A111 A안: 왼쪽 레일 통일 — 시간 열(w-[5.1rem])과 체크박스 열(w-[15px])을 고정해 모든 제목 시작선을 일직선으로 맞춥니다. */}
           {timed.length > 0 ? (
             <section className="mb-2" data-day-layer="timed">
               <ul className="space-y-1">
@@ -270,11 +270,16 @@ export function DayListPanel({
                   if (item.type === "event") {
                     const event = item.event;
                     const tone = toneFor(event);
+                    const vivid = toneVividColor(tone);
                     return (
                       <li key={`e-${event.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
-                        <span className={cn("w-[5.3rem] flex-none whitespace-nowrap pt-[1px] text-[calc(14px*var(--fs))] font-bold tabular-nums", tone.text)}>
+                        <span
+                          className="w-[5.1rem] flex-none whitespace-nowrap pt-[1px] text-[calc(14px*var(--fs))] font-bold tabular-nums"
+                          style={vivid ? { color: vivid } : undefined}
+                        >
                           {eventTimeLabelForDay(event, day)}
                         </span>
+                        <span className="h-[15px] w-[15px] flex-none" aria-hidden="true" />
                         <button
                           type="button"
                           data-day-list-event={event.id}
@@ -295,12 +300,11 @@ export function DayListPanel({
                     );
                   }
                   const task = item.task;
-                  const customColor = taskColorOf(task.id);
                   const tone = toneForTask(task);
                   const waiting = task.status === "대기 중";
                   return (
                     <li key={`t-${task.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
-                      <span className="w-[5.3rem] flex-none whitespace-nowrap pt-[2px] text-[calc(14px*var(--fs))] font-semibold tabular-nums text-ink-900">
+                      <span className="w-[5.1rem] flex-none whitespace-nowrap pt-[2px] text-[calc(14px*var(--fs))] font-semibold tabular-nums text-ink-900">
                         {timeRangeLabel(task.startTime, task.endTime)}
                       </span>
                       <button
@@ -326,8 +330,7 @@ export function DayListPanel({
                         onClick={() => onOpenTask(task.id)}
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
-                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug",
-                          customColor ? tone.text : "text-ink-900",
+                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug text-ink-900",
                           task.status === "완료" && "text-ink-400 line-through",
                         )}
                       >
@@ -353,7 +356,7 @@ export function DayListPanel({
             </section>
           ) : null}
 
-          {/* 3층 — 시간이 없는 할 일 */}
+          {/* 3층 — 시간이 없는 할 일 (A안: 왼쪽 시간 레일을 비워 체크박스·제목 선을 위와 동일하게 맞춤) */}
           {untimed.length > 0 ? (
             <section className="mb-3" data-day-layer="untimed">
               <p className="mb-1 flex items-baseline justify-between text-[calc(13.5px*var(--fs))] text-ink-400">
@@ -362,11 +365,11 @@ export function DayListPanel({
               </p>
               <ul className="space-y-0.5">
                 {untimed.map(({ task }) => {
-                  const customColor = taskColorOf(task.id);
                   const tone = toneForTask(task);
                   const waiting = task.status === "대기 중";
                   return (
                     <li key={task.id} data-day-order-item={dayItemKey({ type: "task", task })} className="flex items-start gap-2">
+                      <span className="w-[5.1rem] flex-none" aria-hidden="true" />
                       <button
                         type="button"
                         onClick={() => onToggleTask?.(task)}
@@ -390,8 +393,7 @@ export function DayListPanel({
                         onClick={() => onOpenTask(task.id)}
                         title={onMoveItem ? "끌어서 다른 날짜로 옮기기" : undefined}
                         className={cn(
-                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug",
-                          customColor ? tone.text : "text-ink-900",
+                          "min-w-0 flex-1 select-none text-left text-[calc(15px*var(--fs))] leading-snug text-ink-900",
                           task.status === "완료" && "text-ink-400 line-through",
                         )}
                       >
