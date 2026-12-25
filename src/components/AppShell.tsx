@@ -437,7 +437,7 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-2 py-1.5 text-[calc(13px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-1.5 py-1.5 text-[calc(13px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
                       active && "nav-pill-active",
                     )}
                   >
@@ -451,10 +451,6 @@ export function AppShell() {
                 );
               })}
             </div>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-white/95 to-transparent md:hidden"
-            />
           </div>
 
           <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
