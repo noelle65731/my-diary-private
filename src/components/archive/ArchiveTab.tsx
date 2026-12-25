@@ -55,7 +55,8 @@ export function ArchiveTab() {
   const dnd = useDnd();
   const look = useArchiveLook();
 
-  const [category, setCategory] = useState<"전체" | ArchiveKindType>(settings.archiveDefaultCategory);
+  /** A122: 아카이브 탭 기본은 늘 `전체` — 탭에 들어오거나 다시 누르면 전체로 돌아옵니다. */
+  const [category, setCategory] = useState<"전체" | ArchiveKindType>("전체");
   /** A104/A115: 기본 5종 + 사용자가 만든 분류 + 사용자 지정 순서(localStorage 유지). */
   const { kinds: rawArchiveKinds, addKind, removeKind } = useArchiveKinds();
   const [kindOrder, setKindOrder] = useState<string[]>([]);
@@ -123,7 +124,11 @@ export function ArchiveTab() {
   const marqueeStart = useRef<{ x: number; y: number } | null>(null);
   const colorRef = useRef<HTMLDivElement | null>(null);
 
+  /** A122: 탭 기본은 `전체`지만, 사용자가 설정에서 기본 분류를 바꿀 때는 그 값을 따릅니다. */
+  const defaultKindRef = useRef(settings.archiveDefaultCategory);
   useEffect(() => {
+    if (defaultKindRef.current === settings.archiveDefaultCategory) return;
+    defaultKindRef.current = settings.archiveDefaultCategory;
     setCategory(settings.archiveDefaultCategory);
   }, [settings.archiveDefaultCategory]);
 
@@ -133,7 +138,8 @@ export function ArchiveTab() {
   }, [archiveKinds, category]);
 
   useTabReset("archive", () => {
-    setCategory(settings.archiveDefaultCategory);
+    /* A122: 재탭(더블탭) — 전체 분류·빈 검색·기본 정렬·선택 해제로 되돌립니다. */
+    setCategory("전체");
     setTag(null);
     setQuery("");
     setSort("recent");

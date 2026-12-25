@@ -137,6 +137,7 @@ export function buildDemoData(): AllData {
     startTime: null,
     endTime: null,
     due: null,
+    dueTime: null,
     doneAt: null,
     checkedAt: null,
     urgent: false,

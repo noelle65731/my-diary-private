@@ -5,6 +5,7 @@ import type { BinderEntry, CalendarEvent, ModeFilter, ProjectTask, Routine } fro
 import { lunarLabel } from "@/lib/lunar";
 import { RoutineMemoModal, createLongPressTracker } from "@/components/calendar/RoutineMemoModal";
 import { dayRoleOf, diffDays, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { useTodayISO } from "@/lib/use-today";
 import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,8 @@ interface WeekBoardProps {
   onReorderAllDay?: (orderedIds: string[]) => void;
   /** A44: 고정 줄의 `할 일` 토글 — 끄면 아래 프로젝트 영역이 접힙니다. */
   showTasks?: boolean;
+  /** A122: `오늘` 버튼으로 중앙 스크롤된 직후 오늘 열에 0.8초 반짝임 */
+  todayPulse?: boolean;
   /** A44: 프로젝트 영역이 `할 일` 토글 때문에 가려져 있을 때, 펴기 버튼이 토글을 켭니다. */
   onShowTasks?: () => void;
   /** A48: NOW가 꺼져 있으면 이번 창에 할 일이 없는 프로젝트도 빈 행으로 남깁니다. */
@@ -180,11 +183,12 @@ export function WeekBoard({
   onToggleRoutineHidden,
   onReorderAllDay,
   showTasks = true,
+  todayPulse = false,
   onShowTasks,
   nowOnly = false,
   onUpdateTask,
 }: WeekBoardProps) {
-  const today = todayISO();
+  const today = useTodayISO();
   /** 오늘 열은 일정·프로젝트·루틴이 같은 톤으로 이어지도록 한 가지 색을 같이 씁니다.
    *  A20: #e8edf4가 너무 진하다는 요청에 흰 바탕 대비 농도를 절반으로 낮췄습니다(#f4f6fa). */
   const todayCell = "today-cell";
@@ -929,7 +933,10 @@ export function WeekBoard({
                 if (onOpenDaySummary) onOpenDaySummary(day);
                 else onSelectDay(day);
               }}
-              className="group/day flex flex-col items-center justify-center gap-0.5 py-0.5 transition hover:bg-paper-200/40"
+              className={cn(
+                "group/day flex flex-col items-center justify-center gap-0.5 py-0.5 transition hover:bg-paper-200/40",
+                todayPulse && isToday && "today-pulse",
+              )}
             >
               <span className="flex max-w-full items-center gap-1 px-0.5">
                 <span
@@ -1125,6 +1132,7 @@ export function WeekBoard({
                     "group/daycol flex min-w-0 flex-col border-l border-[#cbd5e1] pb-1",
                     /* 오늘 열은 배경과 얇은 테두리로만 표시합니다 — 현재 시각 빨간 선은 일간 보기에만. */
                     isToday && cn(todayCell, "ring-1 ring-inset ring-[#cdd9ea]"),
+                    todayPulse && isToday && "today-pulse",
                   )}
                   style={{ paddingTop: colTopPad }}
                 >
@@ -1541,8 +1549,9 @@ export function WeekBoard({
                                   type="button"
                                   onClick={() => onToggleTask(task)}
                                   aria-label={done ? "완료 취소" : task.status === "진행 중" ? "진행 중 · 눌러서 완료" : "완료"}
+                                  data-on={done ? "true" : undefined}
                                   className={cn(
-                                    "mt-[1px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
+                                    "chk mt-[1px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
                                     done
                                       ? projLine
                                         ? "border-transparent text-white"
@@ -1601,6 +1610,12 @@ export function WeekBoard({
                                     {timeRangeLabel(task.startTime, task.endTime)}
                                   </span>
                                 ) : null}
+                                {/* A122: 마감 시간 — 마감일 칸에서만 보여 줍니다. */}
+                                {!narrow && !task.startTime && task.dueTime && task.due && task.due.slice(0, 10) === day ? (
+                                  <span className="flex-none text-[calc(9.6px*var(--fs))] tabular-nums text-ink-400">
+                                    {formatClock(task.dueTime)}
+                                  </span>
+                                ) : null}
                                 {narrow && done ? (
                                   <span className={cn("mt-[5px] h-[5px] w-[5px] flex-none rounded-full", taskColor.solid)} />
                                 ) : null}
@@ -1651,7 +1666,7 @@ export function WeekBoard({
                                   );
                                 })() : null}
                               </span>
-                              {narrow && (priority !== "기타" || waiting || isDueDay || !!task.startTime) ? (
+                              {narrow && (priority !== "기타" || waiting || isDueDay || !!task.startTime || !!task.dueTime) ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1">
                                   {task.startTime ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(8.8px*var(--fs))] tabular-nums leading-[1.35] text-ink-500">
@@ -1670,7 +1685,9 @@ export function WeekBoard({
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">대기</span>
                                   ) : null}
                                   {isDueDay ? (
-                                    <span data-due-badge="true" className="rounded bg-ink-900/[0.08] px-[3px] text-[calc(11px*var(--fs))] font-medium leading-[1.35] text-ink-600">마감</span>
+                                    <span data-due-badge="true" className="rounded bg-ink-900/[0.08] px-[3px] text-[calc(11px*var(--fs))] font-medium leading-[1.35] text-ink-600">
+                                      마감{!task.startTime && task.dueTime ? ` ${formatClock(task.dueTime)}` : ""}
+                                    </span>
                                   ) : null}
                                 </span>
                               ) : null}
@@ -1945,8 +1962,9 @@ export function WeekBoard({
                           onClick={() => onToggleTask(task)}
                           aria-label={done ? `${task.title} 완료 해제` : task.status === "진행 중" ? `${task.title} 진행 중 · 눌러서 완료` : `${task.title} 완료`}
                           aria-pressed={done}
+                          data-on={done ? "true" : undefined}
                           className={cn(
-                            "mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
+                            "chk mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
                             done
                               ? projLine
                                 ? "border-transparent text-white"

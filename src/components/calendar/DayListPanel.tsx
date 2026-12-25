@@ -312,8 +312,9 @@ export function DayListPanel({
                         onClick={() => onToggleTask?.(task)}
                         aria-label={task.status === "완료" ? `${task.title} 완료 해제` : task.status === "진행 중" ? `${task.title} 진행 중 · 눌러서 완료` : `${task.title} 완료`}
                         aria-pressed={task.status === "완료"}
+                        data-on={task.status === "완료" ? "true" : undefined}
                         className={cn(
-                          "mt-[5px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
+                          "chk mt-[5px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
                           task.status === "완료"
                             ? cn(tone.solid, tone.solidText, "border-transparent")
                             : task.status === "진행 중"
@@ -375,8 +376,9 @@ export function DayListPanel({
                         onClick={() => onToggleTask?.(task)}
                         aria-label={task.status === "완료" ? `${task.title} 완료 해제` : task.status === "진행 중" ? `${task.title} 진행 중 · 눌러서 완료` : `${task.title} 완료`}
                         aria-pressed={task.status === "완료"}
+                        data-on={task.status === "완료" ? "true" : undefined}
                         className={cn(
-                          "mt-[3px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
+                          "chk mt-[3px] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition",
                           task.status === "완료"
                             ? cn(tone.solid, tone.solidText, "border-transparent")
                             : task.status === "진행 중"

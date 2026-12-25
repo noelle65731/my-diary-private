@@ -2,7 +2,7 @@
 
 import type { ProjectTask } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { dueBadge, taskPeriodIncludesDay, taskPeriodLabel, todayISO } from "@/lib/date";
+import { addDaysISO, dueBadge, taskPeriodIncludesDay, taskPeriodLabel, todayISO } from "@/lib/date";
 import { taskDdayTarget } from "@/lib/dday";
 import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
@@ -10,6 +10,7 @@ import { CheckIcon, FlagIcon, PlayTriIcon } from "@/components/icons";
 import { RichText } from "@/components/common/rich";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { DateStampText } from "@/components/common/DateStampText";
+import { useTodayISO } from "@/lib/use-today";
 
 export function TaskRow({
   task,
@@ -24,6 +25,7 @@ export function TaskRow({
   onDrop,
   onPointerDragStart,
   onContextMenu,
+  onMoveDate,
   trailing,
   className,
   dropAttrs,
@@ -44,6 +46,8 @@ export function TaskRow({
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>) => void;
   /** 우클릭 메뉴 (그대로 복사 · 수정해서 복사) */
   onContextMenu?: (event: React.MouseEvent<HTMLLIElement>) => void;
+  /** A122: 밀린 할 일을 편집창 없이 한 번에 오늘/내일로 미루기 */
+  onMoveDate?: (date: string) => void;
   /** A45: 줄 오른쪽에 붙는 버튼(빠른 `이동`). */
   trailing?: React.ReactNode;
   className?: string;
@@ -51,9 +55,11 @@ export function TaskRow({
   dropAttrs?: Record<string, string>;
 }) {
   const categoryColor = useCategoryColors();
+  /** A122: 자정이 지나면 마감·오늘 강조를 다시 그립니다. */
+  const today = useTodayISO();
   const done = task.status === "완료";
   const inProgress = task.status === "진행 중";
-  const overdue = task.due && task.due < todayISO() && !done && task.status !== "취소";
+  const overdue = task.due && task.due < today && !done && task.status !== "취소";
   /* A63/A114: D-day 배지가 이미 붙으면 중복 `마감 12/26 토` 문구는 생략합니다. */
   const ranged = Boolean(task.date && task.due && task.due > task.date);
   const hasDday = !done && task.status !== "취소" && Boolean(taskDdayTarget(task));
@@ -145,7 +151,7 @@ export function TaskRow({
             ) : null}
             {badge ? (
               <span data-due-badge="true" className={cn("tabular-nums", overdue && "font-medium text-rose-500")}>
-                <DateStampText text={badge} iso={task.due} isToday={!done && task.status !== "취소" && Boolean(task.due?.slice(0, 10) === todayISO())} showDday={!done && task.status !== "취소"} />
+                <DateStampText text={badge} iso={task.due} isToday={!done && task.status !== "취소" && Boolean(task.due?.slice(0, 10) === today)} showDday={!done && task.status !== "취소"} />
               </span>
             ) : null}
             {task.status === "대기 중" ? (
@@ -154,6 +160,33 @@ export function TaskRow({
             {task.status === "취소" ? (
               <span data-cancel-badge="true" className="rounded bg-ink-900/[0.12] px-1 text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6] tracking-tight text-ink-800">
                 취소
+              </span>
+            ) : null}
+            {/* A122: 밀린 할 일은 편집창을 열지 않고 한 번에 오늘·내일로 미룹니다. */}
+            {overdue && onMoveDate ? (
+              <span className="inline-flex flex-none items-center gap-1" data-overdue-quick-actions="true">
+                <button
+                  type="button"
+                  data-overdue-quick="today"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onMoveDate(today);
+                  }}
+                  className="rounded-full border border-paper-300 bg-white px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.5] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+                >
+                  오늘
+                </button>
+                <button
+                  type="button"
+                  data-overdue-quick="tomorrow"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onMoveDate(addDaysISO(today, 1));
+                  }}
+                  className="rounded-full border border-paper-300 bg-white px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.5] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+                >
+                  내일
+                </button>
               </span>
             ) : null}
           </span>

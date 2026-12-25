@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useData } from "@/state/store";
+import { buildBackupPayload, downloadBackup } from "@/lib/backup";
 import {
   useSettings,
   DEFAULT_SETTINGS,
@@ -36,6 +37,7 @@ const SECTIONS = [
   { key: "look", label: "모양" },
   { key: "calendar", label: "캘린더" },
   { key: "projects", label: "프로젝트" },
+  { key: "categories", label: "분류 · 색" },
   { key: "privacy", label: "프라이버시" },
   { key: "binder", label: "바인더" },
   { key: "archive", label: "아카이브" },
@@ -58,8 +60,8 @@ const ENV_LIST = [
 
 export function SettingsDialog() {
   const { settingsOpen, setSettingsOpen } = useUi();
-  const { settings, set, reset, removeCategory } = useSettings();
-  const { status, demo, refresh, logout } = useData();
+  const { settings, set, reset, removeCategory, addCategory } = useSettings();
+  const { status, demo, refresh, logout, data } = useData();
   /** A119: 자물쇠(프라이버시) — 프라이버시 모드와 보여 줄 분류는 이 기기에만 저장됩니다. */
   const privacy = usePrivacy();
   /** A19: 분류별 기본 색을 직접 고르는 팔레트. */
@@ -68,14 +70,34 @@ export function SettingsDialog() {
   /** A104: 아카이브 분류 — 기본 5종 + 사용자가 더한 것 + 기록이 쓰는 것. */
   const { kinds: archiveKinds, addKind, removeKind } = useArchiveKinds();
   const [kindDraft, setKindDraft] = useState("");
+  /** A122: 분류 · 색 탭에서 새 분류를 더하는 입력. */
+  const [categoryDraft, setCategoryDraft] = useState("");
+  /** A122: 전체 설정 초기화 2단계 확인. */
+  const [confirmReset, setConfirmReset] = useState(false);
   const [section, setSection] = useState<SectionKey>("look");
+
+  /** A122: 지금 앱이 들고 있는 5개 DB 데이터 + 설정·회고를 JSON으로 내려받습니다(노션 쓰기 0건). */
+  const saveBackup = () => {
+    let storedSettings: unknown = undefined;
+    let storedReviews: unknown = undefined;
+    try {
+      const rawSettings = window.localStorage.getItem("my-diary:settings:v1");
+      if (rawSettings) storedSettings = JSON.parse(rawSettings);
+      const rawReviews = window.localStorage.getItem("my-diary:reviews:v1");
+      if (rawReviews) storedReviews = JSON.parse(rawReviews);
+    } catch {
+      /* 읽을 수 있는 것만 담습니다 */
+    }
+    const payload = buildBackupPayload({ data, settings: storedSettings ?? settings, reviews: storedReviews, exportedAt: new Date() });
+    downloadBackup(payload);
+  };
 
   return (
     <Modal
       open={settingsOpen}
       onClose={() => setSettingsOpen(false)}
       title="설정"
-      subtitle="설정은 노션으로 PC·모바일에 자동 동기화됩니다 (글자 크기·밀도는 기기별 유지)"
+      subtitle="노션으로 자동 동기화됩니다 — 글자 크기 · 화면 밀도 · 화면 밝기 · 프라이버시 분류는 이 기기에만 저장"
       size="lg"
       bodyClassName="!px-0 !py-0"
     >
@@ -227,16 +249,48 @@ export function SettingsDialog() {
               </div>
 
               <div className="rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2.5 text-[calc(14.5px*var(--fs))] leading-relaxed text-ink-500">
-                글자 크기와 화면 밀도는 브라우저(localStorage)에 저장되어 PC·폰·태블릿마다 따로 유지됩니다. 색감·글꼴·알림 등 나머지 설정은 노션으로 자동 동기화됩니다.
+                이 기기에만 저장되어 PC·폰·태블릿마다 따로 유지되는 항목: <b className="text-ink-700">글자 크기 · 화면 밀도 · 화면 밝기 · 프라이버시 분류(프라이버시 모드와 보여 줄 분류)</b>.
+                색감·글꼴·시간 표기·알림 등 나머지 설정은 노션으로 자동 동기화됩니다.
               </div>
-              <button
-                type="button"
-                onClick={reset}
-                className="btn-outline btn-xs"
-                title={`기본값 ${DEFAULT_SETTINGS.fontSize}단계`}
-              >
-                설정 초기화
-              </button>
+              {confirmReset ? (
+                <div
+                  role="alertdialog"
+                  aria-label="전체 설정 초기화 확인"
+                  data-reset-confirm="true"
+                  className="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2.5"
+                >
+                  <p className="text-[calc(14.5px*var(--fs))] font-semibold text-rose-700">모든 설정을 기본값으로 되돌릴까요?</p>
+                  <p className="mt-0.5 text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-500">
+                    글자 크기·색감·테마를 포함한 모든 설정이 처음 값으로 돌아갑니다. 노션의 기록 데이터는 바뀌지 않습니다.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      data-reset-confirm-ok="true"
+                      onClick={() => {
+                        reset();
+                        setConfirmReset(false);
+                      }}
+                      className="btn-primary btn-xs"
+                    >
+                      정말 초기화
+                    </button>
+                    <button type="button" onClick={() => setConfirmReset(false)} className="btn-outline btn-xs">
+                      취소
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-reset-settings="true"
+                  onClick={() => setConfirmReset(true)}
+                  className="btn-outline btn-xs"
+                  title={`기본값 ${DEFAULT_SETTINGS.fontSize}단계`}
+                >
+                  전체 설정 초기화
+                </button>
+              )}
             </>
           ) : null}
 
@@ -367,7 +421,18 @@ export function SettingsDialog() {
                 label="음력 날짜 (1일·15일)"
                 description="주간·3일·일간 머리글과 월간 보기 날짜 옆에 음력 1일과 15일만 작게 보여 줍니다"
               />
-              {/* A19: 분류 색깔 — 업무·개인·공부(그리고 더한 분류)의 기본 색을 직접 고릅니다. */}
+              {/* A122: 미룬 횟수 보기 — 프로젝트 설정에서 캘린더 설정으로 옮겼습니다. */}
+              <Toggle
+                checked={settings.showDeferCount}
+                onChange={(value) => set("showDeferCount", value)}
+                label="미룬 횟수 보기"
+                description="주간 패널 ‘밀린 할 일’에 ‘N번 미뤘어요’ 배지를 보여 줍니다"
+              />
+            </>
+          ) : null}
+
+          {section === "categories" ? (
+            <div className="space-y-4" data-categories-section="true">
               <div data-category-colors="true">
                 <div className="mb-1.5 flex items-baseline justify-between gap-2">
                   <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">분류 색깔</p>
@@ -381,17 +446,35 @@ export function SettingsDialog() {
                 <ul className="space-y-2">
                   {categoryOptions.map((category) => {
                     const current = colorOf(category);
+                    const custom = settings.customCategories.includes(category);
                     return (
                       <li key={category} className="rounded-xl border border-paper-300 bg-white px-2.5 py-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[calc(15px*var(--fs))] font-medium text-ink-900">{category}</span>
-                          {current === "default" ? (
-                            <span className="text-[calc(13px*var(--fs))] text-ink-400">기본색</span>
-                          ) : (
-                            <button type="button" onClick={() => setColor(category, "default")} className="btn-ghost btn-xs">
-                              기본색으로
-                            </button>
-                          )}
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-[calc(15px*var(--fs))] font-medium text-ink-900">{category}</span>
+                            {custom ? (
+                              <span className="flex-none rounded-full bg-paper-200 px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] text-ink-500">내 분류</span>
+                            ) : null}
+                          </span>
+                          <span className="flex flex-none items-center gap-1">
+                            {current === "default" ? (
+                              <span className="text-[calc(13px*var(--fs))] text-ink-400">기본색</span>
+                            ) : (
+                              <button type="button" onClick={() => setColor(category, "default")} className="btn-ghost btn-xs">
+                                기본색으로
+                              </button>
+                            )}
+                            {custom ? (
+                              <button
+                                type="button"
+                                onClick={() => removeCategory(category)}
+                                className="px-1 text-[calc(14px*var(--fs))] text-ink-300 hover:text-rose-500"
+                                aria-label={`${category} 분류 지우기`}
+                              >
+                                ×
+                              </button>
+                            ) : null}
+                          </span>
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {CATEGORY_COLOR_CHOICES.map((choice) => (
@@ -416,7 +499,102 @@ export function SettingsDialog() {
                   })}
                 </ul>
               </div>
-            </>
+
+              {/* A122: 프로젝트 설정의 `내 분류` — 분류 · 색 탭으로 옮기고 새 분류도 여기서 더합니다. */}
+              <div data-category-manage="true">
+                <p className="label">내 분류 더하기</p>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    value={categoryDraft}
+                    onChange={(event) => setCategoryDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      const clean = categoryDraft.trim();
+                      if (clean) {
+                        addCategory(clean);
+                        setCategoryDraft("");
+                      }
+                    }}
+                    placeholder="새 분류 이름"
+                    maxLength={12}
+                    className="input h-8 max-w-[10rem] text-[calc(14px*var(--fs))]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = categoryDraft.trim();
+                      if (!clean) return;
+                      addCategory(clean);
+                      setCategoryDraft("");
+                    }}
+                    disabled={!categoryDraft.trim()}
+                    className="btn-outline btn-xs"
+                  >
+                    분류 추가
+                  </button>
+                </div>
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                  추가한 분류는 프로젝트·주간 필터와 여기 색 목록에 나타나고, 노션의 분류(select)에 그대로 저장됩니다.
+                </p>
+              </div>
+
+              {/* A122: 아카이브의 `내 아카이브 분류` — 분류 · 색 탭으로 모았습니다. */}
+              <div data-archive-custom-kinds="true">
+                <p className="label">내 아카이브 분류</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {settings.customArchiveKinds.length === 0 ? (
+                    <span className="text-[calc(14px*var(--fs))] text-ink-400">아래에 이름을 적어 새 분류를 더할 수 있습니다.</span>
+                  ) : (
+                    settings.customArchiveKinds.map((kind) => (
+                      <span key={kind} className="chip border border-paper-400 bg-white/60 text-ink-600">
+                        {kind}
+                        <button
+                          type="button"
+                          onClick={() => removeKind(kind)}
+                          className="ml-1 text-ink-300 hover:text-rose-500"
+                          aria-label={`${kind} 분류 목록에서 빼기`}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <input
+                    value={kindDraft}
+                    onChange={(event) => setKindDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      const clean = cleanArchiveKind(kindDraft);
+                      if (clean) {
+                        addKind(clean);
+                        setKindDraft("");
+                      }
+                    }}
+                    placeholder="새 분류 이름"
+                    maxLength={14}
+                    className="input h-8 max-w-[10rem] text-[calc(14px*var(--fs))]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = cleanArchiveKind(kindDraft);
+                      if (!clean) return;
+                      addKind(clean);
+                      setKindDraft("");
+                    }}
+                    disabled={!cleanArchiveKind(kindDraft)}
+                    className="btn-outline btn-xs"
+                  >
+                    분류 추가
+                  </button>
+                </div>
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                  기본 분류: {ARCHIVE_KINDS.join(" · ")}. 기본이 아닌 새 분류는 노션 아카이브의 `유형` 선택지로 저장되고, 기록에 쓰이는 분류는 목록에서 빼도 그대로 보입니다.
+                </p>
+              </div>
+            </div>
           ) : null}
 
           {section === "privacy" ? (
@@ -525,13 +703,6 @@ export function SettingsDialog() {
                   프로젝트 카드마다 ‘남은 할 일’과 ‘완료한 할 일’을 이 개수까지만 보여 줍니다. 아래 ‘최근 기록’은 최근 완료한 두 개를 늘 보여 줍니다.
                 </p>
               </div>
-              {/* A63(B16): 이 스위치는 카드에서 `남은 할 일` 대신 `완료한 할 일만` 보여 줍니다. */}
-              <Toggle
-                checked={settings.showCompletedTasks}
-                onChange={(value) => set("showCompletedTasks", value)}
-                label="완료한 할 일만 보기"
-                description="프로젝트 카드에서 남은 할 일 대신 완료한 할 일만 보여 줍니다"
-              />
               {/* A41: 프로젝트 탭 맨 앞 `일정` 카드를 보일지 — 일정 서랍 맨 위의 스위치와 같은 값입니다. */}
               {/* A104(RowDay P2-5): 완료일 기준 — 체크한 날 / 할 일 날짜 */}
               <div data-done-date-basis="true">
@@ -549,47 +720,14 @@ export function SettingsDialog() {
                   할 일을 완료로 바꿀 때 노션 `완료일`에 적는 날입니다. ‘할 일 날짜’를 고르면 날짜 없는 할 일은 체크한 날로 적습니다.
                 </p>
               </div>
-              <Toggle
-                checked={settings.showDeferCount}
-                onChange={(value) => set("showDeferCount", value)}
-                label="미룬 횟수 보기"
-                description="주간 패널 ‘밀린 할 일’에 ‘N번 미뤘어요’ 배지를 보여 줍니다"
-              />
-              <div data-project-schedule-card="true">
-                <Toggle
-                  checked={settings.showScheduleCard}
-                  onChange={(value) => set("showScheduleCard", value)}
-                  label="일정 카드 표시"
-                  description="프로젝트 탭 맨 앞의 `일정` 카드를 보여 줍니다 (일정 서랍 맨 위에서도 켜고 끌 수 있습니다)"
-                />
-              </div>
-              <div>
-                <p className="label">내 분류</p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {settings.customCategories.length === 0 ? (
-                    <span className="text-[calc(14px*var(--fs))] text-ink-400">필터의 ‘+’로 분류를 더할 수 있습니다.</span>
-                  ) : (
-                    settings.customCategories.map((category) => (
-                      <span key={category} className="chip border border-paper-400 bg-white/60 text-ink-600">
-                        {category}
-                        <button
-                          type="button"
-                          onClick={() => removeCategory(category)}
-                          className="ml-1 text-ink-300 hover:text-rose-500"
-                          aria-label={`${category} 분류 지우기`}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  추가한 분류는 프로젝트·주간 필터에 나타나고, Notion의 분류(select)에 그대로 저장됩니다.
-                </p>
+              {/* A122: 화면에서 바로 누르는 토글은 설정에서 뺐습니다 — 같은 값·같은 저장 키를 그대로 씁니다. */}
+              <div className="rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2.5 text-[calc(14px*var(--fs))] leading-relaxed text-ink-500" data-projects-screen-toggles="true">
+                화면에서 바로 바꾸는 항목: <b className="text-ink-700">완료한 일만 보기</b>(프로젝트 탭 상단 · 모바일 ⋯ 도구), <b className="text-ink-700">일정 카드 표시</b>(일정 서랍 맨 위).
+                분류 추가·색·삭제는 <b className="text-ink-700">분류 · 색</b> 탭에서 한곳에 모았습니다.
               </div>
             </>
           ) : null}
+
 
           {section === "binder" ? (
             <>
@@ -613,116 +751,44 @@ export function SettingsDialog() {
                 label="오늘의 일정 함께 보기"
                 description="일일 편집 화면 아래에 오늘 일정과 완료한 일을 접어서 보여 줍니다"
               />
-              {/* A24: 위클리 화면의 참고 창은 헤더 버튼으로도 열고 닫습니다 — 열어 둔 상태가 여기 남습니다. */}
-              <Toggle
-                checked={settings.binderWeekSchedule}
-                onChange={(value) => set("binderWeekSchedule", value)}
-                label="주간 일정 창 펼쳐 두기"
-                description="위클리 날짜 칸에 그날 일정·할 일이 늘 붙어 있습니다. 이 창은 그 주 전체를 한 번에 볼 때만 엽니다"
-              />
+              {/* A122: `주간 일정 창 펼쳐 두기`는 바인더 화면 위 `주간 한눈에` 버튼과 같은 값입니다 — 설정에서는 뺐습니다. */}
+              <div className="rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2.5 text-[calc(14px*var(--fs))] leading-relaxed text-ink-500" data-binder-screen-toggles="true">
+                화면에서 바로 바꾸는 항목: <b className="text-ink-700">주간 일정 창 펼쳐 두기</b>(바인더 화면 위 `주간 한눈에` 버튼).
+              </div>
             </>
           ) : null}
 
           {section === "archive" ? (
             <div className="space-y-4">
-              {/* A48: 아카이브를 카드로 볼지, 한 줄 목록으로 볼지. */}
-              <div data-archive-view-options="true">
-                <p className="label">기본 보기</p>
-                <Segmented<ArchiveViewKey>
-                  value={settings.archiveView}
-                  onChange={(value) => set("archiveView", value)}
-                  size="sm"
-                  options={[
-                    { value: "card", label: "카드형" },
-                    { value: "list", label: "한 줄 목록형" },
-                  ]}
-                />
-                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  아카이브 위쪽 전환 버튼과 같은 값입니다. 두 보기 모두에서 여러 개 고르기·고정핀·끌어 옮기기·삭제가 똑같이 됩니다.
-                </p>
-              </div>
               <div>
-              <p className="label">기본 분류</p>
-              <div className="flex flex-wrap gap-1.5">
-                {(["전체", ...archiveKinds] as const).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    onClick={() => set("archiveDefaultCategory", kind)}
-                    className={cn(
-                      "chip border",
-                      settings.archiveDefaultCategory === kind
-                        ? "border-ink-900 bg-ink-900 text-paper-50"
-                        : "border-paper-400 bg-white/60 text-ink-600 hover:border-ink-400",
-                    )}
-                  >
-                    {kind}
-                  </button>
-                ))}
-              </div>
-              </div>
-              {/* A104: 내 아카이브 분류 — 기본 5종 뒤에 새 분류를 더합니다(노션 아카이브 `유형` select에 이름으로 저장). */}
-              <div data-archive-custom-kinds="true">
-                <p className="label">내 아카이브 분류</p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {settings.customArchiveKinds.length === 0 ? (
-                    <span className="text-[calc(14px*var(--fs))] text-ink-400">아래에 이름을 적어 새 분류를 더할 수 있습니다.</span>
-                  ) : (
-                    settings.customArchiveKinds.map((kind) => (
-                      <span key={kind} className="chip border border-paper-400 bg-white/60 text-ink-600">
-                        {kind}
-                        <button
-                          type="button"
-                          onClick={() => removeKind(kind)}
-                          className="ml-1 text-ink-300 hover:text-rose-500"
-                          aria-label={`${kind} 분류 목록에서 빼기`}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-                <div className="mt-1.5 flex items-center gap-1.5">
-                  <input
-                    value={kindDraft}
-                    onChange={(event) => setKindDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
-                      const clean = cleanArchiveKind(kindDraft);
-                      if (clean) {
-                        addKind(clean);
-                        setKindDraft("");
-                      }
-                    }}
-                    placeholder="새 분류 이름"
-                    maxLength={14}
-                    className="input h-8 max-w-[10rem] text-[calc(14px*var(--fs))]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const clean = cleanArchiveKind(kindDraft);
-                      if (!clean) return;
-                      addKind(clean);
-                      setKindDraft("");
-                    }}
-                    disabled={!cleanArchiveKind(kindDraft)}
-                    className="btn-outline btn-xs"
-                  >
-                    분류 추가
-                  </button>
+                <p className="label">기본 분류</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["전체", ...archiveKinds] as const).map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => set("archiveDefaultCategory", kind)}
+                      className={cn(
+                        "chip border",
+                        settings.archiveDefaultCategory === kind
+                          ? "border-ink-900 bg-ink-900 text-paper-50"
+                          : "border-paper-400 bg-white/60 text-ink-600 hover:border-ink-400",
+                      )}
+                    >
+                      {kind}
+                    </button>
+                  ))}
                 </div>
                 <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  기본 분류: {ARCHIVE_KINDS.join(" · ")}. 기본이 아닌 새 분류는 노션 아카이브의 `유형` 선택지로 저장되고, 기록에 쓰이는 분류는 목록에서 빼도 그대로 보입니다.
+                  아카이브 탭에 들어오면 기본은 늘 ‘전체’이고, 여기서 고른 분류는 이 자리에서 바꾸면 바로 따라갑니다.
                 </p>
               </div>
-              <Toggle
-                checked={settings.archiveShowRating}
-                onChange={(value) => set("archiveShowRating", value)}
-                label="카드에 별점 보기"
-                description="아카이브 목록 카드에 별점을 함께 보여 줍니다. 끄면 목록이 깔끔해지고, 상세·편집에서는 늘 볼 수 있습니다"
-              />
+              {/* A122: 카드/목록 보기 전환과 별점 표시는 아카이브 화면 위에서 바로 누릅니다 —
+                  같은 값·같은 저장 키(`archiveView`·`archiveShowRating`)를 쓰고, 내 아카이브 분류는 `분류 · 색` 탭으로 모았습니다. */}
+              <div className="rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2.5 text-[calc(14px*var(--fs))] leading-relaxed text-ink-500" data-archive-screen-toggles="true">
+                화면에서 바로 바꾸는 항목: <b className="text-ink-700">카드형 · 한 줄 목록형</b> 보기 전환과 <b className="text-ink-700">카드에 별점 보기</b>(아카이브 화면 위).
+                <b className="text-ink-700"> 내 아카이브 분류</b> 추가·삭제는 <b className="text-ink-700">분류 · 색</b> 탭에서 할 수 있습니다.
+              </div>
             </div>
           ) : null}
 
@@ -795,39 +861,16 @@ export function SettingsDialog() {
                 </ul>
               </div>
 
-              <div>
-                <p className="mb-1.5 text-[calc(15px*var(--fs))] font-medium text-ink-800">설정 방법</p>
-                <ol className="space-y-1.5 text-[calc(15px*var(--fs))] leading-relaxed text-ink-600">
-                  {DB_SETUP_STEPS.map((step, index) => (
-                    <li key={step} className="flex gap-1.5">
-                      <span className="font-medium text-ink-900">{index + 1}.</span>
-                      <span className="min-w-0">{step}</span>
-                    </li>
-                  ))}
-                  <li className="flex gap-1.5">
-                    <span className="font-medium text-ink-900">6.</span>
-                    <span className="min-w-0">폰에서는 Safari로 열고 <b>공유 → 홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있습니다.</span>
-                  </li>
-                </ol>
-              </div>
-
-              <div className="rounded-xl border border-paper-300 bg-paper-50/70 p-3">
-                <p className="mb-2 text-[calc(14px*var(--fs))] font-semibold uppercase tracking-[0.1em] text-ink-500">환경변수</p>
-                <ul className="space-y-1.5">
-                  {ENV_LIST.map((env) => (
-                    <li key={env.key} className="flex items-start justify-between gap-3 text-[calc(15px*var(--fs))]">
-                      <span className="font-mono text-ink-800">
-                        {env.key}
-                        {env.required ? <span className="ml-1 text-accent-500">*</span> : null}
-                      </span>
-                      <span className="text-right text-ink-500">{env.label}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  DB ID를 비워 두면 그 DB는 <b>미연결</b>로 표시되고, 해당 화면은 조회가 비어 있고 저장이 중단됩니다. 다른 사람의
-                  DB를 가리키는 기본값은 없습니다.
+              {/* A122: 데이터 백업 — 지금 앱이 들고 있는 5개 DB 데이터 + 설정·회고를 JSON 파일로 내려받습니다(노션 쓰기 0건). */}
+              <div className="rounded-xl border border-paper-300 bg-white p-3" data-backup-section="true">
+                <p className="text-[calc(15px*var(--fs))] font-medium text-ink-900">데이터 백업</p>
+                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-500">
+                  지금 화면이 들고 있는 다섯 DB 기록(일정 · 프로젝트/할 일 · 루틴 · 바인더 · 아카이브)과 설정·회고를
+                  <span className="font-mono"> my-diary-backup-YYYY-MM-DD.json</span> 파일 하나로 내려받습니다. 노션에는 아무것도 쓰지 않습니다.
                 </p>
+                <button type="button" data-backup-download="true" onClick={saveBackup} className="btn-outline btn-xs mt-2">
+                  데이터 백업 (JSON 저장)
+                </button>
               </div>
 
               {demo ? (
@@ -859,16 +902,63 @@ export function SettingsDialog() {
                 </a>
               </div>
 
-              <div className="rounded-xl border border-paper-300 bg-white p-3">
-                <p className="text-[calc(15px*var(--fs))] font-medium text-ink-900">내 다이어리 만들기 (공개 키트) {KIT_VERSION}</p>
-                <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-500">
-                  빈 노션 템플릿 구성표, 환경변수, 다른 AI에 붙여넣을 설치 지시문을 공개 페이지에서 내려받을 수 있습니다. 제작자
-                  계정·비밀번호·DB ID·키는 들어 있지 않습니다.
-                </p>
-                <a href="/kit" className="btn-outline btn-xs mt-2">
-                  공개 키트 열기
-                </a>
-              </div>
+              {/* A122: 개발자용 안내(설치 단계·환경변수·공개 키트)는 접어 둡니다 — 평소엔 연결 상태만. */}
+              <details className="rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2" data-settings-accordion="setup">
+                <summary className="cursor-pointer list-none text-[calc(15px*var(--fs))] font-medium text-ink-800">
+                  설정 방법 · 환경변수 <span className="text-[calc(13px*var(--fs))] font-normal text-ink-400">(개발자용 · 펼쳐 보기)</span>
+                </summary>
+                <div className="mt-2 space-y-4">
+                  <div>
+                    <p className="mb-1.5 text-[calc(15px*var(--fs))] font-medium text-ink-800">설정 방법</p>
+                    <ol className="space-y-1.5 text-[calc(15px*var(--fs))] leading-relaxed text-ink-600">
+                      {DB_SETUP_STEPS.map((step, index) => (
+                        <li key={step} className="flex gap-1.5">
+                          <span className="font-medium text-ink-900">{index + 1}.</span>
+                          <span className="min-w-0">{step}</span>
+                        </li>
+                      ))}
+                      <li className="flex gap-1.5">
+                        <span className="font-medium text-ink-900">6.</span>
+                        <span className="min-w-0">폰에서는 Safari로 열고 <b>공유 → 홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있습니다.</span>
+                      </li>
+                    </ol>
+                  </div>
+
+                  <div className="rounded-xl border border-paper-300 bg-paper-50/70 p-3">
+                    <p className="mb-2 text-[calc(14px*var(--fs))] font-semibold uppercase tracking-[0.1em] text-ink-500">환경변수</p>
+                    <ul className="space-y-1.5">
+                      {ENV_LIST.map((env) => (
+                        <li key={env.key} className="flex items-start justify-between gap-3 text-[calc(15px*var(--fs))]">
+                          <span className="font-mono text-ink-800">
+                            {env.key}
+                            {env.required ? <span className="ml-1 text-accent-500">*</span> : null}
+                          </span>
+                          <span className="text-right text-ink-500">{env.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
+                      DB ID를 비워 두면 그 DB는 <b>미연결</b>로 표시되고, 해당 화면은 조회가 비어 있고 저장이 중단됩니다. 다른 사람의
+                      DB를 가리키는 기본값은 없습니다.
+                    </p>
+                  </div>
+                </div>
+              </details>
+
+              <details className="rounded-xl border border-paper-300 bg-white px-3 py-2" data-settings-accordion="kit">
+                <summary className="cursor-pointer list-none text-[calc(15px*var(--fs))] font-medium text-ink-800">
+                  내 다이어리 만들기 (공개 키트) {KIT_VERSION} <span className="text-[calc(13px*var(--fs))] font-normal text-ink-400">(펼쳐 보기)</span>
+                </summary>
+                <div className="mt-2">
+                  <p className="text-[calc(14px*var(--fs))] leading-relaxed text-ink-500">
+                    빈 노션 템플릿 구성표, 환경변수, 다른 AI에 붙여넣을 설치 지시문을 공개 페이지에서 내려받을 수 있습니다. 제작자
+                    계정·비밀번호·DB ID·키는 들어 있지 않습니다.
+                  </p>
+                  <a href="/kit" className="btn-outline btn-xs mt-2">
+                    공개 키트 열기
+                  </a>
+                </div>
+              </details>
             </>
           ) : null}
         </div>

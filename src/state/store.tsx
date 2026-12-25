@@ -28,6 +28,7 @@ import {
 } from "@/lib/types";
 import { coerceSpans } from "@/lib/richtext";
 import { cloneDoc, docFromMarkdown, docToMarkdown, trimDoc, type Doc } from "@/lib/doc";
+import { hapticTick } from "@/lib/haptics";
 import { differingKeys } from "@/lib/diff";
 import { applyRoutineNow } from "@/lib/routine-now";
 import { isTaskCategoryOverridden, setTaskCategoryOverridden } from "@/lib/task-category-override";
@@ -185,6 +186,21 @@ function describeUpdate(previous: AnyItem, patch: Patch): string {
   return "저장했습니다";
 }
 
+/**
+ * A122: 완료·취소·삭제(휴지통 이동)처럼 실수로 누르기 쉬운 변경인지 — 4초 `되돌리기` 토스트를 띄웁니다.
+ */
+function isUndoToastChange(previous: AnyItem, patch: Patch): boolean {
+  const changed = (key: string) => changedKey(previous, patch, key);
+  if (changed("trash") && patch["trash"] === true) return true;
+  if (changed("done") && patch["done"] === true) return true;
+  if (changed("canceled") && patch["canceled"] === true) return true;
+  if (changed("status")) {
+    const status = String(patch["status"] ?? "");
+    return status === "완료" || status === "취소";
+  }
+  return false;
+}
+
 function describeCreate(resource: Resource, patch: Patch): string {
   const kind = String(patch["kind"] ?? "");
   if (resource === "projects") return kind === "프로젝트" ? "프로젝트를 추가했습니다" : "할 일을 추가했습니다";
@@ -305,6 +321,7 @@ function draftItem(resource: Resource, patch: Patch, id = uid("new")): AnyItem {
       startTime: (patch["startTime"] as string | null) ?? null,
       endTime: (patch["endTime"] as string | null) ?? null,
       due: (patch["due"] as string | null) ?? null,
+      dueTime: (patch["dueTime"] as string | null) ?? null,
       doneAt: null,
       checkedAt: null,
       urgent: Boolean(patch["urgent"]),
@@ -451,23 +468,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [pushHistory],
   );
 
+  /** A122: 한 기록을 되돌리고 다시 실행 스택으로 옮깁니다 — 4초 `되돌리기` 토스트와 Ctrl+Z가 같은 길을 씁니다. */
+  const runUndoEntry = useCallback(
+    async (entry: HistoryEntry) => {
+      if (historyBusyRef.current) return;
+      historyBusyRef.current = true;
+      historySuspendedRef.current = true;
+      try {
+        await entry.undo();
+        redoStackRef.current = [...redoStackRef.current.slice(-(HISTORY_LIMIT - 1)), entry];
+        notify(`되돌렸습니다: ${entry.label}`);
+      } finally {
+        historySuspendedRef.current = false;
+        historyBusyRef.current = false;
+        syncHistoryMeta();
+      }
+    },
+    [notify, syncHistoryMeta],
+  );
+
   const undo = useCallback(async () => {
     if (historyBusyRef.current) return;
     const entry = undoStackRef.current[undoStackRef.current.length - 1];
     if (!entry) return;
     undoStackRef.current = undoStackRef.current.slice(0, -1);
-    historyBusyRef.current = true;
-    historySuspendedRef.current = true;
-    try {
-      await entry.undo();
-      redoStackRef.current = [...redoStackRef.current.slice(-(HISTORY_LIMIT - 1)), entry];
-      notify(`되돌렸습니다: ${entry.label}`);
-    } finally {
-      historySuspendedRef.current = false;
-      historyBusyRef.current = false;
-      syncHistoryMeta();
-    }
-  }, [notify, syncHistoryMeta]);
+    await runUndoEntry(entry);
+  }, [runUndoEntry]);
 
   const redo = useCallback(async () => {
     if (historyBusyRef.current) return;
@@ -866,6 +892,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (resource === "projects" && Object.prototype.hasOwnProperty.call(patch, "status")) {
         markTaskInProgressLocal(id, patch["status"] === "진행 중");
       }
+      /* A122: 완료 체크에 짧은 진동(지원 기기만) */
+      if (
+        (resource === "projects" && changedKey(previous, patch, "status") && patch["status"] === "완료") ||
+        (resource === "calendar" && changedKey(previous, patch, "done") && patch["done"] === true)
+      ) {
+        hapticTick(10);
+      }
 
       const optimistic = { ...previous, ...patch } as AnyItem;
       setData((current) => ({
@@ -894,11 +927,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
 
       const label = describeUpdate(previous, patch);
-      if (!options.silent) notify(label);
+      const undoable = isUndoToastChange(previous, patch);
+      if (!options.silent && !undoable) notify(label);
 
       const recordUpdateHistory = () => {
         if (options.skipHistory || Object.keys(nextPatch).length === 0) return;
-        pushHistory({
+        const entry: HistoryEntry = {
           label,
           undo: async () => {
             await updateRef.current?.(resource, id, prevPatch, { silent: true, skipHistory: true });
@@ -906,7 +940,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
           redo: async () => {
             await updateRef.current?.(resource, id, nextPatch, { silent: true, skipHistory: true });
           },
-        });
+        };
+        pushHistory(entry);
+        if (undoable && !options.silent) {
+          /* A122: 완료·취소·삭제 직후 4초간 `되돌리기` 버튼이 붙은 토스트 — 누르면 노션 동기화까지 되돌립니다. */
+          notify(label, "info", {
+            label: "되돌리기",
+            run: () => {
+              const stack = undoStackRef.current;
+              if (stack[stack.length - 1] === entry) {
+                undoStackRef.current = stack.slice(0, -1);
+                void runUndoEntry(entry);
+              } else {
+                void Promise.resolve(entry.undo()).then(() => notify(`되돌렸습니다: ${label}`));
+              }
+            },
+          });
+        }
       };
 
       if (demo) {
@@ -976,7 +1026,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setSavingCount((n) => Math.max(0, n - 1));
       }
     },
-    [blockReason, demo, notify, pushHistory, reportError],
+    [blockReason, demo, notify, pushHistory, reportError, runUndoEntry],
   );
 
   const update = useCallback<DataContextValue["update"]>(
@@ -1101,10 +1151,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       );
 
       if (check) {
+        if (target > (check.execCount ?? 0)) hapticTick(10);
         await update("routines", check.id, { execCount: target });
         return;
       }
       if (target <= 0) return;
+      hapticTick(10);
       await create("routines", {
         title: template.title,
         kind: "날짜별 체크",

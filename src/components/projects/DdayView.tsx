@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { diffDays, formatClock, formatShort, todayISO, weekdayKo } from "@/lib/date";
 import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { useProjectColors } from "@/state/project-colors";
 import { cn } from "@/lib/utils";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
+import { useTodayISO } from "@/lib/use-today";
 
 interface DdayEntry {
   kind: "task" | "project" | "event";
@@ -44,7 +45,7 @@ export function DdayView({
   onOpenEvent?: (id: string) => void;
   onToggle: (task: ProjectTask) => void;
 }) {
-  const today = todayISO();
+  const today = useTodayISO();
   const { pastelOf } = useProjectColors();
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const [pastExpanded, setPastExpanded] = useState(false);
@@ -129,7 +130,9 @@ export function DdayView({
                 {(col.key === "past" && !pastExpanded ? col.rows.slice(0, 5) : col.rows).map((entry) => {
                   const badge = badgeOf(entry.daysLeft);
                   const inProgress = entry.status === "진행 중";
-                  const dateStamp = `${formatShort(entry.target)}(${weekdayKo(entry.target)})`;
+                  const dateStamp = `${formatShort(entry.target)}(${weekdayKo(entry.target)})${
+                    entry.kind === "task" && entry.taskRef?.dueTime ? ` ${formatClock(entry.taskRef.dueTime)}` : ""
+                  }`;
                   return (
                     <li key={`${entry.kind}-${entry.id}`} className="flex items-center gap-2 py-2.5">
                       <span

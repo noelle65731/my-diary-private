@@ -14,23 +14,39 @@ import type { QuickCreateDraft, QuickCreateTab } from "@/lib/quick-create";
 import { uid } from "@/lib/utils";
 import { setToastListener } from "@/lib/toast-bus";
 import { overlayOwnsPop } from "@/components/common/primitives";
+import { TAB_DEFAULT_VIEW, shouldResetOnTabEnter } from "@/lib/tab-rules";
+
+export { TAB_DEFAULT_VIEW };
 
 export type TabKey = "calendar" | "projects" | "binder" | "archive" | "review";
+
+
+export interface ProjectTabContext {
+  id: string;
+  category?: string;
+}
 
 export interface FocusTarget {
   resource: Resource;
   id: string;
 }
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 interface Toast {
   id: string;
   message: string;
   tone: "info" | "error" | "success";
+  /** A122: 완료·삭제 직후 4초간 뜨는 `되돌리기` 버튼 */
+  action?: ToastAction;
 }
 
 interface UiContextValue {
   tab: TabKey;
-  setTab: (tab: TabKey) => void;
+  setTab: (tab: TabKey, opts?: { keepView?: boolean }) => void;
   /** A15: the sub-view of every tab lives here so 뒤로 가기 restores it. */
   views: Record<TabKey, string>;
   setView: (tab: TabKey, view: string, opts?: { replace?: boolean }) => void;
@@ -51,7 +67,7 @@ interface UiContextValue {
   settingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
   toasts: Toast[];
-  notify: (message: string, tone?: Toast["tone"]) => void;
+  notify: (message: string, tone?: Toast["tone"], action?: ToastAction) => void;
   dismissToast: (id: string) => void;
   pendingBinderDate: string | null;
   openBinderForDate: (date: string) => void;
@@ -64,6 +80,13 @@ interface UiContextValue {
   quickCreate: QuickCreateRequest | null;
   openQuickCreate: (draft?: QuickCreateDraft) => void;
   closeQuickCreate: () => void;
+  /** A122: 지금 보고 있는 날짜·열린 서랍 — 하단 `+` 버튼이 현재 화면에 맞는 초안을 채우는 데 씁니다. */
+  calendarCursor: string | null;
+  setCalendarCursor: (date: string | null) => void;
+  binderCursor: string | null;
+  setBinderCursor: (date: string | null) => void;
+  projectContext: ProjectTabContext | null;
+  setProjectContext: (context: ProjectTabContext | null) => void;
 }
 
 export interface QuickCreateRequest {
@@ -99,6 +122,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pendingBinderDate, setPendingBinderDate] = useState<string | null>(null);
   const [quickCreate, setQuickCreate] = useState<QuickCreateRequest | null>(null);
+  const [calendarCursor, setCalendarCursor] = useState<string | null>(null);
+  const [binderCursor, setBinderCursor] = useState<string | null>(null);
+  const [projectContext, setProjectContext] = useState<ProjectTabContext | null>(null);
   const [views, setViews] = useState<Record<TabKey, string>>({
     calendar: "week",
     projects: "tracks",
@@ -151,23 +177,23 @@ export function UiProvider({ children }: { children: ReactNode }) {
    * 여러 번 저장되는 동작이 토스트를 화면에 가득 채우지 않게.
    */
   const lastNotify = useRef<{ message: string; at: number }>({ message: "", at: 0 });
-  const notify = useCallback((message: string, tone: Toast["tone"] = "info") => {
+  const notify = useCallback((message: string, tone: Toast["tone"] = "info", action?: ToastAction) => {
     if (!message) return;
     const now = Date.now();
-    if (lastNotify.current.message === message && now - lastNotify.current.at < 1500) {
+    if (!action && lastNotify.current.message === message && now - lastNotify.current.at < 1500) {
       lastNotify.current.at = now;
       return;
     }
-    lastNotify.current = { message, at: now };
+    if (!action) lastNotify.current = { message, at: now };
     const id = uid("toast");
-    setToasts((current) => [...current, { id, message, tone }]);
+    setToasts((current) => [...current, { id, message, tone, ...(action ? { action } : {}) }]);
     setTimeout(() => {
       setToasts((current) => current.filter((toast) => toast.id !== id));
-    }, 3800);
+    }, action ? 4000 : 3800);
   }, []);
 
   /** A41: 설정·색처럼 notify 를 들고 있지 않은 곳도 같은 토스트를 쓸 수 있게 등록합니다. */
-  useEffect(() => setToastListener(notify), [notify]);
+  useEffect(() => setToastListener((message, tone) => notify(message, tone)), [notify]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -184,14 +210,25 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTab = useCallback(
-    (next: TabKey) => {
+    (next: TabKey, opts?: { keepView?: boolean }) => {
+      const previous = tabRef.current;
+      /** A122: 다른 탭에서 들어오면 그 탭의 기본 화면(주간·진행·전체 등)으로 맞춥니다.
+       *  검색·알림에서 특정 항목으로 점프(keepView)하는 흐름은 덮어쓰지 않습니다. */
+      const entering = shouldResetOnTabEnter(previous, next, opts?.keepView);
+      if (entering) {
+        setViews((current) =>
+          current[next] === TAB_DEFAULT_VIEW[next] ? current : { ...current, [next]: TAB_DEFAULT_VIEW[next] },
+        );
+      }
       setTabState(next);
       try {
         window.localStorage.setItem("my-diary:tab", next);
       } catch {
         /* ignore */
       }
-      if (!fromHistory.current) writeRoute({ tab: next, view: viewsRef.current[next] }, "push");
+      if (!fromHistory.current) {
+        writeRoute({ tab: next, view: entering ? TAB_DEFAULT_VIEW[next] : viewsRef.current[next] }, "push");
+      }
     },
     [writeRoute],
   );
@@ -264,7 +301,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
     (resource: Resource, id: string) => {
       setFocus({ resource, id });
       setSearchOpen(false);
-      setTab(TAB_FOR_RESOURCE[resource]);
+      /* A122: 특정 항목으로 점프할 때는 탭 기본 화면으로 되돌리지 않습니다. */
+      setTab(TAB_FOR_RESOURCE[resource], { keepView: true });
     },
     [setTab],
   );
@@ -331,6 +369,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
       openQuickCreate,
       closeQuickCreate,
       openTaskDraft,
+      calendarCursor,
+      setCalendarCursor,
+      binderCursor,
+      setBinderCursor,
+      projectContext,
+      setProjectContext,
     }),
     [
       tab,
@@ -361,6 +405,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       openQuickCreate,
       closeQuickCreate,
       openTaskDraft,
+      calendarCursor,
+      binderCursor,
+      projectContext,
     ],
   );
 

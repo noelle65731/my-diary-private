@@ -1978,10 +1978,29 @@ button:hover > svg [data-trash-lid] {
   .chip,
   .nav-pill,
   .icon-btn,
-  .trash-btn {
+  .trash-btn,
+  .today-pulse {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ───────────────────── A122: 오늘로 이동했을 때 0.8초 반짝임 ─────────────────────
+   `오늘` 버튼으로 중앙 스크롤된 직후 오늘 칸·열에 얇은 링이 번졌다 사라집니다.
+   시선이 바로 오늘에 꽂히도록, 움직임을 줄인 설정(prefers-reduced-motion)에서는 끕니다. */
+@keyframes today-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0.42);
+  }
+  55% {
+    box-shadow: 0 0 0 7px rgba(17, 24, 39, 0.14);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0);
+  }
+}
+.today-pulse {
+  animation: today-pulse-ring 0.8s ease-out 1;
 }
 
 /* ─────────────────────── 회고 4분면 테마 틴트 ───────────────────────

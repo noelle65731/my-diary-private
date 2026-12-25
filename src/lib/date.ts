@@ -327,24 +327,41 @@ export function formatPeriod(
  * 날짜만 적고 시각은 그 날(하루 목록·일간 보기)에서 보여 줍니다.
  */
 export function taskPeriodLabel(
-  task: { date?: string | null; due?: string | null; startTime?: string | null; endTime?: string | null },
+  task: { date?: string | null; due?: string | null; dueTime?: string | null; startTime?: string | null; endTime?: string | null },
   options: PeriodOptions = {},
 ): string {
   const start = task.date ?? task.due;
   if (!isValidISO(start)) return "";
   const ranged = Boolean(task.date && task.due && task.due.slice(0, 10) > task.date.slice(0, 10));
-  if (ranged) return formatPeriod(start, task.due, null, null, options);
-  return formatPeriod(start, null, task.startTime, task.endTime, options);
+  /* A122: 마감 시간이 있으면 `12/25 20:00` 처럼 시간을 함께 적습니다. */
+  const dueClock = task.due && task.dueTime ? formatClock(task.dueTime) : "";
+  if (ranged) {
+    const base = formatPeriod(start, task.due, null, null, options);
+    return dueClock ? `${base} ${dueClock}` : base;
+  }
+  const base = formatPeriod(start, null, task.startTime, task.endTime, options);
+  if (dueClock && !task.startTime) return `${base} ${dueClock}`;
+  if (dueClock && task.startTime) return `${base} · 마감 ${dueClock}`;
+  return base;
 }
 
 /**
  * A63: 기간과 별개로 붙이는 마감 배지 — `마감 12/11`.
  * 마감일이 없거나 시작일과 같으면(이미 기간에 들어 있으면) 빈 문자열입니다.
+ * A122: 마감 시간이 있으면 `마감 12/11 목 20:00` 처럼 뒤에 붙입니다.
  */
-export function dueBadge(task: { date?: string | null; due?: string | null }): string {
+export function dueBadge(task: { date?: string | null; due?: string | null; dueTime?: string | null }): string {
   if (!task.due) return "";
   if (task.date && task.due.slice(0, 10) <= task.date.slice(0, 10)) return "";
-  return `마감 ${periodStamp(task.due, false)} ${weekdayKo(task.due)}`;
+  const clock = task.dueTime ? ` ${formatClock(task.dueTime)}` : "";
+  return `마감 ${periodStamp(task.due, false)} ${weekdayKo(task.due)}${clock}`;
+}
+
+/** A122: 마감일 + 마감 시간을 짧게 — `12/25 20:00`(시간이 없으면 `12/25`). */
+export function dueWithTime(due: string | null | undefined, dueTime?: string | null): string {
+  if (!due || !isValidISO(due)) return "";
+  const day = formatShort(due);
+  return dueTime ? `${day} ${formatClock(dueTime)}` : day;
 }
 
 /**

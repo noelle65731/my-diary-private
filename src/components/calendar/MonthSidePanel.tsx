@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { daysInMonth, diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { useTodayISO } from "@/lib/use-today";
 import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,7 @@ export function MonthSidePanel({
   onToggleEventDone,
   onViewAllDday,
 }: MonthSidePanelProps) {
-  const today = todayISO();
+  const today = useTodayISO();
   const year = Number(cursor.slice(0, 4));
   const month0 = Number(cursor.slice(5, 7)) - 1;
   const monthPrefix = cursor.slice(0, 7);

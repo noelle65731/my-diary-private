@@ -5,6 +5,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { monthMatrix, todayISO, WEEKDAYS_KO, WEEKDAYS_MON } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
+import { useTodayISO } from "@/lib/use-today";
 
 interface YearViewProps {
   year: number;
@@ -16,12 +17,14 @@ interface YearViewProps {
   onPickDay: (day: string) => void;
   /** A21: 월 이름을 누르면 그 달의 월간 보기로 갑니다. */
   onPickMonth?: (monthKey: string) => void;
+  /** A122: `오늘` 버튼으로 중앙 스크롤된 직후 오늘 날짜에 0.8초 반짝임 */
+  todayPulse?: boolean;
 }
 
 const MONTH_NAMES = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
 
-export function YearView({ year, events, tasks, hiddenIncluded, weekStartsOn = 1, onPickDay, onPickMonth }: YearViewProps) {
-  const today = todayISO();
+export function YearView({ year, events, tasks, hiddenIncluded, weekStartsOn = 1, onPickDay, onPickMonth, todayPulse = false }: YearViewProps) {
+  const today = useTodayISO();
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -61,6 +64,7 @@ export function YearView({ year, events, tasks, hiddenIncluded, weekStartsOn = 1
           today={today}
           counts={counts}
           weekStartsOn={weekStartsOn}
+          todayPulse={todayPulse}
           onPickDay={onPickDay}
           onPickMonth={onPickMonth}
         />
@@ -75,6 +79,7 @@ function MonthMini({
   today,
   counts,
   weekStartsOn,
+  todayPulse = false,
   onPickDay,
   onPickMonth,
 }: {
@@ -83,6 +88,7 @@ function MonthMini({
   today: string;
   counts: Map<string, number>;
   weekStartsOn: 0 | 1;
+  todayPulse?: boolean;
   onPickDay: (day: string) => void;
   onPickMonth?: (monthKey: string) => void;
 }) {
@@ -130,10 +136,12 @@ function MonthMini({
             <button
               key={day}
               type="button"
+              data-today-anchor={isToday ? day : undefined}
               onClick={() => onPickDay(day)}
               className={cn(
                 "relative mx-auto flex h-[var(--yr-cell)] w-[var(--yr-cell)] items-center justify-center rounded-full text-[length:var(--yr-day)] font-medium leading-none tabular-nums transition hover:bg-paper-200",
                 isToday && "bg-ink-900 font-semibold text-white hover:bg-ink-800",
+                isToday && todayPulse && "today-pulse",
                 !isToday && (holiday || dow === 0) && "text-red-600",
                 !isToday && dow === 6 && "text-blue-700",
                 !isToday && !holiday && dow !== 0 && dow !== 6 && "text-ink-800",

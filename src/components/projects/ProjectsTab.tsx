@@ -39,6 +39,8 @@ import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 import { TemplateModal } from "@/components/projects/TemplateModal";
 import { diffDays } from "@/lib/date";
 import { taskDdayTarget } from "@/lib/dday";
+import { useTodayISO } from "@/lib/use-today";
+import { nextRetapView } from "@/lib/tab-rules";
 
 /** A52/A92: 진행 · 우선순위 · D-day · 기록 네 탭입니다. */
 type ProjectView = "tracks" | "priority" | "dday" | "history";
@@ -198,6 +200,8 @@ function readQuadrantLabels(): Record<string, string> {
 
 export function ProjectsTab() {
   const { data: rawData, update, setRoutineCount, create, fetchBody, saveBody } = useData();
+  /** A122: 자정이 지나면 오늘 강조·마감 배지를 다시 그립니다. */
+  const today = useTodayISO();
   /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류의 일정·할 일·루틴만 봅니다(모든 보기·기록 공통). */
   const privacy = usePrivacy();
   const data = useMemo(() => {
@@ -213,13 +217,13 @@ export function ProjectsTab() {
   // A16: filters and pickers share one 분류 list, so a new one shows up everywhere.
   const categoryOptions = useCategoryOptions();
   const categoryColor = useCategoryColors();
-  const { focus, clearFocus, openTrash, views, setView: setTabView, openQuickCreate, notify } = useUi();
+  const { focus, clearFocus, openTrash, views, setView: setTabView, openQuickCreate, notify, setProjectContext } = useUi();
 
   // A15: tracks / priority / history is kept in the shared UI state for 뒤로 가기.
   // A52: 예전에 보던 `journal`(히스토리) 탭은 통합된 `기록`으로 이어 줍니다.
   const stored = views.projects === "journal" ? "history" : views.projects || "tracks";
   const view = (["tracks", "priority", "dday", "history"].includes(stored) ? stored : "tracks") as ProjectView;
-  const setView = (next: ProjectView) => setTabView("projects", next);
+  const setView = (next: ProjectView, opts?: { replace?: boolean }) => setTabView("projects", next, opts);
   /**
    * A12/A41: 3·4·5 cards per row — the user picks how wide each card reads.
    * 배치(칸 좌표)도 같은 곳에 남겨, 새로 고쳐도 카드가 제자리에 있습니다.
@@ -238,6 +242,12 @@ export function ProjectsTab() {
   // A6: 전체(all) is the default filter on every device.
   const [mode, setMode] = useState<ModeFilter>("all");
   const [projectId, setProjectId] = useState<string | null>(null);
+  /** A122: 서랍을 연 프로젝트를 UI 상태에 알려 — 하단 `+`가 그 프로젝트·분류로 새 할 일을 엽니다. */
+  useEffect(() => {
+    const project = projectId ? data.projects.find((item) => item.id === projectId) : null;
+    setProjectContext(project ? { id: project.id, category: project.category } : null);
+  }, [projectId, data.projects, setProjectContext]);
+  useEffect(() => () => setProjectContext(null), [setProjectContext]);
   const [taskId, setTaskId] = useState<string | null>(null);
   /** A118: 새 프로젝트 만들기 전용 A116 모달 (옛 TaskEditor 의 프로젝트 생성 경로). */
   const [projectCreate, setProjectCreate] = useState<{ category?: TaskCategory } | null>(null);
@@ -469,7 +479,9 @@ export function ProjectsTab() {
   }, [mode]);
 
   useTabReset("projects", () => {
-    setView("tracks");
+    /* A122: 재탭(더블탭) — 같은 탭을 다시 누르면 진행 ↔ D-day 토글,
+       전체·열린 서랍·편집창을 정리합니다. */
+    setView(nextRetapView("projects", view) as ProjectView, { replace: true });
     setMode("all");
     setProjectId(null);
     setTaskId(null);
@@ -633,12 +645,12 @@ export function ProjectsTab() {
 
   /** A39: `+ 일정` 빠른 입력 — 오늘 종일 일정으로 담고, 분류는 기본 '개인'. */
   const createEventQuick = async (title: string) => {
-    await create("calendar", { title, kind: "일정", category: "개인", date: todayISO(), allDay: true });
+    await create("calendar", { title, kind: "일정", category: "개인", date: today, allDay: true });
   };
 
   /** A39: 서랍에서 담는 일정 — 서랍의 분류 필터를 그대로 따릅니다. */
   const createEventInDrawer = async (title: string, category: string) => {
-    await create("calendar", { title, kind: "일정", category, date: todayISO(), allDay: true });
+    await create("calendar", { title, kind: "일정", category, date: today, allDay: true });
   };
 
   /**
@@ -1179,7 +1191,7 @@ export function ProjectsTab() {
   );
 
   return (
-    <div className="pb-24">
+    <div className="min-w-0 max-w-full overflow-x-clip pb-24">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="order-1 min-w-0">
           <p className="text-[calc(13.5px*var(--fs))] text-ink-400">
@@ -1696,41 +1708,43 @@ export function ProjectsTab() {
       ) : null}
 
       {view === "tracks" && groupMode === "grid" ? (
-        <div className="mt-4 space-y-2">
-          {/* A111: 격자 보기를 열별 Masonry(자동 밀착)로 배치해, 높은 카드 때문에 생기는 아래 줄 빈 여백을 제거합니다. */}
+        <div className="mt-4 min-w-0 space-y-2">
+          {/* A111 → A122: 격자 보기를 세로 다단(CSS columns)으로 쌓아 카드가 자기 높이만큼만 차지하게 합니다.
+              전에는 row 단위 격자여서 높은 카드 옆의 빈 공간이 크게 뚫렸고, 태블릿 폭에서는 오른쪽 카드가 잘렸습니다. */}
           {(() => {
             const orderedKeys = slots.filter((k): k is string => Boolean(k));
-            const buckets: { key: string; slotIndex: number }[][] = Array.from({ length: cols }, () => []);
-            orderedKeys.forEach((key, idx) => {
-              buckets[idx % cols]!.push({ key, slotIndex: idx });
-            });
             return (
               <div
                 data-masonry-grid="true"
+                data-masonry-cols={cols}
                 className={cn(
-                  "grid items-start gap-3",
+                  "min-w-0 max-w-full gap-3",
                   cols === 3
-                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                    ? "columns-1 md:columns-2 lg:columns-3"
                     : cols === 5
-                      ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-5"
-                      : "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
+                      ? "columns-1 md:columns-2 lg:columns-5"
+                      : "columns-1 md:columns-2 lg:columns-4",
                 )}
               >
-                {buckets.map((bucket, colIdx) => (
-                  <div key={`masonry-col-${colIdx}`} className="flex min-w-0 flex-col gap-3">
-                    {bucket.map(({ key, slotIndex }) =>
-                      key === "index" ? (
-                        <div key="slot-index" data-card-slot={slotIndex} className="min-w-0">
-                          {indexCardNode}
-                        </div>
-                      ) : (
-                        <div key={key} data-card-slot={slotIndex} className="min-w-0">
-                          {renderCard(key)}
-                        </div>
-                      ),
-                    )}
-                  </div>
-                ))}
+                {orderedKeys.map((key, slotIndex) =>
+                  key === "index" ? (
+                    <div
+                      key="slot-index"
+                      data-card-slot={slotIndex}
+                      className="mb-3 min-w-0 max-w-full break-inside-avoid"
+                    >
+                      {indexCardNode}
+                    </div>
+                  ) : (
+                    <div
+                      key={key}
+                      data-card-slot={slotIndex}
+                      className="mb-3 min-w-0 max-w-full break-inside-avoid"
+                    >
+                      {renderCard(key)}
+                    </div>
+                  ),
+                )}
               </div>
             );
           })()}

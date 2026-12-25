@@ -55,6 +55,9 @@ import { pushToast } from "@/lib/toast-bus";
 import { TaskDetail } from "@/components/detail/TaskDetail";
 import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { useConvert } from "@/state/convert";
+import { scrollTodayIntoCenter } from "@/lib/scroll-today";
+import { nextRetapView } from "@/lib/tab-rules";
+import { useTodayISO } from "@/lib/use-today";
 
 /**
  * A12: the view switch reads 연간 → 월간 → 주간 → 3일 → 일간; 루틴 sits apart.
@@ -85,7 +88,7 @@ export function CalendarTab() {
   const { settings, addCategory, removeCategory, set: setSetting } = useSettings();
   // A16: the 분류 filter shares one list with the routine/task pickers.
   const categoryOptions = useCategoryOptions();
-  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setTab, setView: setTabView, openQuickCreate, quickCreate } = useUi();
+  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setTab, setView: setTabView, openQuickCreate, quickCreate, setCalendarCursor } = useUi();
   /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류만 보입니다. */
   const privacy = usePrivacy();
   /** A39: 주간·3일 게시판에서 일정 ↔ 할 일로 끌어 옮길 때의 변환(생성 후 원래 항목 정리). */
@@ -93,7 +96,7 @@ export function CalendarTab() {
   /** A49: 하루 안의 순서 저장소 — 바꾸면 모든 보기가 함께 다시 그려집니다. */
   const dayOrder = useDayOrder();
 
-  const today = todayISO();
+  const today = useTodayISO();
   // A15: the view lives in the shared UI state, so the browser's back button returns to it.
   const view = ((views.calendar || settings.calendarDefaultView) as CalendarViewKey) ?? "week";
   const setView = (next: CalendarViewKey, opts?: { replace?: boolean }) => setTabView("calendar", next, opts);
@@ -214,6 +217,38 @@ export function CalendarTab() {
    * 그래서 모든 닫기는 각 창의 자기 상태만 되돌립니다.
    */
   const [dayListSignal, setDayListSignal] = useState(0);
+  /** A122: `오늘` 버튼 → 오늘 칸을 화면 한가운데로 부드럽게 스크롤 + 0.8초 반짝임. */
+  const [todayScrollSignal, setTodayScrollSignal] = useState(0);
+  const [todayPulse, setTodayPulse] = useState(0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const goToday = () => {
+    setCursor(todayISO());
+    setTodayScrollSignal((n) => n + 1);
+    setTodayPulse((n) => n + 1);
+  };
+  /** A122: 지금 보고 있는 날짜를 UI 상태에 알려 — 하단 `+`가 그 날짜로 새 일정을 엽니다. */
+  useEffect(() => {
+    setCalendarCursor(cursor);
+  }, [cursor, setCalendarCursor]);
+  useEffect(() => () => setCalendarCursor(null), [setCalendarCursor]);
+  useEffect(() => {
+    if (todayScrollSignal === 0) return;
+    let second = 0;
+    const first = window.requestAnimationFrame(() => {
+      second = window.requestAnimationFrame(() => {
+        scrollTodayIntoCenter(rootRef.current, todayISO());
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(first);
+      window.cancelAnimationFrame(second);
+    };
+  }, [todayScrollSignal]);
+  useEffect(() => {
+    if (todayPulse === 0) return;
+    const timer = window.setTimeout(() => setTodayPulse(0), 950);
+    return () => window.clearTimeout(timer);
+  }, [todayPulse]);
   /**
    * A32: 주간 보기의 요일 머리글(예: `토 21`)이나 일정 칸을 누르면 열리는 그 날의 정리 목록.
    * 월간 보기의 하루 목록과 같은 화면(DayListPanel)을 씁니다.
@@ -231,7 +266,10 @@ export function CalendarTab() {
   }, [settings.calendarDefaultView, setTabView]);
 
   useTabReset("calendar", () => {
-    setView(settings.calendarDefaultView);
+    /* A122: 재탭(더블탭) — 같은 탭을 다시 누르면 주간 ↔ 월간 토글,
+       전체·오늘·열린 창을 정리하고 오늘을 가운데로 보여 줍니다. */
+    const current = views.calendar || settings.calendarDefaultView;
+    setView(nextRetapView("calendar", current) as CalendarViewKey, { replace: true });
     setCursor(todayISO());
     setMode("all");
     setEventEditor({ open: false });
@@ -242,6 +280,8 @@ export function CalendarTab() {
     /* A104(B14): 월간 보기에 열려 있는 하루 목록도 탭 더블탭 리셋으로 닫히게 신호를 올립니다. */
     setDayListSignal((n) => n + 1);
     setProjectDrawerId(null);
+    setTodayScrollSignal((n) => n + 1);
+    setTodayPulse((n) => n + 1);
   });
 
   useEffect(() => {
@@ -364,6 +404,16 @@ export function CalendarTab() {
     if (view === "three") return `${isoWeekNumber(threeStart)}주차 · ${threeStart.slice(0, 4)}`;
     return `${cursor.slice(0, 4)} · ${holidayName(cursor) ?? "하루 보기"}`;
   }, [view, cursor, weekStart, threeStart]);
+
+  /** A122: 지금 보고 있는 기간에 오늘이 들어 있는지 — 아닐 때만 조용한 `오늘로 ↩` 알약을 띄웁니다. */
+  const viewingToday = useMemo(() => {
+    if (view === "month") return cursor.slice(0, 7) === today.slice(0, 7);
+    if (view === "year") return year === Number(today.slice(0, 4));
+    if (view === "week") return today >= weekStart && today <= addDaysISO(weekStart, 6);
+    if (view === "three") return today >= threeStart && today <= addDaysISO(threeStart, 2);
+    if (view === "day") return cursor === today;
+    return true;
+  }, [view, cursor, year, today, weekStart, threeStart]);
 
   const step = (direction: number) => {
     if (view === "year") {
@@ -682,7 +732,7 @@ export function CalendarTab() {
       if (quickCreate !== null || eventEditor.open || taskId !== null || routineId !== null) return;
       const k = event.key.toLowerCase();
       if (k === "t") {
-        setCursor(todayISO());
+        goToday();
       } else if (k === "n") {
         event.preventDefault();
         openQuickCreate({ tab: "event", date: cursor });
@@ -716,7 +766,7 @@ export function CalendarTab() {
   return (
     /* A41: 툴바는 사이드 패널과 같은 줄 밖에 — 월간(루틴 패널)↔일간(패널 없음)을 오가도
        뷰 전환 스위치가 같은 자리에 있습니다. */
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" ref={rootRef} data-calendar-root="true">
       {/* A92: RowDay 스타일 1줄 압축 툴바 — 중복 도구(검색·일괄 관리·휴지통)는 상단 바 사용 */}
       <div data-calendar-header="true" className="flex flex-none flex-wrap items-center gap-1.5 pb-1 sm:flex-nowrap sm:overflow-visible">
         <CalendarModeMenu
@@ -771,7 +821,8 @@ export function CalendarTab() {
           </button>
           <button
             type="button"
-            onClick={() => setCursor(todayISO())}
+            data-today-button="true"
+            onClick={goToday}
             className="whitespace-nowrap px-2 py-0.5 text-[calc(13.5px*var(--fs))] font-medium text-ink-700 hover:text-ink-900"
           >
             오늘
@@ -1063,6 +1114,7 @@ export function CalendarTab() {
           <div className="mt-3">
             <YearView
               year={year}
+              todayPulse={todayPulse > 0}
               events={events}
               tasks={tasks}
               hiddenIncluded={hiddenIncluded}
@@ -1096,6 +1148,7 @@ export function CalendarTab() {
               tasks={monthTasks}
               showTasks={showTasks}
               showLunar={settings.showLunar}
+              todayPulse={todayPulse > 0}
               routines={calendarRoutines}
               mode={mode}
               nowOnly={settings.nowOnly}
@@ -1134,6 +1187,7 @@ export function CalendarTab() {
           {view === "week" ? (
             <WeekBoard
               days={weekVisibleDays}
+              todayPulse={todayPulse > 0}
               weekMeta={meta}
               events={events}
               tasks={tasks}
@@ -1196,6 +1250,7 @@ export function CalendarTab() {
           {view === "three" ? (
             <WeekBoard
               days={threeDays}
+              todayPulse={todayPulse > 0}
               events={events}
               tasks={tasks}
               projects={projects}
@@ -1256,6 +1311,7 @@ export function CalendarTab() {
           {view === "day" ? (
             <DayView
               day={cursor}
+              todayPulse={todayPulse > 0}
               events={events}
               tasks={tasks}
               projects={projects}
@@ -1498,6 +1554,17 @@ export function CalendarTab() {
         routineId={routineId && routineId !== "new" ? routineId : null}
         onClose={() => setRoutineId(null)}
       />
+      {!viewingToday ? (
+        <button
+          type="button"
+          data-today-return-pill="true"
+          onClick={goToday}
+          aria-label="오늘로 돌아가기"
+          className="fixed bottom-[calc(5.4rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex items-center gap-1 rounded-full border border-paper-400 bg-white/95 px-3 py-1.5 text-[calc(13px*var(--fs))] font-semibold text-ink-800 shadow-lift backdrop-blur transition hover:border-ink-500 hover:bg-paper-100 md:bottom-[6rem] md:right-8"
+        >
+          오늘로 <span aria-hidden="true">↩</span>
+        </button>
+      ) : null}
       </div>
     </div>
   );

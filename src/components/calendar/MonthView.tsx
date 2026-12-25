@@ -30,6 +30,7 @@ import {
   type DayOrderItem,
 } from "@/lib/day-order";
 import { pushToast } from "@/lib/toast-bus";
+import { useTodayISO } from "@/lib/use-today";
 
 interface MonthViewProps {
   cursor: string;
@@ -41,6 +42,8 @@ interface MonthViewProps {
   nowOnly?: boolean;
   /** A119: 날짜 숫자 옆 초소형 음력(1일·15일) 표시 — 설정 `showLunar` 와 연동 */
   showLunar?: boolean;
+  /** A122: `오늘` 버튼으로 중앙 스크롤된 직후 오늘 칸에 0.8초 반짝임 */
+  todayPulse?: boolean;
   weekStartsOn: 0 | 1;
   showWeekends: boolean;
   /** A3: titles shown per day before the rest folds into `할 일 N` / `+N 더`. */
@@ -91,6 +94,7 @@ export function MonthView({
   mode,
   nowOnly = false,
   showLunar = true,
+  todayPulse = false,
   weekStartsOn,
   showWeekends,
   dayItems,
@@ -112,7 +116,7 @@ export function MonthView({
   onCreate,
   onCreateTask,
 }: MonthViewProps) {
-  const today = todayISO();
+  const today = useTodayISO();
   const { toneFor, toneForTask, taskColorOf } = useEventColors();
   /** A19: 분류에 직접 고른 색이 있으면 할 일 점·배지에 그 색을 씁니다. */
   const categoryColor = useCategoryColors();
@@ -504,7 +508,10 @@ export function MonthView({
                     <div
                       aria-hidden="true"
                       data-month-today-box={today}
-                      className="pointer-events-none absolute inset-y-0 z-10 rounded-[6px] border-2 border-ink-900/75 bg-accent-50/25"
+                      className={cn(
+                        "pointer-events-none absolute inset-y-0 z-10 rounded-[6px] border-2 border-ink-900/75 bg-accent-50/25",
+                        todayPulse && "today-pulse",
+                      )}
                       style={{
                         left: `${(todayIdx / cells.length) * 100}%`,
                         width: `${(1 / cells.length) * 100}%`,
@@ -982,7 +989,7 @@ export function RoutineHeat({
 }) {
   const target = routine.targetCount ?? 1;
   const tone = routineTone(index);
-  const today = todayISO();
+  const today = useTodayISO();
   const doneCount = days.filter((day) => routineCountForDay(routines, routine, day) >= target).length;
   const scheduledCount = days.filter((day) => {
     const label = weekdayKo(day);

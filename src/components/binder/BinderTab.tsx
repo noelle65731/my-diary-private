@@ -24,6 +24,8 @@ import {
   weekdayKo,
 } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
+import { scrollTodayIntoCenter } from "@/lib/scroll-today";
+import { useTodayISO } from "@/lib/use-today";
 import { cn, truncate } from "@/lib/utils";
 import type { BinderEntry, ProjectTask } from "@/lib/types";
 import { previewText, renderMarkdown } from "@/lib/markdown";
@@ -95,7 +97,7 @@ export function BinderTab() {
     return blocked;
   }, [data.projects, settings.nowOnly, hiddenProjectIds, privacy]);
   const entryVisible = (entry: BinderEntry) => !entry.projectIds.some((id) => blockedProjectIds.has(id));
-  const { focus, clearFocus, pendingBinderDate, consumeBinderDate, setSearchOpen, views, setView: setTabView } = useUi();
+  const { focus, clearFocus, pendingBinderDate, consumeBinderDate, setSearchOpen, views, setView: setTabView, setBinderCursor } = useUi();
 
   // A15: weekly / daily / notes is part of the address so 뒤로 가기 returns here.
   const view = ((views.binder || "weekly") as BinderView);
@@ -110,6 +112,38 @@ export function BinderTab() {
   const [moreOpen, setMoreOpen] = useState(false);
   /** A48: 주간 바인더 전체 펼치기 — 7일 일기를 데일리 양식 그대로 펼쳐 봅니다. */
   const [expandAll, setExpandAll] = useState(false);
+  /** A122: `오늘` 버튼 → 오늘 칸을 화면 한가운데로 부드럽게 스크롤 + 0.8초 반짝임. */
+  const [todayScrollSignal, setTodayScrollSignal] = useState(0);
+  const [todayPulse, setTodayPulse] = useState(0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const goToday = () => {
+    setCursor(todayISO());
+    setTodayScrollSignal((n) => n + 1);
+    setTodayPulse((n) => n + 1);
+  };
+  /** A122: 지금 보고 있는 날짜를 UI 상태에 알려 — 하단 `+`가 그 날짜로 일기를 엽니다. */
+  useEffect(() => {
+    setBinderCursor(cursor);
+  }, [cursor, setBinderCursor]);
+  useEffect(() => () => setBinderCursor(null), [setBinderCursor]);
+  useEffect(() => {
+    if (todayScrollSignal === 0) return;
+    let second = 0;
+    const first = window.requestAnimationFrame(() => {
+      second = window.requestAnimationFrame(() => {
+        scrollTodayIntoCenter(rootRef.current, todayISO());
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(first);
+      window.cancelAnimationFrame(second);
+    };
+  }, [todayScrollSignal]);
+  useEffect(() => {
+    if (todayPulse === 0) return;
+    const timer = window.setTimeout(() => setTodayPulse(0), 950);
+    return () => window.clearTimeout(timer);
+  }, [todayPulse]);
   /** A24: 위클리 화면의 참고 창이 어느 주를 보여 줄지 — 쓰기 시작한 날짜를 따라갑니다. */
   const [scheduleScope, setScheduleScope] = useState<"current" | "last">("current");
 
@@ -137,11 +171,14 @@ export function BinderTab() {
   };
 
   useTabReset("binder", () => {
+    /* A122: 재탭(더블탭) — 주간·오늘·기본 화면으로 되돌리고 열린 편집창을 닫습니다. */
     setView("weekly");
     setCursor(todayISO());
     setEditorId(null);
     setEditorDraft(null);
     setWritingDay(null);
+    setTodayScrollSignal((n) => n + 1);
+    setTodayPulse((n) => n + 1);
   });
 
   useEffect(() => {
@@ -164,6 +201,15 @@ export function BinderTab() {
 
   const weekStart = startOfWeekISO(cursor, settings.weekStartsOn);
   const days = weekDays(cursor, settings.weekStartsOn);
+  /** A122: 자정이 지나면 `오늘` 표시를 다시 그립니다. */
+  const today = useTodayISO();
+  /** A122: 지금 보고 있는 주·날·달에 오늘이 들어 있는지 — 아닐 때만 `오늘로 ↩` 알약을 띄웁니다. */
+  const viewingToday =
+    view === "weekly"
+      ? today >= weekStart && today <= addDaysISO(weekStart, 6)
+      : view === "daily"
+        ? isSameISO(cursor, today)
+        : cursor.slice(0, 7) === today.slice(0, 7);
   const lastWeekStart = addDaysISO(weekStart, -7);
   const lastWeekDays = weekDays(lastWeekStart, settings.weekStartsOn);
   const dayEntry = (day: string) => diaries.find((entry) => entry.date === day) ?? null;
@@ -228,6 +274,7 @@ export function BinderTab() {
       paper={settings.binderPaper}
       writing={writingDay === day}
       expanded={expandAll}
+      todayPulse={todayPulse > 0}
       onLoadDoc={(id) => fetchBody("binder", id)}
       onSaveDoc={(id, doc) => saveBody("binder", id, doc)}
       onStartWriting={() => startWriting(day)}
@@ -241,7 +288,7 @@ export function BinderTab() {
 
   return (
     /* A41: PC에서도 마지막 줄(토요일 칸 등)이 하단 탭 바에 가리지 않게 넉넉한 아래 여백을 둡니다. */
-    <div className="pb-24 md:pb-28">
+    <div className="pb-24 md:pb-28" ref={rootRef} data-binder-root="true">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="order-1 min-w-0 flex-1 sm:flex-none">
           {/* A63(B11): 영어 제목을 한글로, 부제와 제목에 같은 문구가 두 번 나오지 않게 정리합니다. */}
@@ -312,7 +359,7 @@ export function BinderTab() {
             >
               <ChevronLeftIcon size={14} />
             </button>
-            <button type="button" onClick={() => setCursor(todayISO())} className="px-2 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 hover:text-ink-900">
+            <button type="button" data-today-button="true" onClick={goToday} className="px-2 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 hover:text-ink-900">
               오늘
             </button>
             <button
@@ -370,7 +417,7 @@ export function BinderTab() {
             >
               <ChevronLeftIcon size={14} />
             </button>
-            <button type="button" onClick={() => setCursor(todayISO())} className="px-2 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 hover:text-ink-900">
+            <button type="button" data-today-button="true" onClick={goToday} className="px-2 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 hover:text-ink-900">
               오늘
             </button>
             <button
@@ -533,7 +580,10 @@ export function BinderTab() {
       ) : null}
 
       {view === "daily" ? (
-        <div className="mt-4">
+        <div
+          className={cn("mt-4", todayPulse > 0 && isSameISO(cursor, today) && "today-pulse rounded-2xl")}
+          data-today-anchor={isSameISO(cursor, today) ? cursor : undefined}
+        >
           <DailyView
             day={cursor}
             entry={dayEntry(cursor)}
@@ -627,6 +677,17 @@ export function BinderTab() {
             ) : null;
           })()
         : null}
+      {!viewingToday ? (
+        <button
+          type="button"
+          data-today-return-pill="true"
+          onClick={goToday}
+          aria-label="오늘로 돌아가기"
+          className="fixed bottom-[calc(5.4rem+env(safe-area-inset-bottom))] right-3 z-30 inline-flex items-center gap-1 rounded-full border border-paper-400 bg-white/95 px-3 py-1.5 text-[calc(13px*var(--fs))] font-semibold text-ink-800 shadow-lift backdrop-blur transition hover:border-ink-500 hover:bg-paper-100 md:bottom-[6rem] md:right-8"
+        >
+          오늘로 <span aria-hidden="true">↩</span>
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -662,6 +723,7 @@ function DiaryRow({
   paper,
   writing,
   expanded,
+  todayPulse = false,
   onLoadDoc,
   onSaveDoc,
   onStartWriting,
@@ -679,6 +741,8 @@ function DiaryRow({
   writing: boolean;
   /** A48: 전체 펼치기 — 이 칸도 데일리 양식 그대로 펼쳐 보입니다. */
   expanded: boolean;
+  /** A122: `오늘` 버튼으로 스크롤된 직후 오늘 칸 반짝임 */
+  todayPulse?: boolean;
   onLoadDoc: (id: string) => Promise<{ doc?: Doc | null } | null>;
   onSaveDoc: (id: string, doc: Doc) => Promise<boolean>;
   onStartWriting: () => void;
@@ -689,7 +753,8 @@ function DiaryRow({
   onOpenEntry: (id: string) => void;
 }) {
   const dnd = useDnd();
-  const isToday = isSameISO(day, todayISO());
+  const today = useTodayISO();
+  const isToday = isSameISO(day, today);
   const holiday = holidayName(day);
   const dow = new Date(`${day}T12:00:00`).getDay();
   const preview = entry ? previewText(entry.body, Math.max(3, lines)) : [];
@@ -823,10 +888,12 @@ function DiaryRow({
       data-drop-zone="binder-day"
       data-drop-day={day}
       data-binder-day={day}
+      data-today={isToday ? "true" : undefined}
       data-binder-weekend={dow === 6 ? "sat" : dow === 0 ? "sun" : undefined}
       /* A42: 토·일 칸은 요일 글자색보다 훨씬 연한 파랑·빨강 틴트로 칠해 주말이 한눈에 보이게. */
       className={cn(
         "group grid border-b border-paper-300 transition-colors",
+        todayPulse && isToday && "today-pulse",
         dow === 6 && "bg-sky-50/70",
         dow === 0 && "bg-rose-50/70",
         isToday && (dow === 6 ? "bg-sky-100/70" : dow === 0 ? "bg-rose-100/70" : "bg-paper-200/40"),
@@ -1087,7 +1154,7 @@ function agendaForDay(day: string, events: CalendarEvent[], tasks: ProjectTask[]
       allDay: false,
       done: task.status === "완료",
       waiting: task.status === "대기 중",
-      dueNote: task.date !== day ? "마감" : task.due && task.due !== task.date ? `마감 ${formatShort(task.due)}` : "",
+      dueNote: task.date !== day ? "마감" : task.due && task.due !== task.date ? `마감 ${formatShort(task.due)}${task.dueTime ? ` ${formatClock(task.dueTime)}` : ""}` : "",
     }));
 
   return [...dayEvents, ...dayTasks];
@@ -1283,7 +1350,10 @@ function WeekSchedule({
                         <span className="flex-none rounded bg-amber-100 px-1 text-[calc(11px*var(--fs))] text-amber-800">대기</span>
                       ) : null}
                       {task.due && task.due !== task.date ? (
-                        <span className="flex-none text-[calc(11px*var(--fs))] tabular-nums text-ink-400">마감 {formatShort(task.due)}</span>
+                        <span className="flex-none text-[calc(11px*var(--fs))] tabular-nums text-ink-400">
+                          마감 {formatShort(task.due)}
+                          {task.dueTime ? ` ${formatClock(task.dueTime)}` : ""}
+                        </span>
                       ) : null}
                     </li>
                   ))}
@@ -1599,7 +1669,10 @@ function DaySchedule({ events, tasks }: { events: CalendarEvent[]; tasks: Projec
                     <span className="flex-none rounded bg-amber-100 px-1 text-[calc(12px*var(--fs))] text-amber-800">대기</span>
                   ) : null}
                   {task.due && task.due !== task.date ? (
-                    <span className="flex-none text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500">마감 {formatShort(task.due)}</span>
+                    <span className="flex-none text-[calc(12.5px*var(--fs))] tabular-nums text-ink-500">
+                      마감 {formatShort(task.due)}
+                      {task.dueTime ? ` ${formatClock(task.dueTime)}` : ""}
+                    </span>
                   ) : null}
                 </li>
               ))}

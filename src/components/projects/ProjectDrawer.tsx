@@ -450,6 +450,14 @@ export function ProjectDrawer({
             }}
             onOpen={() => onOpenTask(task.id)}
             onToggle={() => toggle(task)}
+            onMoveDate={(date) => {
+              /* A122: 밀린 할 일 원탭 미루기 — 날짜가 있으면 그 날짜를, 마감일이 있으면 마감일을 옮깁니다. */
+              const patch: Record<string, unknown> = {};
+              if (task.date) patch.date = date;
+              if (task.due) patch.due = date;
+              if (!task.date && !task.due) patch.date = date;
+              void update("projects", task.id, patch);
+            }}
             trailing={
               <button
                 type="button"

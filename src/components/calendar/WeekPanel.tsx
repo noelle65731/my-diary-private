@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { addDaysISO, diffDays, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
+import { useTodayISO } from "@/lib/use-today";
 import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
@@ -333,7 +334,7 @@ export function WeekPanel({
   /** A97: 미룬 횟수 및 '다시 묻지 않기' 목록 (기기별 localStorage 유지). */
   const [deferCounts, setDeferCounts] = useState<Record<string, number>>({});
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const today = todayISO();
+  const today = useTodayISO();
 
   useEffect(() => {
     try {
@@ -599,7 +600,7 @@ export function WeekPanel({
                     const deferCount = deferCounts[task.id] ?? 0;
                     return (
                       <li key={task.id} className="py-[4px]">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {selectMode ? (
                             <input
                               type="checkbox"
@@ -646,6 +647,32 @@ export function WeekPanel({
                           <span className="flex-none whitespace-nowrap text-[calc(11.5px*var(--fs))] font-medium tabular-nums text-rose-500">
                             {stamp}
                           </span>
+                          {onMoveTask && !selectMode ? (
+                            <span className="inline-flex flex-none items-center gap-1" data-overdue-quick-actions="true">
+                              <button
+                                type="button"
+                                data-overdue-quick="today"
+                                onClick={() => {
+                                  onMoveTask(task.id, today);
+                                  incrementDeferCount([task.id]);
+                                }}
+                                className="rounded-full border border-paper-300 bg-white px-1.5 py-[1px] text-[calc(10.5px*var(--fs))] font-medium leading-[1.5] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+                              >
+                                오늘
+                              </button>
+                              <button
+                                type="button"
+                                data-overdue-quick="tomorrow"
+                                onClick={() => {
+                                  onMoveTask(task.id, addDaysISO(today, 1));
+                                  incrementDeferCount([task.id]);
+                                }}
+                                className="rounded-full border border-paper-300 bg-white px-1.5 py-[1px] text-[calc(10.5px*var(--fs))] font-medium leading-[1.5] text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+                              >
+                                내일
+                              </button>
+                            </span>
+                          ) : null}
                           {onMoveTask && !selectMode ? (
                             <select
                               aria-label={`${task.title} 옮기기`}

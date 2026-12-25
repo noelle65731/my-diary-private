@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { addDaysISO, formatMonthKo, isSameISO, monthMatrix, todayISO } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
+import { useTodayISO } from "@/lib/use-today";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 
 interface MiniMonthProps {
@@ -17,7 +18,7 @@ interface MiniMonthProps {
 }
 
 export function MiniMonth({ cursor, weekStart, weekStartsOn = 1, weekMode = false, marks, onPick, onMonth }: MiniMonthProps) {
-  const today = todayISO();
+  const today = useTodayISO();
   const year = Number(cursor.slice(0, 4));
   const month0 = Number(cursor.slice(5, 7)) - 1;
   const matrix = useMemo(() => monthMatrix(year, month0, weekStartsOn), [year, month0, weekStartsOn]);

@@ -53,6 +53,8 @@ export interface QuickCreateDraft {
   startTime?: string | null;
   endTime?: string | null;
   due?: string | null;
+  /** A122: 마감 시간(HH:MM) */
+  dueTime?: string | null;
   doneAt?: string | null;
   projectId?: string;
   projectIds?: string[];
@@ -76,6 +78,8 @@ export interface QuickCreatePrefill {
   startTime: string;
   endTime: string;
   due: string;
+  /** A122: 마감 시간(HH:MM) */
+  dueTime: string;
   doneAt: string;
   projectId: string;
   urgent: boolean;
@@ -113,6 +117,7 @@ export function prefillQuickCreate(draft: QuickCreateDraft | null | undefined, t
     startTime: d.startTime ?? "",
     endTime: d.endTime ?? "",
     due: d.due ?? "",
+    dueTime: d.dueTime ?? "",
     doneAt: d.doneAt ?? "",
     projectId: d.projectId ?? d.projectIds?.[0] ?? "",
     urgent: Boolean(d.urgent),

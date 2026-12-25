@@ -325,6 +325,14 @@ function withTime(date: string, time: string | null | undefined): string {
   return time ? `${date}T${time}:00.000+09:00` : date;
 }
 
+/**
+ * A122: 마감일(`마감일`) 전용 규칙 — 같은 Date 속성에 날짜만 있으면 `YYYY-MM-DD`,
+ * 마감 시간(`dueTime`)이 있으면 `YYYY-MM-DDTHH:mm:00+09:00` 로 적습니다.
+ */
+function withDueTime(date: string, time: string | null | undefined): string {
+  return time ? `${date}T${time}:00+09:00` : date;
+}
+
 function shiftDay(day: string, delta: number): string {
   if (!delta) return day;
   const at = Date.parse(`${day.slice(0, 10)}T12:00:00Z`);
@@ -368,6 +376,25 @@ function mergedDate(patch: Patch, current: NotionPage | undefined) {
       ? shiftDay(before.endDate, delta)
       : null;
   return { date, startTime, endDate, endTime };
+}
+
+/**
+ * A122: `마감일` 패치에 날짜만 들어와도 기존 마감 시간을 지우지 않습니다.
+ * 날짜를 비우거나(`due: null`) 마감일이 없어지면 시간도 함께 비웁니다.
+ */
+function mergedDue(patch: Patch, current: NotionPage | undefined) {
+  const before = current ? readDate(current.properties as Props, "마감일") : null;
+  const rawDay = has(patch, "due") ? patch["due"] : before?.date ?? null;
+  const date = typeof rawDay === "string" && rawDay.trim() ? rawDay.slice(0, 10) : null;
+  const rawTime = has(patch, "dueTime") ? patch["dueTime"] : before?.time ?? null;
+  const clock = typeof rawTime === "string" ? rawTime.slice(0, 5) : "";
+  const time = /^\d{2}:\d{2}$/.test(clock) ? clock : null;
+  return { date, time: date ? time : null };
+}
+
+function dueDateValue(date: string | null, time: string | null): Record<string, unknown> {
+  if (!date) return { date: null };
+  return { date: { start: withDueTime(date, time) } };
 }
 
 /** '기타' keeps formatting when the client sends `memoRich`; plain `memo` still works. */
@@ -493,6 +520,7 @@ export function mapTask(page: NotionPage): ProjectTask {
     startTime: when.time,
     endTime: when.time && (!when.endDate || when.endDate === when.date) ? when.endTime : null,
     due: due.date,
+    dueTime: due.date ? due.time : null,
     doneAt: readDate(props, "완료일").date,
     checkedAt: readDate(props, "확인일").date,
     urgent,
@@ -641,7 +669,10 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
           }
         : { date: null };
     }
-    if (has(patch, "due")) out["마감일"] = dateValue(patch["due"] as string | null);
+    if (has(patch, "due") || has(patch, "dueTime")) {
+      const nextDue = mergedDue(patch, current);
+      out["마감일"] = dueDateValue(nextDue.date, nextDue.time);
+    }
     if (has(patch, "doneAt")) out["완료일"] = dateValue(patch["doneAt"] as string | null);
     if (has(patch, "checkedAt")) out["확인일"] = dateValue(patch["checkedAt"] as string | null);
     if (has(patch, "urgent")) out["긴급"] = checkbox(bool(patch, "urgent"));

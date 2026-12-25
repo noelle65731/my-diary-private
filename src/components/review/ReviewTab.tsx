@@ -42,6 +42,7 @@ import {
 } from "@/lib/review";
 import { doneDateFor, formatShort, localDayOf, taskPeriodLabel, todayISO, weekdayKo } from "@/lib/date";
 import { cn, uid } from "@/lib/utils";
+import { useTodayISO } from "@/lib/use-today";
 
 type QuadKey = "completed" | "inProgress" | "improved" | "nextSteps";
 const QUAD_COLORS_KEY = "my-diary:review-quad-colors:v1";
@@ -127,6 +128,8 @@ function AutoTextarea({
 }
 
 export function ReviewTab() {
+  /** A122: 자정이 지나면 회고의 오늘 기준을 다시 잡습니다. */
+  const today = useTodayISO();
   const { data, create, update } = useData();
   const { notify } = useUi();
   const categories = useCategoryOptions();
@@ -275,7 +278,8 @@ export function ReviewTab() {
   };
 
   useTabReset("review", () => {
-    setCursor(todayISO());
+    /* A122: 재탭(더블탭) — 오늘 + 프로젝트/분류 필터를 초기화합니다. */
+    setCursor(today);
     setFilterProjectId(null);
     setFilterCategories([]);
     setExpanded({ completed: false, inProgress: false, nextSteps: false });
@@ -770,7 +774,7 @@ export function ReviewTab() {
           <button
             type="button"
             data-review-today="true"
-            onClick={() => setCursor(todayISO())}
+            onClick={() => setCursor(today)}
             className="px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-700 hover:text-ink-900"
           >
             {periodType === "weekly" ? "이번 주" : "이번 달"}

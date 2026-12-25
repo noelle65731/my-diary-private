@@ -51,6 +51,8 @@ interface TaskForm {
   startTime: string;
   endTime: string;
   due: string;
+  /** A122: 마감 시간(HH:MM) */
+  dueTime: string;
   doneAt: string;
   dday: boolean;
   urgent: boolean;
@@ -77,6 +79,7 @@ function formFromTask(task: ProjectTask): TaskForm {
     startTime: task.startTime ?? "",
     endTime: task.endTime ?? "",
     due: task.due ?? "",
+    dueTime: task.dueTime ?? "",
     doneAt: task.doneAt ?? "",
     dday: hasDdayFlag(task.memo) || (!!task.due && !/dday\s*[:=]\s*0\b/i.test(task.memo ?? "")),
     urgent: task.urgent,
@@ -144,6 +147,10 @@ function buildPatch(task: ProjectTask, draft: TaskForm, changed: string[]): Reco
 
   if (has("due") || (has("date") && draft.due)) {
     patch.due = draft.due || null;
+  }
+  /* A122: 마감 시간 — 날짜를 비우면 시간도 함께 비웁니다. */
+  if (has("dueTime") || (has("due") && draft.due)) {
+    patch.dueTime = draft.due ? draft.dueTime || null : null;
   }
 
   if (has("urgent")) patch.urgent = draft.urgent;
@@ -406,6 +413,7 @@ function TaskDetailInner({
         startTime: timed ? draft.startTime : null,
         endTime: timed && draft.endTime && draft.endTime > draft.startTime ? draft.endTime : null,
         due: draft.due || null,
+        dueTime: draft.due ? draft.dueTime || null : null,
         doneAt: null,
         urgent: draft.urgent,
         important: draft.important,
@@ -445,6 +453,7 @@ function TaskDetailInner({
       startTime: draft.date && draft.startTime ? draft.startTime : null,
       endTime: draft.date && draft.startTime && draft.endTime ? draft.endTime : null,
       due: draft.due,
+      dueTime: draft.due ? draft.dueTime : "",
       projectIds: [...draft.projectIds],
       urgent: draft.urgent,
       important: draft.important,
@@ -858,9 +867,27 @@ function TaskDetailInner({
             />
             <button
               type="button"
-              onClick={() => set("due", "")}
+              onClick={() => {
+                set("due", "");
+                set("dueTime", "");
+              }}
               className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
               aria-label="마감일 지우기"
+            >
+              ×
+            </button>
+            <input
+              type="time"
+              value={draft.dueTime}
+              onChange={(e) => set("dueTime", e.target.value)}
+              aria-label="마감 시간"
+              className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => set("dueTime", "")}
+              className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+              aria-label="마감 시간 지우기"
             >
               ×
             </button>
@@ -899,8 +926,10 @@ function TaskDetailInner({
               resource="projects"
               targetId={task.id}
               targetTitle={draft.title || task.title}
-              baseDate={draft.date || task.date || task.due}
-              baseTime={draft.startTime || task.startTime}
+              baseDate={draft.date || task.date || draft.due || task.due}
+              baseTime={
+                draft.date || task.date ? draft.startTime || task.startTime : draft.dueTime || task.dueTime
+              }
             />
           </div>
         ) : null}

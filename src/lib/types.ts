@@ -41,6 +41,8 @@ export interface TaskDraft {
   startTime?: string | null;
   endTime?: string | null;
   due?: string | null;
+  /** A122: 마감 시간(HH:MM) — 비어 있으면 날짜만 있는 마감입니다. */
+  dueTime?: string | null;
   projectId?: string;
   projectIds?: string[];
   urgent?: boolean;
@@ -158,6 +160,8 @@ export interface ProjectTask extends BaseItem {
   /** HH:MM — the end of the same day; null when only a start was given. */
   endTime: string | null;
   due: string | null;
+  /** A122: 마감일의 시간(HH:MM) — 노션 `마감일` Date 값의 시각 부분을 그대로 읽고 씁니다. */
+  dueTime: string | null;
   doneAt: string | null;
   checkedAt: string | null;
   urgent: boolean;

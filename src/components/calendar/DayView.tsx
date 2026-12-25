@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
-import { timeRangeLabel } from "@/lib/date";
+import { timeRangeLabel, todayISO } from "@/lib/date";
 import { lunarLabel } from "@/lib/lunar";
 import { useSettings } from "@/state/settings";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ import {
 import { Timeline, minutesFromDrop } from "@/components/calendar/Timeline";
 import { useDnd } from "@/components/common/dnd";
 import { ReminderBell } from "@/components/common/ReminderBell";
+import { useTodayISO } from "@/lib/use-today";
 
 interface DayViewProps {
   day: string;
@@ -43,6 +44,8 @@ interface DayViewProps {
   recordCount: number;
   /** A44: 고정 줄의 `할 일` 토글 — 끄면 오른쪽 할 일 목록 대신 `할 일 N개`만 남깁니다. */
   showTasks?: boolean;
+  /** A122: `오늘` 버튼으로 중앙 스크롤된 직후 오늘에 0.8초 반짝임 */
+  todayPulse?: boolean;
 }
 
 export function DayView({
@@ -63,8 +66,10 @@ export function DayView({
   onCreateTaskForProject,
   recordCount,
   showTasks = true,
+  todayPulse = false,
 }: DayViewProps) {
   const dnd = useDnd();
+  const today = useTodayISO();
   const { settings } = useSettings();
   const { toneFor } = useEventColors();
   const categoryColor = useCategoryColors();
@@ -94,7 +99,13 @@ export function DayView({
     /* A63(B9): 폰(390px)에서는 타임라인 위·할 일 아래 한 줄로 — 두 열이면 일정 블록 폭이 100px 남짓입니다. */
     <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-h-0 min-w-0 flex-col">
-        <div className="mb-2 border-b border-paper-300 pb-2">
+        <div
+          data-today-anchor={day === today ? day : undefined}
+          className={cn(
+            "mb-2 border-b border-paper-300 pb-2",
+            todayPulse && day === today && "today-pulse rounded-lg",
+          )}
+        >
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[calc(13.5px*var(--fs))] text-ink-400">
             <span>일정 <b className="font-semibold text-ink-700">{scheduleCount}</b></span>
             <span className="text-paper-400">·</span>

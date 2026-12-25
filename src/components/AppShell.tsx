@@ -5,6 +5,7 @@ import { useData } from "@/state/store";
 import { useUi, type TabKey } from "@/state/ui";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/date";
+import { useTodayISO } from "@/lib/use-today";
 import {
   ArchiveIcon,
   BellIcon,
@@ -78,16 +79,17 @@ function Splash() {
 }
 
 export function AppShell() {
+  /** A122: 자정이 지나면 오늘 기준 화면을 다시 그립니다. */
+  const today = useTodayISO();
   const { status, loading, fatalError, demo, resourceErrors, refresh, data, canUndo, canRedo, undoLabel, redoLabel, undo, redo } = useData();
-  const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, quickCreate, openQuickCreate, closeQuickCreate, openItem } = useUi();
+  const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, quickCreate, openQuickCreate, closeQuickCreate, openItem, calendarCursor, binderCursor, projectContext } = useUi();
   const { triggeredCount, pendingCount } = useReminders();
   const focusTimer = useFocusTimer();
   const [notifOpen, setNotifOpen] = useState(false);
   const [timerOpen, setTimerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quick, setQuick] = useState<QuickKind | null>(null);
-  const lastTap = useRef<{ key: TabKey | null; at: number }>({ key: null, at: 0 });
-  const quickRef = useRef<HTMLDivElement | null>(null);
+  const lastTap = useRef<{ key: TabKey | null; at: number }>({ key: null, at: 0 });  const quickRef = useRef<HTMLDivElement | null>(null);
   /** The top bar stays out of the way until the pointer reaches the top edge. */
   const [chromeOpen, setChromeOpen] = useState(false);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -205,14 +207,22 @@ export function AppShell() {
     [data.projects],
   );
 
+  /**
+   * A122: 5개 탭 진입/재탭 규칙.
+   *  - 다른 탭을 누르면 그 탭의 기본 화면(주간·진행·전체 등)으로 들어갑니다(setTab 이 처리).
+   *  - 이미 보고 있는 탭을 다시 누르면(재탭·더블탭) 탭별 동작 — 캘린더 주간↔월간,
+   *    프로젝트 진행↔D-day, 나머지는 기본 화면으로 되돌립니다.
+   *  - 같은 자리를 빠르게 두 번 누른 더블탭은 한 번의 동작으로 섭니다.
+   */
   const handleTabPress = (key: TabKey) => {
     const now = Date.now();
-    if (tab === key && now - lastTap.current.at < 330) {
+    if (tab === key) {
+      if (lastTap.current.key === key && now - lastTap.current.at < 420) return;
+      lastTap.current = { key, at: now };
       requestReset(key);
-      lastTap.current = { key: null, at: 0 };
       return;
     }
-    lastTap.current = { key, at: now };
+    lastTap.current = { key: null, at: 0 };
     setTab(key);
   };
 
@@ -533,11 +543,38 @@ export function AppShell() {
             </a>
             <button
               type="button"
+              data-quick-add="true"
               onClick={() => {
                 // A112: 캘린더·프로젝트 탭에서는 우하단 `+` 버튼이 일정|할 일|루틴 3탭 통합 생성 모달을 바로 엽니다.
-                if (tab === "calendar" || tab === "projects") {
+                // A122: 지금 보고 있는 화면의 날짜·서랍·탭을 초안에 채워 줍니다.
+                //  - 캘린더: 보고 있는 날짜(오늘 포함 시 오늘)
+                //  - 프로젝트: 서랍을 연 프로젝트와 그 분류
+                //  - 바인더: 보고 있는 날짜가 채워진 일기
+                //  - 아카이브: 새 메모
+                //  - 회고: 기존 빠른 추가 메뉴(모든 종류 그대로)
+                if (tab === "calendar") {
                   setQuickOpen(false);
-                  openQuickCreate({ tab: tab === "projects" ? "task" : "event" });
+                  openQuickCreate({ tab: "event", date: calendarCursor ?? today });
+                  return;
+                }
+                if (tab === "projects") {
+                  setQuickOpen(false);
+                  openQuickCreate({
+                    tab: "task",
+                    ...(projectContext
+                      ? { projectId: projectContext.id, projectIds: [projectContext.id], category: projectContext.category }
+                      : {}),
+                  });
+                  return;
+                }
+                if (tab === "binder") {
+                  setQuickOpen(false);
+                  setQuick("diary");
+                  return;
+                }
+                if (tab === "archive") {
+                  setQuickOpen(false);
+                  setQuick("memo");
                   return;
                 }
                 setQuickOpen((current) => !current);
@@ -562,8 +599,12 @@ export function AppShell() {
       <NotificationPopup onOpenDrawer={() => setNotifOpen(true)} />
       <FocusTimerModal open={timerOpen} onClose={() => setTimerOpen(false)} />
 
-      <BinderEditor open={quick === "diary" || quick === "note"} onClose={() => setQuick(null)} draft={{ date: todayISO(), kind: quick === "note" ? "노트" : "일기" }} />
-      <ArchiveEditor open={quick === "memo"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
+      <BinderEditor
+        open={quick === "diary" || quick === "note"}
+        onClose={() => setQuick(null)}
+        draft={{ date: (quick === "diary" ? binderCursor : null) ?? today, kind: quick === "note" ? "노트" : "일기" }}
+      />
+      <ArchiveEditor open={quick === "memo"} onClose={() => setQuick(null)} draft={{ date: today }} />
       {/* A118: 새 할 일·일정·루틴은 앱 전체 하나뿐인 통합 생성 모달에서 — 복사·빠른추가·서랍 경로도 모두 여기로 모입니다. */}
       <QuickCreateModal
         open={quickCreate !== null}
@@ -589,6 +630,19 @@ export function AppShell() {
             )}
           >
             <span className="min-w-0 flex-1">{toast.message}</span>
+            {toast.action ? (
+              <button
+                type="button"
+                data-toast-action="true"
+                onClick={() => {
+                  toast.action?.run();
+                  dismissToast(toast.id);
+                }}
+                className="flex-none rounded-full bg-ink-900 px-2.5 py-0.5 text-[calc(13px*var(--fs))] font-semibold text-white transition hover:bg-ink-800"
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
             <button type="button" onClick={() => dismissToast(toast.id)} className="flex-none text-ink-400 hover:text-ink-700">
               <XIcon size={13} />
             </button>

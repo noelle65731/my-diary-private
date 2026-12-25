@@ -83,6 +83,8 @@ export function QuickCreateModal({
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [due, setDue] = useState("");
+  /** A122: 마감 시간(HH:MM) */
+  const [dueTime, setDueTime] = useState("");
   const [doneAt, setDoneAt] = useState("");
   const [ddayOn, setDdayOn] = useState(false);
 
@@ -130,6 +132,7 @@ export function QuickCreateModal({
     setStartTime(pre.startTime);
     setEndTime(pre.endTime);
     setDue(pre.due);
+    setDueTime(pre.dueTime);
     setDoneAt(pre.doneAt);
     setDdayOn(false);
     setStatus(pre.status);
@@ -218,6 +221,7 @@ export function QuickCreateModal({
       startTime,
       endTime,
       due,
+      dueTime,
       doneAt,
       projectId,
       urgent,
@@ -285,11 +289,12 @@ export function QuickCreateModal({
         targetResource: "calendar" | "projects",
         targetId: string,
         itemDate: string | null,
+        itemTime: string | null = null,
       ) => {
         for (const presetId of selectedPresetIds) {
           const preset = settings.reminderPresets.find((p) => p.id === presetId);
           if (!preset || !itemDate) continue;
-          const remindAt = resolvePresetRemindAt(itemDate, startTime || null, preset);
+          const remindAt = resolvePresetRemindAt(itemDate, itemTime, preset);
           if (remindAt) {
             addReminder({
               targetResource,
@@ -333,7 +338,7 @@ export function QuickCreateModal({
           if (created) {
             if (colorKey !== "default") setEventColor(created.id, colorKey);
             await saveBodyIfAny("calendar", created.id);
-            registerRemindersFor("calendar", created.id, d || today);
+            registerRemindersFor("calendar", created.id, d || today, startTime || null);
           }
         }
       } else {
@@ -347,6 +352,7 @@ export function QuickCreateModal({
             cancelReason: status === "취소" ? cancelReason.trim() : "",
             date: d || null,
             due: dates.length > 1 ? (due ? d : null) : due || null,
+            dueTime: due && dueTime ? dueTime : null,
             startTime: startTime || null,
             endTime: startTime ? endTime || null : null,
             urgent,
@@ -361,7 +367,7 @@ export function QuickCreateModal({
           if (created) {
             if (colorKey !== "default") setTaskColor(created.id, colorKey);
             await saveBodyIfAny("projects", created.id);
-            registerRemindersFor("projects", created.id, d || due || null);
+            registerRemindersFor("projects", created.id, d || due || null, (date ? startTime : dueTime) || null);
           }
         }
       }
@@ -800,9 +806,27 @@ export function QuickCreateModal({
                   />
                   <button
                     type="button"
-                    onClick={() => setDue("")}
+                    onClick={() => {
+                      setDue("");
+                      setDueTime("");
+                    }}
                     className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
                     aria-label="마감일 지우기"
+                  >
+                    ×
+                  </button>
+                  <input
+                    type="time"
+                    value={dueTime}
+                    onChange={(e) => setDueTime(e.target.value)}
+                    aria-label="마감 시간"
+                    className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDueTime("")}
+                    className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+                    aria-label="마감 시간 지우기"
                   >
                     ×
                   </button>
