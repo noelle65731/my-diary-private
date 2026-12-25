@@ -27,8 +27,8 @@ import { holidayName } from "@/lib/holidays";
 import { cn, truncate } from "@/lib/utils";
 import type { BinderEntry, ProjectTask } from "@/lib/types";
 import { previewText, renderMarkdown } from "@/lib/markdown";
-import { BookIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, XIcon } from "@/components/icons";
-import { EmptyState } from "@/components/common/primitives";
+import { BookIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, XIcon } from "@/components/icons";
+import { EmptyState, Modal, Switch } from "@/components/common/primitives";
 import { TagInput } from "@/components/editors/shared";
 import { pushToast } from "@/lib/toast-bus";
 import { paperBackground, PAPER_OPTIONS, type PaperStyle } from "@/lib/paper";
@@ -106,6 +106,8 @@ export function BinderTab() {
   const [editorDraft, setEditorDraft] = useState<{ date?: string; kind?: "일기" | "노트" } | null>(null);
   /** One row at a time writes in place; a click on another day moves the caret there. */
   const [writingDay, setWritingDay] = useState<string | null>(null);
+  /** A120: 모바일(<sm) 헤더를 2줄로 줄이기 위한 도구 더보기 시트 */
+  const [moreOpen, setMoreOpen] = useState(false);
   /** A48: 주간 바인더 전체 펼치기 — 7일 일기를 데일리 양식 그대로 펼쳐 봅니다. */
   const [expandAll, setExpandAll] = useState(false);
   /** A24: 위클리 화면의 참고 창이 어느 주를 보여 줄지 — 쓰기 시작한 날짜를 따라갑니다. */
@@ -240,23 +242,104 @@ export function BinderTab() {
   return (
     /* A41: PC에서도 마지막 줄(토요일 칸 등)이 하단 탭 바에 가리지 않게 넉넉한 아래 여백을 둡니다. */
     <div className="pb-24 md:pb-28">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="order-1 min-w-0 flex-1 sm:flex-none">
           {/* A63(B11): 영어 제목을 한글로, 부제와 제목에 같은 문구가 두 번 나오지 않게 정리합니다. */}
-          <p className="text-[calc(13.5px*var(--fs))] text-ink-400">
-            {view === "notes"
-              ? `노트 ${notes.length}개 · ${formatMonthKo(cursor)}`
-              : view === "weekly"
-                ? `일기 ${diaries.length}편 · ${formatMonthKo(weekStart)}`
-                : `${formatFullKo(cursor)}`}
+          <p className="text-[calc(13.5px*var(--fs))] tabular-nums tracking-tight text-ink-400">
+            <span className="sm:hidden">
+              {view === "notes"
+                ? `노트 ${notes.length}개 · ${formatMonthKo(cursor)}`
+                : view === "weekly"
+                  ? `일기 ${diaries.length}편 · ${weekStart.slice(0, 4)}년 ${isoWeekNumber(weekStart)}주차`
+                  : `${formatFullKo(cursor)}`}
+            </span>
+            <span className="hidden sm:inline">
+              {view === "notes"
+                ? `노트 ${notes.length}개 · ${formatMonthKo(cursor)}`
+                : view === "weekly"
+                  ? `일기 ${diaries.length}편 · ${formatMonthKo(weekStart)}`
+                  : `${formatFullKo(cursor)}`}
+            </span>
           </p>
           <h1 className="mt-1.5 text-[calc(20px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900 md:text-[calc(21px*var(--fs))]">
             {view === "notes" ? "노트" : view === "weekly" ? "주간" : "일간"}
           </h1>
-          {view === "weekly" ? <p className="mt-1 text-[calc(14px*var(--fs))] text-ink-400">{weekStart.slice(0, 4)}년 {isoWeekNumber(weekStart)}주차</p> : null}
+          {view === "weekly" ? (
+            <p className="mt-1 hidden text-[calc(14px*var(--fs))] tabular-nums tracking-tight text-ink-400 sm:block">
+              {weekStart.slice(0, 4)}년 {isoWeekNumber(weekStart)}주차
+            </p>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* A120: 모바일 1줄 오른쪽 — 검색 · 새 일기/노트 */}
+        <div className="order-2 flex items-center gap-1.5 sm:hidden">
+          <button type="button" onClick={() => setSearchOpen(true)} className="icon-btn bg-paper-200 hover:bg-paper-300/70" aria-label="검색">
+            <SearchIcon size={15} />
+          </button>
+          <button type="button" className="btn-primary btn-xs" onClick={() => openNew(cursor, view === "notes" ? "노트" : "일기")}>
+            <PlusIcon size={12} /> {view === "notes" ? "새 노트" : "일기"}
+          </button>
+        </div>
+
+        {/* A120: 모바일 2줄 — 보기 전환 · ‹ 오늘 › · ⋯ */}
+        <div className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:hidden">
+          <div className="seg-track">
+            {(
+              [
+                { value: "weekly", label: "주간" },
+                { value: "daily", label: "일간" },
+                { value: "notes", label: "노트" },
+              ] as { value: BinderView; label: string }[]
+            ).map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setView(item.value)}
+                className={cn("seg-item", view === item.value && "seg-item-active")}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-0.5 rounded-full bg-paper-200 p-0.5">
+            <button
+              type="button"
+              className="icon-btn h-7 w-7"
+              onClick={() =>
+                setCursor((current) => (view === "weekly" ? addDaysISO(current, -7) : view === "notes" ? addMonthsISO(current, -1) : addDaysISO(current, -1)))
+              }
+              aria-label="이전"
+            >
+              <ChevronLeftIcon size={14} />
+            </button>
+            <button type="button" onClick={() => setCursor(todayISO())} className="px-2 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 hover:text-ink-900">
+              오늘
+            </button>
+            <button
+              type="button"
+              className="icon-btn h-7 w-7"
+              onClick={() =>
+                setCursor((current) => (view === "weekly" ? addDaysISO(current, 7) : view === "notes" ? addMonthsISO(current, 1) : addDaysISO(current, 1)))
+              }
+              aria-label="다음"
+            >
+              <ChevronRightIcon size={14} />
+            </button>
+          </div>
+          <button
+            type="button"
+            data-binder-more="true"
+            aria-label="바인더 도구 더보기"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(true)}
+            className="ml-auto inline-flex h-7 w-7 flex-none items-center justify-center rounded-full border border-paper-300 bg-white text-[calc(15px*var(--fs))] font-semibold leading-none text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            ⋯
+          </button>
+        </div>
+
+        {/* 데스크톱(sm+) 도구 — 현행 유지 */}
+        <div className="order-2 hidden flex-wrap items-center gap-2 sm:flex">
           <div className="seg-track">
             {(
               [
@@ -349,6 +432,50 @@ export function BinderTab() {
           </button>
         </div>
       </div>
+
+      {/* A120: 모바일 ⋯ 시트 — 속지 · 전체 펼치기 · 주간 한눈에 */}
+      {moreOpen ? (
+        <Modal open onClose={() => setMoreOpen(false)} title="바인더 도구" size="sm">
+          <div className="space-y-3" data-binder-more-sheet="true">
+            {view === "notes" ? null : (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2">
+                <span className="flex-none text-[calc(14px*var(--fs))] text-ink-500">속지</span>
+                <div className="seg-track" aria-label="속지 배경">
+                  {PAPER_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setSetting("binderPaper", option.value)}
+                      aria-pressed={settings.binderPaper === option.value}
+                      className={cn("seg-item", settings.binderPaper === option.value && "seg-item-active")}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {view === "weekly" ? (
+              <Switch
+                checked={expandAll}
+                onChange={(next) => setExpandAll(next)}
+                label="주 전체 펼치기"
+              >
+                전체 펼치기
+              </Switch>
+            ) : null}
+            {view === "weekly" ? (
+              <Switch
+                checked={showWeekSchedule}
+                onChange={(next) => setShowWeekSchedule(next)}
+                label="주간 일정 창 펼쳐 두기"
+              >
+                주간 한눈에
+              </Switch>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
 
       {view === "daily" ? <div className="mt-2 text-[calc(14px*var(--fs))] text-ink-400">{formatFullKo(cursor)}</div> : null}
       {view === "notes" ? <div className="mt-2 text-[calc(14px*var(--fs))] text-ink-400">{formatMonthKo(cursor)}</div> : null}
@@ -506,7 +633,7 @@ export function BinderTab() {
 
 function SpreadHeader({ label, start }: { label: string; start: string }) {
   return (
-    <div className="flex items-center gap-2 border-b border-paper-400 pb-2">
+    <div className="flex items-center gap-2 border-b border-line pb-2">
       <span className="h-[7px] w-[7px] rounded-full border border-ink-400" />
       <span className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">{label}</span>
       <span className="ml-auto text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
@@ -715,7 +842,11 @@ function DiaryRow({
          * 내려가지 않아 지금 보이던 높이가 그대로 유지되고, 아주 큰 화면에서는 11rem에서
          * 멈춥니다. 위아래 여백(머리글·하단 탭·페이지 아래 여백) 22rem을 뺀 값입니다.
          */
-        minHeight: "clamp(4.7rem, calc((100dvh - 22rem) / 7), 11rem)",
+        /* A120: 기록이 없는 빈 날은 더 낮게 — 기록 있는 날이 첫 화면에 들어오도록 */
+        minHeight:
+          entry || active
+            ? "clamp(4.7rem, calc((100dvh - 22rem) / 7), 11rem)"
+            : "clamp(3.1rem, calc((100dvh - 34rem) / 7), 7rem)",
       }}
     >
       <button
@@ -1257,7 +1388,7 @@ function DailyView({
         <div className="flex flex-col items-center justify-center rounded-2xl border border-paper-300 px-6 py-14 text-center">
           <BookIcon size={26} className="text-ink-300" />
           <p className="mt-3 text-[calc(16px*var(--fs))] font-medium text-ink-900">{formatFullKo(day)}</p>
-          <p className="mt-1 text-[calc(15px*var(--fs))] text-ink-500">{holiday ? `${holiday} · ` : ""}아직 기록이 없습니다.</p>
+          <p className="mt-1 text-[calc(15px*var(--fs))] text-ink-500">{holiday ? `${holiday} · ` : ""}오늘의 첫 줄을 남겨 보세요.</p>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={() => onCreate(day, "일기")} className="btn-primary btn-xs">
               이 날 일기 쓰기
@@ -1292,10 +1423,12 @@ function DailyView({
             <button
               type="button"
               onClick={() => void onUpdateField({ favorite: !entry.favorite })}
-              className={cn("rounded p-1 transition", entry.favorite ? "text-amber-400" : "text-ink-300 hover:text-ink-500")}
-              aria-label="고정"
+              className={cn("rounded p-1 transition", entry.favorite ? "text-ink-900" : "text-ink-300 hover:text-ink-500")}
+              aria-label={entry.favorite ? "상단 고정 해제" : "상단 고정"}
+              title={entry.favorite ? "상단 고정 해제" : "상단 고정"}
+              aria-pressed={entry.favorite}
             >
-              <StarIcon size={15} filled={entry.favorite} />
+              <PinIcon size={15} filled={entry.favorite} />
             </button>
             <button
               type="button"
@@ -1541,8 +1674,8 @@ function NotesView({
       {filtered.length === 0 ? (
         <EmptyState
           icon={<BookIcon size={22} />}
-          title="이 달의 노트가 없습니다"
-          description="회의 메모, 아이디어, 읽은 것을 짧게 남겨 두세요."
+          title="이 달에 남긴 노트가 아직 없어요"
+          description="회의 메모, 아이디어, 읽은 것 한 줄이면 충분해요. 첫 노트를 남겨 보세요."
           action={
             <button type="button" onClick={onNew} className="btn-outline btn-xs">
               <PlusIcon size={12} /> 새 노트

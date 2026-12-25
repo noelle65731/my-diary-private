@@ -97,7 +97,7 @@ function InlineTitle({
           }
         }}
         aria-label={editLabel}
-        className="min-w-0 flex-1 rounded-md border border-paper-400 bg-white px-1.5 py-0.5 text-[calc(15px*var(--fs))] text-ink-800 outline-none"
+        className="min-w-0 flex-1 rounded-md border border-paper-300 bg-white px-1.5 py-0.5 text-[calc(15px*var(--fs))] text-ink-800 outline-none"
       />
     );
   }
@@ -926,7 +926,7 @@ export function WeekPanel({
                   value={activeMemo?.id ?? ""}
                   onChange={(event) => setSelectedMemoId(event.target.value || null)}
                   aria-label="주간 메모 기록 선택"
-                  className="mt-1.5 w-full rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(13.5px*var(--fs))] text-ink-700 focus:border-paper-400 focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-line bg-white px-2 py-1 text-[calc(13.5px*var(--fs))] text-ink-700 focus:border-paper-400 focus:outline-none"
                 >
                   {!currentMemo ? <option value="">이번 주 메모 없음</option> : null}
                   {memos.map((memo) => (

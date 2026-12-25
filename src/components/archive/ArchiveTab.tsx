@@ -25,7 +25,7 @@ import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType }
 import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
 import { Modal } from "@/components/common/primitives";
 import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PaletteIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
-import { EmptyState, StarRating } from "@/components/common/primitives";
+import { EmptyState, StarRating, Switch } from "@/components/common/primitives";
 import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
 import { ArchiveDetail } from "@/components/detail/ArchiveDetail";
 import { useDnd } from "@/components/common/dnd";
@@ -48,10 +48,10 @@ interface MarqueeRect {
 }
 
 export function ArchiveTab() {
-  const { data, update, destroy } = useData();
+  const { data, update } = useData();
   const { settings, set: setSetting } = useSettings();
   const view = settings.archiveView;
-  const { focus, clearFocus, notify } = useUi();
+  const { focus, clearFocus, notify, openTrash } = useUi();
   const dnd = useDnd();
   const look = useArchiveLook();
 
@@ -102,10 +102,11 @@ export function ArchiveTab() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("recent");
   const [pinnedOnly, setPinnedOnly] = useState(false);
-  const [trashMode, setTrashMode] = useState(false);
   const [editorId, setEditorId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ kind?: ArchiveKindType; date?: string } | null>(null);
   const [colorOpen, setColorOpen] = useState(false);
+  /** A120: 모바일(<sm) 도구 더보기 시트 — 헤더를 2~3줄로 줄입니다. */
+  const [moreOpen, setMoreOpen] = useState(false);
   /** A51: 하단 접이식 입력 바 */
   const [memoOpen, setMemoOpen] = useState(false);
   const [memoPhotos, setMemoPhotos] = useState<string[]>([]);
@@ -137,7 +138,6 @@ export function ArchiveTab() {
     setQuery("");
     setSort("recent");
     setPinnedOnly(false);
-    setTrashMode(false);
     setEditorId(null);
     setDraft(null);
     setSelectMode(false);
@@ -189,7 +189,8 @@ export function ArchiveTab() {
     return () => window.removeEventListener("paste", onPaste);
   }, [pastePhotos]);
 
-  const base = useMemo(() => data.archive.filter((item) => Boolean(item.trash) === trashMode), [data.archive, trashMode]);
+  /* A120: 아카이브 휴지통은 통합 휴지통(TrashDialog · 아카이브 필터) 하나로 — 인페이지 휴지통 모드 제거 */
+  const base = useMemo(() => data.archive.filter((item) => !item.trash), [data.archive]);
 
   const items = useMemo(() => {
     const filtered = base
@@ -252,17 +253,9 @@ export function ArchiveTab() {
     const targets = selectedItems;
     if (targets.length === 0) return;
     for (const item of targets) {
-      if (trashMode) await destroy("archive", item.id);
-      else await update("archive", item.id, { trash: true }, { silent: true });
+      await update("archive", item.id, { trash: true }, { silent: true });
     }
-    notify(trashMode ? `${targets.length}개를 완전히 삭제했습니다` : `${targets.length}개를 휴지통으로 옮겼습니다`, "success");
-    clearSelection();
-  };
-
-  const bulkRestore = async () => {
-    const targets = selectedItems;
-    for (const item of targets) await update("archive", item.id, { trash: false }, { silent: true });
-    notify(`${targets.length}개를 복원했습니다`, "success");
+    notify(`${targets.length}개를 휴지통으로 옮겼습니다 — 상단 휴지통에서 되살릴 수 있어요`, "success");
     clearSelection();
   };
 
@@ -373,7 +366,6 @@ export function ArchiveTab() {
       item={item}
       selectMode={selectMode}
       selected={selected.includes(item.id)}
-      trashMode={trashMode}
       showRating={settings.archiveShowRating}
       onOpen={setEditorId}
       onToggleSelected={toggleSelected}
@@ -406,59 +398,66 @@ export function ArchiveTab() {
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <div className="min-w-[8.5rem] flex-1">
           <p className="truncate text-[calc(13.5px*var(--fs))] text-ink-400">
-            {trashMode
-              ? base.length > 0
-                ? `휴지통 ${base.length}개 · 복원하거나 완전 삭제할 수 있습니다`
-                : "휴지통이 비어 있습니다"
-              : archiveKinds.filter((kind) => (counts[kind] ?? 0) > 0)
-                  .map((kind) => `${kind} ${counts[kind]}`)
-                  .join(" · ") || "아직 담긴 것이 없습니다"}
+            {archiveKinds.filter((kind) => (counts[kind] ?? 0) > 0)
+              .map((kind) => `${kind} ${counts[kind]}`)
+              .join(" · ") || "아직 남긴 메모가 없어요"}
           </p>
           <h1 className="mt-1.5 text-[calc(20px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900 md:text-[calc(21px*var(--fs))]">아카이브</h1>
         </div>
 
         <div className="flex flex-none items-center gap-1.5">
+          {/* A120: 별점·휴지통·선택은 데스크톱은 그대로, 모바일은 ⋯ 시트 안으로 */}
+          <div className="hidden items-center gap-1.5 sm:flex">
+            <button
+              type="button"
+              data-archive-rating-toggle
+              aria-pressed={settings.archiveShowRating}
+              onClick={() => setSetting("archiveShowRating", !settings.archiveShowRating)}
+              aria-label={settings.archiveShowRating ? "별점 숨기기" : "별점 보기"}
+              title={settings.archiveShowRating ? "별점 숨기기" : "별점 보기"}
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-full transition",
+                settings.archiveShowRating ? "bg-amber-100 text-amber-700" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70",
+              )}
+            >
+              <StarIcon size={15} filled={settings.archiveShowRating} />
+            </button>
+            <button
+              type="button"
+              data-archive-trash-open="true"
+              onClick={() => openTrash("archive")}
+              aria-label="휴지통 열기"
+              title="휴지통 열기 — 삭제한 아카이브 메모 복원·완전 삭제"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-paper-200 text-ink-500 transition hover:bg-paper-300/70"
+            >
+              <TrashIcon size={15} />
+            </button>
+            <button
+              type="button"
+              data-archive-select-toggle
+              aria-pressed={selectMode}
+              onClick={() => {
+                if (selectMode) clearSelection();
+                else setSelectMode(true);
+              }}
+              className={cn(
+                "flex h-9 items-center gap-1 rounded-full px-3 text-[calc(14px*var(--fs))] font-medium transition",
+                selectMode ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600 hover:bg-paper-300/70",
+              )}
+            >
+              {selectMode ? <XIcon size={13} /> : <CheckIcon size={13} />}
+              {selectMode ? "취소" : "선택"}
+            </button>
+          </div>
           <button
             type="button"
-            data-archive-rating-toggle
-            aria-pressed={settings.archiveShowRating}
-            onClick={() => setSetting("archiveShowRating", !settings.archiveShowRating)}
-            aria-label={settings.archiveShowRating ? "별점 숨기기" : "별점 보기"}
-            title={settings.archiveShowRating ? "별점 숨기기" : "별점 보기"}
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-full transition",
-              settings.archiveShowRating ? "bg-amber-100 text-amber-700" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70",
-            )}
+            data-archive-more="true"
+            aria-label="아카이브 도구 더보기"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(true)}
+            className="flex h-9 w-8 items-center justify-center rounded-full bg-paper-200 text-[calc(16px*var(--fs))] font-semibold leading-none text-ink-600 transition hover:bg-paper-300/70 sm:hidden"
           >
-            <StarIcon size={15} filled={settings.archiveShowRating} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setTrashMode((current) => !current)}
-            aria-label="휴지통 보기"
-            title="휴지통 보기"
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-full transition",
-              trashMode ? "bg-red-50 text-red-500" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70",
-            )}
-          >
-            <TrashIcon size={15} />
-          </button>
-          <button
-            type="button"
-            data-archive-select-toggle
-            aria-pressed={selectMode}
-            onClick={() => {
-              if (selectMode) clearSelection();
-              else setSelectMode(true);
-            }}
-            className={cn(
-              "flex h-9 items-center gap-1 rounded-full px-3 text-[calc(14px*var(--fs))] font-medium transition",
-              selectMode ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600 hover:bg-paper-300/70",
-            )}
-          >
-            {selectMode ? <XIcon size={13} /> : <CheckIcon size={13} />}
-            {selectMode ? "취소" : "선택"}
+            ⋯
           </button>
           <div className="flex items-center gap-0.5 rounded-full bg-paper-200 p-0.5" data-archive-view-toggle="true" role="group" aria-label="보기 방식">
             {(
@@ -564,8 +563,8 @@ export function ArchiveTab() {
         </button>
       </div>
 
-      {/* ── 보조 도구: 고정 · 태그 · 새 메모 · 알약 색 ── */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[calc(13.5px*var(--fs))]">
+      {/* ── 보조 도구: 고정 · 태그 · 새 메모 · 알약 색 (A120: 모바일은 ⋯ 시트 안) ── */}
+      <div className="mt-2 hidden flex-wrap items-center gap-1.5 text-[calc(13.5px*var(--fs))] sm:flex">
         <button
           type="button"
           data-archive-pinned-filter
@@ -661,6 +660,97 @@ export function ArchiveTab() {
         </div>
       </div>
 
+      {/* A120: 모바일 ⋯ 시트 — 별점 · 선택 · 고정 · 태그 · 새 메모 · 분류 색 · 휴지통 */}
+      {moreOpen ? (
+        <Modal open onClose={() => setMoreOpen(false)} title="아카이브 도구" size="sm">
+          <div className="space-y-3" data-archive-more-sheet="true">
+            <Switch checked={settings.archiveShowRating} onChange={(next) => setSetting("archiveShowRating", next)} label="카드에 별점 보기">
+              별점 보기
+            </Switch>
+            <Switch
+              checked={selectMode}
+              onChange={(next) => {
+                if (next) setSelectMode(true);
+                else clearSelection();
+                setMoreOpen(false);
+              }}
+              label="여러 개 선택"
+            >
+              여러 개 선택
+            </Switch>
+            <Switch checked={pinnedOnly} onChange={(next) => setPinnedOnly(next)} label="고정한 메모만 보기">
+              고정한 메모만
+            </Switch>
+            {tags.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="flex-none text-[calc(13.5px*var(--fs))] text-ink-400">태그</span>
+                {tags.map(([itemTag]) => (
+                  <button
+                    key={itemTag}
+                    type="button"
+                    onClick={() => setTag(tag === itemTag ? null : itemTag)}
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[calc(13.5px*var(--fs))] transition",
+                      tag === itemTag ? "bg-ink-900 text-white" : "bg-paper-200/70 text-ink-500 hover:bg-paper-300/60",
+                    )}
+                  >
+                    #{itemTag}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openNew();
+                }}
+                className="btn-outline btn-sm"
+              >
+                <PlusIcon size={12} /> 새 메모 작성
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openTrash("archive");
+                }}
+                className="btn-outline btn-sm"
+              >
+                <TrashIcon size={13} /> 휴지통
+              </button>
+            </div>
+            <div className="rounded-xl border border-paper-200 p-2">
+              <p className="text-[calc(13px*var(--fs))] font-medium text-ink-600">분류별 알약 색</p>
+              <div className="mt-1 space-y-1">
+                {archiveKinds.map((kind) => (
+                  <div key={kind} className="flex items-center gap-1">
+                    <span className="w-[3.4rem] flex-none text-[calc(13px*var(--fs))] text-ink-600">{kind}</span>
+                    <div className="flex flex-1 items-center gap-[3px]">
+                      {KIND_COLOR_KEYS.map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-label={`${kind} 알약 색 ${KIND_COLOR_STYLES[key].label}`}
+                          aria-pressed={look.kindColor(kind) === key}
+                          onClick={() => look.setKindColor(kind, key)}
+                          className={cn(
+                            "h-4 w-4 rounded-full border transition",
+                            KIND_COLOR_STYLES[key].swatch,
+                            look.kindColor(kind) === key ? "border-ink-900 ring-1 ring-ink-900/30" : "border-transparent",
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+
       {items.length === 0 ? (
         <div className="mt-3">
           {base.length > 0 ? (
@@ -682,14 +772,12 @@ export function ArchiveTab() {
           ) : (
             <EmptyState
               icon={<ArchiveIcon size={22} />}
-              title={trashMode ? "휴지통이 비어 있습니다" : "아직 담긴 것이 없습니다"}
-              description={trashMode ? "삭제한 기록은 여기서 되살릴 수 있습니다." : "책, 영화, 레퍼런스, 읽을거리를 모아 두세요."}
+              title="첫 기록을 남겨 볼까요?"
+              description="책, 영화, 레퍼런스, 읽을거리 — 떠오른 대로 짧게 적어 두면 나중에 찾기 쉬워요."
               action={
-                trashMode ? undefined : (
-                  <button type="button" onClick={openNew} className="btn-outline btn-xs">
-                    <PlusIcon size={12} /> 첫 메모 작성
-                  </button>
-                )
+                <button type="button" onClick={openNew} className="btn-outline btn-xs">
+                  <PlusIcon size={12} /> 첫 메모 작성
+                </button>
               }
             />
           )}
@@ -799,39 +887,14 @@ export function ArchiveTab() {
                     >
                       <PinIcon size={12} filled={item.favorite} />
                     </button>
-                    {trashMode ? (
-                      <span className="flex flex-none items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void update("archive", item.id, { trash: false }).then((ok) => {
-                              if (ok) notify("복원했습니다.", "success");
-                            });
-                          }}
-                          className="rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-ink-500 hover:bg-paper-200"
-                        >
-                          복원
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void destroy("archive", item.id).then(() => notify("완전히 삭제했습니다.", "success"));
-                          }}
-                          className="rounded px-1.5 py-0.5 text-[calc(13px*var(--fs))] text-red-500 hover:bg-red-50"
-                        >
-                          완전 삭제
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void update("archive", item.id, { trash: true })}
-                        className="trash-btn flex h-6 w-6 flex-none items-center justify-center rounded-full text-ink-300 transition hover:bg-paper-200 hover:text-red-500"
-                        aria-label="휴지통으로"
-                      >
-                        <TrashIcon size={12} />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => void update("archive", item.id, { trash: true })}
+                      className="trash-btn flex h-6 w-6 flex-none items-center justify-center rounded-full text-ink-300 transition hover:bg-paper-200 hover:text-red-500"
+                      aria-label="휴지통으로"
+                    >
+                      <TrashIcon size={12} />
+                    </button>
                   </article>
                 );
               })}
@@ -889,23 +952,13 @@ export function ArchiveTab() {
             >
               이동
             </button>
-            {trashMode ? (
-              <button
-                type="button"
-                data-archive-bulk-restore
-                onClick={() => void bulkRestore()}
-                className="rounded-full bg-paper-200 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-ink-700 transition hover:bg-paper-300"
-              >
-                복원
-              </button>
-            ) : null}
             <button
               type="button"
               data-archive-bulk-trash
               onClick={() => void bulkTrash()}
               className="trash-btn flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-rose-600 hover:bg-rose-100"
             >
-              <TrashIcon size={11} /> {trashMode ? "완전 삭제" : "삭제"}
+              <TrashIcon size={11} /> 삭제
             </button>
             <button
               type="button"

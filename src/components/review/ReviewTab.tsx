@@ -9,7 +9,7 @@ import { useReviews, readLastReviewType, writeLastReviewType } from "@/state/rev
 import { TaskDetail } from "@/components/detail/TaskDetail";
 import { EventDetail } from "@/components/detail/EventDetail";
 import { ReviewExportModal } from "@/components/review/ReviewExportModal";
-import { Segmented } from "@/components/common/primitives";
+import { Modal, Segmented, Switch } from "@/components/common/primitives";
 import { taskTone } from "@/components/common/tone";
 import {
   ArrowUpRightIcon,
@@ -155,6 +155,8 @@ export function ReviewTab() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  /** A120: 모바일(<sm) 헤더를 2~3줄로 줄이기 위한 도구 더보기 시트 */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [prevPlanOpen, setPrevPlanOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
@@ -603,249 +605,54 @@ export function ReviewTab() {
     );
   };
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 pb-8" data-review-tab="true">
-      {/* ── 상단 컨트롤 바 ── */}
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <Segmented<ReviewPeriodType>
-          value={periodType}
-          onChange={switchPeriodType}
-          size="sm"
-          options={[
-            { value: "weekly", label: "주간" },
-            { value: "monthly", label: "월간" },
-          ]}
-        />
-
-        <div className="flex items-center gap-0.5 rounded-full bg-paper-200 p-0.5">
-          <button
-            type="button"
-            data-review-prev="true"
-            onClick={() => setCursor(range.prevCursor)}
-            className="icon-btn h-7 w-7"
-            aria-label={periodType === "weekly" ? "이전 주" : "이전 달"}
+  /** A120: 필터 바(프로젝트 + 분류) — 데스크톱은 그대로, 모바일은 ⋯ 시트 안에 표시 */
+  const reviewFilterBody = (
+    <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            aria-label="프로젝트 필터"
+            value={filterProjectId ?? ""}
+            onChange={(event) => setFilterProjectId(event.target.value || null)}
+            className="rounded-full border border-paper-300 bg-white px-2.5 py-1 text-[calc(13px*var(--fs))] text-ink-700 outline-none"
           >
-            <ChevronLeftIcon size={14} />
-          </button>
+            <option value="">전체 프로젝트</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
-            data-review-today="true"
-            onClick={() => setCursor(todayISO())}
-            className="px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-700 hover:text-ink-900"
-          >
-            {periodType === "weekly" ? "이번 주" : "이번 달"}
-          </button>
-          <button
-            type="button"
-            data-review-next="true"
-            onClick={() => setCursor(range.nextCursor)}
-            className="icon-btn h-7 w-7"
-            aria-label={periodType === "weekly" ? "다음 주" : "다음 달"}
-          >
-            <ChevronRightIcon size={14} />
-          </button>
-        </div>
-
-        <div className="flex items-baseline gap-1.5">
-          <h1 className="text-[calc(18px*var(--fs))] font-semibold tracking-tight text-ink-900" data-review-title="true">
-            {range.title}
-          </h1>
-          <span className="text-[calc(13px*var(--fs))] tabular-nums text-ink-400">{range.rangeLabel}</span>
-        </div>
-
-        {/* 직접 날짜/월 선택 */}
-        {periodType === "weekly" ? (
-          <input
-            type="date"
-            aria-label="날짜로 주차 선택"
-            value={cursor}
-            onChange={(event) => event.target.value && setCursor(event.target.value)}
-            className="rounded-lg bg-paper-200 px-2 py-1 text-[calc(12.5px*var(--fs))] tabular-nums text-ink-700 outline-none focus:bg-white focus:ring-1 focus:ring-ink-400"
-          />
-        ) : (
-          <input
-            type="month"
-            aria-label="연도 및 월 선택"
-            value={cursor.slice(0, 7)}
-            onChange={(event) => event.target.value && setCursor(`${event.target.value}-01`)}
-            className="rounded-lg bg-paper-200 px-2 py-1 text-[calc(12.5px*var(--fs))] tabular-nums text-ink-700 outline-none focus:bg-white focus:ring-1 focus:ring-ink-400"
-          />
-        )}
-
-        {/* 우측 도구: 저장 상태 · 컨디션 · 아카이브 · 확정 · 내보내기 · 설정 */}
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          {saveStatus === "saving" ? (
-            <span className="text-[calc(12px*var(--fs))] text-ink-400">저장 중…</span>
-          ) : saveStatus === "saved" ? (
-            <span className="text-[calc(12px*var(--fs))] text-sage-600">저장 완료</span>
-          ) : saveStatus === "error" ? (
-            <button
-              type="button"
-              onClick={retrySave}
-              className="rounded-full bg-rose-50 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-rose-600 hover:bg-rose-100"
-            >
-              저장 실패 · 재시도
-            </button>
-          ) : null}
-
-          {/* 일정 함께 보기 ON/OFF 슬라이드 토글 */}
-          <button
-            type="button"
-            data-review-events-toggle="true"
-            onClick={() => updatePrefs(periodType, { includeEvents: !prefs.includeEvents })}
-            aria-pressed={prefs.includeEvents}
-            aria-label={prefs.includeEvents ? "일정 함께 보기 끄기" : "일정 함께 보기 켜기"}
-            title="켜면 캘린더 일정도 회고에 함께 불러옵니다"
+            onClick={() => setFilterCategories([])}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
-              prefs.includeEvents
-                ? "bg-ink-900 text-white"
-                : "bg-paper-200 text-ink-600 hover:bg-paper-300/70 hover:text-ink-900",
+              "rounded-full px-2.5 py-1 text-[calc(13px*var(--fs))] font-medium transition",
+              filterCategories.length === 0 ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600 hover:bg-paper-300",
             )}
           >
-            일정
-            <span
-              className={cn(
-                "relative h-[16px] w-[28px] rounded-full transition",
-                prefs.includeEvents ? "bg-white/30" : "bg-paper-300",
-              )}
-            >
-              <span
-                className={cn(
-                  "absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all",
-                  prefs.includeEvents ? "left-[14px]" : "left-[2px]",
-                )}
-              />
-            </span>
+            전체 분류
           </button>
-
-          {/* 1클릭 컨디션 이모지 */}
-          <div className="flex items-center gap-0.5 rounded-full border border-paper-300 bg-white px-1 py-0.5">
-            {REVIEW_MOODS.map((m) => (
+          {categories.map((cat) => {
+            const active = filterCategories.includes(cat);
+            return (
               <button
-                key={m.key}
+                key={cat}
                 type="button"
-                disabled={isFinalized}
-                onClick={() => patchRecord({ mood: record.mood === m.key ? null : (m.key as ReviewMood) }, true)}
-                title={`컨디션: ${m.label}`}
-                aria-pressed={record.mood === m.key}
+                onClick={() => toggleCategoryFilter(cat)}
                 className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full text-[13px] transition",
-                  record.mood === m.key ? "bg-ink-900/10 ring-1 ring-ink-700" : "opacity-55 hover:opacity-100",
+                  "rounded-full px-2.5 py-1 text-[calc(13px*var(--fs))] font-medium transition",
+                  active ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600 hover:bg-paper-300",
                 )}
               >
-                {m.emoji}
+                {cat}
               </button>
-            ))}
-          </div>
+            );
+          })}
+    </div>
+  );
 
-          {/* 지난 회고 아카이브 드롭다운 */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setArchiveOpen((o) => !o);
-                setSettingsOpen(false);
-              }}
-              className="btn-outline btn-xs"
-            >
-              회고 목록 ({archiveList.length})
-            </button>
-            {archiveOpen ? (
-              <div className="absolute right-0 top-full z-40 mt-1.5 max-h-72 w-64 overflow-y-auto rounded-2xl border border-paper-300 bg-white p-1.5 shadow-lift">
-                <p className="px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-400">작성·확정된 회고</p>
-                {archiveList.length === 0 ? (
-                  <p className="px-2 py-3 text-center text-[calc(13px*var(--fs))] text-ink-400">저장된 회고가 아직 없습니다</p>
-                ) : (
-                  archiveList.map((item) => {
-                    const info = reviewRangeFor(item.periodType, item.periodStart);
-                    return (
-                      <button
-                        key={item.reviewKey}
-                        type="button"
-                        onClick={() => {
-                          setPeriodType(item.periodType);
-                          setCursor(item.periodStart);
-                          setArchiveOpen(false);
-                        }}
-                        className={cn(
-                          "flex w-full items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[calc(13px*var(--fs))] transition hover:bg-paper-100",
-                          item.reviewKey === range.reviewKey && "bg-paper-200/80 font-medium",
-                        )}
-                      >
-                        <span className="w-4 text-center">{item.mood ? moodEmoji(item.mood) : "•"}</span>
-                        <span className="min-w-0 flex-1 truncate text-ink-800">{info.title}</span>
-                        {item.status === "finalized" ? (
-                          <span className="rounded bg-sage-100 px-1 text-[11px] text-sage-600">확정</span>
-                        ) : null}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          {/* 확정 / 확정 해제 */}
-          {isFinalized ? (
-            confirmUnfinalize ? (
-              <div className="flex items-center gap-1">
-                <button type="button" onClick={unfinalizeReview} className="btn-primary btn-xs">
-                  확정 해제 확인
-                </button>
-                <button type="button" onClick={() => setConfirmUnfinalize(false)} className="btn-ghost btn-xs">
-                  취소
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                data-review-unfinalize="true"
-                onClick={() => setConfirmUnfinalize(true)}
-                className="rounded-full bg-sage-100 px-2.5 py-1 text-[calc(12.5px*var(--fs))] font-medium text-sage-700 hover:bg-sage-200"
-                title="확정된 스냅샷을 해제하고 실시간 편집으로 전환"
-              >
-                ✓ 확정됨 · 해제
-              </button>
-            )
-          ) : (
-            <button
-              type="button"
-              data-review-finalize="true"
-              onClick={finalizeReview}
-              className="btn-primary btn-xs"
-              title="현재 회고 내용을 스냅샷으로 보존합니다"
-            >
-              회고 확정
-            </button>
-          )}
-
-          {/* 내보내기 */}
-          <button
-            type="button"
-            data-review-export="true"
-            onClick={() => setExportOpen(true)}
-            className="btn-outline btn-xs inline-flex items-center gap-1"
-          >
-            <CopyIcon size={12} /> 내보내기
-          </button>
-
-          {/* 개인화 설정 */}
-          <div className="relative">
-            <button
-              type="button"
-              data-review-settings="true"
-              onClick={() => {
-                setSettingsOpen((o) => !o);
-                setArchiveOpen(false);
-              }}
-              aria-label="회고 화면 설정"
-              className="icon-btn bg-paper-200 hover:bg-paper-300/70"
-            >
-              <SettingsIcon size={15} />
-            </button>
-            {settingsOpen ? (
-              <div className="absolute right-0 top-full z-40 mt-1.5 w-72 space-y-3 rounded-2xl border border-paper-300 bg-white p-3 shadow-lift">
+  /** A120: 회고 설정 내용 — 데스크톱 팝오버와 모바일 ⋯ 시트가 같은 내용을 씁니다. */
+  const reviewSettingsBody = (
+    <>
                 <div className="flex items-center justify-between">
                   <p className="text-[calc(13.5px*var(--fs))] font-semibold text-ink-900">
                     {periodType === "weekly" ? "주간" : "월간"} 회고 설정
@@ -932,11 +739,357 @@ export function ReviewTab() {
                     </label>
                   ))}
                 </div>
+    </>
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 pb-8" data-review-tab="true">
+      {/* ── 상단 컨트롤 바 ── */}
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <Segmented<ReviewPeriodType>
+          value={periodType}
+          onChange={switchPeriodType}
+          size="sm"
+          className="order-1 sm:order-none"
+          options={[
+            { value: "weekly", label: "주간" },
+            { value: "monthly", label: "월간" },
+          ]}
+        />
+
+        <div className="order-2 flex items-center gap-0.5 rounded-full bg-paper-200 p-0.5 sm:order-none">
+          <button
+            type="button"
+            data-review-prev="true"
+            onClick={() => setCursor(range.prevCursor)}
+            className="icon-btn h-7 w-7"
+            aria-label={periodType === "weekly" ? "이전 주" : "이전 달"}
+          >
+            <ChevronLeftIcon size={14} />
+          </button>
+          <button
+            type="button"
+            data-review-today="true"
+            onClick={() => setCursor(todayISO())}
+            className="px-2 py-1 text-[calc(13.5px*var(--fs))] font-medium text-ink-700 hover:text-ink-900"
+          >
+            {periodType === "weekly" ? "이번 주" : "이번 달"}
+          </button>
+          <button
+            type="button"
+            data-review-next="true"
+            onClick={() => setCursor(range.nextCursor)}
+            className="icon-btn h-7 w-7"
+            aria-label={periodType === "weekly" ? "다음 주" : "다음 달"}
+          >
+            <ChevronRightIcon size={14} />
+          </button>
+        </div>
+
+        <div className="order-4 flex min-w-0 items-baseline gap-1.5 sm:order-none sm:flex-none">
+          <h1 className="truncate text-[calc(18px*var(--fs))] font-semibold tracking-tight text-ink-900" data-review-title="true">
+            {range.title}
+          </h1>
+          <span className="hidden text-[calc(13px*var(--fs))] tabular-nums text-ink-400 sm:inline">{range.rangeLabel}</span>
+        </div>
+
+        {/* 직접 날짜/월 선택 */}
+        {periodType === "weekly" ? (
+          <input
+            type="date"
+            aria-label="날짜로 주차 선택"
+            value={cursor}
+            onChange={(event) => event.target.value && setCursor(event.target.value)}
+            className="order-5 rounded-lg bg-paper-200 px-2 py-1 text-[calc(12.5px*var(--fs))] tabular-nums text-ink-700 outline-none focus:bg-white focus:ring-1 focus:ring-ink-400 sm:order-none"
+          />
+        ) : (
+          <input
+            type="month"
+            aria-label="연도 및 월 선택"
+            value={cursor.slice(0, 7)}
+            onChange={(event) => event.target.value && setCursor(`${event.target.value}-01`)}
+            className="order-5 rounded-lg bg-paper-200 px-2 py-1 text-[calc(12.5px*var(--fs))] tabular-nums text-ink-700 outline-none focus:bg-white focus:ring-1 focus:ring-ink-400 sm:order-none"
+          />
+        )}
+
+        {/* 우측 도구: 저장 상태 · 컨디션 · 아카이브 · 확정 · 내보내기 · 설정 */}
+        <div className="order-3 ml-auto flex flex-wrap items-center gap-1.5 sm:order-none">
+          {saveStatus === "saving" ? (
+            <span className="hidden text-[calc(12px*var(--fs))] text-ink-400 sm:inline">저장 중…</span>
+          ) : saveStatus === "saved" ? (
+            <span className="hidden text-[calc(12px*var(--fs))] text-sage-600 sm:inline">저장 완료</span>
+          ) : saveStatus === "error" ? (
+            <button
+              type="button"
+              onClick={retrySave}
+              className="hidden rounded-full bg-rose-50 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-rose-600 hover:bg-rose-100 sm:inline-flex"
+            >
+              저장 실패 · 재시도
+            </button>
+          ) : null}
+
+          {/* 일정 함께 보기 ON/OFF 슬라이드 토글 */}
+          <button
+            type="button"
+            data-review-events-toggle="true"
+            onClick={() => updatePrefs(periodType, { includeEvents: !prefs.includeEvents })}
+            aria-pressed={prefs.includeEvents}
+            aria-label={prefs.includeEvents ? "일정 함께 보기 끄기" : "일정 함께 보기 켜기"}
+            title="켜면 캘린더 일정도 회고에 함께 불러옵니다"
+            className={cn(
+              "hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[calc(13px*var(--fs))] font-medium transition sm:inline-flex",
+              prefs.includeEvents
+                ? "bg-ink-900 text-white"
+                : "bg-paper-200 text-ink-600 hover:bg-paper-300/70 hover:text-ink-900",
+            )}
+          >
+            일정
+            <span
+              className={cn(
+                "relative h-[16px] w-[28px] rounded-full transition",
+                prefs.includeEvents ? "bg-white/30" : "bg-paper-300",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all",
+                  prefs.includeEvents ? "left-[14px]" : "left-[2px]",
+                )}
+              />
+            </span>
+          </button>
+
+          {/* 1클릭 컨디션 이모지 */}
+          <div className="hidden items-center gap-0.5 rounded-full border border-paper-300 bg-white px-1 py-0.5 sm:flex">
+            {REVIEW_MOODS.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                disabled={isFinalized}
+                onClick={() => patchRecord({ mood: record.mood === m.key ? null : (m.key as ReviewMood) }, true)}
+                title={`컨디션: ${m.label}`}
+                aria-pressed={record.mood === m.key}
+                className={cn(
+                  "flex h-6 w-6 items-center justify-center rounded-full text-[13px] transition",
+                  record.mood === m.key ? "bg-ink-900/10 ring-1 ring-ink-700" : "opacity-55 hover:opacity-100",
+                )}
+              >
+                {m.emoji}
+              </button>
+            ))}
+          </div>
+
+          {/* 지난 회고 아카이브 드롭다운 */}
+          <div className="relative hidden sm:block">
+            <button
+              type="button"
+              onClick={() => {
+                setArchiveOpen((o) => !o);
+                setSettingsOpen(false);
+              }}
+              className="btn-outline btn-xs"
+            >
+              회고 목록 ({archiveList.length})
+            </button>
+            {archiveOpen ? (
+              <div className="absolute right-0 top-full z-40 mt-1.5 max-h-72 w-64 overflow-y-auto rounded-2xl border border-paper-300 bg-white p-1.5 shadow-lift">
+                <p className="px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-400">작성·확정된 회고</p>
+                {archiveList.length === 0 ? (
+                  <p className="px-2 py-3 text-center text-[calc(13px*var(--fs))] text-ink-400">저장된 회고가 아직 없습니다</p>
+                ) : (
+                  archiveList.map((item) => {
+                    const info = reviewRangeFor(item.periodType, item.periodStart);
+                    return (
+                      <button
+                        key={item.reviewKey}
+                        type="button"
+                        onClick={() => {
+                          setPeriodType(item.periodType);
+                          setCursor(item.periodStart);
+                          setArchiveOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[calc(13px*var(--fs))] transition hover:bg-paper-100",
+                          item.reviewKey === range.reviewKey && "bg-paper-200/80 font-medium",
+                        )}
+                      >
+                        <span className="w-4 text-center">{item.mood ? moodEmoji(item.mood) : "•"}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink-800">{info.title}</span>
+                        {item.status === "finalized" ? (
+                          <span className="rounded bg-sage-100 px-1 text-[11px] text-sage-600">확정</span>
+                        ) : null}
+                      </button>
+                    );
+                  })
+                )}
               </div>
             ) : null}
           </div>
+
+          {/* 확정 / 확정 해제 */}
+          {isFinalized ? (
+            confirmUnfinalize ? (
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={unfinalizeReview} className="btn-primary btn-xs">
+                  확정 해제 확인
+                </button>
+                <button type="button" onClick={() => setConfirmUnfinalize(false)} className="btn-ghost btn-xs">
+                  취소
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-review-unfinalize="true"
+                onClick={() => setConfirmUnfinalize(true)}
+                className="rounded-full bg-sage-100 px-2.5 py-1 text-[calc(12.5px*var(--fs))] font-medium text-sage-700 hover:bg-sage-200"
+                title="확정된 스냅샷을 해제하고 실시간 편집으로 전환"
+              >
+                ✓ 확정됨 · 해제
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              data-review-finalize="true"
+              onClick={finalizeReview}
+              className="btn-primary btn-xs"
+              title="현재 회고 내용을 스냅샷으로 보존합니다"
+            >
+              회고 확정
+            </button>
+          )}
+
+          {/* 내보내기 */}
+          <button
+            type="button"
+            data-review-export="true"
+            onClick={() => setExportOpen(true)}
+            className="btn-outline btn-xs hidden items-center gap-1 sm:inline-flex"
+          >
+            <CopyIcon size={12} /> 내보내기
+          </button>
+
+          {/* 개인화 설정 */}
+          <div className="relative hidden sm:block">
+            <button
+              type="button"
+              data-review-settings="true"
+              onClick={() => {
+                setSettingsOpen((o) => !o);
+                setArchiveOpen(false);
+              }}
+              aria-label="회고 화면 설정"
+              className="icon-btn bg-paper-200 hover:bg-paper-300/70"
+            >
+              <SettingsIcon size={15} />
+            </button>
+            {settingsOpen ? (
+              <div className="absolute right-0 top-full z-40 mt-1.5 w-72 space-y-3 rounded-2xl border border-paper-300 bg-white p-3 shadow-lift">
+                {reviewSettingsBody}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            data-review-more="true"
+            aria-label="회고 도구 더보기"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(true)}
+            className="icon-btn bg-paper-200 hover:bg-paper-300/70 sm:hidden"
+          >
+            ⋯
+          </button>
         </div>
       </div>
+
+      {/* A120: 모바일 ⋯ 시트 — 일정 · 컨디션 · 필터 · 회고 목록 · 내보내기 · 확정 · 설정 */}
+      {moreOpen ? (
+        <Modal open onClose={() => setMoreOpen(false)} title="회고 도구" size="sm">
+          <div className="space-y-3" data-review-more-sheet="true">
+            <Switch
+              checked={prefs.includeEvents}
+              onChange={(next) => updatePrefs(periodType, { includeEvents: next })}
+              label="일정 함께 보기"
+            >
+              일정 함께 보기
+            </Switch>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2">
+              <span className="flex-none text-[calc(14px*var(--fs))] text-ink-500">컨디션</span>
+              <div className="flex items-center gap-1">
+                {REVIEW_MOODS.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    disabled={isFinalized}
+                    onClick={() => patchRecord({ mood: record.mood === m.key ? null : (m.key as ReviewMood) }, true)}
+                    title={`컨디션: ${m.label}`}
+                    aria-pressed={record.mood === m.key}
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded-full text-[calc(15px*var(--fs))] transition",
+                      record.mood === m.key ? "bg-ink-900/10 ring-1 ring-ink-700" : "opacity-60 hover:opacity-100",
+                    )}
+                  >
+                    {m.emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {!isFinalized ? reviewFilterBody : null}
+            <div className="rounded-xl border border-paper-200 p-2">
+              <p className="px-1 pb-1 text-[calc(12.5px*var(--fs))] font-medium text-ink-400">회고 목록 ({archiveList.length})</p>
+              {archiveList.length === 0 ? (
+                <p className="px-1 py-2 text-center text-[calc(13px*var(--fs))] text-ink-400">저장된 회고가 아직 없습니다</p>
+              ) : (
+                <div className="max-h-48 overflow-y-auto">
+                  {archiveList.map((item) => {
+                    const info = reviewRangeFor(item.periodType, item.periodStart);
+                    return (
+                      <button
+                        key={item.reviewKey}
+                        type="button"
+                        onClick={() => {
+                          setPeriodType(item.periodType);
+                          setCursor(item.periodStart);
+                          setMoreOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[calc(13.5px*var(--fs))] transition hover:bg-paper-100",
+                          item.reviewKey === range.reviewKey && "bg-paper-200/80 font-medium",
+                        )}
+                      >
+                        <span className="w-4 text-center">{item.mood ? moodEmoji(item.mood) : "•"}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink-800">{info.title}</span>
+                        {item.status === "finalized" ? (
+                          <span className="rounded bg-sage-100 px-1 text-[calc(11.5px*var(--fs))] text-sage-600">확정</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setExportOpen(true);
+                }}
+                className="btn-outline btn-sm"
+              >
+                <CopyIcon size={12} /> 내보내기
+              </button>
+            </div>
+            <div className="rounded-xl border border-paper-200 p-2">
+              <p className="px-1 pb-1 text-[calc(12.5px*var(--fs))] font-medium text-ink-400">
+                {periodType === "weekly" ? "주간" : "월간"} 회고 설정
+              </p>
+              <div className="space-y-3">{reviewSettingsBody}</div>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
 
       {/* 인쇄용 헤더 */}
       <div className="hidden print:block">
@@ -945,50 +1098,8 @@ export function ReviewTab() {
         </h1>
       </div>
 
-      {/* ── 필터 바 (프로젝트 + 카테고리) ── */}
-      {!isFinalized ? (
-        <div className="flex flex-wrap items-center gap-1.5 print:hidden">
-          <select
-            aria-label="프로젝트 필터"
-            value={filterProjectId ?? ""}
-            onChange={(event) => setFilterProjectId(event.target.value || null)}
-            className="rounded-full border border-paper-300 bg-white px-2.5 py-1 text-[calc(13px*var(--fs))] text-ink-700 outline-none"
-          >
-            <option value="">전체 프로젝트</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => setFilterCategories([])}
-            className={cn(
-              "rounded-full px-2.5 py-1 text-[calc(13px*var(--fs))] font-medium transition",
-              filterCategories.length === 0 ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600 hover:bg-paper-300",
-            )}
-          >
-            전체 분류
-          </button>
-          {categories.map((cat) => {
-            const active = filterCategories.includes(cat);
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => toggleCategoryFilter(cat)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-[calc(13px*var(--fs))] font-medium transition",
-                  active ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600 hover:bg-paper-300",
-                )}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      {/* ── 필터 바 (프로젝트 + 카테고리) — A120: 모바일은 ⋯ 시트 안 ── */}
+      {!isFinalized ? <div className="hidden sm:block">{reviewFilterBody}</div> : null}
 
       {/* ── 상단 요약 통계 ── */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-review-stats="true">
@@ -1061,7 +1172,7 @@ export function ReviewTab() {
       >
         {/* 1. Completed — 테마 세이지 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
           style={{ borderColor: q1.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1121,7 +1232,7 @@ export function ReviewTab() {
 
         {/* 2. In Progress — 테마 앰버 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
           style={{ borderColor: q2.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1181,7 +1292,7 @@ export function ReviewTab() {
 
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
           style={{ borderColor: q3.border }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1332,7 +1443,7 @@ export function ReviewTab() {
 
         {/* 4. Next Steps — 테마 스카이 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
           style={{ borderColor: q4.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1393,7 +1504,7 @@ export function ReviewTab() {
 
       {/* ── 자유 회고 메모 (테마·선택된 회고 칸 색과 자동 동기화) ── */}
       <section
-        className="rounded-2xl border-2 bg-white p-4 transition-colors"
+        className="rounded-2xl border bg-white p-4 shadow-soft transition-colors"
         style={{ borderColor: memoTone.border }}
       >
         <h2 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">자유 회고 메모</h2>

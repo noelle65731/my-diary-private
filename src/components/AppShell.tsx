@@ -330,20 +330,7 @@ export function AppShell() {
               <button type="button" className="icon-btn" onClick={() => openTrash("all")} aria-label="휴지통">
                 <TrashIcon size={16} />
               </button>
-              <button
-                type="button"
-                className="icon-btn relative"
-                onClick={() => setNotifOpen(true)}
-                aria-label="알림함"
-                title="알림함 열기"
-              >
-                <BellIcon size={16} />
-                {triggeredCount > 0 ? (
-                  <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
-                    {triggeredCount}
-                  </span>
-                ) : null}
-              </button>
+              {/* A120: 알림함 입구는 하단바 종 하나로 — 상단 크롬 종 중복 제거 */}
               <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="설정">
                 <SettingsIcon size={16} />
               </button>

@@ -47,7 +47,7 @@ export function ArchiveCard({
   item,
   selectMode,
   selected,
-  trashMode,
+  trashMode = false,
   showRating,
   onOpen,
   onToggleSelected,
@@ -56,7 +56,8 @@ export function ArchiveCard({
   item: ArchiveEntry;
   selectMode: boolean;
   selected: boolean;
-  trashMode: boolean;
+  /** A120: 아카이브 인페이지 휴지통은 통합 휴지통으로 옮겨 기본값 false */
+  trashMode?: boolean;
   showRating: boolean;
   onOpen: (id: string) => void;
   onToggleSelected: (id: string) => void;

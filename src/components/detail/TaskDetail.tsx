@@ -37,7 +37,7 @@ import { cn, notionPageUrl } from "@/lib/utils";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useUi } from "@/state/ui";
-import { CheckIcon, CopyIcon, PencilIcon, PlayTriIcon, XIcon } from "@/components/icons";
+import { CheckIcon, CopyIcon, PencilIcon, PlayTriIcon, StarIcon, XIcon } from "@/components/icons";
 import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { formatStampLine } from "@/lib/date";
 import { filterSelectableProjects } from "@/lib/project-select";
@@ -553,11 +553,12 @@ function TaskDetailInner({
                   set("important", next);
                 }}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                  "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
                   weeklyMust ? "border-rose-500 bg-rose-50 font-semibold text-rose-700" : "border-paper-300 bg-white text-ink-600",
                 )}
               >
-                ★ 이번 주 꼭
+                <StarIcon size={12} filled={weeklyMust} className={weeklyMust ? "text-rose-500" : undefined} />
+                이번 주 꼭
               </button>
             </>
           ) : (
@@ -592,11 +593,12 @@ function TaskDetailInner({
                   set("important", next);
                 }}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                  "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
                   weeklyMust ? "border-rose-500 bg-rose-50 font-semibold text-rose-700" : "border-paper-300 bg-white text-ink-600",
                 )}
               >
-                ★ 이번 주 꼭
+                <StarIcon size={12} filled={weeklyMust} className={weeklyMust ? "text-rose-500" : undefined} />
+                이번 주 꼭
               </button>
             </>
           )}

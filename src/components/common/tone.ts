@@ -198,25 +198,25 @@ export const PRIORITY_TONES: Record<PriorityKey, { badge: string; label: string;
     badge: "bg-red-100 text-red-700",
     label: "긴급·중요",
     accent: "text-red-600",
-    panel: "bg-white border-red-500",
+    panel: "bg-white border-red-500/35",
   },
   중요: {
     badge: "bg-blue-100 text-blue-700",
     label: "중요",
     accent: "text-blue-600",
-    panel: "bg-white border-blue-500",
+    panel: "bg-white border-blue-500/35",
   },
   긴급: {
     badge: "bg-emerald-100 text-emerald-700",
     label: "긴급",
     accent: "text-emerald-600",
-    panel: "bg-white border-emerald-500",
+    panel: "bg-white border-emerald-500/35",
   },
   기타: {
     badge: "bg-[var(--prio-other)] text-[color:var(--prio-other-on)]",
     label: "기타",
     accent: "text-[color:var(--prio-other-text)]",
-    panel: "bg-white border-paper-400",
+    panel: "bg-white border-line",
   },
 };
 

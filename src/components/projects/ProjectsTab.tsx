@@ -1092,8 +1092,8 @@ export function ProjectsTab() {
       {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
       onClick={openIndexDrawerFromCard}
       className={cn(
-        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border-[3px] px-3.5 py-3 transition",
-        dropCard === "index" ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-ink-300/65 hover:border-ink-400/80",
+        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border bg-white px-3.5 py-3 shadow-soft transition",
+        dropCard === "index" ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-line hover:border-paper-400 hover:shadow-lift",
       )}
     >
       <header className="flex items-start gap-2">
@@ -1108,14 +1108,13 @@ export function ProjectsTab() {
           </span>
           <span className="min-w-0 flex-1">
             {/* A105(RowDay): 프로젝트 미지정 할 일을 모아 보는 Inbox 카드로 읽히게 제목을 명시합니다. */}
-            <span className="flex items-center gap-1.5 truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">
+            <span className="block truncate text-[calc(17px*var(--fs))] font-semibold tracking-tight text-ink-900">
               Inbox
-              <span data-index-card-tag="true" className="rounded bg-paper-200 px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.6] text-ink-500">index</span>
             </span>
             <InlineSubtitle
               cardKey="index"
-              fallback="미분류 · 아직 분류되지 않은 할 일"
-              className="text-[calc(14px*var(--fs))] text-ink-500"
+              fallback="분류하지 않은 할 일"
+              className="text-[calc(13.5px*var(--fs))] text-ink-500"
             />
           </span>
         </button>
@@ -1145,7 +1144,7 @@ export function ProjectsTab() {
         ))}
         {indexPreview.length === 0 ? (
           <li className="text-[calc(14px*var(--fs))] text-ink-300">
-            {indexDoneOnly ? "완료한 할 일이 없습니다." : "비어 있습니다."}
+            {indexDoneOnly ? "완료한 할 일이 아직 없어요." : "분류 없이 둔 할 일이 아직 없어요."}
           </li>
         ) : null}
         {indexPreview.length > CARD_OPEN_PREVIEW ? (
@@ -1324,7 +1323,7 @@ export function ProjectsTab() {
       </div>
 
       <div className="order-3 mt-3 flex w-full items-center gap-1.5 sm:order-4">
-        {/* A119: 모바일 2줄 — 보기 전환 … + new */}
+        {/* A119: 모바일 2줄 — 보기 전환 … + 새 프로젝트 */}
         <div className="seg-track sm:hidden" aria-label="프로젝트 보기">
           {(
             [
@@ -1367,7 +1366,7 @@ export function ProjectsTab() {
             onClick={() => setProjectCreate({ category: quickCategory })}
             className="flex-none rounded-full bg-paper-200 px-3 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300/70"
           >
-            + new
+            + 새 프로젝트
           </button>
         </div>
       </div>
@@ -1569,7 +1568,7 @@ export function ProjectsTab() {
                             {catProjects.length + catRoutineIndices.length}
                           </span>
                           {colCards.length > 1 ? (
-                            <span className="ml-auto inline-flex items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover/catcol:opacity-100 sm:focus-within:opacity-100">
+                            <span className="ml-auto hidden items-center gap-0.5 transition sm:inline-flex sm:opacity-0 sm:group-hover/catcol:opacity-100 sm:focus-within:opacity-100">
                               <button
                                 type="button"
                                 disabled={!canMoveLeft}
@@ -2025,16 +2024,19 @@ function ProjectCard({
         if (target?.closest("button, a, input, textarea, select, label, form")) return;
         onOpenProject(project.id);
       }}
-      style={{
-        borderColor: pastel.line,
-        backgroundColor: `color-mix(in srgb, ${pastel.line} 3%, #ffffff)`,
-      }}
       className={cn(
-        "flex min-h-[10rem] flex-col rounded-2xl border-[3px] px-3.5 py-3 transition",
-        mode === "track" ? "cursor-pointer hover:brightness-[0.99]" : "cursor-pointer opacity-95",
+        "relative flex min-h-[10rem] flex-col overflow-hidden rounded-2xl border border-line bg-white px-3.5 py-3 shadow-soft transition",
+        mode === "track" ? "cursor-pointer hover:border-paper-400 hover:shadow-lift" : "cursor-pointer opacity-95",
         highlight && "ring-2 ring-ink-300 ring-offset-1",
       )}
     >
+      {/* A120: 두꺼운 원색 테두리 대신 카드 맨 위 얇은 색 띠 — 다크에서도 카드 바탕은 서피스, 글자는 밝은 잉크 */}
+      <span
+        aria-hidden="true"
+        data-project-accent={project.id}
+        className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+        style={{ backgroundColor: `color-mix(in srgb, ${pastel.line} 78%, transparent)` }}
+      />
       <header className="flex items-start gap-2">
         <button type="button" onClick={() => onOpenProject(project.id)} className="min-w-0 flex-1 text-left">
           {/* A48: 진행률은 제목과 같은 줄에 작게 — 카드 세로 높이가 늘지 않습니다.
@@ -2128,7 +2130,7 @@ function ProjectCard({
         ))}
         {previewList.length === 0 ? (
           <li className="text-[calc(14px*var(--fs))] text-ink-400">
-            {doneOnly ? "완료한 할 일이 없습니다." : "남은 할 일이 없습니다."}
+            {doneOnly ? "완료한 할 일이 아직 없어요." : "남은 할 일이 없어요."}
           </li>
         ) : null}
         {previewList.length > previewCount ? (
@@ -2550,7 +2552,7 @@ function RoutineCard({
       data-drop-zone="routine-card"
       data-routine-card-index={chunkIndex}
       onPointerDown={onCardPointerDown}
-      className="rounded-2xl border-[3px] border-ink-300/65 px-3 py-3"
+      className="rounded-2xl border border-line bg-white px-3 py-3 shadow-soft"
     >
       <header className="flex items-start gap-2">
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[calc(15px*var(--fs))]">
@@ -2774,7 +2776,7 @@ function PriorityView({
           // B6: a quadrant drop changes 긴급·중요 only.
           moveToQuadrant(id, quadrant.urgent, quadrant.important);
         }}
-        className={cn("min-h-[10.5rem] rounded-xl border-[3px] px-3 py-2.5 transition", PRIORITY_TONES[quadrant.label].panel)}
+        className={cn("min-h-[10.5rem] rounded-2xl border px-3 py-2.5 shadow-soft transition", PRIORITY_TONES[quadrant.label].panel)}
       >
         <header className="flex items-center gap-1.5">
           {editingQuad === quadrant.key ? (
