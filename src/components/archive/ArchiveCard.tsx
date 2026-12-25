@@ -21,6 +21,7 @@ import { useUi } from "@/state/ui";
 import { archiveStatusLabel, archiveStatusOptions, cardBodyLines, cardTextFit, editedLabel, extractUrlChips, toggleChecklist } from "@/lib/archive-card";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { useArchiveSend } from "@/components/archive/use-archive-send";
+import { ArchiveSendDialog } from "@/components/archive/ArchiveSendDialog";
 import { formatPeriod, formatShort } from "@/lib/date";
 
 /** 잘린 본문 아래에 `…` 을 붙일지 — 실제로 넘치는지 재서 판단합니다(폭이 바뀌면 다시 잽니다). */
@@ -523,6 +524,12 @@ export function ArchiveCard({
           ) : null}
         </div>
       ) : null}
+      {/* A117(D12): 보내기 전에 한 번 확인합니다 */}
+      <ArchiveSendDialog
+        pending={send.pending}
+        onCancel={send.cancel}
+        onConfirm={() => void send.confirm()}
+      />
     </article>
   );
 }

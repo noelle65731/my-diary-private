@@ -309,6 +309,15 @@ export function AppShell() {
               >
                 <RedoIcon size={15} />
               </button>
+              {/* A117(B4): 하단 바 과밀을 막기 위해 미니 뷰 링크를 모바일(<sm)에서는 상단 메뉴로 옮겼습니다. */}
+              <a
+                href="/mini"
+                aria-label="미니 뷰 열기"
+                title="미니 뷰(/mini)"
+                className="inline-flex h-7 items-center rounded-full bg-paper-200 px-2.5 text-[calc(13px*var(--fs))] font-semibold text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900 sm:hidden"
+              >
+                미니
+              </a>
               <button type="button" className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="검색">
                 <SearchIcon size={16} />
               </button>
@@ -416,9 +425,9 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[5.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
+        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[7.8rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
           <div className="relative flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-4 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
+            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
               {TABS.map((item) => {
                 const active = tab === item.key;
                 return (
@@ -428,7 +437,7 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-2.5 py-1.5 text-[calc(13.5px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-2 py-1.5 text-[calc(13px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
                       active && "nav-pill-active",
                     )}
                   >
@@ -448,7 +457,7 @@ export function AppShell() {
             />
           </div>
 
-          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 md:right-6">
+          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
             {/* A104(RowDay P2-1): 집중 타이머 — 하단바 타이머 버튼 */}
             <button
               type="button"
@@ -541,7 +550,7 @@ export function AppShell() {
               href="/mini"
               aria-label="미니 뷰 열기"
               title="미니 뷰(/mini)"
-              className="flex h-8 items-center justify-center rounded-full border border-paper-300 bg-white px-2 text-[11px] font-semibold text-ink-700 hover:bg-paper-100 md:hidden"
+              className="hidden h-8 items-center justify-center rounded-full border border-paper-300 bg-white px-2 text-[11px] font-semibold text-ink-700 hover:bg-paper-100 sm:flex md:hidden"
             >
               미니
             </a>

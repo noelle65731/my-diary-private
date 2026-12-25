@@ -224,13 +224,32 @@ export function normalizeDoc(doc: Doc): Doc {
   return { stamp: { ...doc.stamp }, blocks: blocks.length > 0 ? blocks : [{ id: newBlockId(), type: "paragraph", spans: [] }] };
 }
 
+/** A117: 붙어 있는 빈 문단은 하나로 합칩니다 — 문단 사이 간격은 한 줄만 남습니다. */
+function isEmptyParagraph(block: DocBlock | undefined): boolean {
+  return !!block && block.type === "paragraph" && !blockText(block).trim();
+}
+
+export function collapseEmptyParagraphs(blocks: DocBlock[]): DocBlock[] {
+  const out: DocBlock[] = [];
+  for (const block of blocks) {
+    if (isEmptyParagraph(block) && isEmptyParagraph(out[out.length - 1])) continue;
+    out.push(block);
+  }
+  return out;
+}
+
 /** 저장 직전에 끝의 빈 문단 하나는 덜어 냅니다 — 노션에 빈 줄만 남지 않게. */
 export function trimDoc(doc: Doc): Doc {
-  const blocks = [...doc.blocks];
-  while (blocks.length > 1 && blocks[blocks.length - 1]!.type === "paragraph" && blocks[blocks.length - 1]!.spans.length === 0) {
+  const blocks = [...collapseEmptyParagraphs(doc.blocks)];
+  while (blocks.length > 1 && isEmptyParagraph(blocks[blocks.length - 1])) {
     blocks.pop();
   }
   return { stamp: { ...doc.stamp }, blocks };
+}
+
+/** A117: 플레이스홀더는 문서가 완전히 비어 있는 첫(유일한) 블록에만 보여 줍니다. */
+export function docShowsPlaceholder(doc: Doc): boolean {
+  return doc.blocks.length === 1 && isEmptyDoc(doc);
 }
 
 /* ─────────────────────────── 스팬 helpers ─────────────────────────── */
@@ -671,6 +690,7 @@ export function docFromMarkdown(text: string): Doc {
     blocks.push({ id: newBlockId(), type: "paragraph", spans: unescapeMarkdown(line) });
   }
 
-  if (blocks.length === 0) blocks.push({ id: newBlockId(), type: "paragraph", spans: [] });
-  return { stamp, blocks };
+  const merged = collapseEmptyParagraphs(blocks);
+  if (merged.length === 0) merged.push({ id: newBlockId(), type: "paragraph", spans: [] });
+  return { stamp, blocks: merged };
 }

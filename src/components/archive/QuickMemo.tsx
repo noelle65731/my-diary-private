@@ -217,7 +217,7 @@ export function QuickMemoBar({
                   }
                   onBodyKeyDown(event);
                 }}
-                placeholder={busy ? "사진 올리는 중…" : "메모 입력…  바깥을 누르면 저장됩니다"}
+                placeholder={busy ? "사진 올리는 중…" : "내용을 적어 보세요 (바깥을 누르면 저장됩니다)"}
                 rows={Math.min(8, Math.max(3, body.split("\n").length))}
                 className="mt-1 w-full resize-none border-none bg-transparent px-0 text-[calc(15px*var(--fs))] leading-relaxed text-ink-800 outline-none placeholder:text-[var(--qm-placeholder)]"
               />

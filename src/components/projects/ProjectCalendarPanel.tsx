@@ -30,7 +30,6 @@ export function ProjectCalendarPanel({
   tasks,
   mode,
   onModeChange,
-  onBackToList,
   onOpenTask,
   onToggleTask,
 }: {
@@ -38,7 +37,6 @@ export function ProjectCalendarPanel({
   tasks: ProjectTask[];
   mode: "week" | "month";
   onModeChange: (next: "week" | "month") => void;
-  onBackToList?: () => void;
   onOpenTask: (id: string) => void;
   onToggleTask: (task: ProjectTask) => void;
 }) {
@@ -141,7 +139,7 @@ export function ProjectCalendarPanel({
         {ddayBadge ? (
           <span
             className={cn(
-              "flex-none rounded px-1 text-[10px] font-semibold tabular-nums",
+              "flex-none rounded px-1 text-[calc(10px*var(--fs))] font-semibold tabular-nums",
               ddayDelta !== null && ddayDelta <= 1 ? "bg-rose-100 text-rose-700" : "bg-paper-200 text-ink-600",
             )}
           >
@@ -160,27 +158,18 @@ export function ProjectCalendarPanel({
             <button
               type="button"
               onClick={() => onModeChange("week")}
-              className={cn("seg-item text-[12px]", mode === "week" && "seg-item-active")}
+              className={cn("seg-item text-[calc(12px*var(--fs))]", mode === "week" && "seg-item-active")}
             >
               주간
             </button>
             <button
               type="button"
               onClick={() => onModeChange("month")}
-              className={cn("seg-item text-[12px]", mode === "month" && "seg-item-active")}
+              className={cn("seg-item text-[calc(12px*var(--fs))]", mode === "month" && "seg-item-active")}
             >
               월간
             </button>
           </div>
-          {onBackToList ? (
-            <button
-              type="button"
-              onClick={onBackToList}
-              className="rounded-full border border-paper-300 bg-white px-2.5 py-1 text-[12px] font-medium text-ink-700 hover:bg-paper-100"
-            >
-              목록으로
-            </button>
-          ) : null}
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => shift(-1)} className="icon-btn h-7 w-7" aria-label="이전">
@@ -189,7 +178,7 @@ export function ProjectCalendarPanel({
           <button
             type="button"
             onClick={() => setCursor(today)}
-            className="rounded-full border border-paper-300 px-2.5 py-0.5 text-[12px] font-medium text-ink-700 hover:bg-paper-100"
+            className="rounded-full border border-paper-300 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 hover:bg-paper-100"
           >
             {mode === "week" ? `${formatShort(days[0]!)} ~ ${formatShort(days[6]!)}` : formatMonthKo(cursor)}
           </button>
@@ -217,7 +206,7 @@ export function ProjectCalendarPanel({
                   <div className="mb-1.5 flex items-center justify-between border-b border-paper-200/70 pb-1">
                     <span
                       className={cn(
-                        "text-[11.5px] font-semibold tabular-nums",
+                        "text-[calc(11.5px*var(--fs))] font-semibold tabular-nums",
                         isToday
                           ? "rounded-full bg-ink-900 px-1.5 py-0.5 text-white"
                           : dow === 0
@@ -229,14 +218,14 @@ export function ProjectCalendarPanel({
                     >
                       {weekdayKo(day)} {Number(day.slice(8, 10))}
                     </span>
-                    {isToday ? <span className="text-[10px] font-semibold text-ink-600">오늘</span> : null}
+                    {isToday ? <span className="text-[calc(10px*var(--fs))] font-semibold text-ink-600">오늘</span> : null}
                   </div>
                   <div className="space-y-1">{list.map(renderTaskChip)}</div>
                 </div>
               );
             })}
             <div className="flex min-w-0 flex-col bg-paper-50/60 p-1.5">
-              <div className="mb-1.5 border-b border-paper-200/70 pb-1 text-[11.5px] font-semibold text-ink-500">
+              <div className="mb-1.5 border-b border-paper-200/70 pb-1 text-[calc(11.5px*var(--fs))] font-semibold text-ink-500">
                 날짜 없음
               </div>
               <div className="space-y-1">{undatedTasks.map(renderTaskChip)}</div>
@@ -249,7 +238,7 @@ export function ProjectCalendarPanel({
                 <div
                   key={lbl}
                   className={cn(
-                    "py-1.5 text-[12px] font-semibold",
+                    "py-1.5 text-[calc(12px*var(--fs))] font-semibold",
                     lbl === "일" ? "text-rose-500" : lbl === "토" ? "text-blue-500" : "text-ink-500",
                   )}
                 >
@@ -276,7 +265,7 @@ export function ProjectCalendarPanel({
                       >
                         <span
                           className={cn(
-                            "mb-0.5 self-start text-[11.5px] font-medium tabular-nums",
+                            "mb-0.5 self-start text-[calc(11.5px*var(--fs))] font-medium tabular-nums",
                             isToday
                               ? "rounded-full bg-ink-900 px-1.5 text-white"
                               : !inMonth
@@ -292,7 +281,7 @@ export function ProjectCalendarPanel({
                         </span>
                         <div className="space-y-0.5 overflow-hidden">{list.slice(0, 3).map(renderTaskChip)}</div>
                         {list.length > 3 ? (
-                          <span className="mt-0.5 pl-1 text-[10px] text-ink-500">+{list.length - 3}</span>
+                          <span className="mt-0.5 pl-1 text-[calc(10px*var(--fs))] text-ink-500">+{list.length - 3}</span>
                         ) : null}
                       </div>
                     );

@@ -741,7 +741,7 @@ function EventEditorInner({
                   toolbarOnFocus={false}
                   autoFocus
                   minHeight={88}
-                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  placeholder="내용을 적어 보세요"
                   onBlurOutside={() => setBodyEditing(false)}
                 />
               ) : !isEmptyDoc(bodyDoc) ? (
@@ -759,7 +759,7 @@ function EventEditorInner({
                   onClick={() => setBodyEditing(true)}
                   className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
                 >
-                  눌러서 내용 적기 (Notion 본문)
+                  눌러서 내용 적기
                 </button>
               )}
             </div>

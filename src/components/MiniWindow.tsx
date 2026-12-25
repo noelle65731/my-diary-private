@@ -20,12 +20,14 @@ import {
   diffDays,
   doneDateFor,
   formatClock,
+  formatMonthDay,
   formatShort,
   isoWeekNumber,
   memoTitle,
   startOfWeekISO,
   todayISO,
   weekKeyOf,
+  weekdayKo,
 } from "@/lib/date";
 import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
@@ -530,8 +532,8 @@ export function MiniContent({
     );
   };
 
-  const dObj = new Date(`${today}T12:00:00`);
-  const enDate = dObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
+  /* A117(T9): `/mini` 날짜·주차를 한글로 — `12월 25일 금요일`, `2026년 51주차` */
+  const koDate = `${formatMonthDay(today)} ${weekdayKo(today)}요일`;
 
   return (
     <div
@@ -596,7 +598,7 @@ export function MiniContent({
       {tab === "today" ? (
         <div className="mt-2.5 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-14">
           <div>
-            <p className="text-[11px] font-medium tracking-wide text-ink-400">{enDate}</p>
+            <p className="text-[11px] font-medium tracking-wide text-ink-400">{koDate}</p>
             <p className="text-[17px] font-bold text-ink-900">오늘 할 일 {openTasks.length}개 남았어요</p>
           </div>
 
@@ -820,7 +822,7 @@ export function MiniContent({
         /* 메모 탭 — Notion 주간 메모 실시간 연동 */
         <div className="mt-2.5 flex min-h-0 flex-1 flex-col pb-14">
           <p className="text-[11px] font-medium tracking-wide text-ink-400">
-            {weekStart.slice(0, 4)} WEEK {weekNum}
+            {weekStart.slice(0, 4)}년 {weekNum}주차
           </p>
           <p className="text-[17px] font-bold text-ink-900">
             {formatShort(weekStart)} – {formatShort(weekEnd)}

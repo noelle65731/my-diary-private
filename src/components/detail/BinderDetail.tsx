@@ -199,7 +199,7 @@ function BinderDetailInner({
             <p className="text-[calc(13.5px*var(--fs))] text-ink-400">표시</p>
             <InlineFlags
               flags={[
-                { key: "favorite", label: "즐겨찾기", on: draft.favorite },
+                { key: "favorite", label: "고정", on: draft.favorite },
                 { key: "archiveFlag", label: "아카이브 표시", on: draft.archiveFlag },
               ]}
               onToggle={(key) => {

@@ -9,8 +9,7 @@ import { todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { ArchiveEntry, ArchiveKind } from "@/lib/types";
 import { useArchiveKinds } from "@/state/archive-kinds";
-import { FolderChips, PhotoEditor } from "@/components/common/PhotoField";
-import { useArchiveFolders } from "@/lib/folders";
+import { PhotoEditor } from "@/components/common/PhotoField";
 import { docEqual, docFromMarkdown, docToMarkdown, emptyDoc, type Doc } from "@/lib/doc";
 
 export interface ArchiveDraft {
@@ -124,13 +123,7 @@ function ArchiveEditorInner({
         };
   }
   const closing = useRef(false);  const [showEnd, setShowEnd] = useState(Boolean(existing?.endDate || existing?.endTime));
-  const { folders, add: addFolder } = useArchiveFolders();
   const { kinds: archiveKinds, addKind } = useArchiveKinds();
-  /** A104: 기존 항목의 폴더를 초기값으로 — 태그에 폴더 이름이 들어 있으면 그 폴더를 고른 것으로 봅니다. */
-  const [folder, setFolder] = useState<string | null>(() => {
-    const names = new Set(folders.map((entry) => entry.name));
-    return existing?.tags.find((itemTag) => names.has(itemTag)) ?? null;
-  });
 
   /** A45: 저장된 서식 문서가 있으면 그것을 씁니다(없으면 `기록 데이터` 마크다운). */
   useEffect(() => {
@@ -167,11 +160,8 @@ function ArchiveEditorInner({
       photos: form.photos,
       endDate: showEnd ? form.endDate || null : null,
       endTime: showEnd ? form.endTime || null : null,
-      // A104: 폴더 = 그 이름의 태그. 폴더를 바꾸면 예전 폴더 태그는 빼고 새 폴더만 남깁니다.
-      tags: [
-        ...form.tags.filter((itemTag) => !folders.some((entry) => entry.name === itemTag)),
-        ...(folder ? [folder] : []),
-      ],
+      /* A117(B6/D3): 폴더는 태그로 통합 — 태그를 그대로 저장합니다(예전 폴더 이름 태그도 무손실). */
+      tags: form.tags,
     };
     let id = existing?.id ?? null;
     if (existing) {
@@ -256,11 +246,6 @@ function ArchiveEditorInner({
             </button>
           ))}
           <NewKindChip onAdd={(name) => { addKind(name); patch("kind", name); }} />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[calc(14px*var(--fs))] text-ink-400">폴더</span>
-          <FolderChips folders={folders} selected={folder} onSelect={setFolder} onCreate={(name, emoji) => addFolder(name, emoji)} compact />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -369,7 +354,8 @@ function ArchiveEditorInner({
             paper="plain"
             minHeight={140}
             compact
-            placeholder="인상 깊었던 점, 다시 볼 이유"
+            showStamp={false}
+            placeholder="내용을 적어 보세요"
           />
         </div>
 
@@ -383,7 +369,7 @@ function ArchiveEditorInner({
           <TagInput tags={form.tags} onChange={(tags) => patch("tags", tags)} />
         </div>
 
-        <Toggle checked={form.favorite} onChange={(value) => patch("favorite", value)} label="즐겨찾기 (☆)" />
+        <Toggle checked={form.favorite} onChange={(value) => patch("favorite", value)} label="고정" />
 
         <ErrorNote message={error} />
       </div>

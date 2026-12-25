@@ -675,7 +675,6 @@ export function ProjectDrawer({
           tasks={tasks}
           mode={drawerView}
           onModeChange={setDrawerView}
-          onBackToList={() => setDrawerView("list")}
           onOpenTask={onOpenTask}
           onToggleTask={toggle}
         />
@@ -881,7 +880,6 @@ export function ProjectDrawer({
           tasks={tasks}
           mode={drawerView}
           onModeChange={setDrawerView}
-          onBackToList={() => setDrawerView("list")}
           onOpenTask={onOpenTask}
           onToggleTask={toggle}
         />

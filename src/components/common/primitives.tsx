@@ -125,6 +125,8 @@ export interface ModalProps {
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
   bodyClassName?: string;
+  /** A117(B16): 빈 제목 헤더 여백 없이 내용만 띄웁니다(상세 모달 — 닫기 단추는 내용이 직접 그립니다). */
+  hideHeader?: boolean;
 }
 
 const sizeClass = {
@@ -144,6 +146,7 @@ export function Modal({
   size = "md",
   bodyClassName,
   stackHeader = false,
+  hideHeader = false,
 }: ModalProps & { /** A105: 제목과 긴 부제를 한 줄에 말줄임하지 않고 두 줄로 나눠 보여 줍니다. */ stackHeader?: boolean }) {
   useOverlay(open, onClose);
   /** A16: 모바일에서 시트를 아래로 끌어내리면 닫힙니다 (내용이 맨 위일 때만). */
@@ -183,14 +186,15 @@ export function Modal({
             sizeClass[size],
           )}
         >
-          <div
-            className="flex items-start gap-3 border-b border-paper-300/80 px-5 pb-3 pt-4"
-            onTouchStart={onSheetTouchStart}
-            onTouchMove={onSheetTouchMove}
-            onTouchEnd={() => {
-              dragStart.current = null;
-            }}
-          >
+          {hideHeader ? null : (
+            <div
+              className="flex items-start gap-3 border-b border-paper-300/80 px-5 pb-3 pt-4"
+              onTouchStart={onSheetTouchStart}
+              onTouchMove={onSheetTouchMove}
+              onTouchEnd={() => {
+                dragStart.current = null;
+              }}
+            >
             {stackHeader ? (
               <div className="min-w-0 flex-1">
                 {title ? <h2 className="text-[calc(17px*var(--fs))] font-semibold leading-snug text-ink-900">{title}</h2> : null}
@@ -215,7 +219,20 @@ export function Modal({
               <XIcon size={18} />
             </button>
           </div>
-          <div data-sheet-scroll="true" className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", bodyClassName)}>{children}</div>
+          )}
+          <div
+            data-sheet-scroll="true"
+            className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", bodyClassName)}
+            {...(hideHeader
+              ? {
+                  onTouchStart: onSheetTouchStart,
+                  onTouchMove: onSheetTouchMove,
+                  onTouchEnd: () => {
+                    dragStart.current = null;
+                  },
+                }
+              : {})}
+          >{children}</div>
           {footer ? (
             <div className="border-t border-paper-300/80 bg-paper-50/60 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">{footer}</div>
           ) : null}

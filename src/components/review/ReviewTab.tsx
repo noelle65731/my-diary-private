@@ -1067,7 +1067,7 @@ export function ReviewTab() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q1.dot }} />
-              Completed · 이번 기간 완료
+              완료 · 이번 기간 완료
             </h2>
             <div className="flex items-center gap-1">
               {renderQuadPalette("completed")}
@@ -1127,7 +1127,7 @@ export function ReviewTab() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q2.dot }} />
-              In Progress · 현재 진행 중
+              진행 중 · 현재 진행 중
             </h2>
             <div className="flex items-center gap-1">
               {renderQuadPalette("inProgress")}
@@ -1187,7 +1187,7 @@ export function ReviewTab() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q3.dot }} />
-              To Be Improved · 개선 및 지원 필요
+              개선 필요 · 개선 및 지원 필요
             </h2>
             <div className="flex items-center gap-1 print:hidden">
               {!isFinalized ? (
@@ -1338,7 +1338,7 @@ export function ReviewTab() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: q4.dot }} />
-              Next Steps · 다음 기간 계획
+              다음 계획 · 다음 기간 계획
             </h2>
             <div className="flex items-center gap-1">
               {renderQuadPalette("nextSteps")}

@@ -21,6 +21,7 @@ import {
   colorNameOf,
   hasStamp,
   cloneDoc,
+  docShowsPlaceholder,
   highlightHex,
   newBlockId,
   normalizeDoc,
@@ -424,6 +425,8 @@ export function RichDocEditor({
 
   const paperStyle = paperBackground(paper);
   const showToolbar = !toolbarOnFocus || focused;
+  /* A117(B1): 플레이스홀더는 문서가 완전히 비어 있는 첫 블록에만 — Enter 로 생긴 빈 줄마다 반복하지 않습니다. */
+  const showPlaceholder = docShowsPlaceholder(doc);
   return (
     <div
       className={cn("doc-editor", className)}
@@ -668,7 +671,7 @@ export function RichDocEditor({
             key={block.id}
             block={block}
             active={activeBlock?.id === block.id}
-            placeholder={placeholder}
+            placeholder={showPlaceholder ? placeholder : ""}
             busy={selectionBusy}
             register={(node) => {
               nodes.current.set(block.id, node);
@@ -858,7 +861,7 @@ function BlockRow({
         aria-multiline
         aria-label={block.type === "callout" ? "강조 박스 내용" : block.type === "quote" ? "인용구 내용" : "본문"}
         data-doc-input={block.type}
-        data-placeholder={placeholder}
+        data-placeholder={placeholder || undefined}
         spellCheck={false}
         onFocus={onFocus}
         onInput={() => onInput(spansFromHtml(ref.current))}
@@ -867,7 +870,7 @@ function BlockRow({
         style={{ lineHeight: "var(--doc-rule)" }}
         className={cn(
           "min-w-0 flex-1 whitespace-pre-wrap break-words outline-none",
-          "empty:before:pointer-events-none empty:before:text-ink-300 empty:before:content-[attr(data-placeholder)]",
+          placeholder && "empty:before:pointer-events-none empty:before:text-ink-300 empty:before:content-[attr(data-placeholder)]",
           block.type === "heading1" && "text-[calc(20px*var(--fs))] font-bold",
           (block.type === "heading" || block.type === "heading2") && "text-[calc(17px*var(--fs))] font-semibold",
           block.type === "heading3" && "text-[calc(15px*var(--fs))] font-semibold text-ink-700",

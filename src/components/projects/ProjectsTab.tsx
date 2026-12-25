@@ -2750,7 +2750,7 @@ function PriorityView({
                     <span className="truncate text-[calc(15px*var(--fs))] text-ink-800">{task.title}</span>
                     <ReminderBell resource="projects" targetId={task.id} size={11} />
                     {unclassified ? (
-                      <span className="flex-none text-[calc(12px*var(--fs))] font-normal leading-4 tracking-tight text-ink-300">분류 전</span>
+                      <span className="flex-none text-[calc(12px*var(--fs))] font-normal leading-4 tracking-tight text-ink-300">우선순위 미정</span>
                     ) : null}
                     {project ? (() => {
                       // A40: `진행` 탭 카드의 프로젝트 색(파스텔)과 똑같은 색의 배지.

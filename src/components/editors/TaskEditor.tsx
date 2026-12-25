@@ -458,7 +458,7 @@ function TaskEditorInner({
               type="button"
               aria-pressed={weeklyMust}
               aria-label={`이번 주 꼭 ${weeklyMust ? "끄기" : "켜기"}`}
-              title="이번 주 꼭 — 긴급과 중요를 함께 켭니다"
+              title="이번 주 꼭 — 긴급·중요 동시 선택"
               onClick={() => {
                 patch("urgent", !weeklyMust);
                 patch("important", !weeklyMust);
@@ -513,7 +513,7 @@ function TaskEditorInner({
               <TextInput
                 value={form.cancelReason}
                 onChange={(event) => patch("cancelReason", event.target.value)}
-                placeholder="왜 취소되었나요? (선택)"
+                placeholder="취소 사유 (선택)"
                 aria-label="취소 사유"
                 className="h-9 py-1"
               />
@@ -747,7 +747,7 @@ function TaskEditorInner({
                   toolbarOnFocus={false}
                   autoFocus
                   minHeight={88}
-                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  placeholder="내용을 적어 보세요"
                   onBlurOutside={() => setBodyEditing(false)}
                 />
               ) : !isEmptyDoc(bodyDoc) ? (
@@ -765,7 +765,7 @@ function TaskEditorInner({
                   onClick={() => setBodyEditing(true)}
                   className="w-full rounded-xl border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5 text-left text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-400 hover:text-ink-700"
                 >
-                  눌러서 내용 적기 (Notion 본문)
+                  눌러서 내용 적기
                 </button>
               )}
             </div>

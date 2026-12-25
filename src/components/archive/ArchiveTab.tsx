@@ -20,7 +20,6 @@ import { useSettings, type ArchiveViewKey } from "@/state/settings";
 import { useTabReset, useUi } from "@/state/ui";
 import { cn, truncate } from "@/lib/utils";
 import { formatPeriod, formatShort, todayISO } from "@/lib/date";
-import { addDaysISO, isoWeekNumber } from "@/lib/date";
 import type { CalendarEvent } from "@/lib/types";
 import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
 import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
@@ -28,8 +27,6 @@ import { Modal } from "@/components/common/primitives";
 import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PaletteIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
 import { EmptyState, StarRating } from "@/components/common/primitives";
 import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
-import { FolderChips } from "@/components/common/PhotoField";
-import { useArchiveFolders } from "@/lib/folders";
 import { ArchiveDetail } from "@/components/detail/ArchiveDetail";
 import { useDnd } from "@/components/common/dnd";
 import { ArchiveCard } from "@/components/archive/ArchiveCard";
@@ -38,7 +35,6 @@ import { QuickMemoBar } from "@/components/archive/QuickMemo";
 import { usePhotoAttach } from "@/components/archive/use-photo-attach";
 import { useArchiveLook, KIND_COLOR_KEYS, KIND_COLOR_STYLES } from "@/state/archive-look";
 import { plainBodyText } from "@/lib/archive-card";
-import { RichText } from "@/components/common/rich";
 
 const ARCHIVE_KIND_ORDER_KEY = "my-diary:archive-kind-order:v1";
 
@@ -55,13 +51,11 @@ export function ArchiveTab() {
   const { data, update, destroy } = useData();
   const { settings, set: setSetting } = useSettings();
   const view = settings.archiveView;
-  const { focus, clearFocus, notify, setTab, setView: setTabView } = useUi();
+  const { focus, clearFocus, notify } = useUi();
   const dnd = useDnd();
   const look = useArchiveLook();
 
   const [category, setCategory] = useState<"전체" | ArchiveKindType>(settings.archiveDefaultCategory);
-  const [folder, setFolder] = useState<string | null>(null);
-  const { folders, add: addFolder, remove: removeFolder } = useArchiveFolders();
   /** A104/A115: 기본 5종 + 사용자가 만든 분류 + 사용자 지정 순서(localStorage 유지). */
   const { kinds: rawArchiveKinds, addKind, removeKind } = useArchiveKinds();
   const [kindOrder, setKindOrder] = useState<string[]>([]);
@@ -112,21 +106,6 @@ export function ArchiveTab() {
   const [editorId, setEditorId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ kind?: ArchiveKindType; date?: string } | null>(null);
   const [colorOpen, setColorOpen] = useState(false);
-  /** A112: 아카이브 '주간 메모' 보기 모드 및 상세 모달 */
-  const [weeklyMemoMode, setWeeklyMemoMode] = useState(false);
-  const [openWeeklyMemoId, setOpenWeeklyMemoId] = useState<string | null>(null);
-  const [weeklyMemoDraft, setWeeklyMemoDraft] = useState("");
-  const weeklyMemos = useMemo(
-    () =>
-      data.calendar
-        .filter((e) => e.kind === "주간 메모" && !e.trash)
-        .sort((a, b) => (b.baseDate || b.date || "").localeCompare(a.baseDate || a.date || "")),
-    [data.calendar],
-  );
-  const openWeeklyMemo = useMemo(
-    () => weeklyMemos.find((e) => e.id === openWeeklyMemoId) ?? null,
-    [weeklyMemos, openWeeklyMemoId],
-  );
   /** A51: 하단 접이식 입력 바 */
   const [memoOpen, setMemoOpen] = useState(false);
   const [memoPhotos, setMemoPhotos] = useState<string[]>([]);
@@ -154,7 +133,6 @@ export function ArchiveTab() {
 
   useTabReset("archive", () => {
     setCategory(settings.archiveDefaultCategory);
-    setFolder(null);
     setTag(null);
     setQuery("");
     setSort("recent");
@@ -216,13 +194,13 @@ export function ArchiveTab() {
   const items = useMemo(() => {
     const filtered = base
       .filter((item) => (category === "전체" ? true : item.kind === category))
-      // A9: a folder collects the records tagged with its name.
-      .filter((item) => (folder ? item.tags.includes(folder) : true))
+      /* A117(B6/D3): 폴더는 태그로 통합 — 태그 필터 하나만 씁니다. */
       .filter((item) => (tag ? item.tags.includes(tag) : true))
       .filter((item) => (pinnedOnly ? item.favorite : true))
       .filter((item) =>
+        /* A117(B11): 검색에 기타(memo) 글도 포함 */
         query.trim()
-          ? `${item.title} ${item.body} ${item.tags.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase())
+          ? `${item.title} ${item.body} ${item.memo ?? ""} ${item.tags.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase())
           : true,
       );
     return filtered.sort((a, b) => {
@@ -233,15 +211,13 @@ export function ArchiveTab() {
       if (sort === "title") return a.title.localeCompare(b.title, "ko");
       return (b.date ?? "").localeCompare(a.date ?? "");
     });
-  }, [base, category, folder, tag, pinnedOnly, query, sort]);
+  }, [base, category, tag, pinnedOnly, query, sort]);
 
   /** 걸러진 목록이 바뀌면 사라진 항목은 선택에서 뺍니다. */
   useEffect(() => {
     const ids = new Set(items.map((item) => item.id));
     setSelected((current) => current.filter((id) => ids.has(id)));
   }, [items]);
-
-  const folderNames = useMemo(() => new Set(folders.map((entry) => entry.name)), [folders]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { 전체: base.length };
@@ -255,13 +231,12 @@ export function ArchiveTab() {
     for (const item of data.archive) {
       if (item.trash) continue;
       for (const itemTag of item.tags) {
-        // A104: 폴더 이름은 `#태그` 칩에 따로 보이지 않게 — 폴더 칩과 같은 이름이 두 번 나오지 않습니다.
-        if (folderNames.has(itemTag)) continue;
+        /* A117(B6/D3): 예전 폴더 이름 태그도 일반 태그로 그대로 보입니다. */
         seen.set(itemTag, (seen.get(itemTag) ?? 0) + 1);
       }
     }
     return [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  }, [data.archive, folderNames]);
+  }, [data.archive]);
 
   /* ── 선택 helpers ── */
   const selectedItems = items.filter((item) => selected.includes(item.id));
@@ -291,16 +266,14 @@ export function ArchiveTab() {
     clearSelection();
   };
 
-  /** A46: 여러 개를 한 번에 다른 분류(또는 폴더)로 옮깁니다. */
-  const moveItems = async (targets: ArchiveEntry[], to: { kind?: ArchiveKindType; folderName?: string }) => {
+  /** A46: 여러 개를 한 번에 다른 분류로 옮깁니다. */
+  const moveItems = async (targets: ArchiveEntry[], to: { kind?: ArchiveKindType }) => {
     if (targets.length === 0) return;
     for (const item of targets) {
-      const patch: Record<string, unknown> = {};
-      if (to.kind) patch.kind = to.kind;
-      if (to.folderName && !item.tags.includes(to.folderName)) patch.tags = [...item.tags, to.folderName];
-      if (Object.keys(patch).length > 0) await update("archive", item.id, patch, { silent: true });
+      if (!to.kind) continue;
+      await update("archive", item.id, { kind: to.kind }, { silent: true });
     }
-    const label = to.kind ?? to.folderName ?? "";
+    const label = to.kind ?? "";
     notify(targets.length > 1 ? `${targets.length}개를 ${label}(으)로 옮겼습니다` : `${label}(으)로 옮겼습니다`, "success");
     clearSelection();
   };
@@ -561,72 +534,23 @@ export function ArchiveTab() {
               data-drop-kind={kind === "전체" ? undefined : kind}
               aria-pressed={active}
               onClick={() => {
-                setWeeklyMemoMode(false);
                 setCategory(kind);
                 setTag(null);
               }}
               className={cn(
                 "inline-flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-[calc(13.5px*var(--fs))] font-medium transition",
-                active && !weeklyMemoMode ? "bg-ink-900 text-white" : style ? cn(style.pill, "hover:brightness-[0.97]") : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
+                active ? "bg-ink-900 text-white" : style ? cn(style.pill, "hover:brightness-[0.97]") : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
                 drop && "ring-2 ring-ink-300 ring-offset-1",
               )}
             >
-              {kind !== "전체" && (!active || weeklyMemoMode) ? <span className={cn("h-[5px] w-[5px] rounded-full", style!.dot)} aria-hidden /> : null}
+              {kind !== "전체" && !active ? <span className={cn("h-[5px] w-[5px] rounded-full", style!.dot)} aria-hidden /> : null}
               {kind}
               {counts[kind] ? (
-                <span className={cn("text-[calc(12px*var(--fs))]", active && !weeklyMemoMode ? "text-white/70" : "text-ink-400")}>{counts[kind]}</span>
-              ) : null}
-              {kind !== "전체" && archiveKinds.length > 1 ? (
-                <span className="ml-0.5 inline-flex items-center gap-0 opacity-60 hover:opacity-100">
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${kind} 왼쪽으로 이동`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      shiftArchiveKind(kind, -1);
-                    }}
-                    className="rounded px-0.5 text-[10px] leading-none hover:bg-black/10"
-                  >
-                    ‹
-                  </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${kind} 오른쪽으로 이동`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      shiftArchiveKind(kind, 1);
-                    }}
-                    className="rounded px-0.5 text-[10px] leading-none hover:bg-black/10"
-                  >
-                    ›
-                  </span>
-                </span>
+                <span className={cn("text-[calc(12px*var(--fs))]", active ? "text-white/70" : "text-ink-400")}>{counts[kind]}</span>
               ) : null}
             </button>
           );
         })}
-        <button
-          type="button"
-          data-archive-weekly-memo-chip="true"
-          aria-pressed={weeklyMemoMode}
-          onClick={() => {
-            setWeeklyMemoMode(true);
-            setTag(null);
-          }}
-          className={cn(
-            "inline-flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-[calc(13.5px*var(--fs))] font-medium transition",
-            weeklyMemoMode ? "bg-ink-900 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100",
-          )}
-        >
-          주간 메모
-          {weeklyMemos.length > 0 ? (
-            <span className={cn("text-[calc(12px*var(--fs))]", weeklyMemoMode ? "text-white/70" : "text-violet-500")}>
-              {weeklyMemos.length}
-            </span>
-          ) : null}
-        </button>
         <button
           type="button"
           data-archive-kind-add
@@ -636,11 +560,11 @@ export function ArchiveTab() {
           }}
           className="inline-flex flex-none items-center gap-1 rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-300 hover:text-ink-700"
         >
-          <PlusIcon size={11} /> 분류
+          <PlusIcon size={11} /> 분류 편집
         </button>
       </div>
 
-      {/* ── 보조 도구: 고정 · 태그 · 폴더 · 새 메모 · 알약 색 ── */}
+      {/* ── 보조 도구: 고정 · 태그 · 새 메모 · 알약 색 ── */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[calc(13.5px*var(--fs))]">
         <button
           type="button"
@@ -667,7 +591,6 @@ export function ArchiveTab() {
             #{itemTag}
           </button>
         ))}
-        <FolderChips folders={folders} selected={folder} onSelect={setFolder} onCreate={(name, emoji) => addFolder(name, emoji)} onRemove={removeFolder} compact />
         <button
           type="button"
           onClick={openNew}
@@ -738,142 +661,15 @@ export function ArchiveTab() {
         </div>
       </div>
 
-      {/* ── A112: 주간 메모 보기 ── */}
-      {weeklyMemoMode ? (
-        <div className="mt-3" data-archive-weekly-memos="true">
-          {weeklyMemos.length === 0 ? (
-            <EmptyState
-              icon={<ArchiveIcon size={24} />}
-              title="저장된 주간 메모가 없습니다"
-              description="주간 캘린더나 미니 창에서 메모를 남기면 여기에 자동으로 모입니다."
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {weeklyMemos.map((memo) => {
-                const start = (memo.baseDate || memo.date || "").slice(0, 10);
-                const end = start ? addDaysISO(start, 6) : "";
-                const year = start ? start.slice(0, 4) : "";
-                const rangeLabel = start && end ? `${formatShort(start)} – ${formatShort(end)}` : memo.title;
-                const lines = (memo.memo || "")
-                  .split(/\r?\n/)
-                  .map((l) => l.trim())
-                  .filter(Boolean);
-                return (
-                  <button
-                    key={memo.id}
-                    type="button"
-                    onClick={() => {
-                      setOpenWeeklyMemoId(memo.id);
-                      setWeeklyMemoDraft("");
-                    }}
-                    className="flex flex-col rounded-2xl border-[3px] border-paper-300 bg-white p-4 text-left transition hover:border-violet-400"
-                  >
-                    <span className="text-[11.5px] font-semibold text-violet-600">
-                      주간 메모{year ? ` · ${year}` : ""}
-                    </span>
-                    <span className="mt-0.5 text-[calc(16px*var(--fs))] font-semibold text-ink-900">{rangeLabel}</span>
-                    <ul className="mt-2 space-y-1 text-[calc(13.5px*var(--fs))] text-ink-700">
-                      {lines.slice(0, 5).map((line, i) => (
-                        <li key={i} className="truncate">· <RichText value={line} /></li>
-                      ))}
-                      {lines.length === 0 ? <li className="text-ink-400">내용 없음</li> : null}
-                      {lines.length > 5 ? <li className="text-[12px] text-ink-400">+{lines.length - 5}줄 더</li> : null}
-                    </ul>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <Modal
-            open={Boolean(openWeeklyMemo)}
-            onClose={() => setOpenWeeklyMemoId(null)}
-            title={
-              openWeeklyMemo
-                ? (() => {
-                    const start = (openWeeklyMemo.baseDate || openWeeklyMemo.date || "").slice(0, 10);
-                    return start ? `${formatShort(start)} – ${formatShort(addDaysISO(start, 6))}` : openWeeklyMemo.title;
-                  })()
-                : ""
-            }
-          >
-            {openWeeklyMemo ? (() => {
-              const start = (openWeeklyMemo.baseDate || openWeeklyMemo.date || "").slice(0, 10);
-              const year = start ? start.slice(0, 4) : "";
-              const wk = start ? isoWeekNumber(start) : "";
-              const lines = (openWeeklyMemo.memo || "")
-                .split(/\r?\n/)
-                .map((l) => l.trim())
-                .filter(Boolean);
-              const saveLines = (next: string[]) => {
-                void update("calendar", openWeeklyMemo.id, { memo: next.join("\n") });
-              };
-              return (
-                <div className="space-y-3">
-                  {year && wk ? (
-                    <p className="text-[12px] font-medium text-ink-400">{year} WEEK {wk}</p>
-                  ) : null}
-                  <ul className="divide-y divide-paper-200">
-                    {lines.map((line, i) => (
-                      <li key={`${line}-${i}`} className="flex items-start gap-2 py-2 text-[calc(14px*var(--fs))] text-ink-800">
-                        <span className="mt-[2px] text-ink-300">·</span>
-                        <span className="min-w-0 flex-1 break-words"><RichText value={line} /></span>
-                        <button
-                          type="button"
-                          onClick={() => saveLines(lines.filter((_, idx) => idx !== i))}
-                          className="flex-none rounded px-1.5 py-0.5 text-[11px] text-ink-400 hover:bg-rose-50 hover:text-rose-600"
-                          aria-label="삭제"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    ))}
-                    {lines.length === 0 ? (
-                      <li className="py-3 text-[13px] text-ink-400">메모가 비어 있습니다.</li>
-                    ) : null}
-                  </ul>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const clean = weeklyMemoDraft.trim();
-                      if (!clean) return;
-                      saveLines([...lines, clean]);
-                      setWeeklyMemoDraft("");
-                    }}
-                  >
-                    <input
-                      value={weeklyMemoDraft}
-                      onChange={(e) => setWeeklyMemoDraft(e.target.value)}
-                      placeholder="+ 메모 추가(Enter)"
-                      className="w-full rounded-xl border border-paper-300 bg-paper-100/70 px-3 py-2 text-[calc(14px*var(--fs))] text-ink-900 outline-none focus:border-ink-500 focus:bg-white"
-                    />
-                  </form>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenWeeklyMemoId(null);
-                      setTab("calendar");
-                      setTabView("calendar", "week");
-                    }}
-                    className="w-full rounded-xl bg-paper-100 py-2.5 text-[calc(14px*var(--fs))] font-semibold text-ink-800 transition hover:bg-paper-200"
-                  >
-                    이 주 캘린더로 가기 →
-                  </button>
-                </div>
-              );
-            })() : null}
-          </Modal>
-        </div>
-      ) : items.length === 0 ? (
+      {items.length === 0 ? (
         <div className="mt-3">
           {base.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-paper-300 bg-paper-50/60 px-3 py-2 text-[calc(15px*var(--fs))] text-ink-500">
-              <span>고른 필터에 맞는 항목이 없습니다. {base.length}개가 다른 분류·폴더에 있습니다.</span>
+              <span>고른 필터에 맞는 항목이 없습니다. {base.length}개가 다른 분류·태그에 있습니다.</span>
               <button
                 type="button"
                 onClick={() => {
                   setCategory("전체");
-                  setFolder(null);
                   setTag(null);
                   setQuery("");
                   setPinnedOnly(false);
@@ -961,10 +757,9 @@ export function ArchiveTab() {
                         <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">{truncate(item.body.replace(/\n/g, " "), 90)}</span>
                       ) : null}
                     </button>
-                    {item.tags.filter((itemTag) => !folderNames.has(itemTag)).length > 0 ? (
+                    {item.tags.length > 0 ? (
                       <span className="hidden flex-none items-center gap-1 sm:flex">
                         {item.tags
-                          .filter((itemTag) => !folderNames.has(itemTag))
                           .slice(0, 2)
                           .map((itemTag) => (
                           <button
@@ -1123,7 +918,7 @@ export function ArchiveTab() {
         </div>
       ) : null}
 
-      {/* A46: 일괄 이동 — 분류·폴더 고르기 */}
+      {/* A46: 일괄 이동 — 분류 고르기 */}
       {moveOpen && selected.length > 0 ? (
         <div
           data-archive-move-menu
@@ -1145,25 +940,6 @@ export function ArchiveTab() {
               </button>
             ))}
           </div>
-          {folders.length > 0 ? (
-            <>
-              <p className="px-2 py-1 text-[calc(13px*var(--fs))] text-ink-400">폴더에 담기</p>
-              <div className="flex flex-wrap gap-1.5 px-1 pb-2">
-                {folders.map((entry) => (
-                  <button
-                    key={entry.name}
-                    type="button"
-                    data-archive-move-folder={entry.name}
-                    onClick={() => void moveItems(selectedItems, { folderName: entry.name })}
-                    className="rounded-full bg-paper-200 px-2.5 py-1 text-[calc(14px*var(--fs))] text-ink-700 transition hover:bg-paper-300"
-                  >
-                    {entry.emoji ? `${entry.emoji} ` : ""}
-                    {entry.name}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : null}
           <button
             type="button"
             onClick={() => setMoveOpen(false)}
@@ -1174,29 +950,70 @@ export function ArchiveTab() {
         </div>
       ) : null}
 
-      {/* A104: 새 아카이브 분류 추가 — 노션 아카이브 DB `유형`(select)에 이름 그대로 저장됩니다. */}
+      {/* A104/A117(B10): 분류 편집 — 순서 이동은 칩 안이 아니라 이 모달에서 합니다. */}
       {kindModal ? (
-        <Modal open onClose={() => setKindModal(false)} title="아카이브 분류 추가" subtitle="새 분류 이름은 노션 유형(select)에 그대로 저장됩니다" size="sm">
-          <label className="block">
-            <span className="label">이름</span>
-            <input
-              autoFocus
-              data-archive-kind-name
-              value={kindName}
-              onChange={(event) => setKindName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                const clean = cleanArchiveKind(kindName);
-                if (!clean) return;
-                addKind(clean);
-                setCategory(clean);
-                setKindModal(false);
-              }}
-              placeholder="예: 레시피 · 여행 · 리뷰"
-              maxLength={14}
-              className="input"
-            />
-          </label>
+        <Modal
+          open
+          onClose={() => setKindModal(false)}
+          title="아카이브 분류 편집"
+          subtitle="순서를 바꾸거나 새 분류를 더할 수 있습니다"
+          size="sm"
+        >
+          <div data-archive-kind-edit-list>
+            <p className="label">분류 순서</p>
+            <ul className="space-y-1">
+              {archiveKinds.map((kind, i) => (
+                <li
+                  key={kind}
+                  className="flex items-center gap-1.5 rounded-lg border border-paper-300 bg-white px-2.5 py-1.5"
+                >
+                  <span className="min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] font-medium text-ink-800">{kind}</span>
+                  <button
+                    type="button"
+                    data-archive-kind-move-left={kind}
+                    aria-label={`${kind} 왼쪽으로 이동`}
+                    disabled={i === 0}
+                    onClick={() => shiftArchiveKind(kind, -1)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-paper-300 bg-paper-50 text-ink-600 transition hover:bg-paper-200 disabled:opacity-30"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    data-archive-kind-move-right={kind}
+                    aria-label={`${kind} 오른쪽으로 이동`}
+                    disabled={i === archiveKinds.length - 1}
+                    onClick={() => shiftArchiveKind(kind, 1)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-paper-300 bg-paper-50 text-ink-600 transition hover:bg-paper-200 disabled:opacity-30"
+                  >
+                    ›
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="mt-4">
+            <label className="block">
+              <span className="label">새 분류 이름</span>
+              <input
+                autoFocus
+                data-archive-kind-name
+                value={kindName}
+                onChange={(event) => setKindName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  const clean = cleanArchiveKind(kindName);
+                  if (!clean) return;
+                  addKind(clean);
+                  setCategory(clean);
+                  setKindModal(false);
+                }}
+                placeholder="예: 레시피 · 여행 · 리뷰"
+                maxLength={14}
+                className="input"
+              />
+            </label>
+          </div>
           {settings.customArchiveKinds.length > 0 ? (
             <div className="mt-3">
               <p className="label">내가 더한 분류</p>
@@ -1220,7 +1037,7 @@ export function ArchiveTab() {
           ) : null}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setKindModal(false)} className="btn-outline btn-sm">
-              취소
+              닫기
             </button>
             <button
               type="button"
@@ -1246,7 +1063,6 @@ export function ArchiveTab() {
         <QuickMemoBar
           kind={category}
           onKindChange={setCategory}
-          folder={folder}
           photos={memoPhotos}
           onPhotosChange={setMemoPhotos}
           expanded={memoOpen}

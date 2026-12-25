@@ -2,8 +2,7 @@
 
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
-import { formatFullKo, timeRangeLabel } from "@/lib/date";
-import { holidayName } from "@/lib/holidays";
+import { timeRangeLabel } from "@/lib/date";
 import { lunarLabel } from "@/lib/lunar";
 import { useSettings } from "@/state/settings";
 import { cn } from "@/lib/utils";
@@ -77,7 +76,6 @@ export function DayView({
     day,
   );
   const dueRoutines = routinesForDay(routines, day).filter((routine) => !routine.trash && (hiddenIncluded || !routine.hidden));
-  const holiday = holidayName(day);
   const scheduleCount = allDay.filter((event) => !event.canceled).length + timed.length;
 
   const groups = useMemo(() => {
@@ -103,13 +101,9 @@ export function DayView({
             <span>할 일 <b className="font-semibold text-ink-700">{dayTasks.length}</b></span>
             <span className="text-paper-400">·</span>
             <span>기록 <b className="font-semibold text-ink-700">{recordCount}</b></span>
-          </p>
-          <p className="mt-1 text-[calc(15px*var(--fs))] font-medium text-ink-800">
-            {formatFullKo(day)}
-            {holiday ? <span className="ml-1 text-[calc(14px*var(--fs))] font-normal text-red-500">{holiday}</span> : null}
-            {/* A104(RowDay P1-4): 음력 1일·15일만 작게 — 음 11.15 */}
+            {/* A117(B22): 날짜 줄은 캘린더 머리글이 보여 줍니다 — 여기는 개수 줄과 음력 표시만. */}
             {settings.showLunar && lunarLabel(day) ? (
-              <span data-lunar-label="true" className="ml-1.5 text-[calc(12.5px*var(--fs))] font-normal text-ink-400">{lunarLabel(day)}</span>
+              <span data-lunar-label="true" className="ml-1 text-[calc(12.5px*var(--fs))] text-ink-400">{lunarLabel(day)}</span>
             ) : null}
           </p>
         </div>

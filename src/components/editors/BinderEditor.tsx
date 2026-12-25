@@ -261,7 +261,7 @@ function BinderEditorInner({
         </div>
 
         <div className={cn("rounded-xl border border-paper-300/80 bg-paper-50/60 px-3 py-1")}>
-          <Toggle checked={form.favorite} onChange={(value) => patch("favorite", value)} label="즐겨찾기 (상단 고정)" />
+          <Toggle checked={form.favorite} onChange={(value) => patch("favorite", value)} label="고정" />
           <Toggle
             checked={form.archiveFlag}
             onChange={(value) => patch("archiveFlag", value)}

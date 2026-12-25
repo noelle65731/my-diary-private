@@ -15,8 +15,6 @@ interface FormState {
   category: string;
   repeatDays: string[];
   targetCount: string;
-  amount: string;
-  unit: string;
   hidden: boolean;
   history: boolean;
 }
@@ -27,8 +25,6 @@ function formFromRoutine(routine: Routine): FormState {
     category: routine.category,
     repeatDays: routine.repeatDays,
     targetCount: routine.targetCount ? String(routine.targetCount) : "1",
-    amount: routine.amount ? String(routine.amount) : "",
-    unit: routine.unit,
     hidden: routine.hidden,
     history: routine.history,
   };
@@ -61,8 +57,6 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
           category: "개인",
           repeatDays: ["월", "화", "수", "목", "금", "토", "일"],
           targetCount: "1",
-          amount: "",
-          unit: "",
           hidden: false,
           history: false,
         },
@@ -78,8 +72,6 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
           category: "개인",
           repeatDays: ["월", "화", "수", "목", "금", "토", "일"],
           targetCount: "1",
-          amount: "",
-          unit: "",
           hidden: false,
           history: false,
         };
@@ -115,8 +107,6 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
       category: form.category,
       repeatDays: form.repeatDays,
       targetCount: Number.isFinite(target) && target > 0 ? Math.floor(target) : 1,
-      amount: form.amount ? Number(form.amount) : null,
-      unit: form.unit,
       hidden: form.hidden,
       history: form.history,
     };

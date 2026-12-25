@@ -6,13 +6,17 @@ import { useSettings } from "@/state/settings";
 import { useReminders } from "@/state/reminders";
 import { useCategoryOptions } from "@/state/categories";
 import { useProjectColors } from "@/state/project-colors";
+import { useEventColors } from "@/state/event-colors";
 import { todayISO } from "@/lib/date";
+import { defaultWeeklyWeekdays, eventDoneFlags, eventStatusOf, memoForTab, taskStatusForEvent } from "@/lib/quick-create";
 import { withDdayFlag } from "@/lib/dday";
+import { docFromMarkdown, isEmptyDoc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatReminderPresetLabel, resolvePresetRemindAt } from "@/lib/reminders";
 import { expandRecurrenceRule, plusOneHour, type RecurrenceFreq } from "@/lib/recurrence";
 import { cn, uid } from "@/lib/utils";
 import { Modal } from "@/components/common/primitives";
+import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
 import type { TaskCategory, TaskStatus } from "@/lib/types";
 
@@ -22,13 +26,14 @@ const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
 const WEEKDAY_INDEX = [1, 2, 3, 4, 5, 6, 0];
 
 /**
- * A114: 통합 생성 모달 (일정=보라 · 할 일=그린 · 루틴=오렌지)
+ * A114/A117: 통합 생성 모달 (일정 = 노랑 #F7C600 · 할 일 = 딥그린 #00492C · 루틴 = 네이비 #1E3F7A)
  * - 분류 왼쪽 / 프로젝트 오른쪽 (일정은 프로젝트 기본 비움)
  * - 두 드롭다운 맨 아래 '+ 새로 만들기' 지원 (작성 중 내용 유지)
- * - 상단 상태에 '취소' 포함 (선택 시에만 '취소 사유' 1줄 노출)
+ * - 상단 상태: 일정은 예정/완료/취소 3종, 할 일은 긴급·중요·이번 주 꼭까지
  * - 일시 카드 완전 1줄 정렬 + 일정 '● 종일' 자동 토글
  * - 메모 서식 툴바는 포커스 시에만 노출
  * - '+ 알림' 실제 프리셋/직접 일시 선택 및 저장 시 등록
+ * - '+ 내용(본문)'은 저장 시 노션 본문 블록으로, '+ 색상'은 실제 스와치로 저장
  */
 export function QuickCreateModal({
   open,
@@ -39,19 +44,26 @@ export function QuickCreateModal({
   initialTab?: TabKind;
   onClose: () => void;
 }) {
-  const { data, create } = useData();
+  const { data, create, saveBody } = useData();
   const { settings, addCategory } = useSettings();
   const { addReminder } = useReminders();
   const categories = useCategoryOptions();
   const { pastelOf } = useProjectColors();
+  const { setColor: setEventColor, setTaskColor } = useEventColors();
   const today = todayISO();
 
   const [tab, setTab] = useState<TabKind>(initialTab);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<TaskCategory>("개인");
-  const [memo, setMemo] = useState("");
+  /** A117(B12): 메모·본문은 탭마다 따로 — 루틴 탭으로 다른 탭의 메모가 새지 않습니다. */
+  const [memoByTab, setMemoByTab] = useState<Record<TabKind, string>>({ event: "", task: "", routine: "" });
   const [memoFocused, setMemoFocused] = useState(false);
-  const [bodyNote, setBodyNote] = useState("");
+  const [bodyByTab, setBodyByTab] = useState<Record<TabKind, string>>({ event: "", task: "", routine: "" });
+  const memo = memoForTab(tab, memoByTab);
+  const setMemo = (value: string) => setMemoByTab((cur) => ({ ...cur, [tab]: value }));
+  const bodyNote = bodyByTab[tab];
+  const setBodyNote = (value: string) => setBodyByTab((cur) => ({ ...cur, [tab]: value }));
+  const [colorKey, setColorKey] = useState<EventColorKey>("default");
   const [busy, setBusy] = useState(false);
 
   const [date, setDate] = useState(today);
@@ -93,9 +105,10 @@ export function QuickCreateModal({
     if (!open) return;
     setTab(initialTab);
     setTitle("");
-    setMemo("");
+    setMemoByTab({ event: "", task: "", routine: "" });
     setMemoFocused(false);
-    setBodyNote("");
+    setBodyByTab({ event: "", task: "", routine: "" });
+    setColorKey("default");
     setDate(today);
     setEndDate(today);
     setStartTime("");
@@ -136,6 +149,10 @@ export function QuickCreateModal({
   const isAllDay = tab === "event" && !startTime;
   const canDday = tab === "event" ? Boolean(date || endDate) : Boolean(date || due);
   const mustOn = urgent && important;
+  /** A117(B3): 일정 탭 상태는 예정 / 완료 / 취소 3종 — 내부 상태(미완료·진행 중·대기 중)를 예정으로 읽습니다. */
+  const eventStatus = eventStatusOf(status);
+  /** A117(B14): 매주 반복의 기본 요일 — 시작일의 요일 */
+  const startWeekday = defaultWeeklyWeekdays(date || due || today)[0]!;
 
   const cycleTaskChk = () => {
     const next: TaskStatus =
@@ -176,6 +193,11 @@ export function QuickCreateModal({
     if (!clean || busy) return;
     setBusy(true);
     try {
+      const bodyDoc = bodyNote.trim() ? docFromMarkdown(bodyNote.trim()) : null;
+      const saveBodyIfAny = async (resource: "calendar" | "projects", id: string) => {
+        if (bodyDoc && !isEmptyDoc(bodyDoc)) await saveBody(resource, id, bodyDoc);
+      };
+
       if (tab === "routine") {
         await create("routines", {
           title: clean,
@@ -185,7 +207,7 @@ export function QuickCreateModal({
           targetCount: Math.max(1, Number(targetCount) || 1),
           hidden: routineHidden,
           history: false,
-          memo: memo.trim(),
+          memo: "",
         });
         onClose();
         return;
@@ -242,14 +264,17 @@ export function QuickCreateModal({
             startTime: startTime || null,
             endTime: hasTime ? endTime || plusOneHour(startTime) || null : null,
             allDay: !hasTime,
-            done: false,
-            canceled: status === "취소",
-            cancelReason: status === "취소" ? cancelReason.trim() : "",
+            ...eventDoneFlags(status),
+            cancelReason: eventStatus === "취소" ? cancelReason.trim() : "",
             projectIds: projectId ? [projectId] : [],
             memo: finalMemo,
             memoRich: memoSpans.length > 0 ? memoSpans : undefined,
           });
-          if (created) registerRemindersFor("calendar", created.id, d || today);
+          if (created) {
+            if (colorKey !== "default") setEventColor(created.id, colorKey);
+            await saveBodyIfAny("calendar", created.id);
+            registerRemindersFor("calendar", created.id, d || today);
+          }
         }
       } else {
         const groupId = dates.length > 1 ? uid("rpt") : "";
@@ -272,7 +297,11 @@ export function QuickCreateModal({
             memo: finalMemo,
             memoRich: memoSpans.length > 0 ? memoSpans : undefined,
           });
-          if (created) registerRemindersFor("projects", created.id, d || due || null);
+          if (created) {
+            if (colorKey !== "default") setTaskColor(created.id, colorKey);
+            await saveBodyIfAny("projects", created.id);
+            registerRemindersFor("projects", created.id, d || due || null);
+          }
         }
       }
       onClose();
@@ -282,7 +311,28 @@ export function QuickCreateModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="" size="md">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title=""
+      size="md"
+      footer={
+        <div className="flex items-center justify-end gap-2" data-quickcreate-footer>
+          <button type="button" onClick={onClose} className="rounded-lg border border-paper-300 bg-white px-3.5 py-1.5 text-[calc(13px*var(--fs))] font-semibold text-ink-700 hover:bg-paper-100">
+            닫기
+          </button>
+          <button
+            type="button"
+            disabled={!title.trim() || busy}
+            onClick={() => void submit()}
+            className="rounded-lg px-4 py-1.5 text-[calc(13px*var(--fs))] font-bold transition disabled:opacity-40"
+            style={{ backgroundColor: ENTRY_THEME[tab].activeBg, color: ENTRY_THEME[tab].activeText }}
+          >
+            {busy ? "저장 중…" : "추가"}
+          </button>
+        </div>
+      }
+    >
       <div className="-mx-5 -mt-4 overflow-hidden rounded-t-2xl">
         <div className="h-[6px] w-full transition-colors" style={{ backgroundColor: ENTRY_THEME[tab].bar }} />
       </div>
@@ -302,7 +352,7 @@ export function QuickCreateModal({
               type="button"
               onClick={() => setTab(item.key)}
               className={cn(
-                "rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition",
+                "rounded-lg px-3.5 py-1.5 text-[calc(13px*var(--fs))] font-semibold transition",
                 tab === item.key ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-800",
               )}
             >
@@ -311,73 +361,94 @@ export function QuickCreateModal({
           ))}
         </div>
 
-        {/* 일정/할 일: 상태(취소 포함) + 긴급 / 중요 / 이번 주 꼭 */}
+        {/* 일정·할 일: 상태(취소 포함) + (할 일만) 긴급 / 중요 / 이번 주 꼭 */}
         {tab !== "routine" ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              value={status}
-              onChange={(e) => {
-                const next = e.target.value as TaskStatus;
-                setStatus(next);
-                if (next === "완료" && !doneAt) setDoneAt(today);
-                if (next !== "완료") setDoneAt("");
-              }}
-              aria-label="진행 상태"
-              className="h-7 rounded-lg border border-paper-300 bg-white px-2 text-[12.5px] font-semibold text-ink-900"
-            >
-              <option value="미완료">{tab === "event" ? "예정" : "시작 전"}</option>
-              <option value="진행 중">진행 중</option>
-              <option value="대기 중">대기 중</option>
-              <option value="완료">완료</option>
-              <option value="취소">취소</option>
-            </select>
-            <span className="mx-0.5 h-3.5 w-px bg-paper-300" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => setUrgent((v) => !v)}
-              className={cn(
-                "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition",
-                urgent ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-paper-300 bg-white text-ink-600",
-              )}
-            >
-              긴급
-            </button>
-            <button
-              type="button"
-              onClick={() => setImportant((v) => !v)}
-              className={cn(
-                "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition",
-                important ? "border-blue-500 bg-blue-50 text-blue-700" : "border-paper-300 bg-white text-ink-600",
-              )}
-            >
-              중요
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !mustOn;
-                setUrgent(next);
-                setImportant(next);
-              }}
-              className={cn(
-                "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition",
-                mustOn ? "border-rose-500 bg-rose-50 font-semibold text-rose-700" : "border-paper-300 bg-white text-ink-600",
-              )}
-            >
-              ★ 이번 주 꼭
-            </button>
+            {tab === "event" ? (
+              <select
+                value={eventStatus}
+                onChange={(e) => {
+                  const next = e.target.value as "예정" | "완료" | "취소";
+                  setStatus(taskStatusForEvent(next));
+                  if (next === "완료" && !doneAt) setDoneAt(today);
+                  if (next !== "완료") setDoneAt("");
+                }}
+                aria-label="일정 상태"
+                className="h-7 rounded-lg border border-paper-300 bg-white px-2 text-[calc(13px*var(--fs))] font-semibold text-ink-900"
+              >
+                <option value="예정">예정</option>
+                <option value="완료">완료</option>
+                <option value="취소">취소</option>
+              </select>
+            ) : (
+              <>
+                <select
+                  value={status}
+                  onChange={(e) => {
+                    const next = e.target.value as TaskStatus;
+                    setStatus(next);
+                    if (next === "완료" && !doneAt) setDoneAt(today);
+                    if (next !== "완료") setDoneAt("");
+                  }}
+                  aria-label="진행 상태"
+                  className="h-7 rounded-lg border border-paper-300 bg-white px-2 text-[calc(13px*var(--fs))] font-semibold text-ink-900"
+                >
+                  <option value="미완료">시작 전</option>
+                  <option value="진행 중">진행 중</option>
+                  <option value="대기 중">대기 중</option>
+                  <option value="완료">완료</option>
+                  <option value="취소">취소</option>
+                </select>
+                <span className="mx-0.5 h-3.5 w-px bg-paper-300" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => setUrgent((v) => !v)}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                    urgent ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-paper-300 bg-white text-ink-600",
+                  )}
+                >
+                  긴급
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportant((v) => !v)}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                    important ? "border-blue-500 bg-blue-50 text-blue-700" : "border-paper-300 bg-white text-ink-600",
+                  )}
+                >
+                  중요
+                </button>
+                <button
+                  type="button"
+                  title="이번 주 꼭 — 긴급·중요 동시 선택"
+                  onClick={() => {
+                    const next = !mustOn;
+                    setUrgent(next);
+                    setImportant(next);
+                  }}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                    mustOn ? "border-rose-500 bg-rose-50 font-semibold text-rose-700" : "border-paper-300 bg-white text-ink-600",
+                  )}
+                >
+                  ★ 이번 주 꼭
+                </button>
+              </>
+            )}
           </div>
         ) : null}
 
         {/* 취소 사유 (취소 상태일 때만 1줄 노출) */}
         {tab !== "routine" && status === "취소" ? (
           <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/50 px-2.5 py-1.5">
-            <span className="flex-none whitespace-nowrap text-[12px] font-semibold text-rose-700">취소 사유</span>
+            <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] font-semibold text-rose-700">취소 사유</span>
             <input
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="간단한 취소 사유 입력"
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink-900 outline-none placeholder:text-rose-300"
+              placeholder="취소 사유 (선택)"
+              className="min-w-0 flex-1 bg-transparent text-[calc(13px*var(--fs))] text-ink-900 outline-none placeholder:text-rose-300"
             />
           </div>
         ) : null}
@@ -419,7 +490,7 @@ export function QuickCreateModal({
         {/* 분류(왼쪽) ↔ 프로젝트(오른쪽) 캡슐 + 새로 만들기 */}
         {tab !== "routine" ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
               <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
               <select
                 value={category}
@@ -440,7 +511,7 @@ export function QuickCreateModal({
                 <option value="__new__">+ 새로 만들기</option>
               </select>
             </label>
-            <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
               <span className="flex-none whitespace-nowrap text-ink-500">프로젝트</span>
               <span className="flex min-w-0 items-center gap-1.5">
                 {selectedProject ? (
@@ -472,7 +543,7 @@ export function QuickCreateModal({
             </label>
           </div>
         ) : (
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
             <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
             <select
               value={category}
@@ -509,7 +580,7 @@ export function QuickCreateModal({
                 }
               }}
               placeholder="새 분류 이름"
-              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(12.5px*var(--fs))] outline-none"
             />
             <button type="button" onClick={handleCreateCategory} className="btn-primary btn-xs px-2.5">추가</button>
             <button type="button" onClick={() => setCreatingCat(false)} className="btn-ghost btn-xs px-2">취소</button>
@@ -528,7 +599,7 @@ export function QuickCreateModal({
                 }
               }}
               placeholder="새 프로젝트 이름"
-              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(12.5px*var(--fs))] outline-none"
             />
             <button type="button" onClick={() => void handleCreateProject()} className="btn-primary btn-xs px-2.5">추가</button>
             <button type="button" onClick={() => setCreatingProj(false)} className="btn-ghost btn-xs px-2">취소</button>
@@ -539,7 +610,7 @@ export function QuickCreateModal({
         {tab !== "routine" ? (
           <div className="space-y-2 rounded-xl border border-paper-300 bg-white p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="whitespace-nowrap text-[12.5px] font-bold text-ink-700">일시</span>
+              <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">일시</span>
               <div className="flex items-center gap-1.5">
                 {tab === "event" ? (
                   <button
@@ -554,7 +625,7 @@ export function QuickCreateModal({
                         : undefined
                     }
                     className={cn(
-                      "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                      "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold transition",
                       !isAllDay && "border border-paper-300 bg-paper-50 text-ink-500 hover:border-ink-500",
                     )}
                   >
@@ -566,7 +637,7 @@ export function QuickCreateModal({
                   disabled={!canDday}
                   onClick={() => setDdayOn((v) => !v)}
                   className={cn(
-                    "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                    "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold transition",
                     !canDday && "cursor-not-allowed opacity-40",
                     canDday && ddayOn ? "bg-ink-900 text-white" : "border border-paper-300 bg-paper-50 text-ink-600",
                   )}
@@ -576,7 +647,7 @@ export function QuickCreateModal({
               </div>
             </div>
 
-            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12.5px]">
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
               <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">
                 {tab === "event" ? "시작" : "예정"}
               </span>
@@ -584,7 +655,8 @@ export function QuickCreateModal({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                aria-label={tab === "event" ? "시작 날짜" : "예정일"}
+                className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
               />
               <button
                 type="button"
@@ -602,11 +674,12 @@ export function QuickCreateModal({
                   setStartTime(v);
                   if (v && !endTime) setEndTime(plusOneHour(v));
                 }}
-                className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                aria-label="시작 시간"
+                className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
               />
             </div>
 
-            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12.5px]">
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
               <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">
                 {tab === "event" ? "종료" : "마감"}
               </span>
@@ -616,7 +689,8 @@ export function QuickCreateModal({
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                    aria-label="종료 날짜"
+                    className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                   />
                   <button
                     type="button"
@@ -630,7 +704,8 @@ export function QuickCreateModal({
                     type="time"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                    aria-label="종료 시간"
+                    className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                   />
                 </>
               ) : (
@@ -639,7 +714,8 @@ export function QuickCreateModal({
                     type="date"
                     value={due}
                     onChange={(e) => setDue(e.target.value)}
-                    className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                    aria-label="마감일"
+                    className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                   />
                   <button
                     type="button"
@@ -649,21 +725,22 @@ export function QuickCreateModal({
                   >
                     ×
                   </button>
-                  <span className="ml-auto whitespace-nowrap text-[11px] text-ink-400">D-day 전용</span>
+                  <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">D-day 전용</span>
                 </>
               )}
             </div>
 
             {tab === "task" ? (
-              <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[12.5px]">
+              <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[calc(12.5px*var(--fs))]">
                 <span className="w-9 flex-none whitespace-nowrap font-semibold text-[#00492C]">완료일</span>
                 <input
                   type="date"
                   value={doneAt}
                   onChange={(e) => setDoneAt(e.target.value)}
-                  className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  aria-label="완료일"
+                  className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                 />
-                <span className="ml-auto whitespace-nowrap text-[11px] text-ink-400">체크 2번 시 자동</span>
+                <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">체크 2번 시 자동</span>
               </div>
             ) : null}
           </div>
@@ -671,8 +748,8 @@ export function QuickCreateModal({
           <div className="space-y-3">
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="whitespace-nowrap text-[12.5px] font-bold text-ink-700">반복 요일</span>
-                <span className="text-[11px] text-ink-500">모두 끄면 ‘언제든’ 루틴</span>
+                <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">반복 요일</span>
+                <span className="text-[calc(11px*var(--fs))] text-ink-500">모두 끄면 ‘언제든’ 루틴</span>
               </div>
               <div className="flex justify-between gap-1">
                 {WEEKDAY_LABELS.map((lbl) => {
@@ -694,7 +771,7 @@ export function QuickCreateModal({
                           : undefined
                       }
                       className={cn(
-                        "h-9 w-9 rounded-full border text-[13px] font-bold transition",
+                        "h-9 w-9 rounded-full border text-[calc(13px*var(--fs))] font-bold transition",
                         !active && "border-paper-300 bg-white text-ink-500",
                       )}
                     >
@@ -705,7 +782,7 @@ export function QuickCreateModal({
               </div>
             </div>
             <label className="flex items-center justify-between rounded-xl border border-paper-300 bg-white px-3 py-2.5">
-              <span className="whitespace-nowrap text-[13px] font-semibold text-ink-800">하루 목표 횟수</span>
+              <span className="whitespace-nowrap text-[calc(13px*var(--fs))] font-semibold text-ink-800">하루 목표 횟수</span>
               <input
                 type="number"
                 min={1}
@@ -716,8 +793,8 @@ export function QuickCreateModal({
             </label>
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-paper-300 bg-white px-3 py-2.5">
               <div>
-                <p className="text-[13px] font-semibold text-ink-800">프라이버시 모드 시 가림</p>
-                <p className="text-[11px] text-ink-500">루틴은 프로젝트 외부 항목이므로 개별 설정 지원</p>
+                <p className="text-[calc(13px*var(--fs))] font-semibold text-ink-800">프라이버시 모드 시 가림</p>
+                <p className="text-[calc(11px*var(--fs))] text-ink-500">루틴은 프로젝트 외부 항목이므로 개별 설정 지원</p>
               </div>
               <input
                 type="checkbox"
@@ -739,11 +816,11 @@ export function QuickCreateModal({
             }}
           >
             {memoFocused ? (
-              <div className="flex items-center gap-1 text-[11px] text-ink-500">
+              <div className="flex items-center gap-1 text-[calc(11px*var(--fs))] text-ink-500">
                 <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 font-bold">Ctrl+B</span>
                 <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 italic">Ctrl+I</span>
                 <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 line-through">Ctrl+Shift+S</span>
-                <span className="ml-auto text-[10.5px] text-ink-400">Ctrl+Enter 저장</span>
+                <span className="ml-auto text-[calc(10.5px*var(--fs))] text-ink-400">Ctrl+Enter 저장</span>
               </div>
             ) : null}
             <textarea
@@ -773,7 +850,7 @@ export function QuickCreateModal({
 
         {/* 반복 동적 섹션 (1줄 정렬) */}
         {tab !== "routine" && showRepeat ? (
-          <div className="space-y-2 rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[12px]">
+          <div className="space-y-2 rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[calc(12px*var(--fs))]">
             <div className="flex items-center justify-between">
               <span className="whitespace-nowrap font-semibold text-ink-700">반복 설정 (종료 비우면 3개월치)</span>
               <button
@@ -792,7 +869,11 @@ export function QuickCreateModal({
                 <button
                   key={opt.k}
                   type="button"
-                  onClick={() => setRepeatFreq(opt.k)}
+                  onClick={() => {
+                    setRepeatFreq(opt.k);
+                    /* A117(B14): 매주는 시작일 요일을 기본으로 체크 */
+                    if (opt.k === "weekly" && repeatWeekdays.length === 0) setRepeatWeekdays([startWeekday]);
+                  }}
                   className={cn(
                     "whitespace-nowrap rounded-full border px-2.5 py-0.5 font-medium",
                     repeatFreq === opt.k ? "border-ink-900 bg-ink-900 text-white" : "border-paper-300 bg-white text-ink-600",
@@ -830,7 +911,8 @@ export function QuickCreateModal({
                 type="date"
                 value={repeatEnd}
                 onChange={(e) => setRepeatEnd(e.target.value)}
-                className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[12px] tabular-nums outline-none"
+                aria-label="반복 종료일"
+                className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none"
               />
             </div>
           </div>
@@ -838,7 +920,7 @@ export function QuickCreateModal({
 
         {/* 알림 동적 섹션 (실제 프리셋 + 직접 일시 연결) */}
         {tab !== "routine" && showAlarm ? (
-          <div className="space-y-2 rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[12px]">
+          <div className="space-y-2 rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[calc(12px*var(--fs))]">
             <div className="flex flex-wrap gap-1.5">
               {settings.reminderPresets.map((preset) => {
                 const active = selectedPresetIds.includes(preset.id);
@@ -867,7 +949,8 @@ export function QuickCreateModal({
                 type="datetime-local"
                 value={customAlarmAt}
                 onChange={(e) => setCustomAlarmAt(e.target.value)}
-                className="h-7 w-[12.5rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[12px] tabular-nums outline-none"
+                aria-label="직접 알림 일시"
+                className="h-7 w-[12.5rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none"
               />
             </div>
           </div>
@@ -879,41 +962,45 @@ export function QuickCreateModal({
             onChange={(e) => setBodyNote(e.target.value)}
             rows={2}
             placeholder="내용(본문)"
-            className="w-full resize-y rounded-xl border border-paper-300 bg-paper-50 px-3 py-2 text-[13px] outline-none focus:bg-white"
+            className="w-full resize-y rounded-xl border border-paper-300 bg-paper-50 px-3 py-2 text-[calc(13px*var(--fs))] outline-none focus:bg-white"
           />
         ) : null}
 
         {tab !== "routine" && showColor ? (
-          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[12px] text-ink-600">
-            기본 색상은 선택한 {tab === "task" ? "프로젝트" : "분류"}의 고유 색상을 자동으로 따릅니다.
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 p-2.5">
+            {EVENT_COLORS.map((choice) => {
+              const active = colorKey === choice.key;
+              return (
+                <button
+                  key={choice.key}
+                  type="button"
+                  data-quickcreate-color={choice.key}
+                  aria-label={choice.label}
+                  aria-pressed={active}
+                  title={choice.label}
+                  onClick={() => setColorKey(choice.key)}
+                  className={cn(
+                    "h-[20px] w-[20px] rounded-full border border-black/10 transition",
+                    choice.swatch,
+                    active ? "ring-2 ring-ink-900 ring-offset-1" : "hover:scale-110",
+                  )}
+                />
+              );
+            })}
           </div>
         ) : null}
 
         {/* 점선 동적 버튼 4종 */}
         {tab !== "routine" ? (
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => { setShowRepeat((v) => !v); if (!showRepeat) setRepeatFreq("weekly"); }} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700", showRepeat && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 반복</button>
-            <button type="button" onClick={() => setShowAlarm((v) => !v)} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700", showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 알림</button>
-            <button type="button" onClick={() => setShowBody((v) => !v)} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700", showBody && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 내용(본문)</button>
-            <button type="button" onClick={() => setShowColor((v) => !v)} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700", showColor && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 색상</button>
+            <button type="button" onClick={() => { const next = !showRepeat; setShowRepeat(next); if (next) { setRepeatFreq("weekly"); setRepeatWeekdays([startWeekday]); } }} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700", showRepeat && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 반복</button>
+            <button type="button" onClick={() => setShowAlarm((v) => !v)} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700", showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 알림</button>
+            <button type="button" onClick={() => setShowBody((v) => !v)} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700", showBody && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 내용(본문)</button>
+            <button type="button" onClick={() => setShowColor((v) => !v)} className={cn("whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700", showColor && "border-solid border-ink-900 bg-paper-200 text-ink-900")}>+ 색상</button>
           </div>
         ) : null}
 
-        {/* 하단 푸터 */}
-        <div className="flex items-center justify-end gap-2 border-t border-paper-200 pt-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-paper-300 bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-ink-700 hover:bg-paper-100">
-            닫기
-          </button>
-          <button
-            type="button"
-            disabled={!title.trim() || busy}
-            onClick={() => void submit()}
-            className="rounded-lg px-4 py-1.5 text-[13px] font-bold transition disabled:opacity-40"
-            style={{ backgroundColor: ENTRY_THEME[tab].activeBg, color: ENTRY_THEME[tab].activeText }}
-          >
-            {busy ? "저장 중…" : "추가"}
-          </button>
-        </div>
+        {/* 하단 푸터는 Modal footer 로 고정 (A117 B15) — 섹션을 펼쳐도 항상 보입니다. */}
       </div>
     </Modal>
   );

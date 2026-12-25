@@ -19,7 +19,7 @@ import {
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { EventEditor, type EventDraft } from "@/components/editors/EventEditor";
 import { ENTRY_THEME, wrapMemoSelection } from "@/components/editors/entry-theme";
-import { CopyIcon, EyeIcon, PencilIcon, StarIcon } from "@/components/icons";
+import { CopyIcon, EyeIcon, PencilIcon, StarIcon, XIcon } from "@/components/icons";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { startOfWeekISO, todayISO, weekKeyOf } from "@/lib/date";
@@ -174,7 +174,6 @@ function EventDetailInner({
   const [copyDraft, setCopyDraft] = useState<EventDraft | null>(null);
   const [bodyDoc, setBodyDoc] = useState<Doc | null>(null);
   const [bodySaved, setBodySaved] = useState("");
-  const [preserved, setPreserved] = useState<string[]>([]);
   const [bodyEditing, setBodyEditing] = useState(false);
   const [memoFocused, setMemoFocused] = useState(false);
 
@@ -195,7 +194,6 @@ function EventDetailInner({
       const loaded = payload?.doc ?? docFromMarkdown(payload?.text ?? "");
       setBodyDoc(loaded);
       setBodySaved(docToMarkdown(loaded));
-      setPreserved(payload?.preserved ?? []);
       if (!isEmptyDoc(loaded)) setShowBody(true);
     });
     return () => {
@@ -214,6 +212,8 @@ function EventDetailInner({
   const isAllDay = !draft.startTime && !draft.endTime;
   const canDday = !!draft.date;
   const multiDay = draft.kind === "일정" && !!draft.endDate && draft.endDate > draft.date;
+  /** A117(B17): 주간 목표·주간 메모·월간 메모는 날짜 한 줄만 — 시작·종료 시각을 쓰지 않습니다. */
+  const isScheduled = draft.kind === "일정";
 
   const commit = async (): Promise<boolean> => {
     const patch = buildPatch(event, draft, changedKeys as string[], settings.weekStartsOn);
@@ -360,40 +360,42 @@ function EventDetailInner({
   const theme = ENTRY_THEME.event;
 
   return (
-    <Modal open onClose={() => leave(onCloseDetail)} title="" size="md">
+    <Modal open onClose={() => leave(onCloseDetail)} title="" size="md" hideHeader>
       {/* 상단 컬러 바 (일정 = 노랑) */}
       <div className="-mx-5 -mt-4 overflow-hidden rounded-t-2xl">
         <div className="h-[6px] w-full" style={{ backgroundColor: theme.bar }} />
       </div>
 
       <div className="mt-3 space-y-3">
-        {/* 상단 헤더: 뒤로가기 · 일정 배지 · 자동 저장 상태 */}
+        {/* 상단 헤더: 일정 배지 · 자동 저장 상태 · 닫기 (A117 B16: 빈 헤더·중복 ‹ 제거) */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => leave(onBack)}
-              aria-label="뒤로"
-              className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-paper-300 bg-white text-[14px] text-ink-600 transition hover:bg-paper-100 hover:text-ink-900"
-            >
-              ‹
-            </button>
             <span
-              className="inline-flex flex-none items-center rounded-lg px-2.5 py-1 text-[12.5px] font-bold"
+              className="inline-flex flex-none items-center rounded-lg px-2.5 py-1 text-[calc(12.5px*var(--fs))] font-bold"
               style={{ backgroundColor: theme.activeBg, color: theme.activeText }}
             >
               {draft.kind}
             </span>
             {selectedProject ? (
-              <span className="truncate text-[12px] font-medium text-ink-500">· {selectedProject.title}</span>
+              <span className="truncate text-[calc(12px*var(--fs))] font-medium text-ink-500">· {selectedProject.title}</span>
             ) : null}
           </div>
-          <SaveState
-            dirty={isDirty || bodyDirty}
-            saving={phase === "saving"}
-            saved={phase === "saved"}
-            error={invalidField === "title" ? "제목을 입력해 주세요" : null}
-          />
+          <div className="flex flex-none items-center gap-1.5">
+            <SaveState
+              dirty={isDirty || bodyDirty}
+              saving={phase === "saving"}
+              saved={phase === "saved"}
+              error={invalidField === "title" ? "제목을 입력해 주세요" : null}
+            />
+            <button
+              type="button"
+              onClick={() => leave(onCloseDetail)}
+              aria-label="닫기"
+              className="icon-btn -mr-1"
+            >
+              <XIcon size={18} />
+            </button>
+          </div>
         </div>
 
         {/* 상태 | 숨김 · 이번 주 꼭 */}
@@ -406,7 +408,7 @@ function EventDetailInner({
               set("canceled", next === "취소");
             }}
             aria-label="일정 상태"
-            className="h-7 rounded-lg border border-paper-300 bg-white px-2 text-[12.5px] font-semibold text-ink-900"
+            className="h-7 rounded-lg border border-paper-300 bg-white px-2 text-[calc(12.5px*var(--fs))] font-semibold text-ink-900"
           >
             <option value="예정">예정</option>
             <option value="완료">완료</option>
@@ -433,7 +435,7 @@ function EventDetailInner({
             aria-pressed={draft.favorite}
             onClick={() => set("favorite", !draft.favorite)}
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition",
+              "inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[calc(12px*var(--fs))] font-medium transition",
               draft.favorite
                 ? "border-rose-500 bg-rose-50 font-semibold text-rose-700"
                 : "border-paper-300 bg-white text-ink-600",
@@ -447,12 +449,12 @@ function EventDetailInner({
         {/* 취소 사유 */}
         {status === "취소" ? (
           <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/50 px-2.5 py-1.5">
-            <span className="flex-none whitespace-nowrap text-[12px] font-semibold text-rose-700">취소 사유</span>
+            <span className="flex-none whitespace-nowrap text-[calc(12px*var(--fs))] font-semibold text-rose-700">취소 사유</span>
             <input
               value={draft.cancelReason}
               onChange={(e) => set("cancelReason", e.target.value)}
-              placeholder="간단한 취소 사유 입력"
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink-900 outline-none placeholder:text-rose-300"
+              placeholder="취소 사유 (선택)"
+              className="min-w-0 flex-1 bg-transparent text-[calc(13px*var(--fs))] text-ink-900 outline-none placeholder:text-rose-300"
             />
           </div>
         ) : null}
@@ -472,7 +474,7 @@ function EventDetailInner({
 
         {/* 분류(왼쪽) ↔ 프로젝트(오른쪽) */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
             <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
             <select
               value={draft.category}
@@ -491,7 +493,7 @@ function EventDetailInner({
               <option value="__new__">+ 새로 만들기</option>
             </select>
           </label>
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[12.5px]">
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
             <span className="flex-none whitespace-nowrap text-ink-500">프로젝트</span>
             <span className="flex min-w-0 items-center gap-1.5">
               {selectedProject ? (
@@ -535,7 +537,7 @@ function EventDetailInner({
                 }
               }}
               placeholder="새 분류 이름"
-              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(12.5px*var(--fs))] outline-none"
             />
             <button type="button" onClick={handleCreateCategory} className="btn-primary btn-xs px-2.5">추가</button>
             <button type="button" onClick={() => setCreatingCat(false)} className="btn-ghost btn-xs px-2">취소</button>
@@ -554,44 +556,46 @@ function EventDetailInner({
                 }
               }}
               placeholder="새 프로젝트 이름"
-              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[12.5px] outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(12.5px*var(--fs))] outline-none"
             />
             <button type="button" onClick={() => void handleCreateProject()} className="btn-primary btn-xs px-2.5">추가</button>
             <button type="button" onClick={() => setCreatingProj(false)} className="btn-ghost btn-xs px-2">취소</button>
           </div>
         ) : null}
 
-        {/* 일시 카드 (단일 줄) */}
+        {/* 일시 카드 (단일 줄) — 주간 목표·메모 유형은 날짜 한 줄만 (A117 B17) */}
         <div className="space-y-2 rounded-xl border border-paper-300 bg-white p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="whitespace-nowrap text-[12.5px] font-bold text-ink-700">일시</span>
+            <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">{isScheduled ? "일시" : "날짜"}</span>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  set("allDay", true);
-                  set("startTime", "");
-                  set("endTime", "");
-                }}
-                style={
-                  isAllDay
-                    ? { backgroundColor: theme.activeBg, color: theme.activeText }
-                    : undefined
-                }
-                className={cn(
-                  "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition",
-                  !isAllDay && "border border-paper-300 bg-paper-50 text-ink-500 hover:border-ink-500",
-                )}
-              >
-                {isAllDay ? "● 종일" : "○ 종일"}
-              </button>
+              {isScheduled ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    set("allDay", true);
+                    set("startTime", "");
+                    set("endTime", "");
+                  }}
+                  style={
+                    isAllDay
+                      ? { backgroundColor: theme.activeBg, color: theme.activeText }
+                      : undefined
+                  }
+                  className={cn(
+                    "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold transition",
+                    !isAllDay && "border border-paper-300 bg-paper-50 text-ink-500 hover:border-ink-500",
+                  )}
+                >
+                  {isAllDay ? "● 종일" : "○ 종일"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 data-event-dday-toggle="true"
                 disabled={!canDday}
                 onClick={() => set("dday", !draft.dday)}
                 className={cn(
-                  "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                  "whitespace-nowrap rounded-full px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold transition",
                   !canDday && "cursor-not-allowed opacity-40",
                   canDday && draft.dday ? "bg-ink-900 text-white" : "border border-paper-300 bg-paper-50 text-ink-600",
                 )}
@@ -601,66 +605,96 @@ function EventDetailInner({
             </div>
           </div>
 
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12.5px]">
-            <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">시작</span>
-            <input
-              type="date"
-              value={draft.date}
-              onChange={(e) => {
-                const value = e.target.value;
-                set("date", value);
-                if (draft.endDate && value && draft.endDate < value) set("endDate", value);
-              }}
-              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
-            <button
-              type="button"
-              onClick={() => set("date", "")}
-              className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
-              aria-label="시작일 지우기"
-            >
-              ×
-            </button>
-            <input
-              type="time"
-              value={draft.startTime}
-              onChange={(e) => {
-                const v = e.target.value;
-                set("startTime", v);
-                set("allDay", !v && !draft.endTime);
-                if (v && !draft.endTime) set("endTime", plusOneHour(v));
-              }}
-              className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
-          </div>
+          {isScheduled ? (
+            <>
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
+                <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">시작</span>
+                <input
+                  type="date"
+                  value={draft.date}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    set("date", value);
+                    if (draft.endDate && value && draft.endDate < value) set("endDate", value);
+                  }}
+                  aria-label="시작 날짜"
+                  className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => set("date", "")}
+                  className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+                  aria-label="시작일 지우기"
+                >
+                  ×
+                </button>
+                <input
+                  type="time"
+                  value={draft.startTime}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    set("startTime", v);
+                    set("allDay", !v && !draft.endTime);
+                    if (v && !draft.endTime) set("endTime", plusOneHour(v));
+                  }}
+                  aria-label="시작 시간"
+                  className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                />
+              </div>
 
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[12.5px]">
-            <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">종료</span>
-            <input
-              type="date"
-              value={draft.endDate}
-              onChange={(e) => set("endDate", e.target.value)}
-              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
-            <button
-              type="button"
-              onClick={() => set("endDate", "")}
-              className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
-              aria-label="종료일 지우기"
-            >
-              ×
-            </button>
-            <input
-              type="time"
-              value={draft.endTime}
-              onChange={(e) => {
-                const v = e.target.value;
-                set("endTime", v);
-                set("allDay", !draft.startTime && !v);
-              }}
-              className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[12px] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
-          </div>
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
+                <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">종료</span>
+                <input
+                  type="date"
+                  value={draft.endDate}
+                  onChange={(e) => set("endDate", e.target.value)}
+                  aria-label="종료 날짜"
+                  className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => set("endDate", "")}
+                  className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+                  aria-label="종료일 지우기"
+                >
+                  ×
+                </button>
+                <input
+                  type="time"
+                  value={draft.endTime}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    set("endTime", v);
+                    set("allDay", !draft.startTime && !v);
+                  }}
+                  aria-label="종료 시간"
+                  className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
+              <input
+                type="date"
+                value={draft.date}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  set("date", value);
+                  if (draft.endDate && value && draft.endDate < value) set("endDate", value);
+                }}
+                aria-label="날짜"
+                className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              />
+              <button
+                type="button"
+                onClick={() => set("date", "")}
+                className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+                aria-label="날짜 지우기"
+              >
+                ×
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 메모 (서식 툴바는 포커스 시에만 노출) */}
@@ -672,11 +706,11 @@ function EventDetailInner({
           }}
         >
           {memoFocused ? (
-            <div className="flex items-center gap-1 text-[11px] text-ink-500">
+            <div className="flex items-center gap-1 text-[calc(11px*var(--fs))] text-ink-500">
               <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 font-bold">Ctrl+B</span>
               <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 italic">Ctrl+I</span>
               <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 line-through">Ctrl+Shift+S</span>
-              <span className="ml-auto text-[10.5px] text-ink-400">자동 저장</span>
+              <span className="ml-auto text-[calc(10.5px*var(--fs))] text-ink-400">자동 저장</span>
             </div>
           ) : null}
           <textarea
@@ -717,7 +751,7 @@ function EventDetailInner({
         {showBody ? (
           <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
             {bodyDoc === null ? (
-              <p className="text-[12.5px] text-ink-400">불러오는 중…</p>
+              <p className="text-[calc(12.5px*var(--fs))] text-ink-400">불러오는 중…</p>
             ) : bodyEditing ? (
               <div>
                 <RichDocEditor
@@ -729,14 +763,9 @@ function EventDetailInner({
                   toolbarOnFocus={false}
                   autoFocus
                   minHeight={96}
-                  placeholder="Notion 페이지 본문 (제목·굵게·코드·링크·체크리스트 등)"
+                  placeholder="내용을 적어 보세요"
                   onBlurOutside={() => setBodyEditing(false)}
                 />
-                {preserved.length > 0 ? (
-                  <p className="mt-1 text-[11.5px] text-ink-400">
-                    보존된 노션 블록: {preserved.slice(0, 3).join(", ")}
-                  </p>
-                ) : null}
               </div>
             ) : !isEmptyDoc(bodyDoc) ? (
               <button
@@ -753,9 +782,9 @@ function EventDetailInner({
                   if (!bodyDoc) setBodyDoc(emptyDoc());
                   setBodyEditing(true);
                 }}
-                className="w-full text-left text-[12.5px] text-ink-400 hover:text-ink-700"
+                className="w-full text-left text-[calc(12.5px*var(--fs))] text-ink-400 hover:text-ink-700"
               >
-                눌러서 내용 적기 (Notion 본문)
+                눌러서 내용 적기
               </button>
             )}
           </div>
@@ -788,7 +817,7 @@ function EventDetailInner({
 
         {/* 동적 섹션: 유형 */}
         {showKind ? (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[12px]">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 p-2.5 text-[calc(12px*var(--fs))]">
             <span className="mr-1 font-semibold text-ink-600">유형</span>
             {KINDS.map((k) => (
               <button
@@ -812,7 +841,7 @@ function EventDetailInner({
             type="button"
             onClick={() => setShowAlarm((v) => !v)}
             className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
               showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
             )}
           >
@@ -825,7 +854,7 @@ function EventDetailInner({
               if (!showBody && bodyDoc && isEmptyDoc(bodyDoc)) setBodyEditing(true);
             }}
             className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
               showBody && "border-solid border-ink-900 bg-paper-200 text-ink-900",
             )}
           >
@@ -835,7 +864,7 @@ function EventDetailInner({
             type="button"
             onClick={() => setShowColor((v) => !v)}
             className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
               showColor && "border-solid border-ink-900 bg-paper-200 text-ink-900",
             )}
           >
@@ -845,7 +874,7 @@ function EventDetailInner({
             type="button"
             onClick={() => setShowKind((v) => !v)}
             className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[12px] font-medium text-ink-600 hover:border-ink-700",
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
               showKind && "border-solid border-ink-900 bg-paper-200 text-ink-900",
             )}
           >
@@ -861,7 +890,7 @@ function EventDetailInner({
                 href={notionUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900"
               >
                 ↗ 노션에서 열기
               </a>
@@ -873,7 +902,7 @@ function EventDetailInner({
                   data-event-detail-copy="quick"
                   disabled={copying}
                   onClick={() => void handleQuickCopy()}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
                 >
                   <CopyIcon size={12} /> 그대로 복사
                 </button>
@@ -882,7 +911,7 @@ function EventDetailInner({
                   data-event-detail-copy="edit"
                   disabled={copying}
                   onClick={() => void handleEditCopy()}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
                 >
                   <PencilIcon size={12} /> 수정해서 복사
                 </button>
@@ -894,7 +923,7 @@ function EventDetailInner({
               <button
                 type="button"
                 onClick={() => void update("calendar", event.id, { trash: false })}
-                className="rounded-lg border border-paper-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-ink-700 hover:bg-paper-100"
+                className="rounded-lg border border-paper-300 bg-white px-2.5 py-1 text-[calc(12px*var(--fs))] font-semibold text-ink-700 hover:bg-paper-100"
               >
                 복원
               </button>
@@ -905,7 +934,7 @@ function EventDetailInner({
                   void remove("calendar", event.id);
                   onCloseDetail();
                 }}
-                className="rounded-lg px-2.5 py-1 text-[12px] font-semibold text-rose-600 hover:bg-rose-50"
+                className="rounded-lg px-2.5 py-1 text-[calc(12px*var(--fs))] font-semibold text-rose-600 hover:bg-rose-50"
               >
                 삭제
               </button>

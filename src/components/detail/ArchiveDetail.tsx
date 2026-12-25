@@ -17,14 +17,14 @@ import { TagInput } from "@/components/editors/shared";
 import { StarRating } from "@/components/common/primitives";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
-import { formatFullKo, formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { formatFullKo, todayISO } from "@/lib/date";
 import type { ArchiveEntry, ArchiveKind } from "@/lib/types";
 import { useArchiveKinds } from "@/state/archive-kinds";
-import { useArchiveFolders } from "@/lib/folders";
 import { notionPageUrl } from "@/lib/utils";
-import { FolderChips, PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
+import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { useArchiveSend } from "@/components/archive/use-archive-send";
+import { ArchiveSendDialog } from "@/components/archive/ArchiveSendDialog";
 import { CalendarIcon, ListIcon } from "@/components/icons";
 
 interface ArchiveForm {
@@ -107,15 +107,17 @@ function ArchiveDetailInner({
 }) {
   const { update, remove, fetchBody, saveBody } = useData();
   const send = useArchiveSend();
-  /** A104: 분류·폴더를 상세에서도 고르고 바꿀 수 있습니다(폴더 = 그 이름의 태그). */
+  const sending = useRef(false);
   const { kinds: archiveKinds, addKind } = useArchiveKinds();
-  const { folders, add: addFolder } = useArchiveFolders();
   const { draft, set, markSaved, changedKeys, isDirty } = useDetailDraft(formFromEntry(entry));
-  const [folder, setFolder] = useState<string | null>(() => entry.tags.find((itemTag) => folders.some((f) => f.name === itemTag)) ?? null);
-  const chooseFolder = (name: string | null) => {
-    setFolder(name);
-    const rest = draft.tags.filter((itemTag) => !folders.some((f) => f.name === itemTag));
-    set("tags", [...rest, ...(name ? [name] : [])]);
+  /** A117(B7): 종료일·시간은 값이 없어도 상세에서 켜고 끌 수 있습니다. */
+  const [showEnd, setShowEnd] = useState(Boolean(entry.endDate || entry.endTime));
+  const toggleEnd = () => {
+    if (showEnd) {
+      set("endDate", "");
+      set("endTime", "");
+    }
+    setShowEnd((v) => !v);
   };
   const [field, setField] = useState<string | null>(null);
   /** A45: 메모의 서식 문서 — 저장된 블록이 있으면 그것을, 없으면 `기록 데이터` 에서 만듭니다. */
@@ -172,8 +174,8 @@ function ArchiveDetailInner({
       open
       onBack={() => leave(onBack)}
       onClose={() => leave(onCloseDetail)}
-      label={`${draft.kind} · ${draft.date ? formatShort(draft.date) : "날짜 없음"}`}
-      subtitle={draft.date ? formatFullKo(draft.date) : undefined}
+      /* A117(B21): 헤더는 종류만 — 날짜는 본문 `날짜` 필드 한 곳에만 보입니다. */
+      label={draft.kind}
       notionUrl={notionPageUrl(entry)}
       status={
         invalidField ? (
@@ -208,32 +210,40 @@ function ArchiveDetailInner({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <InlineChoice label="종류" value={draft.kind} options={archiveKinds} onChange={(value) => set("kind", value)} onCreate={(value) => addKind(value)} />
           <InlineFlags
-            flags={[{ key: "favorite", label: "즐겨찾기", on: draft.favorite }]}
+            flags={[{ key: "favorite", label: "고정", on: draft.favorite }]}
             onToggle={() => set("favorite", !draft.favorite)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[calc(13.5px*var(--fs))]" data-archive-detail-folders>
-          <span className="text-ink-400">폴더</span>
-          <FolderChips
-            folders={folders}
-            selected={folder}
-            onSelect={chooseFolder}
-            onCreate={(name, emoji) => {
-              addFolder(name, emoji);
-              chooseFolder(name);
-            }}
-            compact
-          />
-        </div>
 
-        {/* A51: 이 메모를 다이어리로 바로 보냅니다 — 누르면 할 일·일정이 하나 생깁니다. */}
+        {/* A51/A117: 이 메모를 다이어리로 바로 보냅니다 — 확인 단계를 거쳐 할 일·일정이 하나 생깁니다. */}
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <button type="button" data-archive-send-task onClick={() => void send.toTask(entry)} className="btn-outline btn-xs">
+          <button
+            type="button"
+            data-archive-send-task
+            onClick={() => send.toTask(entry)}
+            className="btn-outline btn-xs"
+          >
             <ListIcon size={11} /> 할 일로 보내기
           </button>
-          <button type="button" data-archive-send-event onClick={() => void send.toEvent(entry)} className="btn-outline btn-xs">
+          <button
+            type="button"
+            data-archive-send-event
+            onClick={() => send.toEvent(entry)}
+            className="btn-outline btn-xs"
+          >
             <CalendarIcon size={11} /> 일정으로 보내기
           </button>
+          <ArchiveSendDialog
+            pending={send.pending}
+            busy={sending.current}
+            onCancel={send.cancel}
+            onConfirm={() => {
+              sending.current = true;
+              void send.confirm().finally(() => {
+                sending.current = false;
+              });
+            }}
+          />
         </div>
 
         <DetailSection title="기록 정보">
@@ -249,8 +259,8 @@ function ArchiveDetailInner({
               onDone={() => setField(null)}
               display={draft.date ? formatFullKo(draft.date) : undefined}
             />
-            {draft.endDate || draft.endTime ? (
-              <div className="grid grid-cols-2 gap-2">
+            {showEnd ? (
+              <div className="grid grid-cols-2 gap-2" data-archive-detail-end>
                 <InlineText
                   label="종료일"
                   type="date"
@@ -274,6 +284,31 @@ function ArchiveDetailInner({
                   placeholder="종료 시간 없음"
                   onClear={() => set("endTime", "")}
                 />
+              </div>
+            ) : (
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  data-archive-end-toggle
+                  aria-pressed={showEnd}
+                  onClick={toggleEnd}
+                  className="rounded-full border border-dashed border-paper-400 px-2.5 py-0.5 text-[calc(12.5px*var(--fs))] text-ink-500 transition hover:border-ink-400 hover:text-ink-800"
+                >
+                  + 종료일·시간
+                </button>
+              </div>
+            )}
+            {showEnd ? (
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  data-archive-end-toggle
+                  aria-pressed={showEnd}
+                  onClick={toggleEnd}
+                  className="rounded-full px-1 text-[calc(12.5px*var(--fs))] text-ink-400 transition hover:text-rose-500"
+                >
+                  종료일·시간 끄기
+                </button>
               </div>
             ) : null}
             <div>
@@ -319,7 +354,7 @@ function ArchiveDetailInner({
         >
           {field === "body" ? (
             <div data-archive-body-editor>
-              <RichDocEditor doc={doc} onChange={setDoc} paper="plain" minHeight={140} compact placeholder="인상 깊었던 점, 다시 볼 이유" />
+              <RichDocEditor doc={doc} onChange={setDoc} paper="plain" minHeight={140} compact showStamp={false} placeholder="내용을 적어 보세요" />
             </div>
           ) : (
             <button

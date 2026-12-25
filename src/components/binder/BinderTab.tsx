@@ -1256,7 +1256,7 @@ function DailyView({
               type="button"
               onClick={() => void onUpdateField({ favorite: !entry.favorite })}
               className={cn("rounded p-1 transition", entry.favorite ? "text-amber-400" : "text-ink-300 hover:text-ink-500")}
-              aria-label="즐겨찾기"
+              aria-label="고정"
             >
               <StarIcon size={15} filled={entry.favorite} />
             </button>
