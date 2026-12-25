@@ -177,6 +177,15 @@ export function formatFullKo(iso: string): string {
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS_KO[d.getDay()]}요일`;
 }
 
+/** A118: 한 줄 날짜 칩 — `2026.12.25 금`. 값이 없으면 빈 문자열. */
+export function formatDotDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const clean = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return "";
+  const d = fromISO(clean);
+  return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())} ${WEEKDAYS_KO[d.getDay()] ?? ""}`.trim();
+}
+
 /** `YYYY년 MM월 DD일 주간 메모` / `월간 메모` — the title rule, dated by the day it was written. */
 export function memoTitle(iso: string, kind: "주간 메모" | "월간 메모"): string {
   const d = fromISO(iso);

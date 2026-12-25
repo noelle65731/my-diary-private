@@ -233,7 +233,7 @@ function TaskDetailInner({
   registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
 }) {
   const { data, update, remove, fetchBody, saveBody, fetchSchema, create } = useData();
-  const { openTaskDraft, openItem, notify } = useUi();
+  const { openQuickCreate, openItem, notify } = useUi();
   const { taskColorOf, setTaskColor } = useEventColors();
   const { pastelOf } = useProjectColors();
   const { addCategory } = useSettings();
@@ -451,7 +451,7 @@ function TaskDetailInner({
       onCopyEdit(copyDraft);
     } else {
       onCloseDetail();
-      openTaskDraft(copyDraft);
+      openQuickCreate({ ...copyDraft, tab: "task" });
     }
   };
 

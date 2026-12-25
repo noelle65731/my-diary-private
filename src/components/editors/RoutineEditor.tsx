@@ -4,8 +4,10 @@ import { useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
-import { Modal, TextInput, Toggle } from "@/components/common/primitives";
+import { Modal } from "@/components/common/primitives";
 import { EditorFooter, ErrorNote } from "@/components/editors/shared";
+import { SheetBar, SheetHeaderRow, SheetTitleInput } from "@/components/editors/entry-sheet";
+import { ENTRY_THEME } from "@/components/editors/entry-theme";
 import { cn } from "@/lib/utils";
 import { ROUTINE_DAYS, type Routine } from "@/lib/types";
 import { writeRoutineNow } from "@/lib/routine-now";
@@ -30,6 +32,10 @@ function formFromRoutine(routine: Routine): FormState {
   };
 }
 
+/**
+ * A118: 루틴 수정 — A116 통일 모달 문법(네이비 #1E3F7A 상단 바 · 통일 헤더/저장 상태 · sticky footer).
+ * 새 루틴은 QuickCreateModal 의 루틴 탭에서 만듭니다.
+ */
 export function RoutineEditor({
   open,
   routineId,
@@ -46,8 +52,8 @@ export function RoutineEditor({
 function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; onClose: () => void }) {
   const { data, create, update, remove } = useData();
   const { addCategory } = useSettings();
-  // A16: the same 분류 as the top filters — 업무·개인·공부 plus every user-made one.
   const categories = useCategoryOptions();
+  const theme = ENTRY_THEME.routine;
   const existing = routineId ? data.routines.find((item) => item.id === routineId && item.kind === "루틴") ?? null : null;
   const [form, setForm] = useState<FormState>(
     existing
@@ -62,7 +68,6 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
         },
   );
   const [error, setError] = useState<string | null>(null);
-  /** A16: auto-save on close compares against what the window opened with. */
   const initialForm = useRef<FormState | null>(null);
   if (initialForm.current === null) {
     initialForm.current = existing
@@ -77,15 +82,16 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
         };
   }
   const closing = useRef(false);
-  /** A16: 루틴 안에서도 분류를 바로 새로 만들 수 있습니다 (할 일 창과 같은 방식). */
-  const [newCategory, setNewCategory] = useState<string | null>(null);
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
 
   const patch = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
   const addNewCategory = () => {
-    const name = (newCategory ?? "").trim();
-    setNewCategory(null);
+    const name = newCatName.trim();
+    setCreatingCat(false);
+    setNewCatName("");
     if (!name) return;
     addCategory(name);
     patch("category", name);
@@ -116,7 +122,6 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
         setError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return false;
       }
-      // A18: 노션에 NOW 숨김 속성이 없는 데이터베이스에서도 값이 남도록 이 브라우저에도 적습니다.
       writeRoutineNow(existing.id, form.hidden);
     } else {
       const created = await create("routines", payload);
@@ -147,12 +152,18 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
     <Modal
       open
       onClose={closeWithSave}
-      title={existing ? "루틴 수정" : "새 루틴"}
-      size="sm"
+      hideHeader
+      size="md"
+      bodyClassName="!px-0 !py-0"
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() => save().then((ok) => { if (ok) onClose(); return ok; })}
+          onSave={() =>
+            save().then((ok) => {
+              if (ok) onClose();
+              return ok;
+            })
+          }
           onDelete={existing ? () => void remove("routines", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("routines", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
@@ -160,103 +171,154 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
         />
       }
     >
-      <div className="space-y-3.5">
-        <TextInput
-          autoFocus
-          value={form.title}
-          onChange={(event) => patch("title", event.target.value)}
-          placeholder="예: 물 마시기, 스트레칭"
-          className="border-0 border-b border-paper-300 bg-transparent px-0 text-[calc(18px*var(--fs))] font-medium focus:ring-0"
+      <SheetBar color={theme.bar} kind="routine" />
+
+      <div className="px-5 pb-5 pt-2.5">
+        <SheetHeaderRow
+          onClose={closeWithSave}
+          saveLabel={existing ? "루틴 수정" : "새 루틴"}
+          left={
+            <span
+              className="inline-flex flex-none items-center rounded-lg px-2.5 py-1 text-[calc(12.5px*var(--fs))] font-bold"
+              style={{ backgroundColor: theme.activeBg, color: theme.activeText }}
+            >
+              루틴
+            </span>
+          }
         />
 
-        <div>
-          <p className="label">분류</p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {categories.map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => patch("category", category)}
-                className={cn(
-                  "chip border transition",
-                  form.category === category
-                    ? "border-ink-900 bg-ink-900 text-paper-50"
-                    : "border-paper-400 bg-white/60 text-ink-600",
-                )}
-              >
+        <SheetTitleInput
+          autoFocus
+          value={form.title}
+          onChange={(value) => patch("title", value)}
+          placeholder="예: 물 마시기, 스트레칭"
+        />
+
+        {/* 분류 캡슐 (A116 문법) */}
+        <label className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
+          <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
+          <select
+            value={form.category}
+            onChange={(event) => {
+              if (event.target.value === "__new__") {
+                setCreatingCat(true);
+                return;
+              }
+              patch("category", event.target.value);
+            }}
+            aria-label="분류"
+            className="min-w-0 bg-transparent font-semibold text-ink-900 outline-none"
+          >
+            {[...new Set([form.category, ...categories])].map((category) => (
+              <option key={category} value={category}>
                 {category}
-              </button>
+              </option>
             ))}
-            {newCategory === null ? (
-              <button
-                type="button"
-                onClick={() => setNewCategory("")}
-                aria-label="분류 새로 추가"
-                className="inline-flex h-7 items-center gap-0.5 rounded-full border border-dashed border-paper-400 px-2 text-[calc(14px*var(--fs))] text-ink-500 transition hover:border-ink-500 hover:text-ink-900"
-              >
-                <span className="text-[calc(15px*var(--fs))] leading-none">+</span> 분류
-              </button>
-            ) : (
-              <input
-                autoFocus
-                value={newCategory}
-                onChange={(event) => setNewCategory(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addNewCategory();
-                  }
-                  if (event.key === "Escape") setNewCategory(null);
-                }}
-                onBlur={addNewCategory}
-                placeholder="새 분류 이름"
-                aria-label="새 분류 이름"
-                className="input h-7 w-[7.5rem] py-0 text-[calc(14px*var(--fs))]"
-              />
-            )}
-          </div>
-        </div>
-
-        <div>
-          <p className="label">반복 요일</p>
-          <div className="flex flex-wrap gap-1">
-            {ROUTINE_DAYS.map((day) => (
-              <button
-                key={day}
-                type="button"
-                onClick={() => toggleDay(day)}
-                className={cn(
-                  "h-8 w-8 rounded-full text-[calc(15px*var(--fs))] font-medium transition",
-                  form.repeatDays.includes(day) ? "bg-ink-900 text-paper-50" : "bg-paper-200 text-ink-500 hover:bg-paper-300",
-                )}
-              >
-                {day}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1 text-[calc(14px*var(--fs))] text-ink-400">요일을 모두 끄면 '언제든' 루틴이 됩니다.</p>
-        </div>
-
-        <label className="block">
-          <span className="label">하루 목표 횟수</span>
-          <TextInput
-            type="number"
-            min={1}
-            value={form.targetCount}
-            onChange={(event) => patch("targetCount", event.target.value)}
-          />
+            <option value="__new__">+ 새로 만들기</option>
+          </select>
         </label>
 
-        <div className="rounded-xl border border-paper-300/80 bg-paper-50/60 px-3 py-1">
-          <Toggle checked={form.hidden} onChange={(value) => patch("hidden", value)} label="프라이버시 모드 시 가림" />
-          {/* A112: 지난 루틴으로 보내기 토글은 수정 모드에서만 노출 */}
-          {routineId ? (
-            <Toggle checked={form.history} onChange={(value) => patch("history", value)} label="지난 루틴으로 보내기" />
-          ) : null}
+        {creatingCat ? (
+          <div className="mt-1.5 flex items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 px-2.5 py-1.5">
+            <input
+              autoFocus
+              value={newCatName}
+              onChange={(event) => setNewCatName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addNewCategory();
+                }
+                if (event.key === "Escape") {
+                  setCreatingCat(false);
+                  setNewCatName("");
+                }
+              }}
+              onBlur={addNewCategory}
+              placeholder="새 분류 이름"
+              aria-label="새 분류 이름"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(12.5px*var(--fs))] outline-none"
+            />
+          </div>
+        ) : null}
+
+        <div className="mt-3 space-y-3 rounded-xl border border-paper-300 bg-white p-3">
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">반복 요일</span>
+              <span className="text-[calc(11px*var(--fs))] text-ink-500">모두 끄면 ‘언제든’ 루틴</span>
+            </div>
+            <div className="flex justify-between gap-1">
+              {ROUTINE_DAYS.map((day) => {
+                const active = form.repeatDays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => toggleDay(day)}
+                    aria-pressed={active}
+                    style={
+                      active
+                        ? { backgroundColor: theme.activeBg, borderColor: theme.border, color: theme.activeText }
+                        : undefined
+                    }
+                    className={cn(
+                      "h-9 w-9 rounded-full border text-[calc(13px*var(--fs))] font-bold transition",
+                      !active && "border-paper-300 bg-white text-ink-500",
+                    )}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="flex items-center justify-between rounded-xl border border-paper-300 bg-paper-50 px-3 py-2.5">
+            <span className="whitespace-nowrap text-[calc(13px*var(--fs))] font-semibold text-ink-800">하루 목표 횟수</span>
+            <input
+              type="number"
+              min={1}
+              value={form.targetCount}
+              onChange={(event) => patch("targetCount", event.target.value)}
+              aria-label="하루 목표 횟수"
+              className="h-8 w-16 rounded-lg border border-paper-300 bg-white px-2 text-center font-semibold tabular-nums outline-none"
+            />
+          </label>
+
+          <div className="divide-y divide-paper-200">
+            <label className="flex cursor-pointer items-center justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="block text-[calc(13px*var(--fs))] font-semibold text-ink-800">프라이버시 모드 시 가림</span>
+                <span className="mt-0.5 block text-[calc(11px*var(--fs))] text-ink-500">
+                  상단 눈 아이콘을 감았을 때 이 루틴을 함께 가립니다
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={form.hidden}
+                onChange={(event) => patch("hidden", event.target.checked)}
+                className="h-4 w-4 flex-none accent-[#1E3F7A]"
+              />
+            </label>
+            {routineId ? (
+              <label className="flex cursor-pointer items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block text-[calc(13px*var(--fs))] font-semibold text-ink-800">지난 루틴으로 보내기</span>
+                  <span className="mt-0.5 block text-[calc(11px*var(--fs))] text-ink-500">
+                    끝난 루틴은 기록으로 옮겨 지금 목록에서 감춥니다
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={form.history}
+                  onChange={(event) => patch("history", event.target.checked)}
+                  className="h-4 w-4 flex-none accent-[#1E3F7A]"
+                />
+              </label>
+            ) : null}
+          </div>
         </div>
-        <p className="text-[calc(13px*var(--fs))] leading-[1.5] text-ink-400">
-          켜 두면 상단 눈 아이콘(프라이버시 모드)을 감았을 때 이 루틴이 함께 가려집니다.
-        </p>
 
         <ErrorNote message={error} />
       </div>

@@ -20,8 +20,8 @@ import { Switch } from "@/components/common/primitives";
 import { INDEX_DRAWER_ID, ProjectDrawer } from "@/components/projects/ProjectDrawer";
 import { ScheduleCard, ScheduleDrawer, scheduleDateLabel } from "@/components/projects/ScheduleCard";
 import { TaskDetail } from "@/components/detail/TaskDetail";
-import { TaskEditor } from "@/components/editors/TaskEditor";
 import { EventDetail } from "@/components/detail/EventDetail";
+import { ProjectCreateModal } from "@/components/editors/ProjectCreateModal";
 import { useDnd } from "@/components/common/dnd";
 import { useConvert } from "@/state/convert";
 import { RoutineEditor } from "@/components/editors/RoutineEditor";
@@ -211,7 +211,7 @@ export function ProjectsTab() {
   // A16: filters and pickers share one 분류 list, so a new one shows up everywhere.
   const categoryOptions = useCategoryOptions();
   const categoryColor = useCategoryColors();
-  const { focus, clearFocus, openTrash, views, setView: setTabView, openTaskDraft, notify } = useUi();
+  const { focus, clearFocus, openTrash, views, setView: setTabView, openQuickCreate, notify } = useUi();
 
   // A15: tracks / priority / history is kept in the shared UI state for 뒤로 가기.
   // A52: 예전에 보던 `journal`(히스토리) 탭은 통합된 `기록`으로 이어 줍니다.
@@ -237,7 +237,8 @@ export function ProjectsTab() {
   const [mode, setMode] = useState<ModeFilter>("all");
   const [projectId, setProjectId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
+  /** A118: 새 프로젝트 만들기 전용 A116 모달 (옛 TaskEditor 의 프로젝트 생성 경로). */
+  const [projectCreate, setProjectCreate] = useState<{ category?: TaskCategory } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
   const [indexExpanded, setIndexExpanded] = useState(false);
   /** A92/A95: 진행 탭 기본값은 RowDay 스타일 분류별 컬럼 분리(`category`), 격자(`grid`) 토글 지원. */
@@ -413,12 +414,8 @@ export function ProjectsTab() {
 
   const editCopyTask = (task: ProjectTask) => {
     const copyDraft = copyDraftFromTask(task);
-    if (projectId !== null) {
-      setTaskId(null);
-      setDrawerNewTask(copyDraft);
-    } else {
-      openTaskDraft(copyDraft);
-    }
+    if (projectId !== null) setTaskId(null);
+    openQuickCreate({ ...copyDraft, tab: "task" });
   };
   /** A39: 프로젝트 탭의 `일정` 카드 서랍과, 그 안에서 열리는 일정 상세. */
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -975,7 +972,7 @@ export function ProjectsTab() {
                     onOpenTask={(id) => void openTask(id)}
                     onToggleTask={toggleTask}
                     onCreateTask={(target) =>
-                      openTaskDraft({ kind: "할 일", category: target.category, projectId: target.id })
+                      openQuickCreate({ tab: "task", kind: "할 일", category: target.category, projectId: target.id })
                     }
                     onTaskContextMenu={openTaskContextMenu}
                     onPointerDragStart={startTaskPointerDrag}
@@ -1017,7 +1014,7 @@ export function ProjectsTab() {
                       writeRoutineNow(routine.id, !routine.hidden);
                       void update("routines", routine.id, { hidden: !routine.hidden });
                     }}
-                    onCreate={() => setRoutineId("new")}
+                    onCreate={() => openQuickCreate({ tab: "routine" })}
                   />
                 );
               }
@@ -1327,7 +1324,7 @@ export function ProjectsTab() {
           </button>
           <button
             type="button"
-            onClick={() => openTaskDraft({ kind: "프로젝트", category: quickCategory })}
+            onClick={() => setProjectCreate({ category: quickCategory })}
             className="rounded-full bg-paper-200 px-3 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300/70"
           >
             + new
@@ -1652,7 +1649,7 @@ export function ProjectsTab() {
           onOpenProject={setProjectId}
           onToggle={toggleTask}
           onCreateTask={(category, urgent, important) => {
-            openTaskDraft({ kind: "할 일", category, urgent, important });
+            openQuickCreate({ tab: "task", kind: "할 일", category, urgent, important });
           }}
         />
       ) : null}
@@ -1698,32 +1695,22 @@ export function ProjectsTab() {
       <ProjectDrawer
         projectId={projectId}
         mode={mode}
-        showBackdrop={taskId === null && drawerNewTask === null && !drawerDragHidden}
+        showBackdrop={taskId === null && !drawerDragHidden}
         onDragHiddenChange={setDrawerDragHidden}
         onClose={() => {
-          setDrawerNewTask(null);
           setProjectId(null);
         }}
         onOpenTask={(id) => {
-          setDrawerNewTask(null);
           void openTask(id);
         }}
         onNewTask={(draft) => {
           setTaskId(null);
-          setDrawerNewTask(draft);
+          openQuickCreate({ ...draft, tab: "task" });
         }}
         /* A42: 서랍에서 연 프로젝트 수정 창을 닫으면 서랍으로 돌아옵니다 — 서랍은 열어 둡니다. */
         onEditProject={(id) => {
-          setDrawerNewTask(null);
           void openTask(id);
         }}
-      />
-
-      <TaskEditor
-        open={drawerNewTask !== null}
-        draft={drawerNewTask ?? undefined}
-        sideBySide={projectId !== null}
-        onClose={() => setDrawerNewTask(null)}
       />
 
       {/* A39: `일정` 카드를 누르면 열리는 서랍 — 전체/진행/완료 + 분류 필터. */}
@@ -1755,8 +1742,7 @@ export function ProjectsTab() {
         onSelectTask={(id) => setTaskId(id)}
         onCopyEdit={(copyDraft) => {
           setTaskId(null);
-          if (projectId !== null) setDrawerNewTask(copyDraft);
-          else openTaskDraft(copyDraft);
+          openQuickCreate({ ...copyDraft, tab: "task" });
         }}
         registerFlush={registerFlush}
       />
@@ -1772,6 +1758,11 @@ export function ProjectsTab() {
         open={routineId !== null}
         routineId={routineId && routineId !== "new" ? routineId : null}
         onClose={() => setRoutineId(null)}
+      />
+      <ProjectCreateModal
+        open={projectCreate !== null}
+        draft={projectCreate ?? undefined}
+        onClose={() => setProjectCreate(null)}
       />
     </div>
   );

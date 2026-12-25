@@ -1,11 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/common/primitives";
-import { formatFullKo, todayISO } from "@/lib/date";
+import { useCategoryOptions } from "@/state/categories";
+import { formatDotDate, todayISO } from "@/lib/date";
 import { ListIcon, CalendarIcon } from "@/components/icons";
-import { archiveSendMemo, archiveSendTitle, type ArchiveSendPending } from "@/components/archive/use-archive-send";
+import {
+  archiveSendMemo,
+  archiveSendTitle,
+  type ArchiveSendOverrides,
+  type ArchiveSendPending,
+} from "@/components/archive/use-archive-send";
 
-/** A117(D12): 아카이브 메모를 할 일·일정으로 보내기 전에 한 번 확인합니다. */
+/**
+ * A117(D12): 아카이브 메모를 할 일·일정으로 보내기 전에 한 번 확인합니다.
+ * A118: 확인 단계에서 제목·분류·날짜를 간단히 고칠 수 있습니다.
+ */
 export function ArchiveSendDialog({
   pending,
   busy,
@@ -14,12 +24,23 @@ export function ArchiveSendDialog({
 }: {
   pending: ArchiveSendPending | null;
   busy?: boolean;
-  onConfirm: () => void;
+  onConfirm: (overrides: ArchiveSendOverrides) => void;
   onCancel: () => void;
 }) {
+  const categories = useCategoryOptions();
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("개인");
+  const [date, setDate] = useState("");
+
+  useEffect(() => {
+    if (!pending) return;
+    setTitle(archiveSendTitle(pending.item));
+    setCategory("개인");
+    setDate(pending.item.date ?? todayISO());
+  }, [pending]);
+
   if (!pending) return null;
   const isTask = pending.kind === "task";
-  const date = pending.item.date ?? todayISO();
   const memo = archiveSendMemo(pending.item);
   return (
     <Modal
@@ -36,13 +57,46 @@ export function ArchiveSendDialog({
           ) : (
             <CalendarIcon size={14} className="mt-0.5 flex-none text-ink-400" />
           )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[calc(15px*var(--fs))] font-semibold text-ink-900">{archiveSendTitle(pending.item)}</p>
-            <p className="mt-0.5 text-[calc(13px*var(--fs))] text-ink-500">
-              {formatFullKo(date)} · 개인 · {isTask ? "할 일" : "일정"}
+          <div className="min-w-0 flex-1 space-y-2">
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              aria-label="보낼 제목"
+              placeholder="제목"
+              className="w-full rounded-lg border border-paper-300 bg-white px-2 py-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900 outline-none focus:border-ink-500"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex items-center justify-between gap-1.5 rounded-lg border border-paper-300 bg-white px-2 py-1.5 text-[calc(12.5px*var(--fs))]">
+                <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
+                <select
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  aria-label="보낼 분류"
+                  className="min-w-0 bg-transparent font-semibold text-ink-900 outline-none"
+                >
+                  {[...new Set([category, ...categories])].map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center justify-between gap-1.5 rounded-lg border border-paper-300 bg-white px-2 py-1.5 text-[calc(12.5px*var(--fs))]">
+                <span className="flex-none whitespace-nowrap text-ink-500">날짜</span>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(event) => setDate(event.target.value)}
+                  aria-label="보낼 날짜"
+                  className="min-w-0 bg-transparent text-[calc(12px*var(--fs))] font-semibold tabular-nums text-ink-900 outline-none"
+                />
+              </label>
+            </div>
+            <p className="text-[calc(12px*var(--fs))] text-ink-400">
+              {formatDotDate(date)} · {isTask ? "할 일" : "일정"}
             </p>
             {memo ? (
-              <p className="mt-1 line-clamp-3 break-words text-[calc(13px*var(--fs))] text-ink-600">{memo}</p>
+              <p className="line-clamp-3 break-words text-[calc(13px*var(--fs))] text-ink-600">{memo}</p>
             ) : null}
           </div>
         </div>
@@ -56,8 +110,8 @@ export function ArchiveSendDialog({
           <button
             type="button"
             data-archive-send-confirm
-            disabled={busy}
-            onClick={onConfirm}
+            disabled={busy || !title.trim()}
+            onClick={() => onConfirm({ title: title.trim(), category, date })}
             className="btn-primary btn-sm disabled:opacity-40"
           >
             {busy ? "보내는 중…" : isTask ? "할 일로 보내기" : "일정으로 보내기"}

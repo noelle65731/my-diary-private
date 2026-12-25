@@ -58,7 +58,7 @@ export function ProjectDrawer({
 }) {
   const { data, create, update, remove, fetchBody, saveBody } = useData();
   const { settings, addCategory } = useSettings();
-  const { notify, openTaskDraft } = useUi();
+  const { notify, openQuickCreate } = useUi();
   const { pastelOf, chosenOf, setColor } = useProjectColors();
   const categoryColor = useCategoryColors();
   /** A16: 이 화면에서 바로 분류를 바꾸거나 새로 만듭니다. */
@@ -73,9 +73,8 @@ export function ProjectDrawer({
   }, [projectId]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  /** A105: `+ 새 일정` — 서랍 안에서 오늘 종일 일정을 바로 적어 담습니다(분류는 이 프로젝트를 따름). */
+  /** A105 → A118: `+ 새 일정` — 통합 생성 모달(일정 탭)로 이 프로젝트 분류·연결을 물려 오늘 종일 일정을 적습니다. */
   const [addEventOpen, setAddEventOpen] = useState(false);
-  const [eventDraft, setEventDraft] = useState("");
   /** A45: 끄는 동안 서랍과 배경을 감춥니다 — 뒤의 프로젝트 카드에 놓을 수 있게. */
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [dragHidden, setDragHidden] = useState(false);
@@ -98,7 +97,7 @@ export function ProjectDrawer({
   const editCopyTask = (task: ProjectTask) => {
     const copyDraft = copyDraftFromTask(task);
     if (onNewTask) onNewTask(copyDraft);
-    else openTaskDraft(copyDraft);
+    else openQuickCreate({ ...copyDraft, tab: "task" });
   };
 
   const isIndex = projectId === INDEX_DRAWER_ID;
@@ -307,23 +306,6 @@ export function ProjectDrawer({
     setBusy(false);
   };
 
-  /** A105: 서랍의 `+ 새 일정` — 오늘 종일 일정으로 담고, 분류는 이 프로젝트의 분류를 그대로 물려받습니다. */
-  const addEvent = async () => {
-    if (!project || !eventDraft.trim() || busy) return;
-    setBusy(true);
-    const title = eventDraft.trim();
-    const created = await create("calendar", {
-      title,
-      kind: "일정",
-      category: project.category,
-      date: todayISO(),
-      allDay: true,
-    });
-    if (created) notify(`일정 ‘${title}’을(를) 오늘(${project.category})로 추가했습니다`, "success");
-    setEventDraft("");
-    setBusy(false);
-  };
-
   /** 완료 / 전체 와 진행률 — 프로젝트·index 가 같은 규격으로 씁니다. */
   const progressBlock = (
     <div>
@@ -376,7 +358,16 @@ export function ProjectDrawer({
           <button
             type="button"
             data-drawer-new-event="true"
-            onClick={() => setAddEventOpen((open) => !open)}
+            onClick={() => {
+              setAddEventOpen(false);
+              openQuickCreate({
+                tab: "event",
+                kind: "일정",
+                category: project.category,
+                projectId: project.id,
+                date: todayISO(),
+              });
+            }}
             aria-expanded={addEventOpen}
             className={cn(
               "inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[calc(14px*var(--fs))] font-medium transition",
@@ -419,29 +410,6 @@ export function ProjectDrawer({
           </button>
         ) : null}
       </div>
-      {project && addEventOpen ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void addEvent();
-          }}
-          className="flex items-center gap-2 rounded-xl border border-paper-300 bg-paper-50/60 px-2 py-0.5"
-          data-drawer-event-form="true"
-        >
-          <PlusIcon size={13} className="flex-none text-ink-400" />
-          <input
-            autoFocus
-            value={eventDraft}
-            onChange={(event) => setEventDraft(event.target.value)}
-            placeholder="일정을 적고 Enter (오늘 · 종일)"
-            aria-label={`${project.title}에 새 일정 추가`}
-            className="min-w-0 flex-1 border-none bg-transparent px-1 py-1 text-[calc(15px*var(--fs))] outline-none placeholder:text-ink-400"
-          />
-          <button type="submit" disabled={!eventDraft.trim() || busy} className="btn-primary btn-xs flex-none whitespace-nowrap">
-            추가
-          </button>
-        </form>
-      ) : null}
     </div>
   );
 

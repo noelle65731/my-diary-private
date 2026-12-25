@@ -42,9 +42,6 @@ import { ProjectsTab } from "@/components/projects/ProjectsTab";
 import { BinderTab } from "@/components/binder/BinderTab";
 import { ArchiveTab } from "@/components/archive/ArchiveTab";
 import { ReviewTab } from "@/components/review/ReviewTab";
-import { EventEditor } from "@/components/editors/EventEditor";
-import { TaskEditor } from "@/components/editors/TaskEditor";
-import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { BinderEditor } from "@/components/editors/BinderEditor";
 import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
 import { QuickCreateModal } from "@/components/editors/QuickCreateModal";
@@ -82,15 +79,13 @@ function Splash() {
 
 export function AppShell() {
   const { status, loading, fatalError, demo, resourceErrors, refresh, data, canUndo, canRedo, undoLabel, redoLabel, undo, redo } = useData();
-  const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, taskDraft, openTaskDraft, closeTaskDraft, openItem } = useUi();
+  const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, quickCreate, openQuickCreate, closeQuickCreate, openItem } = useUi();
   const { triggeredCount, pendingCount } = useReminders();
   const focusTimer = useFocusTimer();
   const [notifOpen, setNotifOpen] = useState(false);
   const [timerOpen, setTimerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quick, setQuick] = useState<QuickKind | null>(null);
-  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
-  const [quickCreateTab, setQuickCreateTab] = useState<"event" | "task" | "routine">("event");
   const lastTap = useRef<{ key: TabKey | null; at: number }>({ key: null, at: 0 });
   const quickRef = useRef<HTMLDivElement | null>(null);
   /** The top bar stays out of the way until the pointer reaches the top edge. */
@@ -223,10 +218,9 @@ export function AppShell() {
 
   const startQuick = (kind: QuickKind) => {
     setQuickOpen(false);
-    // A114: 바인더·아카이브·회고 등 어느 탭에서든 일정/할 일/루틴은 통합 3탭 QuickCreateModal 로 엽니다.
+    // A114 → A118: 어느 탭에서든 일정/할 일/루틴은 앱 하나뿐인 통합 생성 모달 QuickCreateModal 로 엽니다.
     if (kind === "event" || kind === "task" || kind === "routine") {
-      setQuickCreateTab(kind);
-      setQuickCreateOpen(true);
+      openQuickCreate({ tab: kind });
       return;
     }
     setQuick(kind);
@@ -556,8 +550,7 @@ export function AppShell() {
                 // A112: 캘린더·프로젝트 탭에서는 우하단 `+` 버튼이 일정|할 일|루틴 3탭 통합 생성 모달을 바로 엽니다.
                 if (tab === "calendar" || tab === "projects") {
                   setQuickOpen(false);
-                  setQuickCreateTab(tab === "projects" ? "task" : "event");
-                  setQuickCreateOpen(true);
+                  openQuickCreate({ tab: tab === "projects" ? "task" : "event" });
                   return;
                 }
                 setQuickOpen((current) => !current);
@@ -565,7 +558,7 @@ export function AppShell() {
               aria-label="빠른 추가"
               className={cn(
                 "flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-white transition hover:bg-ink-800 active:scale-95 md:h-10 md:w-10",
-                (quickOpen || quickCreateOpen) && "rotate-45",
+                (quickOpen || quickCreate !== null) && "rotate-45",
               )}
             >
               <PlusIcon size={17} />
@@ -582,18 +575,16 @@ export function AppShell() {
       <NotificationPopup onOpenDrawer={() => setNotifOpen(true)} />
       <FocusTimerModal open={timerOpen} onClose={() => setTimerOpen(false)} />
 
-      <EventEditor open={quick === "event"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
-      <RoutineEditor open={quick === "routine"} onClose={() => setQuick(null)} routineId={null} />
       <BinderEditor open={quick === "diary" || quick === "note"} onClose={() => setQuick(null)} draft={{ date: todayISO(), kind: quick === "note" ? "노트" : "일기" }} />
       <ArchiveEditor open={quick === "memo"} onClose={() => setQuick(null)} draft={{ date: todayISO() }} />
+      {/* A118: 새 할 일·일정·루틴은 앱 전체 하나뿐인 통합 생성 모달에서 — 복사·빠른추가·서랍 경로도 모두 여기로 모입니다. */}
       <QuickCreateModal
-        open={quickCreateOpen}
-        initialTab={quickCreateTab}
-        onClose={() => setQuickCreateOpen(false)}
+        open={quickCreate !== null}
+        initialTab={quickCreate?.tab ?? "event"}
+        draft={quickCreate?.draft ?? null}
+        seq={quickCreate?.seq ?? 0}
+        onClose={closeQuickCreate}
       />
-
-      {/* A30: 새 할 일·프로젝트 — 탭을 옮겨도 유지되는 비차단 플로팅 창 */}
-      <TaskEditor open={taskDraft !== null} draft={taskDraft ?? undefined} onClose={closeTaskDraft} />
 
       <div className="pointer-events-none fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[min(92vw,26rem)] -translate-x-1/2 flex-col gap-2 md:inset-x-8 md:bottom-6 md:left-auto md:translate-x-0">
         {toasts.map((toast) => (

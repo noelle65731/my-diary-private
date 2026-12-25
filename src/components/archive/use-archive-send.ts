@@ -20,6 +20,12 @@ export interface ArchiveSendPending {
   kind: ArchiveSendKind;
   item: ArchiveEntry;
 }
+/** A118: 확인 모달에서 제목·분류·날짜를 간단히 고쳐 보낼 수 있습니다. */
+export interface ArchiveSendOverrides {
+  title?: string;
+  category?: string;
+  date?: string;
+}
 
 export function archiveSendTitle(item: ArchiveEntry): string {
   const title = (item.title ?? "").trim();
@@ -42,30 +48,36 @@ export function useArchiveSend() {
   const toEvent = useCallback((item: ArchiveEntry) => setPending({ kind: "event", item }), []);
   const cancel = useCallback(() => setPending(null), []);
 
-  const confirm = useCallback(async () => {
-    if (!pending) return;
-    const { kind, item } = pending;
-    setPending(null);
-    if (kind === "task") {
-      const created = await create("projects", {
-        title: archiveSendTitle(item),
-        kind: "할 일",
-        category: "개인",
-        date: item.date ?? todayISO(),
+  const confirm = useCallback(
+    async (overrides?: ArchiveSendOverrides) => {
+      if (!pending) return;
+      const { kind, item } = pending;
+      setPending(null);
+      const title = (overrides?.title ?? "").trim() || archiveSendTitle(item);
+      const category = overrides?.category || "개인";
+      const date = overrides?.date || item.date || todayISO();
+      if (kind === "task") {
+        const created = await create("projects", {
+          title,
+          kind: "할 일",
+          category,
+          date,
+          memo: archiveSendMemo(item),
+        });
+        if (created) notify("할 일로 보냈습니다 · 프로젝트 탭", "success");
+        return;
+      }
+      const created = await create("calendar", {
+        title,
+        kind: "일정",
+        category,
+        date,
         memo: archiveSendMemo(item),
       });
-      if (created) notify("할 일로 보냈습니다 · 프로젝트 탭", "success");
-      return;
-    }
-    const created = await create("calendar", {
-      title: archiveSendTitle(item),
-      kind: "일정",
-      category: "개인",
-      date: item.date ?? todayISO(),
-      memo: archiveSendMemo(item),
-    });
-    if (created) notify("일정으로 보냈습니다 · 캘린더", "success");
-  }, [pending, create, notify]);
+      if (created) notify("일정으로 보냈습니다 · 캘린더", "success");
+    },
+    [pending, create, notify],
+  );
 
   return { toTask, toEvent, pending, confirm, cancel };
 }

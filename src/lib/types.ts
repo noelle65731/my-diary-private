@@ -53,6 +53,24 @@ export interface TaskDraft {
   isCopy?: boolean;
 }
 
+/** A118: 새 일정 초안 — EventEditor 가 사라지고 QuickCreateModal 로 통합되며 여기로 옮겼습니다. */
+export interface EventDraft {
+  title?: string;
+  date?: string;
+  endDate?: string;
+  allDay?: boolean;
+  startTime?: string | null;
+  endTime?: string | null;
+  kind?: CalendarKind;
+  category?: CalendarCategory;
+  memo?: string;
+  bodyMarkdown?: string;
+  favorite?: boolean;
+  hidden?: boolean;
+  projectIds?: string[];
+  isCopy?: boolean;
+}
+
 export type RoutineKind = "루틴" | "날짜별 체크";
 export type BinderKind = "일기" | "노트";
 /** A104: 기본 다섯 분류 + 사용자가 새로 만든 분류(노션 아카이브 `유형` select에 이름 그대로 저장). */

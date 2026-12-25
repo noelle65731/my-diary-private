@@ -24,7 +24,7 @@ import {
 } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn, matchesMode, categoryNameOf } from "@/lib/utils";
-import type { CalendarEvent, ModeFilter, ProjectTask, Routine, TaskCategory, TaskDraft } from "@/lib/types";
+import type { CalendarEvent, EventDraft, ModeFilter, ProjectTask, Routine, TaskCategory } from "@/lib/types";
 import { currentCalendarCategory, isLegacyCalendarCategory, nextTaskStatus } from "@/lib/types";
 import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
 import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
@@ -50,12 +50,10 @@ import {
   type DayOrderItem,
 } from "@/lib/day-order";
 import { HabitView } from "@/components/calendar/HabitView";
-import { EventEditor, type EventDraft } from "@/components/editors/EventEditor";
 import { EventDetail } from "@/components/detail/EventDetail";
 import { ProjectDrawer, INDEX_DRAWER_ID } from "@/components/projects/ProjectDrawer";
 import { pushToast } from "@/lib/toast-bus";
 import { TaskDetail } from "@/components/detail/TaskDetail";
-import { TaskEditor } from "@/components/editors/TaskEditor";
 import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { useConvert } from "@/state/convert";
 
@@ -88,7 +86,7 @@ export function CalendarTab() {
   const { settings, addCategory, removeCategory, set: setSetting } = useSettings();
   // A16: the 분류 filter shares one list with the routine/task pickers.
   const categoryOptions = useCategoryOptions();
-  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setTab, setView: setTabView, openTaskDraft } = useUi();
+  const { focus, clearFocus, openBinderForDate, openItem, setSearchOpen, setBulkOpen, openTrash, views, setTab, setView: setTabView, openQuickCreate } = useUi();
   /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류만 보입니다. */
   const privacy = usePrivacy();
   /** A39: 주간·3일 게시판에서 일정 ↔ 할 일로 끌어 옮길 때의 변환(생성 후 원래 항목 정리). */
@@ -179,7 +177,6 @@ export function CalendarTab() {
   const [showTasks, setShowTasks] = useState(true);
   /** A41: 주간 칸의 프로젝트·index 이름을 누르면 프로젝트 탭과 같은 서랍이 열립니다. */
   const [projectDrawerId, setProjectDrawerId] = useState<string | null>(null);
-  const [drawerNewTask, setDrawerNewTask] = useState<TaskDraft | null>(null);
   useEffect(() => {
     try {
       setPanelCollapsed(window.localStorage.getItem("my-diary:week-panel-open:v2") !== "1");
@@ -381,7 +378,7 @@ export function CalendarTab() {
   const openEvent = (id: string) => setEventEditor({ open: true, id });
   const openTask = (id: string) => setTaskId(id);
   const createEvent = (date: string, time?: string | null, endTime?: string | null) =>
-    setEventEditor({ open: true, draft: { date, startTime: time ?? null, endTime: endTime ?? null } });
+    openQuickCreate({ tab: "event", date, startTime: time ?? null, endTime: endTime ?? null });
   /** A10: a weekly goal is written on the week screen itself and saved as a 주간 목표 record. */
   const addWeeklyGoal = async (title: string) => {
     await create("calendar", {
@@ -435,7 +432,7 @@ export function CalendarTab() {
   /** A104/A112: 주간 메모 한 줄을 할 일로 — 내용이 채워진 상태로 할 일 세부 설정/생성 모달을 엽니다. */
   const createTaskFromMemo = async (title: string): Promise<boolean> => {
     const category = mode !== "all" && mode !== "custom" && mode !== "now" ? categoryNameOf(String(mode)) : "개인";
-    openTaskDraft({ title, kind: "할 일", category, status: "미완료", date: todayISO() });
+    openQuickCreate({ tab: "task", title, kind: "할 일", category, status: "미완료", date: todayISO() });
     return false;
   };
 
@@ -1026,7 +1023,7 @@ export function CalendarTab() {
                   type="button"
                   onClick={() => {
                     setMonthRoutineDrawerOpen(false);
-                    setRoutineId("new");
+                    openQuickCreate({ tab: "routine" });
                   }}
                   className="w-full rounded-2xl border border-dashed border-paper-300 px-3 py-8 text-[calc(14px*var(--fs))] text-ink-400 hover:border-ink-300 hover:text-ink-600"
                 >
@@ -1194,7 +1191,7 @@ export function CalendarTab() {
                   startTime: null,
                 })
               }
-              onCreateRoutine={() => setRoutineId("new")}
+              onCreateRoutine={() => openQuickCreate({ tab: "routine" })}
               mode={mode}
               hiddenProjectIds={customHidden.projects}
               hiddenRoutineIds={customHidden.routines}
@@ -1256,7 +1253,7 @@ export function CalendarTab() {
                   startTime: null,
                 })
               }
-              onCreateRoutine={() => setRoutineId("new")}
+              onCreateRoutine={() => openQuickCreate({ tab: "routine" })}
               mode={mode}
               hiddenProjectIds={customHidden.projects}
               hiddenRoutineIds={customHidden.routines}
@@ -1285,7 +1282,7 @@ export function CalendarTab() {
               onMoveEvent={moveEvent}
               onResizeEvent={resizeEvent}
               onWriteDiary={openBinderForDate}
-              onCreateTaskForProject={(projectId) => openTaskDraft({ kind: "할 일", projectId: projectId || undefined })}
+              onCreateTaskForProject={(projectId) => openQuickCreate({ tab: "task", kind: "할 일", projectId: projectId || undefined })}
             />
           ) : null}
 
@@ -1297,7 +1294,7 @@ export function CalendarTab() {
               onRoutineCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
               onRoutineMemo={(routine, date, memo) => void setRoutineMemo(routine, date, memo)}
               onOpenRoutine={(id) => setRoutineId(id)}
-              onCreateRoutine={() => setRoutineId("new")}
+              onCreateRoutine={() => openQuickCreate({ tab: "routine" })}
             />
           ) : null}
         </div>
@@ -1392,7 +1389,7 @@ export function CalendarTab() {
               {routineTemplates.length === 0 ? (
                 <button
                   type="button"
-                  onClick={() => setRoutineId("new")}
+                  onClick={() => openQuickCreate({ tab: "routine" })}
                   className="w-full rounded-2xl border border-dashed border-paper-300 px-3 py-8 text-[calc(14px*var(--fs))] text-ink-400 hover:border-ink-300 hover:text-ink-600"
                 >
                   + 루틴 추가
@@ -1467,7 +1464,7 @@ export function CalendarTab() {
             setView("week");
           }}
           onCreateEvent={(time) => createEvent(daySummary.day, time)}
-          onCreateTask={() => openTaskDraft({ kind: "할 일", date: daySummary.day })}
+          onCreateTask={() => openQuickCreate({ tab: "task", kind: "할 일", date: daySummary.day })}
           onMoveItem={(type, id, date) => moveItemToDate(type, id, date, daySummary.day)}
         />
       ) : null}
@@ -1476,31 +1473,21 @@ export function CalendarTab() {
       <ProjectDrawer
         projectId={projectDrawerId}
         mode={mode}
-        showBackdrop={taskId === null && drawerNewTask === null}
+        showBackdrop={taskId === null}
         onClose={() => {
-          setDrawerNewTask(null);
           setProjectDrawerId(null);
         }}
         onOpenTask={(id) => {
-          setDrawerNewTask(null);
           setTaskId(id);
         }}
         onNewTask={(draft) => {
           setTaskId(null);
-          setDrawerNewTask(draft);
+          openQuickCreate({ ...draft, tab: "task" });
         }}
         /* A42: 서랍에서 연 수정 창은 X로 닫으면 서랍으로 돌아갑니다. */
         onEditProject={(id) => {
-          setDrawerNewTask(null);
           setTaskId(id);
         }}
-      />
-
-      <TaskEditor
-        open={drawerNewTask !== null}
-        draft={drawerNewTask ?? undefined}
-        sideBySide={projectDrawerId !== null}
-        onClose={() => setDrawerNewTask(null)}
       />
 
       <EventDetail
@@ -1509,11 +1496,6 @@ export function CalendarTab() {
         onBack={() => setEventEditor({ open: false })}
         /* A42: X는 이 상세만 — 하루 목록·서랍이 밑에 있으면 그대로 돌아갑니다. */
         onCloseDetail={() => setEventEditor({ open: false })}
-      />
-      <EventEditor
-        open={eventEditor.open && !eventEditor.id}
-        draft={eventEditor.draft}
-        onClose={() => setEventEditor({ open: false })}
       />
       <TaskDetail
         open={taskId !== null}
@@ -1535,9 +1517,9 @@ export function CalendarTab() {
         initialProjectId={quickAdd.projectId}
         initialCategory={quickAdd.category}
         onClose={() => setQuickAdd((cur) => ({ ...cur, open: false }))}
-        onOpenFullEvent={(draft) => setEventEditor({ open: true, id: null, draft })}
-        onOpenFullTask={(draft) => openTaskDraft(draft)}
-        onOpenFullRoutine={() => setRoutineId("new")}
+        onOpenFullEvent={(draft) => openQuickCreate({ ...draft, tab: "event" })}
+        onOpenFullTask={(draft) => openQuickCreate({ ...draft, tab: "task" })}
+        onOpenFullRoutine={() => openQuickCreate({ tab: "routine" })}
       />
       </div>
     </div>

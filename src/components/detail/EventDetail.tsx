@@ -17,7 +17,6 @@ import {
   type SavePhase,
 } from "@/components/common/detail";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
-import { EventEditor, type EventDraft } from "@/components/editors/EventEditor";
 import { ENTRY_THEME, wrapMemoSelection } from "@/components/editors/entry-theme";
 import { CopyIcon, EyeIcon, PencilIcon, StarIcon, XIcon } from "@/components/icons";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
@@ -164,14 +163,13 @@ function EventDetailInner({
 }) {
   const { data, create, update, remove, fetchBody, saveBody } = useData();
   const { settings, addCategory } = useSettings();
-  const { openItem, notify } = useUi();
+  const { openItem, notify, openQuickCreate } = useUi();
   const { colorOf, setColor } = useEventColors();
   const { pastelOf } = useProjectColors();
   const { draft, set, markSaved, changedKeys, isDirty } = useDetailDraft(formFromEvent(event));
 
   const [phase, setPhase] = useState<SavePhase>("idle");
   const [copying, setCopying] = useState(false);
-  const [copyDraft, setCopyDraft] = useState<EventDraft | null>(null);
   const [bodyDoc, setBodyDoc] = useState<Doc | null>(null);
   const [bodySaved, setBodySaved] = useState("");
   const [bodyEditing, setBodyEditing] = useState(false);
@@ -324,37 +322,22 @@ function EventDetailInner({
     if (copying) return;
     const ok = await run();
     if (!ok) return;
-    setCopyDraft({
-      kind: draft.kind,
+    onCloseDetail();
+    openQuickCreate({
+      tab: "event",
+      kind: "일정",
       title: draft.title,
       category: draft.category,
       date: draft.date,
-      allDay: isAllDay,
+      endDate: multiDay ? draft.endDate : "",
       startTime: isAllDay ? null : draft.startTime || "09:00",
       endTime: isAllDay ? null : draft.endTime || null,
-      endDate: multiDay ? draft.endDate : "",
       memo: withDdayFlag(draft.memo, draft.dday),
       bodyMarkdown: bodyDoc && !isEmptyDoc(bodyDoc) ? docToMarkdown(bodyDoc) : "",
-      favorite: draft.favorite,
-      hidden: draft.hidden,
-      projectIds: [...draft.projectIds],
-      color: colorOf(event.id) ?? "default",
       isCopy: true,
+      projectIds: [...draft.projectIds],
     });
   };
-
-  if (copyDraft) {
-    return (
-      <EventEditor
-        open
-        draft={copyDraft}
-        onClose={() => {
-          setCopyDraft(null);
-          onCloseDetail();
-        }}
-      />
-    );
-  }
 
   const notionUrl = notionPageUrl(event);
   const theme = ENTRY_THEME.event;

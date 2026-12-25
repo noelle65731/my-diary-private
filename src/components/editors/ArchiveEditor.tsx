@@ -2,15 +2,29 @@
 
 import { useRef, useState, useEffect } from "react";
 import { useData } from "@/state/store";
-import { Modal, StarRating, TextInput, Toggle } from "@/components/common/primitives";
-import { EditorFooter, ErrorNote, NewKindChip, TagInput } from "@/components/editors/shared";
+import { Modal, StarRating } from "@/components/common/primitives";
+import { EditorFooter, ErrorNote, NewKindChip } from "@/components/editors/shared";
 import { RichDocEditor } from "@/components/editors/RichDocEditor";
-import { todayISO } from "@/lib/date";
+import {
+  CapsuleButton,
+  MetaChip,
+  SheetBar,
+  SheetHeaderRow,
+  SheetTitleInput,
+} from "@/components/editors/entry-sheet";
+import { ENTRY_THEME } from "@/components/editors/entry-theme";
+import {
+  DateInputWithDay,
+  QuickDateBar,
+} from "@/components/common/detail";
+import { formatDotDate, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import type { ArchiveEntry, ArchiveKind } from "@/lib/types";
+import type { ArchiveKind } from "@/lib/types";
 import { useArchiveKinds } from "@/state/archive-kinds";
-import { PhotoEditor } from "@/components/common/PhotoField";
-import { docEqual, docFromMarkdown, docToMarkdown, emptyDoc, type Doc } from "@/lib/doc";
+import { useArchiveLook } from "@/state/archive-look";
+import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
+import { docEqual, docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
+import { CalendarIcon, PinIcon, StarIcon } from "@/components/icons";
 
 export interface ArchiveDraft {
   kind?: ArchiveKind;
@@ -30,6 +44,11 @@ interface FormState {
   endTime: string;
 }
 
+/**
+ * A118 (안 B) 아카이브 새 담기 — 상세와 같은 문법.
+ * 버건디 바 · 파스텔 분류 배지 · 큰 제목 · 한 줄 메타 · 접이식 툴바 · `+` 캡슐.
+ * `기타(memo)` 입력은 없습니다(본문 하나로 통합).
+ */
 export function ArchiveEditor({
   open,
   archiveId,
@@ -63,7 +82,7 @@ function ArchiveEditorInner({
 }) {
   const { data, create, update, remove, fetchBody, saveBody } = useData();
   const existing = archiveId ? data.archive.find((item) => item.id === archiveId) ?? null : null;
-  const [form, setForm] = useState<FormState>(
+  const initialForm = (): FormState =>
     existing
       ? {
           title: existing.title,
@@ -88,44 +107,28 @@ function ArchiveEditorInner({
           photos: [],
           endDate: "",
           endTime: "",
-        },
-  );
-  /** A45: 본문 서식 문서 — 저장된 블록이 있으면 그것을, 없으면 `기록 데이터` 에서 만듭니다. */
+        };
+  const [form, setForm] = useState<FormState>(initialForm);
+  const initialRef = useRef<FormState | null>(null);
+  if (initialRef.current === null) initialRef.current = initialForm();
+
   const [doc, setDoc] = useState<Doc>(() => docFromMarkdown(existing?.body ?? ""));
   const initialDoc = useRef<Doc>(docFromMarkdown(existing?.body ?? ""));
   const [error, setError] = useState<string | null>(null);
-  /** A16: closing the window saves what was written — compare with the opening state. */
-  const initialForm = useRef<FormState | null>(null);  if (initialForm.current === null) {
-    initialForm.current = existing
-      ? {
-          title: existing.title,
-          kind: existing.kind,
-          date: existing.date ?? todayISO(),
-          rating: existing.rating ?? null,
-          link: existing.link,
-          tags: existing.tags,
-          favorite: existing.favorite,
-          photos: existing.photos ?? [],
-          endDate: existing.endDate ?? "",
-          endTime: existing.endTime ?? "",
-        }
-      : {
-          title: "",
-          kind: draft?.kind ?? "메모",
-          date: draft?.date ?? todayISO(),
-          rating: null,
-          link: "",
-          tags: [],
-          favorite: false,
-          photos: [],
-          endDate: "",
-          endTime: "",
-        };
-  }
-  const closing = useRef(false);  const [showEnd, setShowEnd] = useState(Boolean(existing?.endDate || existing?.endTime));
+  const closing = useRef(false);
+  const [showEnd, setShowEnd] = useState(Boolean(existing?.endDate || existing?.endTime));
   const { kinds: archiveKinds, addKind } = useArchiveKinds();
+  const look = useArchiveLook();
+  const theme = ENTRY_THEME.archive;
 
-  /** A45: 저장된 서식 문서가 있으면 그것을 씁니다(없으면 `기록 데이터` 마크다운). */
+  const [kindOpen, setKindOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [tagOpen, setTagOpen] = useState(false);
+  const [tagDraft, setTagDraft] = useState("");
+
   useEffect(() => {
     if (!archiveId) return;
     let alive = true;
@@ -160,7 +163,6 @@ function ArchiveEditorInner({
       photos: form.photos,
       endDate: showEnd ? form.endDate || null : null,
       endTime: showEnd ? form.endTime || null : null,
-      /* A117(B6/D3): 폴더는 태그로 통합 — 태그를 그대로 저장합니다(예전 폴더 이름 태그도 무손실). */
       tags: form.tags,
     };
     let id = existing?.id ?? null;
@@ -189,11 +191,11 @@ function ArchiveEditorInner({
     return true;
   };
 
-  /** A16: X · 바깥 클릭 · 뒤로 가기로 닫아도 고친 내용은 저장합니다. */
+  /** X · 바깥 클릭 · 뒤로 가기로 닫아도 고친 내용은 저장합니다. */
   const closeWithSave = () => {
     if (closing.current) return;
     closing.current = true;
-    const changed = JSON.stringify(form) !== JSON.stringify(initialForm.current) || !docEqual(doc, initialDoc.current);
+    const changed = JSON.stringify(form) !== JSON.stringify(initialRef.current) || !docEqual(doc, initialDoc.current);
     void (async () => {
       try {
         if (changed && form.title.trim()) await save();
@@ -203,16 +205,40 @@ function ArchiveEditorInner({
     })();
   };
 
+  const badgeStyle = look.styleOf(form.kind);
+  const linkDomain = (() => {
+    const value = form.link.trim();
+    if (!value) return "";
+    try {
+      return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).hostname.replace(/^www\./, "");
+    } catch {
+      return value.slice(0, 28);
+    }
+  })();
+
+  const addTag = () => {
+    const clean = tagDraft.trim().replace(/^#/, "");
+    if (!clean) return;
+    if (!form.tags.includes(clean)) patch("tags", [...form.tags, clean]);
+    setTagDraft("");
+  };
+
   return (
     <Modal
       open
       onClose={closeWithSave}
-      title={existing ? "아카이브 수정" : "아카이브에 담기"}
-      size="md"
+      hideHeader
+      size="lg"
+      bodyClassName="!px-0 !py-0"
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() => save().then((ok) => { if (ok) onClose(); return ok; })}
+          onSave={() =>
+            save().then((ok) => {
+              if (ok) onClose();
+              return ok;
+            })
+          }
           onDelete={existing ? () => void remove("archive", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("archive", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
@@ -220,156 +246,289 @@ function ArchiveEditorInner({
         />
       }
     >
-      <div className="space-y-3.5">
-        <TextInput
-          autoFocus
-          value={form.title}
-          onChange={(event) => patch("title", event.target.value)}
-          placeholder="제목"
-          className="border-0 border-b border-paper-300 bg-transparent px-0 text-[calc(18px*var(--fs))] font-medium focus:ring-0"
+      <SheetBar color={theme.bar} kind="archive" />
+
+      <div className="px-4 pb-5 pt-2.5 sm:px-6">
+        <SheetHeaderRow
+          onClose={closeWithSave}
+          saveLabel={existing ? "아카이브 수정" : "새로 담기"}
+          left={
+            <button
+              type="button"
+              data-archive-kind-badge
+              aria-expanded={kindOpen}
+              aria-label={`분류: ${form.kind} — 눌러서 변경`}
+              onClick={() => setKindOpen((v) => !v)}
+              className={cn(
+                "inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-[calc(13px*var(--fs))] font-semibold transition",
+                badgeStyle.pill,
+              )}
+              style={kindOpen ? { boxShadow: `0 0 0 2px ${theme.bar}` } : undefined}
+            >
+              <span className={cn("h-2 w-2 rounded-full", badgeStyle.dot)} aria-hidden="true" />
+              {form.kind}
+              <span aria-hidden="true" className="text-[0.72em] opacity-60">▾</span>
+            </button>
+          }
         />
 
-        <div className="flex flex-wrap gap-1.5">
-          {archiveKinds.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => patch("kind", kind)}
-              className={cn(
-                "chip border transition",
-                form.kind === kind
-                  ? "border-ink-900 bg-ink-900 text-paper-50"
-                  : "border-paper-400 bg-white/60 text-ink-600 hover:border-ink-400",
-              )}
-            >
-              {kind}
-            </button>
-          ))}
-          <NewKindChip onAdd={(name) => { addKind(name); patch("kind", name); }} />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="label">날짜</span>
-            <span className="relative block">
-              <input type="date" value={form.date} onChange={(event) => patch("date", event.target.value)} className="input pr-8" />
-              {form.date ? (
+        {kindOpen ? (
+          <div
+            data-archive-kind-picker
+            className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-200 bg-paper-50 p-2"
+          >
+            {archiveKinds.map((kind) => {
+              const kStyle = look.styleOf(kind);
+              return (
                 <button
+                  key={kind}
                   type="button"
-                  data-archive-clear="date"
-                  aria-label="날짜 비우기"
-                  title="날짜 비우기"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    patch("date", "");
+                  onClick={() => {
+                    patch("kind", kind);
+                    setKindOpen(false);
                   }}
-                  className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
+                  aria-pressed={form.kind === kind}
+                  className={cn(
+                    "chip inline-flex items-center gap-1.5 border transition",
+                    kStyle.pill,
+                    form.kind === kind ? "border-ink-900" : "border-transparent hover:border-paper-400",
+                  )}
                 >
-                  ×
+                  <span className={cn("h-2 w-2 rounded-full", kStyle.dot)} aria-hidden="true" />
+                  {kind}
                 </button>
-              ) : null}
-            </span>
-          </label>
-          <div>
-            <span className="label">별점</span>
-            <div className="pt-1">
-              <StarRating value={form.rating} onChange={(value) => patch("rating", value)} size={20} />
-            </div>
+              );
+            })}
+            <NewKindChip
+              onAdd={(name) => {
+                addKind(name);
+                patch("kind", name);
+                setKindOpen(false);
+              }}
+            />
           </div>
-        </div>
+        ) : null}
 
-        <div className="rounded-xl border border-paper-300/70 bg-paper-50/50 px-3 py-2">
-          <Toggle
-            checked={showEnd}
-            onChange={setShowEnd}
-            label="종료일·시간 선택"
-            description="여러 날에 걸친 기록이면 종료일을 켜 주세요"
-          />
-          {showEnd ? (
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="label">종료일</span>
-                <span className="relative block">
-                  <input type="date" value={form.endDate} min={form.date} onChange={(event) => patch("endDate", event.target.value)} className="input pr-8" />
-                  {form.endDate ? (
-                    <button
-                      type="button"
-                      data-archive-clear="endDate"
-                      aria-label="종료일 비우기"
-                      title="종료일 비우기"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        patch("endDate", "");
-                      }}
-                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
-                    >
-                      ×
-                    </button>
-                  ) : null}
-                </span>
-              </label>
-              <label className="block">
-                <span className="label">종료 시간</span>
-                <span className="relative block">
-                  <input type="time" value={form.endTime} onChange={(event) => patch("endTime", event.target.value)} className="input pr-8" />
-                  {form.endTime ? (
-                    <button
-                      type="button"
-                      data-archive-clear="endTime"
-                      aria-label="종료 시간 비우기"
-                      title="종료 시간 비우기"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        patch("endTime", "");
-                      }}
-                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[calc(15px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-rose-500"
-                    >
-                      ×
-                    </button>
-                  ) : null}
-                </span>
-              </label>
-            </div>
+        <SheetTitleInput
+          autoFocus
+          value={form.title}
+          onChange={(value) => patch("title", value)}
+          placeholder="제목 없음"
+        />
+
+        <div className="mt-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1" data-archive-meta-row>
+          <MetaChip
+            data-archive-date-chip
+            active={dateOpen}
+            onClick={() => setDateOpen((v) => !v)}
+            aria-label={`날짜 ${formatDotDate(form.date) || "없음"} — 눌러서 변경`}
+          >
+            <CalendarIcon size={11} />
+            {formatDotDate(form.date) || "날짜 선택"}
+          </MetaChip>
+          <MetaChip
+            data-archive-rating-chip
+            active={ratingOpen || Boolean(form.rating)}
+            onClick={() => setRatingOpen((v) => !v)}
+            aria-label="별점"
+          >
+            <StarIcon size={11} filled={Boolean(form.rating)} className={form.rating ? "text-amber-400" : undefined} />
+            {form.rating ? form.rating : "별점"}
+          </MetaChip>
+          {!showEnd ? (
+            <MetaChip data-archive-end-toggle aria-pressed={false} onClick={() => setShowEnd(true)}>
+              + 종료일·시간
+            </MetaChip>
+          ) : (
+            <MetaChip
+              data-archive-end-toggle
+              aria-pressed={true}
+              active
+              onClick={() => {
+                patch("endDate", "");
+                patch("endTime", "");
+                setShowEnd(false);
+              }}
+            >
+              종료일·시간
+            </MetaChip>
+          )}
+          <MetaChip
+            data-archive-favorite
+            active={form.favorite}
+            aria-label={form.favorite ? "고정 끄기" : "고정 켜기"}
+            onClick={() => patch("favorite", !form.favorite)}
+          >
+            <PinIcon size={11} filled={form.favorite} /> 고정
+          </MetaChip>
+          {form.link.trim() ? (
+            <MetaChip data-archive-link-chip active={linkOpen} onClick={() => setLinkOpen((v) => !v)} aria-label="링크 편집">
+              🔗 {linkDomain}
+            </MetaChip>
           ) : null}
         </div>
 
-        <label className="block">
-          <span className="label">링크</span>
-          <TextInput
-            value={form.link}
-            onChange={(event) => patch("link", event.target.value)}
-            placeholder="https://"
-            inputMode="url"
-          />
-        </label>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <p className="label mb-0">메모</p>
-            <span className="text-[calc(13px*var(--fs))] text-ink-400">서식 · 인용 · 강조 · 체크</span>
+        {dateOpen ? (
+          <div data-archive-date-editor className="mt-1 flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-200 bg-paper-50 p-2">
+            <DateInputWithDay
+              autoFocus
+              ariaLabel="기록 날짜"
+              value={form.date}
+              onChange={(value) => patch("date", value)}
+              onClear={() => patch("date", "")}
+            />
+            <QuickDateBar onPick={(iso) => { patch("date", iso); setDateOpen(false); }} />
+            <button
+              type="button"
+              onClick={() => setDateOpen(false)}
+              className="ml-auto whitespace-nowrap rounded-full px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-400 hover:text-ink-800"
+            >
+              닫기
+            </button>
           </div>
+        ) : null}
+
+        {ratingOpen ? (
+          <div data-archive-rating-editor className="mt-1 flex items-center gap-2 rounded-xl border border-paper-200 bg-paper-50 p-2">
+            <StarRating value={form.rating} onChange={(value) => patch("rating", value)} size={20} />
+            <button
+              type="button"
+              onClick={() => setRatingOpen(false)}
+              className="ml-auto whitespace-nowrap rounded-full px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-400 hover:text-ink-800"
+            >
+              닫기
+            </button>
+          </div>
+        ) : null}
+
+        {showEnd ? (
+          <div
+            data-archive-detail-end
+            className="mt-1 flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-200 bg-paper-50 p-2 text-[calc(12.5px*var(--fs))]"
+          >
+            <span className="flex-none whitespace-nowrap font-medium text-ink-500">종료일</span>
+            <input
+              type="date"
+              value={form.endDate}
+              min={form.date || undefined}
+              aria-label="종료일"
+              onChange={(event) => patch("endDate", event.target.value)}
+              className="h-7 w-[8.8rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500"
+            />
+            <span className="flex-none whitespace-nowrap font-medium text-ink-500">종료 시간</span>
+            <input
+              type="time"
+              value={form.endTime}
+              aria-label="종료 시간"
+              onChange={(event) => patch("endTime", event.target.value)}
+              className="h-7 w-[6.5rem] flex-none rounded-lg border border-paper-300 bg-white px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500"
+            />
+          </div>
+        ) : null}
+
+        <div className="mt-2">
           <RichDocEditor
             doc={doc}
             onChange={setDoc}
             paper="plain"
-            minHeight={140}
+            minHeight={200}
             compact
             showStamp={false}
+            collapsibleToolbar
+            minimal
             placeholder="내용을 적어 보세요"
           />
         </div>
 
-        <div>
-          <p className="label">사진</p>
-          <PhotoEditor photos={form.photos} onChange={(next) => patch("photos", next)} />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" data-archive-capsules>
+          <CapsuleButton
+            data-archive-capsule="link"
+            active={linkOpen || Boolean(form.link)}
+            onClick={() => setLinkOpen((v) => !v)}
+          >
+            + 링크
+          </CapsuleButton>
+          <CapsuleButton
+            data-archive-capsule="photo"
+            active={photoOpen || form.photos.length > 0}
+            onClick={() => setPhotoOpen((v) => !v)}
+          >
+            + 사진{form.photos.length > 0 ? ` ${form.photos.length}` : ""}
+          </CapsuleButton>
+          <CapsuleButton
+            data-archive-capsule="tag"
+            active={tagOpen || form.tags.length > 0}
+            onClick={() => setTagOpen((v) => !v)}
+          >
+            + 태그{form.tags.length > 0 ? ` ${form.tags.length}` : ""}
+          </CapsuleButton>
         </div>
 
-        <div>
-          <p className="label">태그</p>
-          <TagInput tags={form.tags} onChange={(tags) => patch("tags", tags)} />
-        </div>
+        {linkOpen ? (
+          <div data-archive-link-editor className="mt-2 flex items-center gap-1.5">
+            <input
+              value={form.link}
+              onChange={(event) => patch("link", event.target.value)}
+              placeholder="https://"
+              inputMode="url"
+              aria-label="링크"
+              className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2.5 py-1.5 text-[calc(13.5px*var(--fs))] outline-none focus:border-ink-500"
+            />
+          </div>
+        ) : null}
 
-        <Toggle checked={form.favorite} onChange={(value) => patch("favorite", value)} label="고정" />
+        {photoOpen || form.photos.length > 0 ? (
+          <div data-archive-photos className="mt-2">
+            <PhotoGallery photos={form.photos} className="mb-2" />
+            {photoOpen ? <PhotoEditor photos={form.photos} onChange={(next) => patch("photos", next)} /> : null}
+          </div>
+        ) : null}
+
+        {tagOpen || form.tags.length > 0 ? (
+          <div data-archive-tags className="mt-2">
+            {tagOpen ? (
+              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-paper-300 bg-white/80 px-2 py-1.5 focus-within:border-ink-400">
+                {form.tags.map((tag) => (
+                  <span key={tag} className="chip border border-paper-300 bg-paper-100 text-ink-600">
+                    #{tag}
+                    <button
+                      type="button"
+                      onClick={() => patch("tags", form.tags.filter((item) => item !== tag))}
+                      aria-label={`${tag} 삭제`}
+                      className="ml-0.5 text-ink-400 hover:text-rose-500"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <input
+                  value={tagDraft}
+                  onChange={(event) => setTagDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === ",") {
+                      event.preventDefault();
+                      addTag();
+                    } else if (event.key === "Backspace" && !tagDraft && form.tags.length > 0) {
+                      patch("tags", form.tags.slice(0, -1));
+                    }
+                  }}
+                  onBlur={addTag}
+                  placeholder={form.tags.length === 0 ? "태그 입력 후 Enter" : ""}
+                  aria-label="태그 입력"
+                  className="min-w-[6rem] flex-1 border-none bg-transparent px-1 py-0.5 text-[calc(14px*var(--fs))] outline-none placeholder:text-ink-400"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1">
+                {form.tags.map((tag) => (
+                  <span key={tag} className="chip border border-paper-300 bg-paper-100 text-ink-600">
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
 
         <ErrorNote message={error} />
       </div>

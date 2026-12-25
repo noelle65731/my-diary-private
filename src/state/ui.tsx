@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";import type { Resource, TaskDraft } from "@/lib/types";
+import type { QuickCreateDraft, QuickCreateTab } from "@/lib/quick-create";
 import { uid } from "@/lib/utils";
 import { setToastListener } from "@/lib/toast-bus";
 import { overlayOwnsPop } from "@/components/common/primitives";
@@ -56,12 +57,19 @@ interface UiContextValue {
   openBinderForDate: (date: string) => void;
   consumeBinderDate: () => void;
   /**
-   * A30: 새 할 일·프로젝트는 앱 전체에 하나뿐인 플로팅 창에서 만듭니다.
-   * 어느 탭에서 열어도 창이 유지되고, 탭을 옮겨도 뒤 화면만 바뀝니다.
+   * A30 → A118: 새 할 일·일정·루틴은 앱 전체에 하나뿐인 통합 생성 모달(QuickCreateModal)에서 만듭니다.
+   * 어느 탭에서 열어도 같은 모달이고, 복사·빠른추가·프로젝트 서랍 등 모든 새로 만들기 경로가
+   * 이 하나로 모입니다.
    */
-  taskDraft: TaskDraft | null;
-  openTaskDraft: (draft?: TaskDraft) => void;
-  closeTaskDraft: () => void;
+  quickCreate: QuickCreateRequest | null;
+  openQuickCreate: (draft?: QuickCreateDraft) => void;
+  closeQuickCreate: () => void;
+}
+
+export interface QuickCreateRequest {
+  seq: number;
+  tab: QuickCreateTab;
+  draft: QuickCreateDraft;
 }
 
 const UiContext = createContext<UiContextValue | null>(null);
@@ -90,7 +98,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pendingBinderDate, setPendingBinderDate] = useState<string | null>(null);
-  const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null);
+  const [quickCreate, setQuickCreate] = useState<QuickCreateRequest | null>(null);
   const [views, setViews] = useState<Record<TabKey, string>>({
     calendar: "week",
     projects: "tracks",
@@ -280,8 +288,18 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const consumeBinderDate = useCallback(() => setPendingBinderDate(null), []);
 
-  const openTaskDraft = useCallback((draft: TaskDraft = {}) => setTaskDraft(draft), []);
-  const closeTaskDraft = useCallback(() => setTaskDraft(null), []);
+  const openQuickCreate = useCallback((draft: QuickCreateDraft = {}) => {
+    const tab: QuickCreateTab = draft.tab ?? (draft.kind === "할 일" ? "task" : draft.kind === "루틴" ? "routine" : "event");
+    setQuickCreate((current) => ({ seq: (current?.seq ?? 0) + 1, tab, draft: { ...draft, tab } }));
+  }, []);
+  const closeQuickCreate = useCallback(() => setQuickCreate(null), []);
+
+  /** A118 이전 이름 호환: 할 일 초안은 통합 생성 모달로 그대로 전달합니다. */
+  const openTaskDraft = useCallback(
+    (draft: TaskDraft = {}) =>
+      openQuickCreate({ ...draft, kind: draft.kind ?? "할 일", tab: "task" }),
+    [openQuickCreate],
+  );
 
   const value = useMemo<UiContextValue>(
     () => ({
@@ -309,9 +327,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
       pendingBinderDate,
       openBinderForDate,
       consumeBinderDate,
-      taskDraft,
+      quickCreate,
+      openQuickCreate,
+      closeQuickCreate,
       openTaskDraft,
-      closeTaskDraft,
     }),
     [
       tab,
@@ -324,20 +343,24 @@ export function UiProvider({ children }: { children: ReactNode }) {
       openItem,
       clearFocus,
       searchOpen,
+      setSearchOpen,
       bulkOpen,
+      setBulkOpen,
       trashFilter,
       openTrash,
       closeTrash,
       settingsOpen,
+      setSettingsOpen,
       toasts,
       notify,
       dismissToast,
       pendingBinderDate,
       openBinderForDate,
       consumeBinderDate,
-      taskDraft,
+      quickCreate,
+      openQuickCreate,
+      closeQuickCreate,
       openTaskDraft,
-      closeTaskDraft,
     ],
   );
 

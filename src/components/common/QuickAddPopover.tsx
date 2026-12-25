@@ -19,8 +19,7 @@ import {
 import { formatShort, todayISO, weekdayKo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { BellIcon, XIcon } from "@/components/icons";
-import type { TaskCategory, TaskDraft } from "@/lib/types";
-import type { EventDraft } from "@/components/editors/EventEditor";
+import type { EventDraft, TaskCategory, TaskDraft } from "@/lib/types";
 import { pushToast } from "@/lib/toast-bus";
 
 export type QuickAddKind = "task" | "event" | "record" | "routine";

@@ -8,7 +8,7 @@ import { useCategoryOptions } from "@/state/categories";
 import { useProjectColors } from "@/state/project-colors";
 import { useEventColors } from "@/state/event-colors";
 import { todayISO } from "@/lib/date";
-import { defaultWeeklyWeekdays, eventDoneFlags, eventStatusOf, memoForTab, taskStatusForEvent } from "@/lib/quick-create";
+import { defaultWeeklyWeekdays, eventDoneFlags, eventStatusOf, memoForTab, taskStatusForEvent, prefillQuickCreate, continueQuickCreate, type QuickCreateDraft } from "@/lib/quick-create";
 import { withDdayFlag } from "@/lib/dday";
 import { docFromMarkdown, isEmptyDoc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
@@ -17,16 +17,18 @@ import { expandRecurrenceRule, plusOneHour, type RecurrenceFreq } from "@/lib/re
 import { cn, uid } from "@/lib/utils";
 import { Modal } from "@/components/common/primitives";
 import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
-import { CheckIcon, PlayTriIcon } from "@/components/icons";
+import { CheckIcon, EyeIcon, PlayTriIcon } from "@/components/icons";
 import type { TaskCategory, TaskStatus } from "@/lib/types";
 
-import { ENTRY_THEME, wrapMemoSelection as wrapSelection, type EntryKind as TabKind } from "@/components/editors/entry-theme";
+import { ENTRY_THEME, wrapMemoSelection as wrapSelection } from "@/components/editors/entry-theme";
+
+type TabKind = "event" | "task" | "routine";
 
 const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
 const WEEKDAY_INDEX = [1, 2, 3, 4, 5, 6, 0];
 
 /**
- * A114/A117: 통합 생성 모달 (일정 = 노랑 #F7C600 · 할 일 = 딥그린 #00492C · 루틴 = 네이비 #1E3F7A)
+ * A114/A117/A118: 통합 생성 모달 (일정 = 노랑 #F7C600 · 할 일 = 딥그린 #00492C · 루틴 = 네이비 #1E3F7A)
  * - 분류 왼쪽 / 프로젝트 오른쪽 (일정은 프로젝트 기본 비움)
  * - 두 드롭다운 맨 아래 '+ 새로 만들기' 지원 (작성 중 내용 유지)
  * - 상단 상태: 일정은 예정/완료/취소 3종, 할 일은 긴급·중요·이번 주 꼭까지
@@ -34,14 +36,22 @@ const WEEKDAY_INDEX = [1, 2, 3, 4, 5, 6, 0];
  * - 메모 서식 툴바는 포커스 시에만 노출
  * - '+ 알림' 실제 프리셋/직접 일시 선택 및 저장 시 등록
  * - '+ 내용(본문)'은 저장 시 노션 본문 블록으로, '+ 색상'은 실제 스와치로 저장
+ * - A118: copy·빠른추가·프로젝트 서랍 등 모든 새로 만들기 경로가 draft(prefill)로 이 모달 하나에 모입니다.
+ *   `저장 후 계속 추가` 체크 시 저장 뒤에도 창을 닫지 않고 분류·날짜·프로젝트를 유지합니다.
  */
 export function QuickCreateModal({
   open,
   initialTab = "event",
+  draft,
+  seq,
   onClose,
 }: {
   open: boolean;
   initialTab?: TabKind;
+  /** A118: 새로 만들기 경로의 초기값(제목·날짜·시각·분류·프로젝트·메모·본문·우선순위·루틴 설정). */
+  draft?: QuickCreateDraft | null;
+  /** A118: 같은 draft 로 다시 열어도 초기화되도록 열 때마다 증가하는 번호. */
+  seq?: number;
   onClose: () => void;
 }) {
   const { data, create, saveBody } = useData();
@@ -78,7 +88,10 @@ export function QuickCreateModal({
   const [cancelReason, setCancelReason] = useState("");
   const [urgent, setUrgent] = useState(false);
   const [important, setImportant] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [projectId, setProjectId] = useState("");
+  /** A118: 저장 후 계속 추가 — 저장해도 창을 닫지 않고 내용만 비웁니다. */
+  const [keepOpen, setKeepOpen] = useState(false);
 
   const [creatingCat, setCreatingCat] = useState(false);
   const [newCatName, setNewCatName] = useState("");
@@ -103,42 +116,45 @@ export function QuickCreateModal({
 
   useEffect(() => {
     if (!open) return;
-    setTab(initialTab);
-    setTitle("");
-    setMemoByTab({ event: "", task: "", routine: "" });
+    const pre = prefillQuickCreate(draft, today);
+    setTab(pre.tab);
+    setTitle(pre.title);
+    setMemoByTab({ event: "", task: "", routine: "", [pre.tab]: pre.tab === "routine" ? "" : pre.memo });
     setMemoFocused(false);
-    setBodyByTab({ event: "", task: "", routine: "" });
+    setBodyByTab({ event: "", task: "", routine: "", [pre.tab]: pre.bodyNote });
     setColorKey("default");
-    setDate(today);
-    setEndDate(today);
-    setStartTime("");
-    setEndTime("");
-    setDue("");
-    setDoneAt("");
+    setDate(pre.date);
+    setEndDate(pre.endDate || pre.date || today);
+    setStartTime(pre.startTime);
+    setEndTime(pre.endTime);
+    setDue(pre.due);
+    setDoneAt(pre.doneAt);
     setDdayOn(false);
-    setStatus("미완료");
+    setStatus(pre.status);
     setCancelReason("");
-    setUrgent(false);
-    setImportant(false);
-    setProjectId("");
-    setCategory("개인");
+    setUrgent(pre.urgent);
+    setImportant(pre.important);
+    setHidden(pre.hidden);
+    setProjectId(pre.projectId);
+    setCategory(pre.category as TaskCategory);
     setCreatingCat(false);
     setNewCatName("");
     setCreatingProj(false);
     setNewProjName("");
-    setRepeatDays(["월", "화", "수", "목", "금", "토", "일"]);
-    setTargetCount("1");
+    setRepeatDays(pre.repeatDays);
+    setTargetCount(pre.targetCount);
     setRoutineHidden(false);
     setShowRepeat(false);
     setShowAlarm(false);
-    setShowBody(false);
+    setShowBody(Boolean(pre.bodyNote));
     setShowColor(false);
     setRepeatFreq("none");
     setRepeatWeekdays([]);
     setRepeatEnd("");
     setSelectedPresetIds([]);
     setCustomAlarmAt("");
-  }, [open, initialTab, today]);
+    setKeepOpen(false);
+  }, [open, initialTab, today, draft, seq]);
 
   const projects = useMemo(
     () => data.projects.filter((p) => p.kind === "프로젝트" && !p.trash && !p.history),
@@ -188,6 +204,46 @@ export function QuickCreateModal({
     setCreatingProj(false);
   };
 
+  /** A118: `저장 후 계속 추가` — 적은 내용만 비우고 종류·분류·날짜·프로젝트는 그대로 둡니다. */
+  const resetForContinue = () => {
+    const next = continueQuickCreate({
+      tab,
+      title,
+      category,
+      status,
+      date,
+      endDate,
+      startTime,
+      endTime,
+      due,
+      doneAt,
+      projectId,
+      urgent,
+      important,
+      hidden,
+      memo,
+      bodyNote,
+      repeatDays,
+      targetCount,
+    });
+    setTitle(next.title);
+    setMemoByTab((cur) => ({ ...cur, [tab]: "" }));
+    setBodyByTab((cur) => ({ ...cur, [tab]: "" }));
+    setStatus(next.status as TaskStatus);
+    setDoneAt(next.doneAt);
+    setUrgent(next.urgent);
+    setImportant(next.important);
+    setCancelReason("");
+    setShowBody(false);
+    setShowRepeat(false);
+    setShowAlarm(false);
+    setShowColor(false);
+    setRepeatFreq("none");
+    setSelectedPresetIds([]);
+    setCustomAlarmAt("");
+    setDdayOn(false);
+  };
+
   const submit = async () => {
     const clean = title.trim();
     if (!clean || busy) return;
@@ -209,7 +265,8 @@ export function QuickCreateModal({
           history: false,
           memo: "",
         });
-        onClose();
+        if (keepOpen) setTitle("");
+        else onClose();
         return;
       }
 
@@ -269,6 +326,7 @@ export function QuickCreateModal({
             projectIds: projectId ? [projectId] : [],
             memo: finalMemo,
             memoRich: memoSpans.length > 0 ? memoSpans : undefined,
+            hidden,
           });
           if (created) {
             if (colorKey !== "default") setEventColor(created.id, colorKey);
@@ -296,6 +354,7 @@ export function QuickCreateModal({
             doneAt: status === "완료" ? doneAt || today : null,
             memo: finalMemo,
             memoRich: memoSpans.length > 0 ? memoSpans : undefined,
+            hidden,
           });
           if (created) {
             if (colorKey !== "default") setTaskColor(created.id, colorKey);
@@ -304,7 +363,8 @@ export function QuickCreateModal({
           }
         }
       }
-      onClose();
+      if (keepOpen) resetForContinue();
+      else onClose();
     } finally {
       setBusy(false);
     }
@@ -317,7 +377,18 @@ export function QuickCreateModal({
       title=""
       size="md"
       footer={
-        <div className="flex items-center justify-end gap-2" data-quickcreate-footer>
+        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-quickcreate-footer>
+          <label className="mr-auto flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[calc(12px*var(--fs))] text-ink-600">
+            <input
+              type="checkbox"
+              checked={keepOpen}
+              onChange={(event) => setKeepOpen(event.target.checked)}
+              data-quickcreate-keep-open
+              aria-label="저장 후 계속 추가"
+              className="h-4 w-4 accent-ink-900"
+            />
+            저장 후 계속 추가
+          </label>
           <button type="button" onClick={onClose} className="rounded-lg border border-paper-300 bg-white px-3.5 py-1.5 text-[calc(13px*var(--fs))] font-semibold text-ink-700 hover:bg-paper-100">
             닫기
           </button>
@@ -437,6 +508,20 @@ export function QuickCreateModal({
                 </button>
               </>
             )}
+            <button
+              type="button"
+              data-quickcreate-hidden
+              aria-pressed={hidden}
+              aria-label={hidden ? "숨김 해제" : "숨김"}
+              title={hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "숨김 — 프라이버시 모드에서 이 항목을 가립니다"}
+              onClick={() => setHidden((v) => !v)}
+              className={cn(
+                "inline-flex h-[26px] w-[30px] flex-none items-center justify-center rounded-lg border transition",
+                hidden ? "border-ink-900 bg-ink-900 text-white" : "border-paper-300 bg-white text-ink-600",
+              )}
+            >
+              <EyeIcon off={hidden} size={13} />
+            </button>
           </div>
         ) : null}
 
