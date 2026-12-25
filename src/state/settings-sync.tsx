@@ -5,6 +5,7 @@ import { useData } from "@/state/store";
 import { useSettings, type Settings } from "@/state/settings";
 import { extractJsonFence } from "@/lib/reminders";
 import { todayISO } from "@/lib/date";
+import { pickSyncableSettings, syncableSettingsSignature } from "@/lib/settings-sync";
 
 const SETTINGS_PAGE_TITLE = "[설정목록]";
 
@@ -20,22 +21,7 @@ interface StoredSettingsPayload {
  * 여기서 빠지므로 다음 저장부터 노션 [설정목록] JSON에서도 사라집니다. 화면 밝기는 기기별 값이라 뺍니다.
  */
 function pickSyncable(settings: Settings): Partial<Settings> {
-  const { fontSize: _f, density: _d, appearance: _a, ...rest } = settings;
-  void _f;
-  void _d;
-  void _a;
-  const legacyHidden = rest.hiddenCategories.filter((name) => name !== "life");
-  const { allDayCollapse: _x, projectCompletedPreview: _y, ...clean } = rest as Partial<Settings> & {
-    allDayCollapse?: unknown;
-    projectCompletedPreview?: unknown;
-  };
-  void _x;
-  void _y;
-  return {
-    ...clean,
-    hiddenCategories: legacyHidden,
-    customArchiveKinds: Array.isArray(rest.customArchiveKinds) ? rest.customArchiveKinds : [],
-  };
+  return pickSyncableSettings(settings as unknown as Record<string, unknown>) as Partial<Settings>;
 }
 
 function serializeSettingsBody(settings: Settings): string {
@@ -65,6 +51,10 @@ export function SettingsSyncBridge() {
   const loadedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRevRef = useRef(0);
+  /** A119: 직전에 노션으로 보낸 동기화 값의 서명 — 같으면 API 쓰기를 건너뜁니다. */
+  const lastSentSignatureRef = useRef<string | null>(null);
+  /** 원격 설정을 막 반영한 직후 한 번, 그 값을 기준선(서명)으로 삼기 위한 표시. */
+  const awaitingBaselineRef = useRef(false);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -98,9 +88,17 @@ export function SettingsSyncBridge() {
             : {}),
         };
         applyRemote(cleaned);
+        awaitingBaselineRef.current = true;
       }
     });
   }, [applyRemote, authenticated, fetchBody, settingsPageId]);
+
+  // 1-b. A119: 원격 설정을 막 반영했으면 그 시점의 동기화 값을 기준선으로 기억합니다.
+  useEffect(() => {
+    if (!awaitingBaselineRef.current) return;
+    awaitingBaselineRef.current = false;
+    lastSentSignatureRef.current = syncableSettingsSignature(settings as unknown as Record<string, unknown>);
+  }, [settings]);
 
   // 2. Save to Notion whenever the user changes a setting locally
   useEffect(() => {
@@ -111,6 +109,9 @@ export function SettingsSyncBridge() {
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       void (async () => {
+        const signature = syncableSettingsSignature(settingsRef.current as unknown as Record<string, unknown>);
+        /* A119: 밝기·글자 크기·밀도처럼 기기별 값만 바뀌었으면 동기화 페이로드가 같습니다 → 노션 쓰기 생략 */
+        if (signature === lastSentSignatureRef.current) return;
         let pageId = pageIdRef.current;
         if (!pageId) {
           const created = await create(
@@ -131,6 +132,7 @@ export function SettingsSyncBridge() {
         }
         if (pageId) {
           await saveBody("calendar", pageId, serializeSettingsBody(settingsRef.current), { silent: true });
+          lastSentSignatureRef.current = signature;
         }
       })();
     }, 600);

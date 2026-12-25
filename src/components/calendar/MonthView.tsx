@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventMode, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine } from "@/lib/types";
 import { addDaysISO, dayRoleOf, daysInMonth, diffDays, formatClock, formatPeriod, formatShort, isSameISO, monthMatrix, todayISO, weekdayKo } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
+import { lunarShortLabel } from "@/lib/lunar";
 import { cn, matchesMode } from "@/lib/utils";
 import { routineTone, taskTone, toneVividColor } from "@/components/common/tone";
 import { useEventColors } from "@/state/event-colors";
@@ -38,6 +39,8 @@ interface MonthViewProps {
   mode: ModeFilter;
   /** A39: NOW 모드가 켜져 있을 때는 NOW 숨김 항목까지 가립니다. */
   nowOnly?: boolean;
+  /** A119: 날짜 숫자 옆 초소형 음력(1일·15일) 표시 — 설정 `showLunar` 와 연동 */
+  showLunar?: boolean;
   weekStartsOn: 0 | 1;
   showWeekends: boolean;
   /** A3: titles shown per day before the rest folds into `할 일 N` / `+N 더`. */
@@ -87,6 +90,7 @@ export function MonthView({
   routines,
   mode,
   nowOnly = false,
+  showLunar = true,
   weekStartsOn,
   showWeekends,
   dayItems,
@@ -513,6 +517,7 @@ export function MonthView({
                   {cells.map((day) => {
                     const inMonth = day.slice(0, 7) === cursor.slice(0, 7);
                     const holiday = holidayName(day);
+                    const lunar = lunarShortLabel(day, showLunar);
                     const isToday = isSameISO(day, today);
                     const dow = new Date(`${day}T12:00:00`).getDay();
                     return (
@@ -521,10 +526,11 @@ export function MonthView({
                         data-month-head={day}
                         onClick={() => openCell(day)}
                         className={cn(
-                          "flex min-w-0 items-center justify-between gap-1 px-0.5 pt-1 md:px-2",
+                          "flex min-w-0 flex-wrap items-center gap-x-1 px-0.5 pt-1 md:flex-nowrap md:justify-between md:px-2",
                           !inMonth && "bg-paper-200/25",
                         )}
                       >
+                        <span className="flex min-w-0 items-center gap-0.5">
                         <button
                           type="button"
                           data-day-num={day}
@@ -554,8 +560,20 @@ export function MonthView({
                         >
                           {Number(day.slice(8, 10))}
                         </button>
+                        {/* A119: 양력 숫자 바로 옆 초소형 음력 — 1일·15일만, 아주 작고 연하게 */}
+                        {lunar ? (
+                          <span
+                            data-lunar-label="true"
+                            className="min-w-0 truncate text-[calc(9.5px*var(--fs))] leading-none tabular-nums text-ink-400"
+                          >
+                            {lunar}
+                          </span>
+                        ) : null}
+                        </span>
                         {holiday ? (
-                          <span className="min-w-0 truncate text-right text-[calc(12px*var(--fs))] text-red-500">{holiday}</span>
+                          <span className="ml-auto min-w-0 truncate text-right text-[calc(11px*var(--fs))] text-red-500 md:text-[calc(12px*var(--fs))]">
+                            {holiday}
+                          </span>
                         ) : null}
                       </div>
                     );

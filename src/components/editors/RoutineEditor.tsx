@@ -5,6 +5,7 @@ import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { Modal } from "@/components/common/primitives";
+import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { EditorFooter, ErrorNote } from "@/components/editors/shared";
 import { SheetBar, SheetHeaderRow, SheetTitleInput } from "@/components/editors/entry-sheet";
 import { ENTRY_THEME } from "@/components/editors/entry-theme";
@@ -287,20 +288,15 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
           </label>
 
           <div className="divide-y divide-paper-200">
-            <label className="flex cursor-pointer items-center justify-between gap-3 py-2">
+            <div className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0">
-                <span className="block text-[calc(13px*var(--fs))] font-semibold text-ink-800">프라이버시 모드 시 가림</span>
+                <span className="block text-[calc(13px*var(--fs))] font-semibold text-ink-800">숨김</span>
                 <span className="mt-0.5 block text-[calc(11px*var(--fs))] text-ink-500">
-                  상단 눈 아이콘을 감았을 때 이 루틴을 함께 가립니다
+                  자물쇠의 ‘숨긴 항목 가리기’를 켜면 이 루틴이 가려집니다
                 </span>
               </span>
-              <input
-                type="checkbox"
-                checked={form.hidden}
-                onChange={(event) => patch("hidden", event.target.checked)}
-                className="h-4 w-4 flex-none accent-[#1E3F7A]"
-              />
-            </label>
+              <HiddenToggle pressed={form.hidden} onClick={() => patch("hidden", !form.hidden)} className="h-8 px-3" />
+            </div>
             {routineId ? (
               <label className="flex cursor-pointer items-center justify-between gap-3 py-2">
                 <span className="min-w-0">

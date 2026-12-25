@@ -179,7 +179,7 @@ function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): st
     case "taskTwoClickDone":
       return value ? "할 일을 2번 클릭(진행 중→완료)으로 바꿨습니다" : "할 일을 1번 클릭(바로 완료)으로 바꿨습니다";
     case "nowOnly":
-      return value ? "NOW 숨김만 보기로 했습니다" : "NOW 숨김을 다시 보이게 했습니다";
+      return value ? "숨김 표시한 항목을 가리기로 했습니다" : "숨김 표시한 항목을 다시 보이게 했습니다";
     case "projectTaskPreview":
       return `남은 할 일 표시를 ${value}개로 했습니다`;
     case "priorityTaskPreview":
@@ -193,7 +193,7 @@ function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): st
     case "calendarDefaultView":
       return "기본 보기를 바꿨습니다";
     case "calendarShowHidden":
-      return value ? "숨긴 항목도 함께 보여 줍니다" : "숨긴 항목은 전체 모드에서만 보여 줍니다";
+      return value ? "숨긴 항목도 함께 보여 줍니다" : "숨긴 항목은 자물쇠가 켜졌을 때만 가립니다";
     case "weekStartsOn":
       return value === 1 ? "한 주의 시작을 월요일로 했습니다" : "한 주의 시작을 일요일로 했습니다";
     case "showWeekends":
@@ -317,6 +317,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.style.fontSize = `${fontSizeToPx(settings.fontSize)}px`;
     document.documentElement.style.setProperty("--fs", String(fontSizeScale(settings.fontSize)));
+    /* A119: 편집·상세 모달은 글자 크기 하한 1.0 — 작은 단계 설정에서도 본문·라벨이 읽히도록 */
+    document.documentElement.style.setProperty("--fs-app", String(fontSizeScale(settings.fontSize)));
     document.documentElement.dataset.fontSize = String(settings.fontSize);
   }, [settings.fontSize]);
 
@@ -358,7 +360,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((current) => {
       const next = { ...current, [key]: value };
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        /* A119: 저장할 때 버전 표시를 함께 남깁니다 — 빠지면 새로고침 때 글자 크기 이전값(+3) 이주가 다시 돌아
+           글자 크기(그리고 모달의 --fs)가 6→9단계로 뛰었습니다. */
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));
       } catch {
         /* ignore */
       }

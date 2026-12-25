@@ -18,7 +18,10 @@ import {
 } from "@/components/common/detail";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
 import { ENTRY_THEME, wrapMemoSelection } from "@/components/editors/entry-theme";
-import { CopyIcon, EyeIcon, PencilIcon, StarIcon, XIcon } from "@/components/icons";
+import { CopyIcon, PencilIcon, StarIcon, XIcon } from "@/components/icons";
+import { HiddenToggle } from "@/components/common/HiddenToggle";
+import { formatStampLine } from "@/lib/date";
+import { filterSelectableProjects } from "@/lib/project-select";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { startOfWeekISO, todayISO, weekKeyOf } from "@/lib/date";
@@ -201,7 +204,7 @@ function EventDetailInner({
 
   const bodyDirty = bodyDoc !== null && docToMarkdown(bodyDoc) !== bodySaved;
   const categoryOptions = useCategoryOptions() as CalendarCategory[];
-  const projects = data.projects.filter((item) => item.kind === "프로젝트" && !item.trash);
+  const projects = filterSelectableProjects(data.projects, draft.projectIds);
   const selectedProjectId = draft.projectIds[0] ?? "";
   const selectedProject = selectedProjectId ? projects.find((p) => p.id === selectedProjectId) ?? null : null;
 
@@ -398,21 +401,16 @@ function EventDetailInner({
             <option value="취소">취소</option>
           </select>
           <span className="mx-0.5 h-3.5 w-px bg-paper-300" aria-hidden="true" />
-          <button
-            type="button"
+          <HiddenToggle
             data-event-now="true"
-            aria-pressed={draft.hidden}
-            title={draft.hidden ? "프라이버시 모드 시 가림 켜짐" : "프라이버시 모드 시 가림"}
+            pressed={draft.hidden}
             onClick={() => set("hidden", !draft.hidden)}
-            className={cn(
-              "inline-flex h-7 w-8 flex-none items-center justify-center rounded-lg border transition",
+            title={
               draft.hidden
-                ? "border-ink-900 bg-ink-900 text-white"
-                : "border-paper-300 bg-white text-ink-500 hover:border-ink-500 hover:text-ink-800",
-            )}
-          >
-            <EyeIcon off={draft.hidden} size={14} />
-          </button>
+                ? "숨김 켜짐 — 누르면 다시 보입니다"
+                : "숨김 — 자물쇠를 켜면 이 일정이 가려집니다"
+            }
+          />
           <button
             type="button"
             aria-pressed={draft.favorite}
@@ -601,7 +599,7 @@ function EventDetailInner({
                     if (draft.endDate && value && draft.endDate < value) set("endDate", value);
                   }}
                   aria-label="시작 날짜"
-                  className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                 />
                 <button
                   type="button"
@@ -621,7 +619,7 @@ function EventDetailInner({
                     if (v && !draft.endTime) set("endTime", plusOneHour(v));
                   }}
                   aria-label="시작 시간"
-                  className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                 />
               </div>
 
@@ -632,7 +630,7 @@ function EventDetailInner({
                   value={draft.endDate}
                   onChange={(e) => set("endDate", e.target.value)}
                   aria-label="종료 날짜"
-                  className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                 />
                 <button
                   type="button"
@@ -651,7 +649,7 @@ function EventDetailInner({
                     set("allDay", !draft.startTime && !v);
                   }}
                   aria-label="종료 시간"
-                  className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
                 />
               </div>
             </>
@@ -666,7 +664,7 @@ function EventDetailInner({
                   if (draft.endDate && value && draft.endDate < value) set("endDate", value);
                 }}
                 aria-label="날짜"
-                className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
               />
               <button
                 type="button"
@@ -679,6 +677,32 @@ function EventDetailInner({
             </div>
           )}
         </div>
+
+        {/* A119: 알림 — 일시 바로 밑에 둡니다 (일시 → 알림 → 메모) */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-event-alarm-toggle="true"
+            onClick={() => setShowAlarm((v) => !v)}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
+              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 알림
+          </button>
+        </div>
+        {showAlarm ? (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
+            <ReminderField
+              resource="calendar"
+              targetId={event.id}
+              targetTitle={draft.title || event.title}
+              baseDate={draft.date || event.date}
+              baseTime={isAllDay ? null : draft.startTime || event.startTime}
+            />
+          </div>
+        ) : null}
 
         {/* 메모 (서식 툴바는 포커스 시에만 노출) */}
         <div
@@ -716,19 +740,6 @@ function EventDetailInner({
             className="w-full resize-y rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(14px*var(--fs))] text-ink-900 outline-none focus:border-ink-600"
           />
         </div>
-
-        {/* 동적 섹션: 알림 */}
-        {showAlarm ? (
-          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
-            <ReminderField
-              resource="calendar"
-              targetId={event.id}
-              targetTitle={draft.title || event.title}
-              baseDate={draft.date || event.date}
-              baseTime={isAllDay ? null : draft.startTime || event.startTime}
-            />
-          </div>
-        ) : null}
 
         {/* 동적 섹션: 내용 (Notion 본문) */}
         {showBody ? (
@@ -820,16 +831,6 @@ function EventDetailInner({
 
         {/* 점선 동적 버튼 */}
         <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowAlarm((v) => !v)}
-            className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
-              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
-            )}
-          >
-            + 알림
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -924,6 +925,13 @@ function EventDetailInner({
             )}
           </div>
         </div>
+
+        {/* A119: 작성·수정 일시(시:분) — 아주 작고 차분하게 */}
+        {formatStampLine(event.createdAt, event.updatedAt) ? (
+          <p data-event-stamp="true" className="text-right text-[calc(11.5px*var(--fs))] tabular-nums text-ink-400">
+            {formatStampLine(event.createdAt, event.updatedAt)}
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

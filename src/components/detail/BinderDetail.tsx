@@ -23,7 +23,8 @@ import {
   SheetTitleInput,
 } from "@/components/editors/entry-sheet";
 import { ENTRY_THEME } from "@/components/editors/entry-theme";
-import { formatDotDate, todayISO } from "@/lib/date";
+import { formatDotDate, formatStampLine, todayISO } from "@/lib/date";
+import { filterSelectableProjects } from "@/lib/project-select";
 import { BINDER_KINDS, type BinderEntry, type BinderKind } from "@/lib/types";
 import { notionPageUrl, cn } from "@/lib/utils";
 import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
@@ -177,7 +178,7 @@ function BinderDetailInner({
         ? "자동 저장"
         : "자동 저장됨";
 
-  const projects = data.projects.filter((item) => item.kind === "프로젝트" && !item.trash);
+  const projects = filterSelectableProjects(data.projects, draft.projectIds);
   const linkedProjects = projects.filter((item) => draft.projectIds.includes(item.id));
   const notionUrl = notionPageUrl(entry);
 
@@ -327,20 +328,21 @@ function BinderDetailInner({
           <MetaChip
             data-binder-archive-flag
             active={draft.archiveFlag}
-            aria-label={draft.archiveFlag ? "아카이브 표시 끄기" : "아카이브 표시 켜기"}
+            aria-label={draft.archiveFlag ? "아카이브에 표시 끄기" : "아카이브에 표시 켜기"}
             onClick={() => set("archiveFlag", !draft.archiveFlag)}
           >
-            아카이브 표시
+            아카이브에 표시
           </MetaChip>
-          <MetaChip
-            data-binder-project-chip
-            active={projOpen}
-            onClick={() => setProjOpen((v) => !v)}
-            aria-label="연결 프로젝트"
-          >
-            연결 프로젝트 {draft.projectIds.length > 0 ? draft.projectIds.length : ""}
-          </MetaChip>
+          {/* A119: 상단 `연결 프로젝트` 칩과 하단 `+ 프로젝트` 캡슐이 중복이고 모바일에서 상단이 잘려
+              상단 칩은 제거했습니다. 연결 프로젝트는 하단 `+ 프로젝트` 캡슐 하나로 열고 닫습니다. */}
         </div>
+
+        {/* A119: 작성·수정 일시(시:분) */}
+        {formatStampLine(entry.createdAt, entry.updatedAt) ? (
+          <p data-binder-stamp="true" className="mb-1 mt-1 text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+            {formatStampLine(entry.createdAt, entry.updatedAt)}
+          </p>
+        ) : null}
 
         {dateOpen ? (
           <div data-binder-date-editor className="mt-1 flex flex-wrap items-center gap-1.5 rounded-xl border border-paper-200 bg-paper-50 p-2">

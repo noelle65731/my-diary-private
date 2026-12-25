@@ -16,6 +16,7 @@ import {
 import { ENTRY_THEME } from "@/components/editors/entry-theme";
 import { DateInputWithDay, QuickDateBar } from "@/components/common/detail";
 import { diaryTitle, formatDotDate, todayISO } from "@/lib/date";
+import { filterSelectableProjects } from "@/lib/project-select";
 import { cn } from "@/lib/utils";
 import { BINDER_KINDS, type BinderEntry, type BinderKind } from "@/lib/types";
 import { docEqual, docFromMarkdown, docToMarkdown, emptyDoc, type Doc } from "@/lib/doc";
@@ -198,7 +199,7 @@ function BinderEditorInner({
     })();
   };
 
-  const projects = data.projects.filter((item) => item.kind === "프로젝트" && !item.trash);
+  const projects = filterSelectableProjects(data.projects, form.projectIds);
   const linkedProjects = projects.filter((item) => form.projectIds.includes(item.id));
 
   const addTag = () => {
@@ -310,10 +311,10 @@ function BinderEditorInner({
           <MetaChip
             data-binder-archive-flag
             active={form.archiveFlag}
-            aria-label={form.archiveFlag ? "아카이브 표시 끄기" : "아카이브 표시 켜기"}
+            aria-label={form.archiveFlag ? "아카이브에 표시 끄기" : "아카이브에 표시 켜기"}
             onClick={() => patch("archiveFlag", !form.archiveFlag)}
           >
-            아카이브 표시
+            아카이브에 표시
           </MetaChip>
           <MetaChip
             data-binder-project-chip

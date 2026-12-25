@@ -242,7 +242,7 @@ function ArchiveEditorInner({
           onDelete={existing ? () => void remove("archive", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("archive", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
-          saveLabel={existing ? "저장" : "담기"}
+          saveLabel="저장"
         />
       }
     >
@@ -251,7 +251,7 @@ function ArchiveEditorInner({
       <div className="px-4 pb-5 pt-2.5 sm:px-6">
         <SheetHeaderRow
           onClose={closeWithSave}
-          saveLabel={existing ? "아카이브 수정" : "새로 담기"}
+          saveLabel={existing ? "아카이브 수정" : "새 메모"}
           left={
             <button
               type="button"

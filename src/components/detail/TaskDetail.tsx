@@ -37,7 +37,10 @@ import { cn, notionPageUrl } from "@/lib/utils";
 import { useSettings } from "@/state/settings";
 import { useCategoryOptions } from "@/state/categories";
 import { useUi } from "@/state/ui";
-import { CheckIcon, CopyIcon, EyeIcon, PencilIcon, PlayTriIcon, XIcon } from "@/components/icons";
+import { CheckIcon, CopyIcon, PencilIcon, PlayTriIcon, XIcon } from "@/components/icons";
+import { HiddenToggle } from "@/components/common/HiddenToggle";
+import { formatStampLine } from "@/lib/date";
+import { filterSelectableProjects } from "@/lib/project-select";
 
 interface TaskForm {
   title: string;
@@ -299,7 +302,10 @@ function TaskDetailInner({
   const statusOptions = isProject ? TASK_STATUSES.filter((s) => s !== "대기 중") : TASK_STATUSES;
   const weeklyMust = draft.urgent && draft.important;
   const canDday = !!draft.date || !!draft.due;
-  const projects = data.projects.filter((item) => item.kind === "프로젝트" && !item.trash && item.id !== task.id);
+  const projects = filterSelectableProjects(
+    data.projects.filter((item) => item.id !== task.id),
+    task.projectIds,
+  );
   const selectedProjectId = draft.projectIds[0] ?? "";
   const selectedProject = selectedProjectId ? projects.find((p) => p.id === selectedProjectId) ?? null : null;
 
@@ -559,22 +565,54 @@ function TaskDetailInner({
               <span className="mx-0.5 h-3.5 w-px bg-paper-300" aria-hidden="true" />
               <button
                 type="button"
-                data-task-now="true"
-                aria-pressed={draft.hidden}
-                title="프라이버시 모드 시 이 프로젝트 전체 가림"
-                onClick={() => set("hidden", !draft.hidden)}
+                onClick={() => set("urgent", !draft.urgent)}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[calc(12px*var(--fs))] font-medium transition",
-                  draft.hidden
-                    ? "border-ink-900 bg-ink-900 text-white"
-                    : "border-paper-300 bg-white text-ink-600",
+                  "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                  draft.urgent ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-paper-300 bg-white text-ink-600",
                 )}
               >
-                <EyeIcon off={draft.hidden} size={13} />
-                프라이버시 가림
+                긴급
+              </button>
+              <button
+                type="button"
+                onClick={() => set("important", !draft.important)}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                  draft.important ? "border-blue-500 bg-blue-50 text-blue-700" : "border-paper-300 bg-white text-ink-600",
+                )}
+              >
+                중요
+              </button>
+              <button
+                type="button"
+                title="이번 주 꼭 — 긴급·중요 동시 선택"
+                onClick={() => {
+                  const next = !weeklyMust;
+                  set("urgent", next);
+                  set("important", next);
+                }}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium transition",
+                  weeklyMust ? "border-rose-500 bg-rose-50 font-semibold text-rose-700" : "border-paper-300 bg-white text-ink-600",
+                )}
+              >
+                ★ 이번 주 꼭
               </button>
             </>
           )}
+          <HiddenToggle
+            data-task-now="true"
+            pressed={draft.hidden}
+            onClick={() => set("hidden", !draft.hidden)}
+            className="h-7 px-2.5 text-[calc(12px*var(--fs))]"
+            title={
+              draft.hidden
+                ? "숨김 켜짐 — 누르면 다시 보입니다"
+                : isProject
+                  ? "숨김 — 자물쇠를 켜면 이 프로젝트와 하위 할 일·일정까지 가려집니다"
+                  : "숨김 — 자물쇠를 켜면 이 할 일이 가려집니다"
+            }
+          />
         </div>
 
         {/* 대기 중 상세 */}
@@ -784,7 +822,7 @@ function TaskDetailInner({
               value={draft.date}
               onChange={(e) => set("date", e.target.value)}
               aria-label="예정일"
-              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
             />
             <button
               type="button"
@@ -803,7 +841,7 @@ function TaskDetailInner({
                 if (v && !draft.endTime) set("endTime", plusOneHour(v));
               }}
               aria-label="시작 시간"
-              className="h-7 w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
             />
           </div>
 
@@ -814,7 +852,7 @@ function TaskDetailInner({
               value={draft.due}
               onChange={(e) => set("due", e.target.value)}
               aria-label="마감일"
-              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
             />
             <button
               type="button"
@@ -824,7 +862,6 @@ function TaskDetailInner({
             >
               ×
             </button>
-            <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">D-day 전용</span>
           </div>
 
           <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[calc(12.5px*var(--fs))]">
@@ -834,11 +871,37 @@ function TaskDetailInner({
               value={draft.doneAt}
               onChange={(e) => set("doneAt", e.target.value)}
               aria-label="완료일"
-              className="h-7 w-[9.2rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
             />
             <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">체크 2번 시 자동</span>
           </div>
         </div>
+
+        {/* A119: 알림 — 일시 바로 밑에 둡니다 (일시 → 알림 → 메모) */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-task-alarm-toggle="true"
+            onClick={() => setShowAlarm((v) => !v)}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
+              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 알림
+          </button>
+        </div>
+        {showAlarm ? (
+          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
+            <ReminderField
+              resource="projects"
+              targetId={task.id}
+              targetTitle={draft.title || task.title}
+              baseDate={draft.date || task.date || task.due}
+              baseTime={draft.startTime || task.startTime}
+            />
+          </div>
+        ) : null}
 
         {/* 메모 (dday 메타 완전 제거 + 포커스 시 서식 툴바 노출) */}
         <div
@@ -876,19 +939,6 @@ function TaskDetailInner({
             className="w-full resize-y rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(14px*var(--fs))] text-ink-900 outline-none focus:border-ink-600"
           />
         </div>
-
-        {/* 동적 섹션: 알림 */}
-        {showAlarm ? (
-          <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
-            <ReminderField
-              resource="projects"
-              targetId={task.id}
-              targetTitle={draft.title || task.title}
-              baseDate={draft.date || task.date || task.due}
-              baseTime={draft.startTime || task.startTime}
-            />
-          </div>
-        ) : null}
 
         {/* 동적 섹션: 내용 (Notion 본문) */}
         {showBody ? (
@@ -971,16 +1021,6 @@ function TaskDetailInner({
 
         {/* 점선 동적 버튼 */}
         <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowAlarm((v) => !v)}
-            className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
-              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
-            )}
-          >
-            + 알림
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -1075,6 +1115,13 @@ function TaskDetailInner({
             )}
           </div>
         </div>
+
+        {/* A119: 작성·수정 일시(시:분) — 아주 작고 차분하게 */}
+        {formatStampLine(task.createdAt, task.updatedAt) ? (
+          <p data-task-stamp="true" className="text-right text-[calc(11.5px*var(--fs))] tabular-nums text-ink-400">
+            {formatStampLine(task.createdAt, task.updatedAt)}
+          </p>
+        ) : null}
       </div>
     </>
   );
@@ -1085,6 +1132,7 @@ function TaskDetailInner({
         role="dialog"
         aria-modal="false"
         aria-label={`${task.kind} · ${draft.category}`}
+        style={{ "--fs": "max(1.05, var(--fs-app, 1))" } as React.CSSProperties}
         className="fixed left-4 top-1/2 z-50 max-h-[88vh] w-[min(92vw,520px)] -translate-y-1/2 overflow-y-auto rounded-2xl border border-paper-300 bg-paper-50 px-5 pb-4 pt-4 shadow-2xl"
       >
         {content}

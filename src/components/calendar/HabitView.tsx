@@ -66,7 +66,7 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
       <div className="grid grid-cols-3 divide-x divide-paper-300 border-b border-paper-300 pb-3">
         <div className="pr-4">
           <p className="text-[calc(14px*var(--fs))] text-ink-400">이번 달</p>
-          <p className="mt-1 text-[calc(16px*var(--fs))] font-semibold text-ink-900">{formatMonthKo(cursor)}</p>
+          <p className="mt-1 whitespace-nowrap text-[calc(16px*var(--fs))] font-semibold text-ink-900">{formatMonthKo(cursor)}</p>
           <p className="text-[calc(14px*var(--fs))] text-ink-400">루틴 {visibleRoutines.length}개</p>
         </div>
         <div className="px-4">
@@ -88,14 +88,15 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
                 {monthDone}/{monthScheduled}
               </span>
             </p>
-            <p className="text-[calc(13.5px*var(--fs))] text-ink-400">칸을 눌러 체크</p>
           </div>
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between">
-        <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">월간 체크</h3>
-        <span className="text-[calc(13.5px*var(--fs))] text-ink-400">칸을 누르면 횟수가 올라가고, 목표에 닿으면 0으로 돌아갑니다</span>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <h3 className="flex-none whitespace-nowrap break-keep text-[calc(15px*var(--fs))] font-semibold text-ink-900">월간 체크</h3>
+        <span className="min-w-0 text-right text-[calc(12px*var(--fs))] text-ink-400">
+          <span className="whitespace-nowrap break-keep">칸을 누르면 +1</span> · <span className="whitespace-nowrap break-keep">목표에 닿으면 0</span>
+        </span>
       </div>
 
       {visibleRoutines.length === 0 ? (
@@ -106,7 +107,8 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
           </button>
         </div>
       ) : (
-        <table className="mt-2 w-full border-collapse text-[calc(14px*var(--fs))]">
+        <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse text-[calc(14px*var(--fs))]">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 min-w-[7rem] border-b border-paper-300 bg-white px-2 py-1.5 text-left font-medium text-ink-500">
@@ -246,6 +248,7 @@ export function HabitView({ cursor, routines, hiddenIncluded, onRoutineCount, on
             })}
           </tbody>
         </table>
+        </div>
       )}
       {memoEdit ? (
         <RoutineMemoModal

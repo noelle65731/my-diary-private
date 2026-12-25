@@ -8,6 +8,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { privacyAllows } from "@/lib/privacy";
 
 const STORAGE_KEY = "my-diary:privacy-mode:v1";
 
@@ -92,12 +93,7 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
       shown: state.shown,
       setEnabled,
       setShown,
-      allowed: (category) => {
-        if (!state.enabled) return true;
-        const name = (category ?? "").trim();
-        if (!name) return false;
-        return state.shown.includes(name);
-      },
+      allowed: (category) => privacyAllows(state, category),
     }),
     [state, setEnabled, setShown, persist],
   );

@@ -10,7 +10,8 @@ import { taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
 import { PASTELS } from "@/components/common/pastels";
 import { useProjectColors } from "@/state/project-colors";
-import { CheckIcon, EyeIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { cn, matchesMode } from "@/lib/utils";
 import { doneDateFor, formatPeriod, todayISO } from "@/lib/date";
 import { nextTaskStatus, taskStatusLabel, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft } from "@/lib/types";
@@ -120,7 +121,14 @@ export function ProjectDrawer({
     isIndex
       ? indexTasks
       : project
-        ? data.projects.filter((task) => task.kind === "할 일" && task.projectIds.includes(project.id) && !task.trash)
+        ? data.projects.filter(
+            (task) =>
+              task.kind === "할 일" &&
+              task.projectIds.includes(project.id) &&
+              !task.trash &&
+              /* A119: 프로젝트 서랍의 할 일 목록에도 숨긴 항목 가리기(nowOnly) 적용 */
+              (!settings.nowOnly || !task.hidden),
+          )
         : [],
     settings.projectTaskOrder,
   );
@@ -754,21 +762,19 @@ export function ProjectDrawer({
           <div className="space-y-1.5 rounded-xl border border-paper-300/80 bg-paper-50/60 px-2.5 py-2">
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-1 text-[calc(13px*var(--fs))] text-ink-400">표시</span>
-              {/* A41: 긴급·중요는 개별 할 일에만 — 프로젝트 서랍에서는 숨김(눈)·기록만 둡니다. */}
-              <button
-                type="button"
+              {/* A41 → A119: 숨김은 글자 붙은 자물쇠 알약으로 통일(서랍의 눈 아이콘 제거) */}
+              <HiddenToggle
                 data-project-flag="hidden"
+                pressed={project.hidden}
                 onClick={() => void update("projects", project.id, { hidden: !project.hidden })}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[calc(13px*var(--fs))] font-medium transition",
-                  project.hidden ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-paper-300 hover:text-ink-800",
-                )}
-                aria-pressed={project.hidden}
-                title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "프라이버시 모드 시 가림"}
-              >
-                <EyeIcon off={project.hidden} size={13} />
-                숨김
-              </button>
+                size="sm"
+                className="px-2 py-[2px] text-[calc(13px*var(--fs))]"
+                title={
+                  project.hidden
+                    ? "숨김 켜짐 — 누르면 다시 보입니다"
+                    : "숨김 — 자물쇠를 켜면 이 프로젝트와 하위 할 일·일정이 가려집니다"
+                }
+              />
               <button
                 type="button"
                 data-project-flag="history"

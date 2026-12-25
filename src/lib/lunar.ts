@@ -45,3 +45,15 @@ export function lunarLabel(iso: string | null | undefined): string | null {
   if (md.day !== 1 && md.day !== 15) return null;
   return `음 ${md.month}.${md.day}`;
 }
+
+/**
+ * A119: 월간 보기 날짜 숫자 옆 초소형 음력 — 같은 규칙(1일·15일만)을 `11.15` 처럼 짧게 적습니다.
+ * `showLunar` 설정이 꺼져 있으면 null 입니다.
+ */
+export function lunarShortLabel(iso: string | null | undefined, showLunar = true): string | null {
+  if (!showLunar) return null;
+  const md = lunarMonthDay(iso);
+  if (!md) return null;
+  if (md.day !== 1 && md.day !== 15) return null;
+  return `${md.month}.${md.day}`;
+}

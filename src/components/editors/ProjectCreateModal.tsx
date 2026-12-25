@@ -5,6 +5,7 @@ import { useData } from "@/state/store";
 import { useCategoryOptions } from "@/state/categories";
 import { useUi } from "@/state/ui";
 import { Modal } from "@/components/common/primitives";
+import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { EditorFooter, ErrorNote } from "@/components/editors/shared";
 import { SheetBar, SheetHeaderRow, SheetTitleInput } from "@/components/editors/entry-sheet";
 import { ENTRY_THEME } from "@/components/editors/entry-theme";
@@ -128,20 +129,15 @@ function ProjectCreateModalInner({
           <ProjectIconPicker value={icon} onChange={setIcon} seed={title || "project"} category={category as TaskCategory} />
         </div>
 
-        <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-paper-300 bg-white px-3 py-2">
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-paper-300 bg-white px-3 py-2">
           <span className="min-w-0">
-            <span className="block text-[calc(13px*var(--fs))] font-semibold text-ink-800">프라이버시 모드 시 가림</span>
+            <span className="block text-[calc(13px*var(--fs))] font-semibold text-ink-800">숨김</span>
             <span className="mt-0.5 block text-[calc(11px*var(--fs))] text-ink-500">
-              상단 눈 아이콘을 감았을 때 이 프로젝트와 하위 항목을 가립니다
+              자물쇠의 ‘숨긴 항목 가리기’를 켜면 이 프로젝트와 하위 할 일·일정이 가려집니다
             </span>
           </span>
-          <input
-            type="checkbox"
-            checked={hidden}
-            onChange={(event) => setHidden(event.target.checked)}
-            className="h-4 w-4 flex-none accent-[#00492C]"
-          />
-        </label>
+          <HiddenToggle pressed={hidden} onClick={() => setHidden((v) => !v)} className="h-8 px-3" />
+        </div>
 
         <ErrorNote message={error} />
       </div>

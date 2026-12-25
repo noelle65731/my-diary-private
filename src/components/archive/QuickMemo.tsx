@@ -288,7 +288,7 @@ export function QuickMemoBar({
                 <ImageIcon size={12} /> 사진
               </button>
               <button type="button" data-quick-memo-save onClick={() => void save()} disabled={saving} className="btn-primary btn-xs flex-none">
-                {saving ? "담는 중…" : "담기"}
+                {saving ? "저장 중…" : "저장"}
               </button>
             </span>
           </div>

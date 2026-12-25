@@ -30,7 +30,7 @@ import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
 import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
 import { usePrivacy } from "@/state/privacy";
 import { QuickAddPopover, type QuickAddKind } from "@/components/common/QuickAddPopover";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, EyeIcon, PlusIcon } from "@/components/icons";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, PlusIcon } from "@/components/icons";
 import { WeekBoard } from "@/components/calendar/WeekBoard";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { WeekPanel } from "@/components/calendar/WeekPanel";
@@ -259,7 +259,9 @@ export function CalendarTab() {
 
   const weekStart = startOfWeekISO(cursor, settings.weekStartsOn);
   const threeStart = cursor;
-  const hiddenIncluded = mode === "all" || settings.calendarShowHidden;
+  /* A119: `처음부터 숨긴 항목 표시`(calendarShowHidden)를 자물쇠의 `숨긴 항목 가리기` 하나로 흡수했습니다.
+     숨김 항목은 위 `hideHidden`(자물쇠 켜짐 || 맞춤 보기)이 이미 거르고, 보기 안의 중복 필터는 늘 통과시킵니다. */
+  const hiddenIncluded = true;
 
   // A16: NOW 모드가 켜져 있으면 NOW 숨김 항목은 모든 보기에서 가립니다.
   const hiddenProjects = useMemo(
@@ -325,6 +327,16 @@ export function CalendarTab() {
     [data.routines, mode, settings.nowOnly, privacy],
   );
 
+  /** A119: 프라이버시 필터를 캘린더 탭에서 한 번만 거친 목록 — 월간 보기·사이드 패널까지 같은 규칙 적용 */
+  const monthEvents = useMemo(
+    () => data.calendar.filter((event) => privacy.allowed(eventMode(event))),
+    [data.calendar, privacy],
+  );
+  const monthTasks = useMemo(
+    () => data.projects.filter((task) => privacy.allowed(task.category)),
+    [data.projects, privacy],
+  );
+
   const allWeekDays = weekDays(weekStart, settings.weekStartsOn);
   const weekVisibleDays = settings.showWeekends
     ? allWeekDays
@@ -349,7 +361,8 @@ export function CalendarTab() {
 
   const meta = useMemo(() => {
     if (view === "year") return "연간 보기";
-    if (view === "month" || view === "habit") return `${cursor.slice(0, 4)}`;
+    if (view === "habit") return "";
+    if (view === "month") return `${cursor.slice(0, 4)}`;
     if (view === "week") return `${isoWeekNumber(weekStart)}주차 · ${weekStart.slice(0, 4)}`;
     if (view === "three") return `${isoWeekNumber(threeStart)}주차 · ${threeStart.slice(0, 4)}`;
     return `${cursor.slice(0, 4)} · ${holidayName(cursor) ?? "하루 보기"}`;
@@ -708,7 +721,7 @@ export function CalendarTab() {
        뷰 전환 스위치가 같은 자리에 있습니다. */
     <div className="flex min-h-0 flex-1 flex-col">
       {/* A92: RowDay 스타일 1줄 압축 툴바 — 중복 도구(검색·일괄 관리·휴지통)는 상단 바 사용 */}
-      <div data-calendar-header="true" className="flex flex-none flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:overflow-visible">
+      <div data-calendar-header="true" className="flex flex-none flex-wrap items-center gap-1.5 pb-1 sm:flex-nowrap sm:overflow-visible">
         <CalendarModeMenu
           mode={mode}
           onChange={setMode}
@@ -860,25 +873,7 @@ export function CalendarTab() {
             {showTasks ? <CheckIcon size={11} /> : null}
           </button>
 
-          <button
-            type="button"
-            data-calendar-now="true"
-            onClick={() => setSetting("nowOnly", !settings.nowOnly)}
-            aria-pressed={settings.nowOnly}
-            aria-label="NOW 숨김 가리기"
-            title="켜면 NOW 숨김 항목을 가립니다"
-            className={cn(
-              "inline-flex h-7 w-7 flex-none items-center justify-center rounded-full border transition",
-              /* A105: 흐린 회색 대신 평소에도 또렷이 — 흰 바탕 + 진한 테두리·잉크색 아이콘. */
-              settings.nowOnly
-                ? "border-ink-900 bg-ink-900 text-white"
-                : "border-paper-400 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900",
-            )}
-          >
-            <EyeIcon off={settings.nowOnly} size={15} />
-          </button>
-
-          {/* A104(RowDay P2-3): 프라이버시 모드(자물쇠) — 고른 분류만 화면에 남깁니다. */}
+          {/* A119: 자물쇠 하나로 통일 — 탭은 즉시 켜기/끄기, 길게 누르면 세부 설정 (예전 눈 버튼은 제거) */}
           <PrivacyModeButton />
 
           {view !== "habit" && view !== "year" ? (
@@ -973,8 +968,8 @@ export function CalendarTab() {
             <div className="min-h-0 flex-1 overflow-y-auto p-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
               <MonthSidePanel
                 cursor={cursor}
-                events={data.calendar}
-                tasks={data.projects}
+                events={monthEvents}
+                tasks={monthTasks}
                 routines={calendarRoutines}
                 onOpenTask={(id) => {
                   setMonthPanelOpen(false);
@@ -1100,9 +1095,10 @@ export function CalendarTab() {
           {view === "month" ? (
             <MonthView
               cursor={cursor}
-              events={data.calendar}
-              tasks={data.projects}
+              events={monthEvents}
+              tasks={monthTasks}
               showTasks={showTasks}
+              showLunar={settings.showLunar}
               routines={calendarRoutines}
               mode={mode}
               nowOnly={settings.nowOnly}
@@ -1305,8 +1301,8 @@ export function CalendarTab() {
         <div className="relative sticky top-12 hidden h-[calc(100dvh-8rem)] flex-none xl:block">
           <MonthSidePanel
             cursor={cursor}
-            events={data.calendar}
-            tasks={data.projects}
+            events={monthEvents}
+            tasks={monthTasks}
             routines={calendarRoutines}
             onOpenTask={(id) => setTaskId(id)}
             onOpenEvent={(id) => setEventEditor({ open: true, id })}
@@ -1361,8 +1357,8 @@ export function CalendarTab() {
             <div className="mb-4 border-b border-paper-200 pb-3">
               <MonthSidePanel
                 cursor={cursor}
-                events={data.calendar}
-                tasks={data.projects}
+                events={monthEvents}
+                tasks={monthTasks}
                 routines={calendarRoutines}
                 hideRoutines
                 onOpenTask={(id) => setTaskId(id)}

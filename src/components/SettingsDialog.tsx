@@ -20,6 +20,7 @@ import {
   type ArchiveViewKey,
 } from "@/state/settings";
 import { useUi } from "@/state/ui";
+import { usePrivacy } from "@/state/privacy";
 import { Modal, Segmented, Toggle } from "@/components/common/primitives";
 import { cn } from "@/lib/utils";
 import { ARCHIVE_KINDS } from "@/lib/types";
@@ -35,6 +36,7 @@ const SECTIONS = [
   { key: "look", label: "모양" },
   { key: "calendar", label: "캘린더" },
   { key: "projects", label: "프로젝트" },
+  { key: "privacy", label: "프라이버시" },
   { key: "binder", label: "바인더" },
   { key: "archive", label: "아카이브" },
   { key: "reminder", label: "알림" },
@@ -58,6 +60,8 @@ export function SettingsDialog() {
   const { settingsOpen, setSettingsOpen } = useUi();
   const { settings, set, reset, removeCategory } = useSettings();
   const { status, demo, refresh, logout } = useData();
+  /** A119: 자물쇠(프라이버시) — 프라이버시 모드와 보여 줄 분류는 이 기기에만 저장됩니다. */
+  const privacy = usePrivacy();
   /** A19: 분류별 기본 색을 직접 고르는 팔레트. */
   const categoryOptions = useCategoryOptions();
   const { colorOf, setColor, resetAll } = useCategoryColors();
@@ -354,18 +358,14 @@ export function SettingsDialog() {
                   목록이 열립니다.
                 </p>
               </div>
-              <Toggle
-                checked={settings.calendarShowHidden}
-                onChange={(value) => set("calendarShowHidden", value)}
-                label="처음부터 숨긴 항목 표시"
-                description="끄면 숨긴 항목은 '전체' 모드에서만 보입니다"
-              />
-              {/* A104(RowDay P1-4): 날짜 머리글에 음력 1일·15일만 — 음 11.15 */}
+              {/* A119: `처음부터 숨긴 항목 표시`(calendarShowHidden)는 자물쇠의 `숨긴 항목 가리기` 하나로 통합했습니다 —
+                  자물쇠를 끄면 숨긴 항목도 보이고, 켜면 모든 보기에서 가려집니다. */}
+              {/* A104(RowDay P1-4) → A119: 월간 보기 날짜 옆까지 음력 1일·15일 — 음 11.15 */}
               <Toggle
                 checked={settings.showLunar}
                 onChange={(value) => set("showLunar", value)}
                 label="음력 날짜 (1일·15일)"
-                description="주간·3일·일간 머리글 날짜 밑에 음력 1일과 15일만 작게 보여 줍니다"
+                description="주간·3일·일간 머리글과 월간 보기 날짜 옆에 음력 1일과 15일만 작게 보여 줍니다"
               />
               {/* A19: 분류 색깔 — 업무·개인·공부(그리고 더한 분류)의 기본 색을 직접 고릅니다. */}
               <div data-category-colors="true">
@@ -416,6 +416,56 @@ export function SettingsDialog() {
                   })}
                 </ul>
               </div>
+            </>
+          ) : null}
+
+          {section === "privacy" ? (
+            <>
+              <div className="rounded-xl border border-paper-300 bg-paper-50 px-3 py-2.5 text-[calc(14px*var(--fs))] leading-relaxed text-ink-500">
+                자물쇠 버튼 하나가 아래 두 가지를 함께 켜고 끕니다. 탭하면 바로 켜짐/꺼짐, 길게 누르거나 우클릭하면 이 설정 창이 열립니다.
+                프라이버시 모드와 보여 줄 분류는 이 기기에만 저장되고, 숨긴 항목 가리기는 노션 설정으로 동기화됩니다.
+              </div>
+              <Toggle
+                checked={privacy.enabled}
+                onChange={(value) => privacy.setEnabled(value)}
+                label="프라이버시 모드 — 고른 분류만 보기"
+                description="켜면 아래에서 고른 분류의 일정·할 일·프로젝트·루틴만 캘린더·프로젝트·바인더에 보입니다"
+              />
+              <div>
+                <p className="label">보여 줄 분류</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {categoryOptions.map((name) => {
+                    const checked = privacy.shown.includes(name);
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        data-settings-privacy-category={name}
+                        aria-pressed={checked}
+                        onClick={() =>
+                          privacy.setShown(checked ? privacy.shown.filter((item) => item !== name) : [...privacy.shown, name])
+                        }
+                        className={cn(
+                          "chip border transition",
+                          checked ? "border-ink-900 bg-ink-900 text-paper-50" : "border-paper-400 bg-white/60 text-ink-500 hover:border-ink-400",
+                        )}
+                      >
+                        {checked ? "✓ " : ""}
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 break-keep text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-400">
+                  고른 분류가 없으면 모든 분류를 보여 줍니다.
+                </p>
+              </div>
+              <Toggle
+                checked={settings.nowOnly}
+                onChange={(value) => set("nowOnly", value)}
+                label="숨긴 항목 가리기"
+                description="켜면 숨김 표시한 항목을 캘린더·프로젝트·바인더·미니창 등 모든 화면에서 가립니다"
+              />
             </>
           ) : null}
 

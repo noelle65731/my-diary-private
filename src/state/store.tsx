@@ -162,7 +162,7 @@ function describeUpdate(previous: AnyItem, patch: Patch): string {
     return "시작 전으로 되돌렸습니다";
   }
   if (changed("history")) return patch["history"] ? "기록으로 보냈습니다" : "기록에서 꺼냈습니다";
-  if (changed("hidden")) return patch["hidden"] ? "NOW 숨김을 켰습니다" : "NOW 숨김을 껐습니다";
+  if (changed("hidden")) return patch["hidden"] ? "숨김을 표시했습니다 — 자물쇠를 켜면 가려집니다" : "숨김을 해제했습니다";
   if (changed("favorite")) return patch["favorite"] ? "이번 주 꼭에 담았습니다" : "이번 주 꼭에서 뺐습니다";
   if (changed("color")) return "색을 바꿨습니다";
   if (changed("projectIds")) return "프로젝트를 옮겼습니다";

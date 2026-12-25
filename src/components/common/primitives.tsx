@@ -181,6 +181,8 @@ export function Modal({
           ref={sheetRef}
           role="dialog"
           aria-modal="true"
+          /* A119: 편집·상세 모달은 글자 크기 실효 하한 1.0 — 작은 단계 설정에서도 라벨·입력·본문이 읽힙니다 */
+          style={{"--fs": "max(1.05, var(--fs-app, 1))"} as React.CSSProperties}
           className={cn(
             "relative z-10 flex max-h-[calc(100dvh-0.5rem)] w-full animate-slide-up flex-col overflow-hidden rounded-t-3xl border border-paper-300 bg-white shadow-lift sm:max-h-[92dvh] sm:animate-pop-in sm:rounded-3xl",
             sizeClass[size],

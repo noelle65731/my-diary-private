@@ -596,7 +596,7 @@ export function ArchiveTab() {
           onClick={openNew}
           className="rounded-full border border-dashed border-paper-400 px-2.5 py-0.5 text-ink-400 transition hover:border-ink-300 hover:text-ink-700"
         >
-          + 담기
+          새 메모 작성
         </button>
 
         {/* A106: `●●●●● 분류 색 N개` 장식 문구 제거 — 오른쪽 위에는 색 설정을 여는 작은 팔레트 버튼만 둡니다. */}
@@ -687,7 +687,7 @@ export function ArchiveTab() {
               action={
                 trashMode ? undefined : (
                   <button type="button" onClick={openNew} className="btn-outline btn-xs">
-                    <PlusIcon size={12} /> 첫 기록 담기
+                    <PlusIcon size={12} /> 첫 메모 작성
                   </button>
                 )
               }

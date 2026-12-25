@@ -35,7 +35,7 @@ import { RichText } from "@/components/common/rich";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { categoryTone, toneVividColor } from "@/components/common/tone";
 import type { CalendarEvent, ProjectTask, TaskStatus } from "@/lib/types";
-import { CheckIcon, EyeIcon, PlayTriIcon, PlusIcon, XIcon } from "@/components/icons";
+import { CheckIcon, LockIcon, PlayTriIcon, PlusIcon, XIcon } from "@/components/icons";
 
 type MiniDoc = Window & { document: Document };
 type DocumentPiP = { requestWindow: (options?: { width?: number; height?: number }) => Promise<Window> };
@@ -565,15 +565,17 @@ export function MiniContent({
         <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
+            data-mini-lock="true"
             onClick={() => setSetting("nowOnly", !privacyOn)}
             aria-pressed={privacyOn}
-            title={privacyOn ? "프라이버시 모드 켜짐 (눌러서 해제)" : "프라이버시 모드 시 가림"}
+            aria-label={privacyOn ? "숨긴 항목 가리기 켜짐 — 눌러서 해제" : "숨긴 항목 가리기"}
+            title={privacyOn ? "숨긴 항목 가리기 켜짐 (눌러서 해제)" : "숨긴 항목 가리기 — 숨김 표시한 항목을 가립니다"}
             className={cn(
               "inline-flex h-6 w-6 items-center justify-center rounded-full border transition",
               privacyOn ? "border-ink-900 bg-ink-900 text-white" : "border-paper-300 bg-white text-ink-500 hover:border-ink-500",
             )}
           >
-            <EyeIcon off={privacyOn} size={12} />
+            <LockIcon size={12} />
           </button>
           {canPiP ? (
             <button

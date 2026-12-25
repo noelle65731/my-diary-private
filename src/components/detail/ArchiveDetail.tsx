@@ -29,7 +29,7 @@ import {
   buildArchivePatch,
   type ArchiveForm,
 } from "@/lib/archive-form";
-import { formatDotDate } from "@/lib/date";
+import { formatDotDate, formatStampLine } from "@/lib/date";
 import type { ArchiveEntry } from "@/lib/types";
 import { useArchiveKinds } from "@/state/archive-kinds";
 import { useArchiveLook } from "@/state/archive-look";
@@ -347,6 +347,13 @@ function ArchiveDetailInner({
           ) : null}
         </div>
 
+        {/* A119: 작성·수정 일시(시:분) */}
+        {formatStampLine(entry.createdAt, entry.updatedAt) ? (
+          <p data-archive-stamp="true" className="mb-1 mt-1 text-[calc(12px*var(--fs))] tabular-nums text-ink-400">
+            {formatStampLine(entry.createdAt, entry.updatedAt)}
+          </p>
+        ) : null}
+
         {dateOpen ? (
           <div
             data-archive-date-editor
@@ -397,7 +404,7 @@ function ArchiveDetailInner({
               value={draft.endDate}
               aria-label="종료일"
               onChange={(event) => set("endDate", event.target.value)}
-              className="h-7 w-[8.8rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500"
+              className="h-7 w-[8.8rem] min-w-[8.8rem] flex-1 rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500"
             />
             <span className="flex-none whitespace-nowrap font-medium text-ink-500">종료 시간</span>
             <input

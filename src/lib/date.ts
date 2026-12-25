@@ -186,6 +186,34 @@ export function formatDotDate(iso: string | null | undefined): string {
   return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())} ${WEEKDAYS_KO[d.getDay()] ?? ""}`.trim();
 }
 
+/**
+ * A119: 작성·수정 일시(시:분까지) — 노션 created_time / last_edited_time(UTC ISO)을 이 기기의
+ * 지역 시각으로 바꿔 적습니다. `year: false` 이면 `12.25 18:10` 처럼 연도를 뺍니다.
+ */
+export function formatStampTime(iso: string | null | undefined, options?: { year?: boolean }): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const date =
+    options?.year === false
+      ? `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`
+      : `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`;
+  return `${date} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** A119: `작성 2026.12.25 11:37 · 수정 12.25 18:10` — 값이 없는 쪽은 뺍니다. */
+export function formatStampLine(
+  createdAt: string | null | undefined,
+  updatedAt: string | null | undefined,
+): string {
+  const parts: string[] = [];
+  const created = formatStampTime(createdAt, { year: true });
+  const updated = formatStampTime(updatedAt, { year: false });
+  if (created) parts.push(`작성 ${created}`);
+  if (updated) parts.push(`수정 ${updated}`);
+  return parts.join(" · ");
+}
+
 /** `YYYY년 MM월 DD일 주간 메모` / `월간 메모` — the title rule, dated by the day it was written. */
 export function memoTitle(iso: string, kind: "주간 메모" | "월간 메모"): string {
   const d = fromISO(iso);

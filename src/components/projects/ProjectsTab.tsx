@@ -12,11 +12,13 @@ import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfW
 import { nextTaskStatus, taskStatusLabel, type BinderEntry, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
 import { useCategoryColors } from "@/state/category-colors";
-import { CheckIcon, ChevronRightIcon, EyeIcon, InboxIcon, PencilIcon, PlayTriIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, ChevronRightIcon, InboxIcon, LockIcon, PencilIcon, PlayTriIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
+import { CalendarModeMenu } from "@/components/calendar/CalendarModeMenu";
+import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { PrivacyModeButton } from "@/components/common/PrivacyModeButton";
 import { usePrivacy } from "@/state/privacy";
-import { Switch } from "@/components/common/primitives";
+import { Modal, Switch } from "@/components/common/primitives";
 import { INDEX_DRAWER_ID, ProjectDrawer } from "@/components/projects/ProjectDrawer";
 import { ScheduleCard, ScheduleDrawer, scheduleDateLabel } from "@/components/projects/ScheduleCard";
 import { TaskDetail } from "@/components/detail/TaskDetail";
@@ -278,6 +280,8 @@ export function ProjectsTab() {
   const [hideEmptyCats, setHideEmptyCats] = useState(true);
   const [taskSort, setTaskSort] = useState<CardTaskSort>("default");
   const [templateOpen, setTemplateOpen] = useState(false);
+  /** A119: 모바일 ⋯ 도구 시트 */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [draggingCatCol, setDraggingCatCol] = useState<string | null>(null);
   const [dropCatCol, setDropCatCol] = useState<string | null>(null);
   useEffect(() => {
@@ -1177,20 +1181,42 @@ export function ProjectsTab() {
 
   return (
     <div className="pb-24">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="order-1 min-w-0">
           <p className="text-[calc(13.5px*var(--fs))] text-ink-400">
             진행 {projectCount} · 남은 할 일 {openTasks.length}
           </p>
           <h1 className="mt-1.5 text-[calc(20px*var(--fs))] font-semibold leading-none tracking-[-0.02em] text-ink-900 md:text-[calc(21px*var(--fs))]">프로젝트</h1>
         </div>
 
-        {/* A98/A99: 바뀌는 도구는 왼쪽(폰에선 아래), 모든 탭에서 고정되는 버튼은 오른쪽(폰에선 위)에 둡니다. */}
-        <div className="flex flex-col-reverse items-end gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
+        {/* A119: 모바일(<sm) 1줄 오른쪽 — 분류 ▾ · 자물쇠 · ⋯ (나머지 도구는 2줄과 ⋯ 시트로) */}
+        <div className="order-2 flex items-center gap-1.5 sm:hidden" data-projects-mobile-tools="true">
+          <CalendarModeMenu
+            mode={mode}
+            onChange={setMode}
+            categories={categoryOptions}
+            onAddCategory={addCategory}
+            onRemoveCategory={removeCategory}
+          />
+          <PrivacyModeButton />
+          <button
+            type="button"
+            data-projects-more="true"
+            aria-label="프로젝트 도구 더보기"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(true)}
+            className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-full border border-paper-300 bg-white text-[calc(15px*var(--fs))] font-semibold leading-none text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+          >
+            ⋯
+          </button>
+        </div>
+
+        {/* A98/A99: 데스크톱(sm+)은 현행 유지 — 바뀌는 도구는 왼쪽, 모든 탭에서 고정되는 버튼은 오른쪽에 한 줄로 */}
+        <div className="order-2 hidden flex-col-reverse items-end gap-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
           {view === "tracks" ? (
             <div className="flex flex-wrap items-center gap-2">
               {groupMode === "grid" ? (
-                <div className="seg-track hidden sm:inline-flex" aria-label="카드 칸 수">
+                <div className="seg-track inline-flex" aria-label="카드 칸 수">
                   {([3, 4, 5] as const).map((option) => (
                     <button
                       key={option}
@@ -1290,47 +1316,132 @@ export function ProjectsTab() {
               완료한 일만
             </Switch>
 
-            {/* A16: 숨김 모드 토글 — 눈 감으면 숨김 지정 항목을 가립니다. */}
-            <Switch
-              checked={settings.nowOnly}
-              onChange={(next) => setSetting("nowOnly", next)}
-              label="숨김 항목 가리기"
-              className="inline-flex items-center gap-1.5 text-[calc(14.5px*var(--fs))] text-ink-500"
-            >
-              <EyeIcon off={settings.nowOnly} size={15} />
-            </Switch>
-            {/* A104(RowDay P2-3): 프라이버시 모드 — 고른 분류만 화면에 남깁니다. */}
+            {/* A119: 눈 스위치는 자물쇠 버튼(탭=즉시 온오프)으로 통일했습니다 — 여기서는 제거 */}
+            {/* A104(RowDay P2-3): 프라이버시 통합 자물쇠 — 고른 분류만 보기 + 숨긴 항목 가리기 */}
             <PrivacyModeButton />
           </div>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <ModeChips
-          mode={mode}
-          onChange={setMode}
-          categories={categoryOptions}
-          onAddCategory={addCategory}
-          onRemoveCategory={removeCategory}
-        />
+      <div className="order-3 mt-3 flex w-full items-center gap-1.5 sm:order-4">
+        {/* A119: 모바일 2줄 — 보기 전환 … + new */}
+        <div className="seg-track sm:hidden" aria-label="프로젝트 보기">
+          {(
+            [
+              { value: "tracks", label: "진행" },
+              { value: "priority", label: "우선순위" },
+              { value: "dday", label: "D-day" },
+              { value: "history", label: "기록" },
+            ] as { value: ProjectView; label: string }[]
+          ).map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setView(item.value)}
+              className={cn("seg-item", view === item.value && "seg-item-active")}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="hidden sm:block">
+          <ModeChips
+            mode={mode}
+            onChange={setMode}
+            categories={categoryOptions}
+            onAddCategory={addCategory}
+            onRemoveCategory={removeCategory}
+          />
+        </div>
         <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
             data-projects-template-btn="true"
             onClick={() => setTemplateOpen(true)}
-            className="rounded-full border border-paper-300 bg-white px-3 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-400 hover:bg-paper-100"
+            className="hidden rounded-full border border-paper-300 bg-white px-3 py-1 text-[calc(14px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-400 hover:bg-paper-100 sm:inline-flex"
           >
             템플릿
           </button>
           <button
             type="button"
             onClick={() => setProjectCreate({ category: quickCategory })}
-            className="rounded-full bg-paper-200 px-3 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300/70"
+            className="flex-none rounded-full bg-paper-200 px-3 py-1 text-[calc(15px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-300/70"
           >
             + new
           </button>
         </div>
       </div>
+
+      {/* A119: 모바일 ⋯ 시트 — 완료한 일만 · 정렬 · 격자/분류별 · 빈 분류 숨김 · 템플릿 · 휴지통 */}
+      {moreOpen ? (
+        <Modal open onClose={() => setMoreOpen(false)} title="프로젝트 도구" size="sm">
+          <div className="space-y-3" data-projects-more-sheet="true">
+            <Switch
+              checked={settings.showCompletedTasks}
+              onChange={(next) => setSetting("showCompletedTasks", next)}
+              label="완료한 할 일만 보기"
+            >
+              완료한 일만
+            </Switch>
+            {view === "tracks" ? (
+              <>
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(14px*var(--fs))]">
+                  <span className="flex-none whitespace-nowrap text-ink-500">할 일 정렬</span>
+                  <select
+                    aria-label="할 일 정렬 기준"
+                    value={taskSort}
+                    onChange={(e) => pickTaskSort(e.target.value as CardTaskSort)}
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(14px*var(--fs))] font-medium text-ink-800"
+                  >
+                    <option value="default">기본</option>
+                    <option value="date">날짜순</option>
+                    <option value="due">마감순</option>
+                    <option value="priority">중요도순</option>
+                  </select>
+                </label>
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2">
+                  <span className="flex-none text-[calc(14px*var(--fs))] text-ink-500">배치</span>
+                  <div className="seg-track inline-flex" aria-label="프로젝트 배치">
+                    <button type="button" onClick={() => pickGroupMode("grid")} aria-pressed={groupMode === "grid"} className={cn("seg-item", groupMode === "grid" && "seg-item-active")}>
+                      격자
+                    </button>
+                    <button type="button" onClick={() => pickGroupMode("category")} aria-pressed={groupMode === "category"} className={cn("seg-item", groupMode === "category" && "seg-item-active")}>
+                      분류별
+                    </button>
+                  </div>
+                </div>
+                {groupMode === "category" ? (
+                  <Switch checked={hideEmptyCats} onChange={toggleHideEmptyCats} label="빈 분류 숨기기">
+                    빈 분류 숨김
+                  </Switch>
+                ) : null}
+              </>
+            ) : null}
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setTemplateOpen(true);
+                }}
+                className="btn-outline btn-sm"
+              >
+                템플릿
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openTrash("projects");
+                }}
+                className="btn-outline btn-sm"
+              >
+                <TrashIcon size={13} /> 휴지통
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
 
       {view === "tracks" && groupMode === "category" ? (
         <div className="mt-4 overflow-x-auto pb-2" data-projects-category-board="true">
@@ -1635,7 +1746,14 @@ export function ProjectsTab() {
 
       {view === "priority" ? (
         <PriorityView
-          tasks={data.projects.filter((task) => task.kind === "할 일" && !task.trash && matchesMode(mode, task, task.category))}
+          tasks={data.projects.filter(
+            (task) =>
+              task.kind === "할 일" &&
+              !task.trash &&
+              matchesMode(mode, task, task.category) &&
+              /* A119: 우선순위 보기에도 숨긴 항목 가리기(nowOnly) 적용 */
+              (!settings.nowOnly || (!task.hidden && !task.projectIds.some((id) => hiddenProjectIds.includes(id)))),
+          )}
           projects={data.projects}
           /* A52: 사분면 `+ 할 일`은 상단에서 고른 분류를 그대로 따라갑니다(전체·NOW·맞춤일 때만 개인). */
           defaultCategory={
@@ -1656,9 +1774,21 @@ export function ProjectsTab() {
 
       {view === "dday" ? (
         <DdayView
-          items={data.projects.filter((task) => !task.trash && matchesMode(mode, task, task.category))}
+          items={data.projects.filter(
+            (task) =>
+              !task.trash &&
+              matchesMode(mode, task, task.category) &&
+              /* A119: D-day 보기에도 숨긴 항목 가리기(nowOnly) 적용 */
+              (!settings.nowOnly ||
+                (!task.hidden && !(task.kind === "프로젝트" ? false : task.projectIds.some((id) => hiddenProjectIds.includes(id))))),
+          )}
           projects={data.projects}
-          events={data.calendar.filter((ev) => !ev.trash && matchesMode(mode, ev, ev.category))}
+          events={data.calendar.filter(
+            (ev) =>
+              !ev.trash &&
+              matchesMode(mode, ev, ev.category) &&
+              (!settings.nowOnly || (!ev.hidden && !ev.projectIds.some((id) => hiddenProjectIds.includes(id)))),
+          )}
           onOpenTask={(id) => void openTask(id)}
           onOpenProject={setProjectId}
           onOpenEvent={setEventId}
@@ -1954,23 +2084,18 @@ function ProjectCard({
           )}
         </button>
         {mode === "track" ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              // A16: 카드에서 바로 숨김 켜기/끄기 — 카드가 열리지 않게 합니다.
-              event.stopPropagation();
-              void update("projects", project.id, { hidden: !project.hidden });
-            }}
-            className={cn(
-              "inline-flex h-[22px] w-[26px] flex-none items-center justify-center rounded-full transition",
-              project.hidden ? "bg-ink-900 text-white" : "bg-white/70 text-ink-400 hover:bg-paper-200 hover:text-ink-700",
-            )}
-            aria-label={project.hidden ? `${project.title} 숨김 해제` : `${project.title} 숨기기`}
-            aria-pressed={!!project.hidden}
-            title={project.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "프라이버시 모드 시 가림"}
-          >
-            <EyeIcon off={!!project.hidden} size={13} />
-          </button>
+          <HiddenToggle
+            pressed={!!project.hidden}
+            onClick={() => void update("projects", project.id, { hidden: !project.hidden })}
+            size="sm"
+            className="rounded-full px-1.5"
+            ariaLabel={project.hidden ? `${project.title} 숨김 해제` : `${project.title} 숨기기`}
+            title={
+              project.hidden
+                ? "숨김 켜짐 — 누르면 다시 보입니다"
+                : "숨김 — 자물쇠를 켜면 이 프로젝트와 하위 할 일·일정이 가려집니다"
+            }
+          />
         ) : (
           <span className="flex-none rounded-full bg-white/70 px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-semibold leading-[1.6] text-ink-500">
             {project.category}
@@ -2332,24 +2457,20 @@ function RoutineWeekRow({
         <span className="flex-none text-[calc(13.5px*var(--fs))] font-medium tabular-nums text-ink-700">
           {doneCount}/{days.length}
         </span>
-        {/* A18: 한 줄짜리 NOW 토글 — 행을 열지 않고 바로 켜고 끕니다. */}
-        <button
-          type="button"
+        {/* A18 → A119: 한 줄짜리 숨김 토글 — 자물쇠(숨긴 항목 가리기)를 켜면 가려집니다. */}
+        <HiddenToggle
           data-routine-now={routine.id}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleNow();
-          }}
-          aria-pressed={!!routine.hidden}
-          aria-label={routine.hidden ? `${routine.title} 숨김 해제` : `${routine.title} 숨기기`}
-          title={routine.hidden ? "숨김 켜짐 — 누르면 다시 보입니다" : "프라이버시 모드 시 가림"}
-          className={cn(
-            "inline-flex h-[22px] w-[26px] flex-none items-center justify-center rounded-full transition",
-            routine.hidden ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-400 hover:bg-paper-300/70 hover:text-ink-700",
-          )}
-        >
-          <EyeIcon off={!!routine.hidden} size={13} />
-        </button>
+          pressed={!!routine.hidden}
+          onClick={onToggleNow}
+          size="sm"
+          className="rounded-full px-1.5"
+          ariaLabel={routine.hidden ? `${routine.title} 숨김 해제` : `${routine.title} 숨기기`}
+          title={
+            routine.hidden
+              ? "숨김 켜짐 — 누르면 다시 보입니다"
+              : "숨김 — 자물쇠를 켜면 이 루틴이 가려집니다"
+          }
+        />
       </div>
       <div className="mt-1.5 flex items-center gap-1">
         {days.map((day, index) => {
@@ -3167,7 +3288,7 @@ function HistoryView({
       <section data-record-hidden="true">
         <h3 className="mb-2 flex items-baseline gap-1.5 text-[calc(15px*var(--fs))] font-semibold text-ink-900">
           <span className="inline-flex items-center gap-1.5">
-            <EyeIcon off size={14} /> 숨김 프로젝트
+            <LockIcon size={14} /> 숨김 프로젝트
           </span>
           <span className="text-[calc(13.5px*var(--fs))] font-normal text-ink-400">{hiddenProjects.length}</span>
           <span className="text-[calc(13px*var(--fs))] font-normal text-ink-400">진행 중 · NOW 에서만 감춤</span>

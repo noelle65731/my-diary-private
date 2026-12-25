@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/state/store";
 import { useSettings } from "@/state/settings";
+import { usePrivacy } from "@/state/privacy";
 import { useTabReset, useUi } from "@/state/ui";
 import {
   addDaysISO,
@@ -78,6 +79,22 @@ function readWeekLines(): Record<string, string> {
 export function BinderTab() {
   const { data, update, create, fetchBody, saveBody } = useData();
   const { settings, set: setSetting } = useSettings();
+  /** A119: 프라이버시 모드(자물쇠) — 고른 분류가 아닌 프로젝트·일정·할 일·연결 일기를 가립니다. */
+  const privacy = usePrivacy();
+  /** A119: 자물쇠(숨긴 항목 가리기) — 숨김 프로젝트가 있으면 그 프로젝트에 연결된 일기·노트도 가립니다. */
+  const hiddenProjectIds = useMemo(
+    () => new Set(data.projects.filter((p) => p.kind === "프로젝트" && !p.trash && p.hidden).map((p) => p.id)),
+    [data.projects],
+  );
+  const blockedProjectIds = useMemo(() => {
+    const blocked = new Set<string>();
+    for (const p of data.projects) {
+      if (p.kind !== "프로젝트" || p.trash) continue;
+      if ((settings.nowOnly && hiddenProjectIds.has(p.id)) || !privacy.allowed(p.category)) blocked.add(p.id);
+    }
+    return blocked;
+  }, [data.projects, settings.nowOnly, hiddenProjectIds, privacy]);
+  const entryVisible = (entry: BinderEntry) => !entry.projectIds.some((id) => blockedProjectIds.has(id));
   const { focus, clearFocus, pendingBinderDate, consumeBinderDate, setSearchOpen, views, setView: setTabView } = useUi();
 
   // A15: weekly / daily / notes is part of the address so 뒤로 가기 returns here.
@@ -94,8 +111,14 @@ export function BinderTab() {
   /** A24: 위클리 화면의 참고 창이 어느 주를 보여 줄지 — 쓰기 시작한 날짜를 따라갑니다. */
   const [scheduleScope, setScheduleScope] = useState<"current" | "last">("current");
 
-  const diaries = useMemo(() => data.binder.filter((entry) => entry.kind === "일기" && !entry.trash), [data.binder]);
-  const notes = useMemo(() => data.binder.filter((entry) => entry.kind === "노트" && !entry.trash), [data.binder]);
+  const diaries = useMemo(
+    () => data.binder.filter((entry) => entry.kind === "일기" && !entry.trash && entryVisible(entry)),
+    [data.binder, blockedProjectIds],
+  );
+  const notes = useMemo(
+    () => data.binder.filter((entry) => entry.kind === "노트" && !entry.trash && entryVisible(entry)),
+    [data.binder, blockedProjectIds],
+  );
   /** A105: 주간 일기 한 줄 요약(주 시작일마다)과 만다라트 편집 중인 노트. */
   const [weekLines, setWeekLines] = useState<Record<string, string>>(() => readWeekLines());
   const [mandalartId, setMandalartId] = useState<string | null>(null);
@@ -143,17 +166,31 @@ export function BinderTab() {
   const lastWeekDays = weekDays(lastWeekStart, settings.weekStartsOn);
   const dayEntry = (day: string) => diaries.find((entry) => entry.date === day) ?? null;
 
-  /** A31: 위클리에서 날짜마다 그날 일정·할 일을 세어 둡니다(14칸 × 전체 훑기라 한 번만 계산). */
+  /** A31 → A119: 위클리·일간의 일정·할 일 참고 창에도 자물쇠(숨긴 항목 가리기 + 프라이버시 분류) 적용. */
   const agendaEvents = useMemo(
-    () => data.calendar.filter((event) => event.kind === "일정" && !event.trash && (!settings.nowOnly || !event.hidden)),
-    [data.calendar, settings.nowOnly],
+    () =>
+      data.calendar.filter(
+        (event) =>
+          event.kind === "일정" &&
+          !event.trash &&
+          (!settings.nowOnly || !event.hidden) &&
+          privacy.allowed(event.category) &&
+          !event.projectIds.some((id) => blockedProjectIds.has(id)),
+      ),
+    [data.calendar, settings.nowOnly, privacy, blockedProjectIds],
   );
   const agendaTasks = useMemo(
     () =>
       data.projects.filter(
-        (task) => task.kind === "할 일" && !task.trash && task.status !== "취소" && (!settings.nowOnly || !task.hidden),
+        (task) =>
+          task.kind === "할 일" &&
+          !task.trash &&
+          task.status !== "취소" &&
+          (!settings.nowOnly || !task.hidden) &&
+          privacy.allowed(task.category) &&
+          !task.projectIds.some((id) => blockedProjectIds.has(id)),
       ),
-    [data.projects, settings.nowOnly],
+    [data.projects, settings.nowOnly, privacy, blockedProjectIds],
   );
   /** A24: 위클리 화면의 일정·할 일 참고 창 — 열어 둔 상태는 설정에 남습니다. */
   const showWeekSchedule = settings.binderWeekSchedule;
@@ -345,8 +382,8 @@ export function BinderTab() {
               weekStart={weekStart}
               lastWeekStart={lastWeekStart}
               weekStartsOn={settings.weekStartsOn}
-              events={settings.nowOnly ? data.calendar.filter((event) => !event.hidden) : data.calendar}
-              tasks={settings.nowOnly ? data.projects.filter((task) => !task.hidden) : data.projects}
+              events={agendaEvents}
+              tasks={agendaTasks}
               onClose={() => setShowWeekSchedule(false)}
               className="mb-5 lg:sticky lg:top-3 lg:order-2 lg:mb-0"
             />
@@ -375,8 +412,8 @@ export function BinderTab() {
             entry={dayEntry(cursor)}
             diaries={diaries}
             paper={settings.binderPaper}
-            tasks={settings.nowOnly ? data.projects.filter((task) => !task.hidden) : data.projects}
-            events={settings.nowOnly ? data.calendar.filter((event) => !event.hidden) : data.calendar}
+            tasks={agendaTasks}
+            events={agendaEvents}
             showSchedule={settings.binderShowSchedule}
             onOpenEntry={openEntry}
             onCreate={openNew}
@@ -1296,7 +1333,7 @@ function DailyView({
               />
               <div className="flex flex-wrap gap-1.5 text-[calc(13.5px*var(--fs))] text-ink-400">
                 <button type="button" onClick={() => void onUpdateField({ archiveFlag: !entry.archiveFlag })} className="chip border border-paper-300">
-                  {entry.archiveFlag ? "아카이브 표시 켜짐" : "아카이브에 표시"}
+                  {entry.archiveFlag ? "✓ 아카이브에 표시" : "아카이브에 표시"}
                 </button>
                 <span className="tabular-nums">
                   작성 {formatPeriod(localDayOf(entry.createdAt), null, null, null, { weekday: false })}
