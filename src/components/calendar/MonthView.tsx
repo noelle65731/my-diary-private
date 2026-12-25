@@ -999,23 +999,24 @@ export function RoutineHeat({
     : 0;
 
   return (
-    <div className="rounded-2xl border border-[#cbd5e1] p-3">
-      <header className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className={cn("flex h-5 w-5 flex-none items-center justify-center rounded-md text-[calc(13px*var(--fs))]", tone.soft, tone.text)}>루</span>
-          <span className="truncate text-[calc(15px*var(--fs))] font-semibold text-ink-900">{routine.title}</span>
+    /* A121: 이번 달 루틴 미니 달력 — 패딩·칸 높이·글자를 줄여 스크롤 없이 더 많은 루틴이 한눈에 들어옵니다(테두리 1px 유지). */
+    <div data-routine-heat={routine.id} className="rounded-2xl border border-[#cbd5e1] p-2">
+      <header className="flex items-start justify-between gap-1.5">
+        <div className="flex min-w-0 items-center gap-1">
+          <span className={cn("flex h-4 w-4 flex-none items-center justify-center rounded text-[calc(11px*var(--fs))]", tone.soft, tone.text)}>루</span>
+          <span className="truncate text-[calc(13px*var(--fs))] font-semibold text-ink-900">{routine.title}</span>
         </div>
-        <span className="flex-none text-[calc(15px*var(--fs))] font-semibold tabular-nums text-ink-900">
+        <span className="flex-none text-[calc(13px*var(--fs))] font-semibold tabular-nums text-ink-900">
           {doneCount}
-          <span className="text-[calc(14px*var(--fs))] font-normal text-ink-400">/{scheduledCount}</span>
+          <span className="text-[calc(12px*var(--fs))] font-normal text-ink-400">/{scheduledCount}</span>
         </span>
       </header>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+      <div className="mt-1 grid grid-cols-7 gap-0.5 text-center">
         {weekdayLabels.map((lbl) => (
           <span
             key={lbl}
             className={cn(
-              "text-[10.5px] leading-none",
+              "text-[calc(10px*var(--fs))] leading-none",
               lbl === "토" ? "text-blue-500/80" : lbl === "일" ? "text-rose-400/80" : "text-ink-300",
             )}
           >
@@ -1023,9 +1024,9 @@ export function RoutineHeat({
           </span>
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="mt-0.5 grid grid-cols-7 gap-0.5">
         {Array.from({ length: leadingBlanks }).map((_, blankIdx) => (
-          <span key={`blank-${blankIdx}`} className="h-[1.55rem]" aria-hidden="true" />
+          <span key={`blank-${blankIdx}`} className="h-[1.35rem] xl:h-[1.2rem]" aria-hidden="true" />
         ))}
         {days.map((day) => {
           const label = weekdayKo(day);
@@ -1042,7 +1043,7 @@ export function RoutineHeat({
               onClick={() => onCount(day, done ? 0 : count + 1)}
               title={`${formatShort(day)} · ${count}/${target}`}
               className={cn(
-                "relative flex h-[1.55rem] items-center justify-center rounded-md text-[calc(13px*var(--fs))] tabular-nums transition",
+                "relative flex h-[1.35rem] items-center justify-center rounded-md text-[calc(12px*var(--fs))] tabular-nums transition xl:h-[1.2rem] xl:text-[calc(11px*var(--fs))]",
                 done
                   ? cn(tone.solid, "font-semibold", tone.solidText)
                   : future || !scheduled

@@ -1120,7 +1120,7 @@ export function ReviewTab() {
           { label: "다음 예정", value: `${stats.nextStepsCount}건`, tone: "text-blue-600" },
           { label: "루틴 체크", value: `${stats.routineCheckCount ?? 0}회`, tone: "text-ink-700" },
         ].map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-paper-300 bg-white px-3.5 py-2.5">
+          <div key={stat.label} data-review-stat={stat.label} className="rounded-2xl border-2 border-paper-400 bg-white px-3.5 py-2.5">
             <p className="text-[calc(12.5px*var(--fs))] text-ink-400">{stat.label}</p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className={cn("text-[calc(18px*var(--fs))] font-semibold tabular-nums", stat.tone)}>
@@ -1172,7 +1172,7 @@ export function ReviewTab() {
       >
         {/* 1. Completed — 테마 세이지 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4 shadow-soft"
           style={{ borderColor: q1.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1232,7 +1232,7 @@ export function ReviewTab() {
 
         {/* 2. In Progress — 테마 앰버 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4 shadow-soft"
           style={{ borderColor: q2.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1292,7 +1292,7 @@ export function ReviewTab() {
 
         {/* 3. To Be Improved — 테마 로즈 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4 shadow-soft"
           style={{ borderColor: q3.border }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1443,7 +1443,7 @@ export function ReviewTab() {
 
         {/* 4. Next Steps — 테마 스카이 틴트 */}
         <section
-          className="flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-soft"
+          className="flex flex-col gap-3 rounded-2xl border-[3px] bg-white p-4 shadow-soft"
           style={{ borderColor: q4.border }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1504,7 +1504,7 @@ export function ReviewTab() {
 
       {/* ── 자유 회고 메모 (테마·선택된 회고 칸 색과 자동 동기화) ── */}
       <section
-        className="rounded-2xl border bg-white p-4 shadow-soft transition-colors"
+        className="rounded-2xl border-2 bg-white p-4 shadow-soft transition-colors"
         style={{ borderColor: memoTone.border }}
       >
         <h2 className="mb-2 text-[calc(15px*var(--fs))] font-semibold text-ink-900">자유 회고 메모</h2>

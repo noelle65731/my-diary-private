@@ -161,9 +161,11 @@ export function ArchiveCard({
       className="group relative"
     >
       <div
+        /* A121: 아카이브 카드 4면 2px 테두리 — 분류 색 테두리로 라이트·다크 모두 또렷하게, 고른 카드는 잉크 테두리 */
+        style={selected ? undefined : { borderColor: style.border }}
         className={cn(
-          "relative overflow-hidden rounded-2xl border bg-white transition",
-          selected ? "border-ink-900 ring-1 ring-ink-900" : "border-paper-300 hover:border-paper-400 hover:shadow-soft",
+          "relative overflow-hidden rounded-2xl border-2 bg-white transition",
+          selected ? "border-ink-900 ring-1 ring-ink-900" : "hover:shadow-lift",
         )}
       >
         {/* ① 대표 사진 — 첫 번째 사진 한 장만. 세로로 긴 캡처는 높이를 잘라 보여 줍니다. */}

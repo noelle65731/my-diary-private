@@ -23,21 +23,23 @@ export interface KindColorStyle {
   dot: string;
   /** 색 고르기 단추의 동그라미 */
   swatch: string;
+  /** A121: 아카이브 카드 2px 테두리 — 분류 색 점을 바탕 잉크와 조금 섞어 라이트·다크 모두 또렷하게 */
+  border: string;
   label: string;
 }
 
 /** Tailwind 가 글자 그대로 읽도록 클래스 문자열을 표에 적어 둡니다(동적 조합 금지). */
 export const KIND_COLOR_STYLES: Record<ArchivePastelKey, KindColorStyle> = {
-  rose: { pill: "bg-[var(--pastel-rose-bg)] text-ink-800", dot: "bg-[var(--pastel-rose-dot)]", swatch: "bg-[var(--pastel-rose-dot)]", label: "로즈" },
-  peach: { pill: "bg-[var(--pastel-peach-bg)] text-ink-800", dot: "bg-[var(--pastel-peach-dot)]", swatch: "bg-[var(--pastel-peach-dot)]", label: "피치" },
-  lemon: { pill: "bg-[var(--pastel-lemon-bg)] text-ink-800", dot: "bg-[var(--pastel-lemon-dot)]", swatch: "bg-[var(--pastel-lemon-dot)]", label: "레몬" },
-  mint: { pill: "bg-[var(--pastel-mint-bg)] text-ink-800", dot: "bg-[var(--pastel-mint-dot)]", swatch: "bg-[var(--pastel-mint-dot)]", label: "민트" },
-  sky: { pill: "bg-[var(--pastel-sky-bg)] text-ink-800", dot: "bg-[var(--pastel-sky-dot)]", swatch: "bg-[var(--pastel-sky-dot)]", label: "스카이" },
-  lavender: { pill: "bg-[var(--pastel-lavender-bg)] text-ink-800", dot: "bg-[var(--pastel-lavender-dot)]", swatch: "bg-[var(--pastel-lavender-dot)]", label: "라벤더" },
-  sage: { pill: "bg-[var(--pastel-sage-bg)] text-ink-800", dot: "bg-[var(--pastel-sage-dot)]", swatch: "bg-[var(--pastel-sage-dot)]", label: "세이지" },
-  cream: { pill: "bg-[var(--pastel-cream-bg)] text-ink-800", dot: "bg-[var(--pastel-cream-dot)]", swatch: "bg-[var(--pastel-cream-dot)]", label: "크림" },
-  aqua: { pill: "bg-[var(--pastel-aqua-bg)] text-ink-800", dot: "bg-[var(--pastel-aqua-dot)]", swatch: "bg-[var(--pastel-aqua-dot)]", label: "아쿠아" },
-  lilac: { pill: "bg-[var(--pastel-lilac-bg)] text-ink-800", dot: "bg-[var(--pastel-lilac-dot)]", swatch: "bg-[var(--pastel-lilac-dot)]", label: "라일락" },
+  rose: { pill: "bg-[var(--pastel-rose-bg)] text-ink-800", dot: "bg-[var(--pastel-rose-dot)]", swatch: "bg-[var(--pastel-rose-dot)]", border: "color-mix(in srgb, var(--pastel-rose-dot) 78%, rgb(var(--c-ink-900)))", label: "로즈" },
+  peach: { pill: "bg-[var(--pastel-peach-bg)] text-ink-800", dot: "bg-[var(--pastel-peach-dot)]", swatch: "bg-[var(--pastel-peach-dot)]", border: "color-mix(in srgb, var(--pastel-peach-dot) 78%, rgb(var(--c-ink-900)))", label: "피치" },
+  lemon: { pill: "bg-[var(--pastel-lemon-bg)] text-ink-800", dot: "bg-[var(--pastel-lemon-dot)]", swatch: "bg-[var(--pastel-lemon-dot)]", border: "color-mix(in srgb, var(--pastel-lemon-dot) 78%, rgb(var(--c-ink-900)))", label: "레몬" },
+  mint: { pill: "bg-[var(--pastel-mint-bg)] text-ink-800", dot: "bg-[var(--pastel-mint-dot)]", swatch: "bg-[var(--pastel-mint-dot)]", border: "color-mix(in srgb, var(--pastel-mint-dot) 78%, rgb(var(--c-ink-900)))", label: "민트" },
+  sky: { pill: "bg-[var(--pastel-sky-bg)] text-ink-800", dot: "bg-[var(--pastel-sky-dot)]", swatch: "bg-[var(--pastel-sky-dot)]", border: "color-mix(in srgb, var(--pastel-sky-dot) 78%, rgb(var(--c-ink-900)))", label: "스카이" },
+  lavender: { pill: "bg-[var(--pastel-lavender-bg)] text-ink-800", dot: "bg-[var(--pastel-lavender-dot)]", swatch: "bg-[var(--pastel-lavender-dot)]", border: "color-mix(in srgb, var(--pastel-lavender-dot) 78%, rgb(var(--c-ink-900)))", label: "라벤더" },
+  sage: { pill: "bg-[var(--pastel-sage-bg)] text-ink-800", dot: "bg-[var(--pastel-sage-dot)]", swatch: "bg-[var(--pastel-sage-dot)]", border: "color-mix(in srgb, var(--pastel-sage-dot) 78%, rgb(var(--c-ink-900)))", label: "세이지" },
+  cream: { pill: "bg-[var(--pastel-cream-bg)] text-ink-800", dot: "bg-[var(--pastel-cream-dot)]", swatch: "bg-[var(--pastel-cream-dot)]", border: "color-mix(in srgb, var(--pastel-cream-dot) 78%, rgb(var(--c-ink-900)))", label: "크림" },
+  aqua: { pill: "bg-[var(--pastel-aqua-bg)] text-ink-800", dot: "bg-[var(--pastel-aqua-dot)]", swatch: "bg-[var(--pastel-aqua-dot)]", border: "color-mix(in srgb, var(--pastel-aqua-dot) 78%, rgb(var(--c-ink-900)))", label: "아쿠아" },
+  lilac: { pill: "bg-[var(--pastel-lilac-bg)] text-ink-800", dot: "bg-[var(--pastel-lilac-dot)]", swatch: "bg-[var(--pastel-lilac-dot)]", border: "color-mix(in srgb, var(--pastel-lilac-dot) 78%, rgb(var(--c-ink-900)))", label: "라일락" },
 };
 
 export const KIND_COLOR_KEYS: ArchivePastelKey[] = Object.keys(KIND_COLOR_STYLES) as ArchivePastelKey[];

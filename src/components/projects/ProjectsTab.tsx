@@ -1092,8 +1092,8 @@ export function ProjectsTab() {
       {...dropProps("index", (taskId) => moveTaskToCard(taskId, null), undefined, (droppedId) => dropEventOnCard(droppedId, "index"))}
       onClick={openIndexDrawerFromCard}
       className={cn(
-        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border bg-white px-3.5 py-3 shadow-soft transition",
-        dropCard === "index" ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-line hover:border-paper-400 hover:shadow-lift",
+        "flex min-h-[10rem] cursor-pointer flex-col rounded-2xl border-[3px] bg-white px-3.5 py-3 shadow-soft transition",
+        dropCard === "index" ? "border-ink-400 bg-paper-200/60 ring-2 ring-ink-200" : "border-ink-300/65 hover:border-ink-400/80",
       )}
     >
       <header className="flex items-start gap-2">
@@ -2024,19 +2024,14 @@ function ProjectCard({
         if (target?.closest("button, a, input, textarea, select, label, form")) return;
         onOpenProject(project.id);
       }}
+      /* A121: 4면 3px 프로젝트 색 테두리로 원복 — 바탕은 A120의 테마 서피스(bg-white) 그대로 두어 다크에서도 글자가 선명합니다. */
+      style={{ borderColor: pastel.line }}
       className={cn(
-        "relative flex min-h-[10rem] flex-col overflow-hidden rounded-2xl border border-line bg-white px-3.5 py-3 shadow-soft transition",
-        mode === "track" ? "cursor-pointer hover:border-paper-400 hover:shadow-lift" : "cursor-pointer opacity-95",
+        "flex min-h-[10rem] flex-col rounded-2xl border-[3px] bg-white px-3.5 py-3 shadow-soft transition",
+        mode === "track" ? "cursor-pointer hover:brightness-[0.99]" : "cursor-pointer opacity-95",
         highlight && "ring-2 ring-ink-300 ring-offset-1",
       )}
     >
-      {/* A120: 두꺼운 원색 테두리 대신 카드 맨 위 얇은 색 띠 — 다크에서도 카드 바탕은 서피스, 글자는 밝은 잉크 */}
-      <span
-        aria-hidden="true"
-        data-project-accent={project.id}
-        className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-        style={{ backgroundColor: `color-mix(in srgb, ${pastel.line} 78%, transparent)` }}
-      />
       <header className="flex items-start gap-2">
         <button type="button" onClick={() => onOpenProject(project.id)} className="min-w-0 flex-1 text-left">
           {/* A48: 진행률은 제목과 같은 줄에 작게 — 카드 세로 높이가 늘지 않습니다.
@@ -2552,7 +2547,7 @@ function RoutineCard({
       data-drop-zone="routine-card"
       data-routine-card-index={chunkIndex}
       onPointerDown={onCardPointerDown}
-      className="rounded-2xl border border-line bg-white px-3 py-3 shadow-soft"
+      className="rounded-2xl border-[3px] border-ink-300/65 bg-white px-3 py-3 shadow-soft"
     >
       <header className="flex items-start gap-2">
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[calc(15px*var(--fs))]">
@@ -2776,7 +2771,7 @@ function PriorityView({
           // B6: a quadrant drop changes 긴급·중요 only.
           moveToQuadrant(id, quadrant.urgent, quadrant.important);
         }}
-        className={cn("min-h-[10.5rem] rounded-2xl border px-3 py-2.5 shadow-soft transition", PRIORITY_TONES[quadrant.label].panel)}
+        className={cn("min-h-[10.5rem] rounded-2xl border-[3px] px-3 py-2.5 shadow-soft transition", PRIORITY_TONES[quadrant.label].panel)}
       >
         <header className="flex items-center gap-1.5">
           {editingQuad === quadrant.key ? (

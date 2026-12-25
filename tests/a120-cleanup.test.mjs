@@ -1,6 +1,7 @@
 /**
  * A120: 외관·중복 정리 단위 테스트 (소스 계약 검증)
- *  - 다크 모드 프로젝트 카드: 하드코딩 #ffffff 바탕 제거, border-[3px] 제거, 상단 색 띠 + bg-white(테마 서피스) + border-line
+ *  - 다크 모드 프로젝트 카드: 하드코딩 #ffffff 바탕 제거, 카드 바탕은 bg-white(테마 서피스)
+ *  - A121: 네모 칸 테두리 두께 규칙 — 프로젝트·우선순위·회고 사분면·바인더 일간 좌우 = 3px, 아카이브·바인더 노트·회고 통계·자유 메모·상세 입력 박스 = 2px, 캘린더 루틴 미니 달력 = 1px 유지
  *  - QuickCreateModal 단일 생성 경로: QuickAddPopover 제거, CalendarTab 의 모든 생성 진입이 openQuickCreate
  *  - 죽은 코드 제거: ModeChips showColorPalette / 분류 색 팔레트
  *  - 알림 종 중복 2→1: AppShell 알림함 버튼 1개
@@ -31,13 +32,16 @@ function test(name, fn) {
   }
 }
 
-/* ── 1. 다크 모드 프로젝트 카드 대비 ── */
-test("프로젝트 카드: 하드코딩 #ffffff 바탕 제거 + border-[3px] 제거 + 상단 색 띠", () => {
+/* ── 1. 다크 모드 프로젝트 카드 대비 + A121 3px 테두리 원복 ── */
+test("프로젝트 카드: 하드코딩 #ffffff 바탕 제거 + 4면 border-[3px] 컬러 테두리 + 상단 색 띠 없음", () => {
   const src = read("src/components/projects/ProjectsTab.tsx");
   assert.equal(/color-mix\(in srgb, \$\{pastel\.line\} 3%, #ffffff\)/.test(src), false, "흰색 고정 바탕이 남아 있으면 다크에서 글자가 묻힙니다");
-  assert.equal(src.includes("border-[3px]"), false, "두꺼운 3px 테두리가 남아 있습니다");
-  assert.match(src, /data-project-accent=\{project\.id\}/);
-  assert.match(src, /rounded-2xl border border-line bg-white px-3\.5 py-3 shadow-soft/);
+  assert.equal(src.includes("data-project-accent"), false, "상단 1줄 색 띠가 남아 있습니다");
+  assert.equal((src.match(/border-\[3px\]/g) ?? []).length, 4, "프로젝트 카드·Inbox·일정 카드·루틴 카드·우선순위 사분면에 3px 테두리가 있어야 합니다");
+  assert.match(src, /style=\{\{ borderColor: pastel\.line \}\}/);
+  assert.match(src, /rounded-2xl border-\[3px\] bg-white px-3\.5 py-3 shadow-soft/);
+  assert.match(src, /rounded-2xl border-\[3px\] border-ink-300\/65 bg-white px-3 py-3/);
+  assert.match(src, /min-h-\[10\.5rem\] rounded-2xl border-\[3px\] px-3 py-2\.5/);
   assert.match(src, /text-ink-900">\{project\.title\}/);
 });
 
@@ -49,15 +53,62 @@ test("다크 모드 토큰: 카드 서피스(--c-white)·선(--c-line)·글자(-
   assert.match(dark, /--c-line:\s*56 56 64;/);
 });
 
-test("ScheduleCard·우선순위 사분면·ReviewTab 카드: 두꺼운 테두리(border-[3px]·border-2) 제거", () => {
+test("ScheduleCard·우선순위 사분면·ReviewTab 사분면: 4면 border-[3px] 컬러 테두리", () => {
   const sched = read("src/components/projects/ScheduleCard.tsx");
-  assert.equal(sched.includes("border-[3px]"), false);
-  assert.match(sched, /border-line bg-white hover:border-paper-400/);
+  assert.match(sched, /border-\[3px\] px-3\.5 py-3 transition/);
+  assert.match(sched, /border-ink-300\/65 bg-white\/70 hover:border-ink-400\/80/);
   const tone = read("src/components/common/tone.ts");
-  assert.equal(/panel: "bg-white border-(red|blue|emerald)-500"/.test(tone), false);
+  assert.match(tone, /panel: "bg-white border-red-500"/);
+  assert.match(tone, /panel: "bg-white border-blue-500"/);
+  assert.match(tone, /panel: "bg-white border-emerald-500"/);
+  assert.match(tone, /panel: "bg-white border-paper-400"/);
   const review = read("src/components/review/ReviewTab.tsx");
-  assert.equal(review.includes("border-[3px]"), false);
-  assert.equal(review.includes("rounded-2xl border-2 bg-white"), false);
+  assert.equal((review.match(/rounded-2xl border-\[3px\] bg-white p-4 shadow-soft/g) ?? []).length, 4, "회고 4사분면 모두 3px 테두리여야 합니다");
+  assert.match(review, /rounded-2xl border-2 bg-white p-4 shadow-soft transition-colors/);
+  assert.match(review, /rounded-2xl border-2 border-paper-400 bg-white px-3\.5 py-2\.5/);
+});
+
+test("A121: 아카이브 카드·목록 항목은 4면 border-2 분류 색 테두리", () => {
+  const card = read("src/components/archive/ArchiveCard.tsx");
+  assert.match(card, /relative overflow-hidden rounded-2xl border-2 bg-white transition/);
+  assert.match(card, /style=\{selected \? undefined : \{ borderColor: style\.border \}\}/);
+  const tab = read("src/components/archive/ArchiveTab.tsx");
+  assert.match(tab, /group relative flex items-center gap-2 rounded-xl border-2 px-2\.5 py-2 transition/);
+  assert.match(tab, /style=\{isSelected \? undefined : \{ borderColor: style\.border \}\}/);
+  const look = read("src/state/archive-look.tsx");
+  assert.equal((look.match(/border: "color-mix\(in srgb, var\(--pastel-/g) ?? []).length, 10, "열 가지 분류 색 모두 2px 테두리 색을 가져야 합니다");
+});
+
+test("A121: 바인더 일간 좌우 칸은 border-[3px], 노트 카드는 border-2, 루틴 미니 달력은 1px 유지 + 크기 축소", () => {
+  const binder = read("src/components/binder/BinderTab.tsx");
+  assert.equal((binder.match(/rounded-2xl border-\[3px\] border-paper-400/g) ?? []).length, 3, "일간 일기 칸·빈 칸·이 날의 일정·할 일 칸이 3px 테두리여야 합니다");
+  assert.match(binder, /flex cursor-pointer flex-col rounded-2xl border-2 px-3\.5 py-3 text-left transition hover:border-ink-400/);
+  assert.match(binder, /rounded-2xl border-2 border-paper-400 px-4 py-3/);
+  const month = read("src/components/calendar/MonthView.tsx");
+  assert.match(month, /rounded-2xl border border-\[#cbd5e1\] p-2"/, "루틴 미니 달력 테두리는 1px 그대로여야 합니다");
+  assert.equal(month.includes("border-2 border-[#cbd5e1]"), false);
+  assert.match(month, /h-\[1\.35rem\] xl:h-\[1\.2rem\]/);
+  assert.match(month, /h-\[1\.35rem\] items-center justify-center rounded-md text-\[calc\(12px\*var\(--fs\)\)\] tabular-nums transition xl:h-\[1\.2rem\] xl:text-\[calc\(11px\*var\(--fs\)\)\]/);
+  const side = read("src/components/calendar/MonthSidePanel.tsx");
+  assert.equal(side.includes("border-[3px]"), false);
+  assert.equal(side.includes("border-2"), false);
+  const cal = read("src/components/calendar/CalendarTab.tsx");
+  assert.match(cal, /mt-2 grid grid-cols-2 items-start gap-1\.5/);
+  assert.match(cal, /w-\[20rem\] flex-none xl:block" data-month-routine-panel="true"/);
+});
+
+test("A121: 상세·편집창의 일시·분류·프로젝트 입력 박스는 border-2", () => {
+  for (const rel of [
+    "src/components/detail/TaskDetail.tsx",
+    "src/components/detail/EventDetail.tsx",
+    "src/components/editors/QuickCreateModal.tsx",
+  ]) {
+    const src = read(rel);
+    assert.match(src, /rounded-xl border-2 border-paper-400 bg-white px-3 py-2 text-\[calc\(12\.5px\*var\(--fs\)\)\]/, `${rel}: 분류·프로젝트 박스가 2px가 아닙니다`);
+    assert.match(src, /space-y-2 rounded-xl border-2 border-paper-400 bg-white p-3/, `${rel}: 일시 박스가 2px가 아닙니다`);
+    assert.equal(src.includes("rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]"), false, `${rel}: 1px 분류·프로젝트 박스가 남아 있습니다`);
+    assert.equal(src.includes("space-y-2 rounded-xl border border-paper-300 bg-white p-3"), false, `${rel}: 1px 일시 박스가 남아 있습니다`);
+  }
 });
 
 /* ── 2. QuickCreateModal 단일 생성 경로 ── */

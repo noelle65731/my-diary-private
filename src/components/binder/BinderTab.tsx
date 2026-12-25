@@ -1385,7 +1385,7 @@ function DailyView({
   if (!entry) {
     return (
       <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-paper-300 px-6 py-14 text-center">
+        <div data-binder-day-empty="true" className="flex flex-col items-center justify-center rounded-2xl border-[3px] border-paper-400 px-6 py-14 text-center">
           <BookIcon size={26} className="text-ink-300" />
           <p className="mt-3 text-[calc(16px*var(--fs))] font-medium text-ink-900">{formatFullKo(day)}</p>
           <p className="mt-1 text-[calc(15px*var(--fs))] text-ink-500">{holiday ? `${holiday} · ` : ""}오늘의 첫 줄을 남겨 보세요.</p>
@@ -1410,7 +1410,7 @@ function DailyView({
 
   return (
     <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-      <div className="overflow-hidden rounded-2xl border border-paper-300">
+      <div data-binder-day-journal="true" className="overflow-hidden rounded-2xl border-[3px] border-paper-400">
         <div className="flex items-center justify-between gap-2 border-b border-paper-300 px-4 py-2">
           <div className="flex items-center gap-1.5">
             <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[calc(14px*var(--fs))] text-ink-600">{entry.kind}</span>
@@ -1511,7 +1511,7 @@ function DailyView({
 
       <div className="space-y-3">
         {showSchedule ? <DaySchedule events={dayEvents} tasks={dayTasks} /> : null}
-        <div className="rounded-2xl border border-paper-300 px-4 py-3">
+        <div data-binder-day-others="true" className="rounded-2xl border-2 border-paper-400 px-4 py-3">
           <h3 className="mb-1.5 text-[calc(14.5px*var(--fs))] text-ink-500">이 날의 다른 기록</h3>
           <div className="space-y-1">
             {diaries
@@ -1540,7 +1540,7 @@ function DaySchedule({ events, tasks }: { events: CalendarEvent[]; tasks: Projec
   const waiting = rest.filter((task) => task.status === "대기 중");
   const total = events.length + tasks.length;
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-paper-300 px-3.5 py-3">
+    <div data-binder-day-schedule="true" className="flex min-h-0 flex-1 flex-col rounded-2xl border-[3px] border-paper-400 px-3.5 py-3">
       <div className="flex flex-none items-baseline justify-between gap-2">
         <h3 className="text-[calc(15px*var(--fs))] font-semibold text-ink-900">이 날의 일정 · 할 일</h3>
         <span className="text-[calc(13px*var(--fs))] tabular-nums text-ink-500">
@@ -1702,8 +1702,8 @@ function NotesView({
                   }
                 }}
                 className={cn(
-                  "flex cursor-pointer flex-col rounded-2xl border px-3.5 py-3 text-left transition hover:border-paper-400",
-                  note.favorite ? "border-ink-900/25 bg-paper-100/60" : "border-paper-300",
+                  "flex cursor-pointer flex-col rounded-2xl border-2 px-3.5 py-3 text-left transition hover:border-ink-400",
+                  note.favorite ? "border-ink-700/55 bg-paper-100/60" : "border-paper-400",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">

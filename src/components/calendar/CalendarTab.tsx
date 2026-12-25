@@ -1009,7 +1009,7 @@ export function CalendarTab() {
                 닫기
               </button>
             </div>
-            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
               {routineTemplates.length === 0 ? (
                 <button
                   type="button"
@@ -1344,7 +1344,7 @@ export function CalendarTab() {
       ) : null}
 
       {view === "month" && !monthRoutineCollapsed ? (
-        <div className="relative sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[18.25rem] flex-none xl:block" data-month-routine-panel="true">
+        <div className="relative sticky top-12 hidden max-h-[calc(100dvh-6.5rem)] w-[20rem] flex-none xl:block" data-month-routine-panel="true">
           <aside className="side-panel max-h-[calc(100dvh-6.5rem)] w-full overflow-y-auto pb-8 pl-2">
             <h3 className="mb-2 text-[calc(17px*var(--fs))] font-semibold text-ink-900">이번 달</h3>
             <div className="mb-4 border-b border-paper-200 pb-3">
@@ -1374,7 +1374,7 @@ export function CalendarTab() {
               <h3 className="text-[calc(16px*var(--fs))] font-semibold text-ink-900">루틴</h3>
               <span className="text-[calc(13px*var(--fs))] text-ink-400">칸을 눌러 체크</span>
             </div>
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-2 grid grid-cols-2 items-start gap-1.5">
               {routineTemplates.length === 0 ? (
                 <button
                   type="button"

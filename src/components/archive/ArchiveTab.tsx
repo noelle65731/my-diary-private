@@ -806,13 +806,15 @@ export function ArchiveTab() {
                       if (target?.closest("[data-archive-row-check], [data-archive-row-pin], [data-archive-card-menu], .trash-btn, a")) return;
                       startCardDrag(event, item);
                     }}
+                    /* A121: 목록 보기의 아카이브 항목도 카드 보기와 같은 4면 2px 분류 색 테두리 */
+                    style={isSelected ? undefined : { borderColor: style.border }}
                     className={cn(
-                      "group relative flex items-center gap-2 rounded-xl border px-2.5 py-2 transition",
+                      "group relative flex items-center gap-2 rounded-xl border-2 px-2.5 py-2 transition",
                       isSelected
                         ? "border-ink-900 bg-paper-200/70 ring-1 ring-ink-900"
                         : item.favorite
-                          ? "border-ink-900/25 bg-paper-100/60 hover:border-paper-400"
-                          : "border-paper-300 bg-white hover:border-paper-400",
+                          ? "bg-paper-100/60"
+                          : "bg-white",
                     )}
                   >
                     <button

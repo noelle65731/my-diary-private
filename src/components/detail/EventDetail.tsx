@@ -455,7 +455,7 @@ function EventDetailInner({
 
         {/* 분류(왼쪽) ↔ 프로젝트(오른쪽) */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
+          <label className="flex items-center justify-between gap-2 rounded-xl border-2 border-paper-400 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
             <span className="flex-none whitespace-nowrap text-ink-500">분류</span>
             <select
               value={draft.category}
@@ -474,7 +474,7 @@ function EventDetailInner({
               <option value="__new__">+ 새로 만들기</option>
             </select>
           </label>
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
+          <label className="flex items-center justify-between gap-2 rounded-xl border-2 border-paper-400 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
             <span className="flex-none whitespace-nowrap text-ink-500">프로젝트</span>
             <span className="flex min-w-0 items-center gap-1.5">
               {selectedProject ? (
@@ -506,7 +506,7 @@ function EventDetailInner({
 
         {/* 인라인 새 분류 / 새 프로젝트 */}
         {creatingCat ? (
-          <div className="flex items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-xl border-2 border-paper-300 bg-paper-50 px-2.5 py-1.5">
             <input
               autoFocus
               value={newCatName}
@@ -525,7 +525,7 @@ function EventDetailInner({
           </div>
         ) : null}
         {creatingProj ? (
-          <div className="flex items-center gap-1.5 rounded-xl border border-paper-300 bg-paper-50 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-xl border-2 border-paper-300 bg-paper-50 px-2.5 py-1.5">
             <input
               autoFocus
               value={newProjName}
@@ -545,7 +545,7 @@ function EventDetailInner({
         ) : null}
 
         {/* 일시 카드 (단일 줄) — 주간 목표·메모 유형은 날짜 한 줄만 (A117 B17) */}
-        <div className="space-y-2 rounded-xl border border-paper-300 bg-white p-3">
+        <div className="space-y-2 rounded-xl border-2 border-paper-400 bg-white p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">{isScheduled ? "일시" : "날짜"}</span>
             <div className="flex items-center gap-1.5">
