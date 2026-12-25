@@ -20,6 +20,7 @@ import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colo
 import { CheckIcon, PlayTriIcon, StarIcon } from "@/components/icons";
 import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { filterSelectableProjects } from "@/lib/project-select";
+import { addDaysYmd, parseQuickNaturalInput, type QuickNaturalHint, type QuickNaturalRepeat, type QuickNaturalReminder } from "@/lib/quick-natural";
 import type { TaskCategory, TaskStatus } from "@/lib/types";
 
 import { ENTRY_THEME, wrapMemoSelection as wrapSelection } from "@/components/editors/entry-theme";
@@ -117,6 +118,79 @@ export function QuickCreateModal({
   // 선택된 알림 목록
   const [selectedPresetIds, setSelectedPresetIds] = useState<string[]>([]);
   const [customAlarmAt, setCustomAlarmAt] = useState("");
+
+  /** A123: 제목 한 줄에서 읽은 자연어 힌트 — 미리보기 칩으로만 보여 주고, 탭해야 적용합니다. */
+  const natural = useMemo(
+    () => (tab !== "routine" && title.trim() ? parseQuickNaturalInput(title, today, { categories }) : null),
+    [tab, title, today, categories],
+  );
+  const [appliedNaturalKeys, setAppliedNaturalKeys] = useState<string[]>([]);
+  useEffect(() => {
+    setAppliedNaturalKeys([]);
+  }, [title]);
+  const naturalHints = natural ? natural.hints.filter((hint) => !appliedNaturalKeys.includes(hint.key)) : [];
+
+  /** 자연어 힌트 칩을 눌렀을 때만 해당 입력칸에 반영합니다(강제 덮어쓰기 없음). */
+  const applyNaturalHint = (hint: QuickNaturalHint) => {
+    if (hint.kind === "date") {
+      const value = String(hint.value);
+      setDate(value);
+      if (tab === "event" && (!endDate || endDate === today || endDate < value)) setEndDate(value);
+    } else if (hint.kind === "time") {
+      if (Array.isArray(hint.value)) {
+        setStartTime(String(hint.value[0] ?? ""));
+        setEndTime(String(hint.value[1] ?? ""));
+      } else {
+        setStartTime(String(hint.value));
+      }
+    } else if (hint.kind === "due") {
+      const pair = Array.isArray(hint.value) ? hint.value : [String(hint.value), ""];
+      setTab("task");
+      setDue(String(pair[0] ?? ""));
+      setDueTime(String(pair[1] ?? ""));
+    } else if (hint.kind === "repeat") {
+      const repeat = hint.value as QuickNaturalRepeat;
+      setShowRepeat(true);
+      if (repeat.freq === "daily") {
+        setRepeatFreq("daily");
+        setRepeatWeekdays([]);
+      } else if (repeat.freq === "monthly") {
+        setRepeatFreq("monthly");
+        setRepeatWeekdays([]);
+      } else {
+        setRepeatFreq("weekly");
+        setRepeatWeekdays(repeat.weekdays && repeat.weekdays.length > 0 ? repeat.weekdays : defaultWeeklyWeekdays(date));
+      }
+    } else if (hint.kind === "priority") {
+      const value = hint.value as unknown as { urgent: boolean; important: boolean };
+      setUrgent(Boolean(value.urgent));
+      setImportant(Boolean(value.important));
+    } else if (hint.kind === "reminder") {
+      const reminder = hint.value as QuickNaturalReminder;
+      const baseDay = due || date || today;
+      const baseClock = (due ? dueTime : startTime) || dueTime || startTime || "09:00";
+      let remindDate = baseDay;
+      let remindClock = baseClock;
+      if (reminder.kind === "before") {
+        const anchor = new Date(`${baseDay}T${baseClock}:00`);
+        if (!Number.isNaN(anchor.getTime())) {
+          const target = new Date(anchor.getTime() - reminder.minutesBefore * 60000);
+          remindDate = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}-${String(target.getDate()).padStart(2, "0")}`;
+          remindClock = `${String(target.getHours()).padStart(2, "0")}:${String(target.getMinutes()).padStart(2, "0")}`;
+        }
+      } else {
+        remindDate = addDaysYmd(baseDay, reminder.offsetDays);
+        remindClock = reminder.time;
+      }
+      setCustomAlarmAt(`${remindDate}T${remindClock}`);
+      setShowAlarm(true);
+    } else if (hint.kind === "category") {
+      setCategory(String(hint.value) as TaskCategory);
+    } else if (hint.kind === "kind") {
+      setTab(hint.value === "task" ? "task" : "event");
+    }
+    setAppliedNaturalKeys((current) => (current.includes(hint.key) ? current : [...current, hint.key]));
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -573,6 +647,26 @@ export function QuickCreateModal({
             className="min-w-0 flex-1 bg-transparent text-[calc(19px*var(--fs))] font-bold text-ink-900 outline-none placeholder:text-ink-300"
           />
         </div>
+
+        {/* A123: 제목 한 줄에서 읽은 힌트 미리보기 — 누르면 그 칸에 적용됩니다. */}
+        {naturalHints.length > 0 ? (
+          <div data-quick-natural-chips="true" className="mt-1.5 flex flex-wrap items-center gap-1">
+            <span className="text-[calc(12px*var(--fs))] text-ink-400">읽은 힌트</span>
+            {naturalHints.map((hint) => (
+              <button
+                key={hint.key}
+                type="button"
+                data-quick-natural-chip={hint.kind}
+                onClick={() => applyNaturalHint(hint)}
+                className="rounded-full border border-paper-300 bg-paper-50 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-500 hover:text-ink-900"
+              >
+                {hint.kind === "repeat" && (hint.value as QuickNaturalRepeat).freq === "biweekly"
+                  ? `${hint.label} (매주로 저장)`
+                  : hint.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {/* 분류(왼쪽) ↔ 프로젝트(오른쪽) 캡슐 + 새로 만들기 */}
         {tab !== "routine" ? (

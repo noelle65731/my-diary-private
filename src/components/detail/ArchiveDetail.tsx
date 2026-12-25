@@ -38,6 +38,8 @@ import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
 import { useArchiveSend } from "@/components/archive/use-archive-send";
 import { ArchiveSendDialog } from "@/components/archive/ArchiveSendDialog";
 import { ArrowUpRightIcon, CalendarIcon, CopyIcon, ListIcon, PinIcon, StarIcon, TrashIcon } from "@/components/icons";
+import { draftStorageKey, isDocLike, useDraftAutosave } from "@/lib/draft-autosave";
+import { DraftRecoveryBanner } from "@/components/common/DraftRecoveryBanner";
 
 /**
  * A118 (안 B · 초미니멀 읽기 중심형) 아카이브 상세.
@@ -106,6 +108,20 @@ function ArchiveDetailInner({
   const [doc, setDoc] = useState<Doc>(() => docFromMarkdown(entry.body));
   const docSaved = useRef(docToMarkdown(doc));
 
+  /** A123: 작성 중 글 날아감 방지 — 미저장 초안을 localStorage 에 백업하고 다시 열 때 복구 제안 */
+  const draftKey = draftStorageKey("archive", { id: entry.id });
+  const draftBackup = useDraftAutosave({
+    storageKey: draftKey,
+    data: { draft, doc },
+    initial: { draft: archiveFormFromEntry(entry), doc: docFromMarkdown(entry.body) },
+    itemUpdatedAt: entry.updatedAt ?? null,
+    hasContent: (d) => Boolean(d.draft.title.trim() || docToMarkdown(d.doc).trim() || d.draft.tags.length),
+    onResume: (d) => {
+      (Object.keys(d.draft) as (keyof ArchiveForm)[]).forEach((key) => set(key, d.draft[key]));
+      setDoc(isDocLike(d.doc) ? d.doc : docFromMarkdown(entry.body));
+    },
+  });
+
   useEffect(() => {
     let alive = true;
     void fetchBody("archive", entry.id).then((payload) => {
@@ -136,6 +152,7 @@ function ArchiveDetailInner({
       if (!ok) return false;
       docSaved.current = docToMarkdown(doc);
     }
+    draftBackup.clear();
     return true;
   };
 
@@ -222,6 +239,7 @@ function ArchiveDetailInner({
                 tone="danger"
                 aria-label="삭제 (휴지통으로)"
                 onClick={() => {
+                  draftBackup.clear();
                   void remove("archive", entry.id);
                   onCloseDetail();
                 }}
@@ -234,6 +252,11 @@ function ArchiveDetailInner({
       }
     >
       <SheetBar color={theme.bar} kind="archive" />
+      {draftBackup.pendingSavedAt ? (
+        <div className="px-4 pt-2 sm:px-6">
+          <DraftRecoveryBanner savedAt={draftBackup.pendingSavedAt} onResume={draftBackup.resume} onDiscard={draftBackup.discard} />
+        </div>
+      ) : null}
 
       <div className="px-4 pb-5 pt-2.5 sm:px-6">
         <SheetHeaderRow

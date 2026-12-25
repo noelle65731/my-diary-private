@@ -26,6 +26,7 @@ import {
 import { holidayName } from "@/lib/holidays";
 import { scrollTodayIntoCenter } from "@/lib/scroll-today";
 import { useTodayISO } from "@/lib/use-today";
+import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
 import { cn, truncate } from "@/lib/utils";
 import type { BinderEntry, ProjectTask } from "@/lib/types";
 import { previewText, renderMarkdown } from "@/lib/markdown";
@@ -210,6 +211,17 @@ export function BinderTab() {
       : view === "daily"
         ? isSameISO(cursor, today)
         : cursor.slice(0, 7) === today.slice(0, 7);
+
+  /** A123: 좌우 스와이프 — 주간 7일 · 노트 월 · 일간 1일(버튼과 같은 이동) */
+  const shiftBinder = (direction: number) => {
+    if (view === "weekly") setCursor((current) => addDaysISO(current, direction * 7));
+    else if (view === "notes") setCursor((current) => addMonthsISO(current, direction));
+    else if (view === "daily") setCursor((current) => addDaysISO(current, direction));
+  };
+  const swipeHandlers = useHorizontalSwipe({
+    onSwipe: (direction) => shiftBinder(-direction),
+    enabled: view === "weekly" || view === "daily" || view === "notes",
+  });
   const lastWeekStart = addDaysISO(weekStart, -7);
   const lastWeekDays = weekDays(lastWeekStart, settings.weekStartsOn);
   const dayEntry = (day: string) => diaries.find((entry) => entry.date === day) ?? null;
@@ -288,7 +300,7 @@ export function BinderTab() {
 
   return (
     /* A41: PC에서도 마지막 줄(토요일 칸 등)이 하단 탭 바에 가리지 않게 넉넉한 아래 여백을 둡니다. */
-    <div className="pb-24 md:pb-28" ref={rootRef} data-binder-root="true">
+    <div className="pb-24 md:pb-28" ref={rootRef} data-binder-root="true" {...swipeHandlers}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="order-1 min-w-0 flex-1 sm:flex-none">
           {/* A63(B11): 영어 제목을 한글로, 부제와 제목에 같은 문구가 두 번 나오지 않게 정리합니다. */}

@@ -25,6 +25,8 @@ import { useArchiveLook } from "@/state/archive-look";
 import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
 import { docEqual, docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { CalendarIcon, PinIcon, StarIcon } from "@/components/icons";
+import { draftStorageKey, isDocLike, useDraftAutosave } from "@/lib/draft-autosave";
+import { DraftRecoveryBanner } from "@/components/common/DraftRecoveryBanner";
 
 export interface ArchiveDraft {
   kind?: ArchiveKind;
@@ -128,6 +130,19 @@ function ArchiveEditorInner({
   const [photoOpen, setPhotoOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
+  /** A123: 작성 중 글 날아감 방지 — 미저장 초안을 localStorage 에 백업하고 다시 열 때 복구 제안 */
+  const draftKey = draftStorageKey("archive", { id: archiveId, date: draft?.date ?? null, kind: draft?.kind ?? null });
+  const draftBackup = useDraftAutosave({
+    storageKey: draftKey,
+    data: { form, doc },
+    initial: { form: initialRef.current, doc: initialDoc.current },
+    itemUpdatedAt: existing?.updatedAt ?? null,
+    hasContent: (d) => Boolean(d.form.title.trim() || docToMarkdown(d.doc).trim() || d.form.tags.length || d.form.photos.length),
+    onResume: (d) => {
+      setForm({ ...(initialRef.current as typeof d.form | null ?? d.form), ...d.form });
+      setDoc(isDocLike(d.doc) ? d.doc : docFromMarkdown(""));
+    },
+  });
 
   useEffect(() => {
     if (!archiveId) return;
@@ -184,10 +199,12 @@ function ArchiveEditorInner({
       const ok = await saveBody("archive", id, doc);
       initialDoc.current = doc;
       if (!ok) {
+        draftBackup.clear();
         setError("메모 서식을 저장하지 못했습니다. 글은 저장되었습니다.");
         return true;
       }
     }
+    draftBackup.clear();
     return true;
   };
 
@@ -239,7 +256,7 @@ function ArchiveEditorInner({
               return ok;
             })
           }
-          onDelete={existing ? () => void remove("archive", existing.id).then(onClose) : undefined}
+          onDelete={existing ? () => void remove("archive", existing.id).then(() => { draftBackup.clear(); onClose(); }) : undefined}
           onRestore={existing ? () => void update("archive", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
           saveLabel="저장"
@@ -247,6 +264,11 @@ function ArchiveEditorInner({
       }
     >
       <SheetBar color={theme.bar} kind="archive" />
+      {draftBackup.pendingSavedAt ? (
+        <div className="px-4 pt-2 sm:px-6">
+          <DraftRecoveryBanner savedAt={draftBackup.pendingSavedAt} onResume={draftBackup.resume} onDiscard={draftBackup.discard} />
+        </div>
+      ) : null}
 
       <div className="px-4 pb-5 pt-2.5 sm:px-6">
         <SheetHeaderRow

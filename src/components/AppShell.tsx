@@ -6,6 +6,7 @@ import { useUi, type TabKey } from "@/state/ui";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/date";
 import { useTodayISO } from "@/lib/use-today";
+import { useOnlineStatus } from "@/lib/use-online";
 import {
   ArchiveIcon,
   BellIcon,
@@ -82,6 +83,9 @@ export function AppShell() {
   /** A122: 자정이 지나면 오늘 기준 화면을 다시 그립니다. */
   const today = useTodayISO();
   const { status, loading, fatalError, demo, resourceErrors, refresh, data, canUndo, canRedo, undoLabel, redoLabel, undo, redo } = useData();
+  /** A123: 오프라인일 때만 조용한 안내 배지를 띄웁니다. */
+  const online = useOnlineStatus();
+  const { offlinePending } = useData();
   const { tab, setTab, requestReset, setSearchOpen, setBulkOpen, openTrash, setSettingsOpen, toasts, dismissToast, quickCreate, openQuickCreate, closeQuickCreate, openItem, calendarCursor, binderCursor, projectContext } = useUi();
   const { triggeredCount, pendingCount } = useReminders();
   const focusTimer = useFocusTimer();
@@ -613,6 +617,17 @@ export function AppShell() {
         seq={quickCreate?.seq ?? 0}
         onClose={closeQuickCreate}
       />
+
+      {/* A123: 오프라인 — 연결되면 자동 저장. 온라인일 때는 아예 그리지 않습니다. */}
+      {!online ? (
+        <div
+          role="status"
+          data-offline-badge="true"
+          className="pointer-events-none fixed left-1/2 top-[calc(0.6rem+env(safe-area-inset-top))] z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50/95 px-3 py-1 text-[calc(12.5px*var(--fs))] font-medium text-amber-800 shadow-soft backdrop-blur"
+        >
+          오프라인 — 연결되면 자동 저장{offlinePending > 0 ? ` (${offlinePending}건 대기)` : ""}
+        </div>
+      ) : null}
 
       <div className="pointer-events-none fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[min(92vw,26rem)] -translate-x-1/2 flex-col gap-2 md:inset-x-8 md:bottom-6 md:left-auto md:translate-x-0">
         {toasts.map((toast) => (

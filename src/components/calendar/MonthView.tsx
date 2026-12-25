@@ -31,6 +31,7 @@ import {
 } from "@/lib/day-order";
 import { pushToast } from "@/lib/toast-bus";
 import { useTodayISO } from "@/lib/use-today";
+import { isInsideHorizontalScroller, isSwipeBlockedTarget } from "@/lib/use-horizontal-swipe";
 
 interface MonthViewProps {
   cursor: string;
@@ -177,6 +178,12 @@ export function MonthView({
 
   const onTouchStart = (event: React.TouchEvent<HTMLElement>) => {
     if (event.touches.length !== 1) {
+      swipeStart.current = null;
+      return;
+    }
+    /* A123: 입력창·끌고 있는 항목·가로 스크롤 영역에서 시작한 터치는 스와이프로 보지 않습니다. */
+    const target = event.target as HTMLElement;
+    if (isSwipeBlockedTarget(target) || isInsideHorizontalScroller(target)) {
       swipeStart.current = null;
       return;
     }

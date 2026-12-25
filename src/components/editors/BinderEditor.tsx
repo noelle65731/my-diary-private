@@ -22,6 +22,8 @@ import { BINDER_KINDS, type BinderEntry, type BinderKind } from "@/lib/types";
 import { docEqual, docFromMarkdown, docToMarkdown, emptyDoc, type Doc } from "@/lib/doc";
 import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
 import { CalendarIcon, PinIcon } from "@/components/icons";
+import { draftStorageKey, isDocLike, useDraftAutosave } from "@/lib/draft-autosave";
+import { DraftRecoveryBanner } from "@/components/common/DraftRecoveryBanner";
 
 export interface BinderDraft {
   date?: string;
@@ -121,6 +123,19 @@ function BinderEditorInner({
   const [tagOpen, setTagOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [projOpen, setProjOpen] = useState(false);
+  /** A123: 작성 중 글 날아감 방지 — 미저장 초안을 localStorage 에 백업하고 다시 열 때 복구 제안 */
+  const draftKey = draftStorageKey("binder", { id: entryId, date: draft?.date ?? null, kind: draft?.kind ?? null });
+  const draftBackup = useDraftAutosave({
+    storageKey: draftKey,
+    data: { form, doc },
+    initial: { form: initialForm.current, doc: initialDoc.current },
+    itemUpdatedAt: existing?.updatedAt ?? null,
+    hasContent: (d) => Boolean(d.form.title.trim() || docToMarkdown(d.doc).trim() || d.form.tags.length || d.form.photos.length),
+    onResume: (d) => {
+      setForm({ ...(initialForm.current as typeof d.form | null ?? d.form), ...d.form });
+      setDoc(isDocLike(d.doc) ? d.doc : docFromMarkdown(""));
+    },
+  });
 
   /** A45: 저장된 서식 문서를 먼저 읽어 옵니다 — 없으면 `기록 데이터`(마크다운)에서 만듭니다. */
   useEffect(() => {
@@ -176,10 +191,12 @@ function BinderEditorInner({
       const ok = await saveBody("binder", id, doc);
       initialDoc.current = doc;
       if (!ok) {
+        draftBackup.clear();
         setError("본문 서식을 저장하지 못했습니다. 글은 저장되었습니다.");
         return true;
       }
     }
+    draftBackup.clear();
     return true;
   };
 
@@ -225,7 +242,7 @@ function BinderEditorInner({
               return ok;
             })
           }
-          onDelete={existing ? () => void remove("binder", existing.id).then(onClose) : undefined}
+          onDelete={existing ? () => void remove("binder", existing.id).then(() => { draftBackup.clear(); onClose(); }) : undefined}
           onRestore={existing ? () => void update("binder", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
           saveLabel={existing ? "저장" : "추가"}
@@ -233,6 +250,11 @@ function BinderEditorInner({
       }
     >
       <SheetBar color={theme.bar} kind="binder" />
+      {draftBackup.pendingSavedAt ? (
+        <div className="px-4 pt-2 sm:px-6">
+          <DraftRecoveryBanner savedAt={draftBackup.pendingSavedAt} onResume={draftBackup.resume} onDiscard={draftBackup.discard} />
+        </div>
+      ) : null}
 
       <div className="px-4 pb-5 pt-2.5 sm:px-6">
         <SheetHeaderRow

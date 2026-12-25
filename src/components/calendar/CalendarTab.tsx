@@ -57,6 +57,7 @@ import { RoutineEditor } from "@/components/editors/RoutineEditor";
 import { useConvert } from "@/state/convert";
 import { scrollTodayIntoCenter } from "@/lib/scroll-today";
 import { nextRetapView } from "@/lib/tab-rules";
+import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
 import { useTodayISO } from "@/lib/use-today";
 
 /**
@@ -435,6 +436,12 @@ export function CalendarTab() {
     setCursor((current) => addDaysISO(current, direction));
   };
 
+  /** A123: 좌우 스와이프 — 주간·3일·일간만(월간은 MonthView 자체 스와이프) */
+  const swipeHandlers = useHorizontalSwipe({
+    onSwipe: (direction) => step(-direction),
+    enabled: view === "week" || view === "three" || view === "day",
+  });
+
   const openEvent = (id: string) => setEventEditor({ open: true, id });
   const openTask = (id: string) => setTaskId(id);
   const createEvent = (date: string, time?: string | null, endTime?: string | null) =>
@@ -766,7 +773,7 @@ export function CalendarTab() {
   return (
     /* A41: 툴바는 사이드 패널과 같은 줄 밖에 — 월간(루틴 패널)↔일간(패널 없음)을 오가도
        뷰 전환 스위치가 같은 자리에 있습니다. */
-    <div className="flex min-h-0 flex-1 flex-col" ref={rootRef} data-calendar-root="true">
+    <div className="flex min-h-0 flex-1 flex-col" ref={rootRef} data-calendar-root="true" {...swipeHandlers}>
       {/* A92: RowDay 스타일 1줄 압축 툴바 — 중복 도구(검색·일괄 관리·휴지통)는 상단 바 사용 */}
       <div data-calendar-header="true" className="flex flex-none flex-wrap items-center gap-1.5 pb-1 sm:flex-nowrap sm:overflow-visible">
         <CalendarModeMenu

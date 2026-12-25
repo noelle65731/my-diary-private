@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon, StarIcon, XIcon } from "@/components/icons";
+import { useVisualViewportOffset } from "@/lib/use-visual-viewport";
 
 /* ─────────────────────────── overlay plumbing ─────────────────────────── */
 
@@ -149,6 +150,8 @@ export function Modal({
   hideHeader = false,
 }: ModalProps & { /** A105: 제목과 긴 부제를 한 줄에 말줄임하지 않고 두 줄로 나눠 보여 줍니다. */ stackHeader?: boolean }) {
   useOverlay(open, onClose);
+  /** A123: 아이폰 키보드가 올라오면 그 높이만큼 시트를 위로 올려 저장·툴바가 가리지 않게 합니다. */
+  const keyboardInset = useVisualViewportOffset(open);
   /** A16: 모바일에서 시트를 아래로 끌어내리면 닫힙니다 (내용이 맨 위일 때만). */
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const dragStart = useRef<number | null>(null);
@@ -170,7 +173,11 @@ export function Modal({
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
+        data-keyboard-inset={keyboardInset > 0 ? keyboardInset : undefined}
+        style={keyboardInset > 0 ? { bottom: keyboardInset, transition: "bottom 0.15s ease-out" } : undefined}
+      >
         <button
           type="button"
           aria-label="닫기"

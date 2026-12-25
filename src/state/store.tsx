@@ -758,11 +758,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setOfflinePending(readQueue().length);
-    const onOnline = () => void flushQueue();
+    /** A123: 연결이 돌아오면 대기 중인 쓰기를 먼저 흘려보내고, 화면을 조용히 새로고침합니다(한 번만 — 이벤트는 상태가 바뀔 때만 옵니다). */
+    const onOnline = () => {
+      void flushQueue().then(() => refreshQuiet());
+    };
     window.addEventListener("online", onOnline);
-    if (navigator.onLine) void flushQueue();
+    if (typeof navigator !== "undefined" && navigator.onLine) void flushQueue();
     return () => window.removeEventListener("online", onOnline);
-  }, [flushQueue]);
+  }, [flushQueue, refreshQuiet]);
 
   const login = useCallback(async (password: string) => {
     try {

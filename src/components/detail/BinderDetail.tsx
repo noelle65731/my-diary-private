@@ -30,6 +30,8 @@ import { notionPageUrl, cn } from "@/lib/utils";
 import { PhotoEditor, PhotoGallery } from "@/components/common/PhotoField";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { ArrowUpRightIcon, CalendarIcon, CopyIcon, PinIcon, TrashIcon } from "@/components/icons";
+import { draftStorageKey, isDocLike, useDraftAutosave } from "@/lib/draft-autosave";
+import { DraftRecoveryBanner } from "@/components/common/DraftRecoveryBanner";
 
 interface BinderForm {
   title: string;
@@ -123,6 +125,20 @@ function BinderDetailInner({
   const [doc, setDoc] = useState<Doc>(() => docFromMarkdown(entry.body));
   const docSaved = useRef<string>(docToMarkdown(doc));
 
+  /** A123: 작성 중 글 날아감 방지 — 미저장 초안을 localStorage 에 백업하고 다시 열 때 복구 제안 */
+  const draftKey = draftStorageKey("binder", { id: entry.id });
+  const draftBackup = useDraftAutosave({
+    storageKey: draftKey,
+    data: { draft, doc },
+    initial: { draft: formFromEntry(entry), doc: docFromMarkdown(entry.body) },
+    itemUpdatedAt: entry.updatedAt ?? null,
+    hasContent: (d) => Boolean(d.draft.title.trim() || docToMarkdown(d.doc).trim() || d.draft.tags.length),
+    onResume: (d) => {
+      (Object.keys(d.draft) as (keyof BinderForm)[]).forEach((key) => set(key, d.draft[key]));
+      setDoc(isDocLike(d.doc) ? d.doc : docFromMarkdown(entry.body));
+    },
+  });
+
   useEffect(() => {
     let alive = true;
     void fetchBody("binder", entry.id).then((payload) => {
@@ -153,6 +169,7 @@ function BinderDetailInner({
       if (!ok) return false;
       docSaved.current = docToMarkdown(doc);
     }
+    draftBackup.clear();
     return true;
   };
 
@@ -238,6 +255,7 @@ function BinderDetailInner({
                 tone="danger"
                 aria-label="삭제 (휴지통으로)"
                 onClick={() => {
+                  draftBackup.clear();
                   void remove("binder", entry.id);
                   onCloseDetail();
                 }}
@@ -250,6 +268,11 @@ function BinderDetailInner({
       }
     >
       <SheetBar color={theme.bar} kind="binder" />
+      {draftBackup.pendingSavedAt ? (
+        <div className="px-4 pt-2 sm:px-6">
+          <DraftRecoveryBanner savedAt={draftBackup.pendingSavedAt} onResume={draftBackup.resume} onDiscard={draftBackup.discard} />
+        </div>
+      ) : null}
 
       <div className="px-4 pb-5 pt-2.5 sm:px-6">
         <SheetHeaderRow
