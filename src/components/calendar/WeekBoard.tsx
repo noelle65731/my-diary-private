@@ -5,12 +5,14 @@ import type { BinderEntry, CalendarEvent, ModeFilter, ProjectTask, Routine } fro
 import { lunarLabel } from "@/lib/lunar";
 import { RoutineMemoModal, createLongPressTracker } from "@/components/calendar/RoutineMemoModal";
 import { dayRoleOf, diffDays, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { stripDdayFlag } from "@/lib/dday";
 import { useTodayISO } from "@/lib/use-today";
 import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone, toneVividColor } from "@/components/common/tone";
+import { PriorityBadgePicker } from "@/components/common/PriorityBadgePicker";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
 import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
@@ -1485,7 +1487,8 @@ export function WeekBoard({
                         const isDueDay = dayRoleOf(task, day) === "due";
                         const customTaskColor = taskColorOf(task.id);
                         const taskColor = toneForTask(task);
-                        const memoLine = task.memo ? task.memo.split(/\r?\n/)[0]!.trim() : "";
+                        /* A124: 숨김 dday 표시는 줄 메모로 새지 않게 걷어 냅니다. */
+                        const memoLine = stripDdayFlag(task.memo).split(/\r?\n/)[0]!.trim();
                         return (
                           <div
                             key={task.id}
@@ -1634,12 +1637,8 @@ export function WeekBoard({
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(11px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
                                 ) : null}
                                 {!narrow && priority !== "기타" ? (
-                                  <span
-                                    className={cn(
-                                      "h-[5px] w-[5px] flex-none rounded-full",
-                                      priority === "긴급·중요" ? "bg-red-500" : priority === "중요" ? "bg-blue-500" : "bg-emerald-500",
-                                    )}
-                                  />
+                                  /* A124: 색 점을 누르면 팝오버로 우선순위를 바로 바꿉니다(상위 버튼 안이라 span role=button). */
+                                  <PriorityBadgePicker task={task} variant="dot" />
                                 ) : null}
                                 {!narrow && waiting ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
@@ -1674,12 +1673,7 @@ export function WeekBoard({
                                     </span>
                                   ) : null}
                                   {priority !== "기타" ? (
-                                    <span
-                                      className={cn(
-                                        "h-[5px] w-[5px] rounded-full",
-                                        priority === "긴급·중요" ? "bg-red-500" : priority === "중요" ? "bg-blue-500" : "bg-emerald-500",
-                                      )}
-                                    />
+                                    <PriorityBadgePicker task={task} variant="dot" />
                                   ) : null}
                                   {waiting ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">대기</span>
@@ -1954,7 +1948,7 @@ export function WeekBoard({
                     const tone = toneForTask(task);
                     const ownerId = task.projectIds[0];
                     const projLine = ownerId ? pastelOf(ownerId).line : "";
-                    const memoLine = task.memo ? task.memo.split(/\r?\n/)[0]!.trim() : "";
+                    const memoLine = stripDdayFlag(task.memo).split(/\r?\n/)[0]!.trim();
                     return (
                       <li key={task.id} data-week-cell-task={task.id} className="flex items-start gap-2">
                         <button

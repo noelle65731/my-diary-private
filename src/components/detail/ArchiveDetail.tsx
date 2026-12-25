@@ -9,6 +9,7 @@ import {
   useCommitOnLeave,
   useDetailDraft,
   DateInputWithDay,
+  WeekdayBadge,
 } from "@/components/common/detail";
 import { Modal, StarRating } from "@/components/common/primitives";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
@@ -23,6 +24,7 @@ import {
 } from "@/components/editors/entry-sheet";
 import { ENTRY_THEME, entryTint } from "@/components/editors/entry-theme";
 import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
+import { sanitizeHref } from "@/lib/richtext";
 import {
   archiveFormFromEntry,
   archiveLegacyMemo,
@@ -183,12 +185,16 @@ function ArchiveDetailInner({
   const linkDomain = (() => {
     const value = draft.link.trim();
     if (!value) return "";
+    /* A124: `javascript:` 같은 위험한 주소는 링크로 만들지 않습니다. */
+    const safe = sanitizeHref(value);
+    if (!safe) return value.slice(0, 28);
     try {
-      return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).hostname.replace(/^www\./, "");
+      return new URL(safe).hostname.replace(/^www\./, "") || value.slice(0, 28);
     } catch {
       return value.slice(0, 28);
     }
   })();
+  const openLinkHref = sanitizeHref(draft.link);
 
   const copyText = async () => {
     const text = `${draft.title.trim()}\n\n${docToMarkdown(doc).trim()}`.trim();
@@ -429,6 +435,7 @@ function ArchiveDetailInner({
               onChange={(event) => set("endDate", event.target.value)}
               className="h-7 w-[8.8rem] min-w-[8.8rem] flex-1 rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500"
             />
+            <WeekdayBadge value={draft.endDate} />
             <span className="flex-none whitespace-nowrap font-medium text-ink-500">종료 시간</span>
             <input
               type="time"
@@ -513,9 +520,9 @@ function ArchiveDetailInner({
               aria-label="링크"
               className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2.5 py-1.5 text-[calc(13.5px*var(--fs))] outline-none focus:border-ink-500"
             />
-            {draft.link.trim() ? (
+            {draft.link.trim() && openLinkHref ? (
               <a
-                href={/^https?:\/\//i.test(draft.link.trim()) ? draft.link.trim() : `https://${draft.link.trim()}`}
+                href={openLinkHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-none whitespace-nowrap rounded-full px-2 py-1 text-[calc(12.5px*var(--fs))] font-medium text-ink-500 hover:bg-paper-200 hover:text-ink-900"

@@ -49,6 +49,8 @@ export interface TaskDraft {
   important?: boolean;
   hidden?: boolean;
   memo?: string;
+  /** A124: 복사 초안의 D-day 표시 상태 — 메모 글자에 `dday:1`을 섞지 않고 전달합니다. */
+  dday?: boolean;
   /** 수정해서 복사하기로 열었을 때 원본 본문 마크다운/서식 이어받기 */
   bodyMarkdown?: string;
   /** 수정해서 복사하기로 열었을 때 헤더 구분용 */
@@ -66,6 +68,8 @@ export interface EventDraft {
   kind?: CalendarKind;
   category?: CalendarCategory;
   memo?: string;
+  /** A124: 복사 초안의 D-day 표시 상태 */
+  dday?: boolean;
   bodyMarkdown?: string;
   favorite?: boolean;
   hidden?: boolean;

@@ -11,6 +11,7 @@ import { cn, categoryNameOf, matchesMode } from "@/lib/utils";
 import { eventPeriodIncludesDay, formatPeriod, formatShort, localDayOf, startOfWeekISO, taskPeriodIncludesDay, taskPeriodLabel, todayISO, weekdayKo, doneDateFor } from "@/lib/date";
 import { nextTaskStatus, taskStatusLabel, type BinderEntry, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine, type TaskCategory, type TaskDraft } from "@/lib/types";
 import { PRIORITY_TONES, priorityOf, routineTone, taskTone } from "@/components/common/tone";
+import { PriorityBadgePicker } from "@/components/common/PriorityBadgePicker";
 import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, ChevronRightIcon, InboxIcon, LockIcon, PencilIcon, PlayTriIcon, PlusIcon, RepeatIcon, TrashIcon } from "@/components/icons";
 import { ModeChips } from "@/components/common/ModeChips";
@@ -2365,12 +2366,9 @@ function TaskLine({
         >
           {task.title}
         </span>
-        {priority !== "기타" ? (
-          <span className={cn("flex-none rounded px-1 text-[calc(10.5px*var(--fs))] font-medium leading-4", PRIORITY_TONES[priority].badge)}>
-            {PRIORITY_TONES[priority].label}
-          </span>
-        ) : null}
       </button>
+      {/* A124: 배지는 버튼 밖으로 빼서 <button> 중첩 없이 탭하면 바로 우선순위를 바꿉니다. */}
+      {priority !== "기타" ? <PriorityBadgePicker task={task} /> : null}
       <ReminderBell resource="projects" targetId={task.id} size={11} compact />
       {taskDateLabel(task) ? (
         <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-600">
@@ -2872,9 +2870,6 @@ function PriorityView({
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[calc(15px*var(--fs))] text-ink-800">{task.title}</span>
                     <ReminderBell resource="projects" targetId={task.id} size={11} />
-                    {unclassified ? (
-                      <span className="flex-none text-[calc(12px*var(--fs))] font-normal leading-4 tracking-tight text-ink-300">우선순위 미정</span>
-                    ) : null}
                     {project ? (() => {
                       // A40: `진행` 탭 카드의 프로젝트 색(파스텔)과 똑같은 색의 배지.
                       const pastel = pastelOf(project.id);
@@ -2893,6 +2888,8 @@ function PriorityView({
                     })() : null}
                   </span>
                 </button>
+                {/* A124: 사분면 항목에서도 배지를 눌러 바로 다른 우선순위로 옮길 수 있습니다(미정 포함). */}
+                <PriorityBadgePicker task={task} className="mt-[2px]" />
                 <span className="flex-none text-[calc(13.5px*var(--fs))] tabular-nums text-ink-400">
                   <DateStampText
                     text={taskDateLabel(task)}

@@ -62,6 +62,8 @@ export interface QuickCreateDraft {
   important?: boolean;
   hidden?: boolean;
   memo?: string;
+  /** A124: D-day 표시(숨김 `dday:1`/`dday:0` 표시)를 메모 글자가 아니라 값으로 넘깁니다. */
+  dday?: boolean;
   bodyMarkdown?: string;
   isCopy?: boolean;
   repeatDays?: string[];
@@ -86,6 +88,8 @@ export interface QuickCreatePrefill {
   important: boolean;
   hidden: boolean;
   memo: string;
+  /** A124: 빠른 추가의 D-day 토글 초기값(복사 초안이 켜고 있었다면 그대로). */
+  dday: boolean;
   bodyNote: string;
   repeatDays: string[];
   targetCount: string;
@@ -124,6 +128,7 @@ export function prefillQuickCreate(draft: QuickCreateDraft | null | undefined, t
     important: Boolean(d.important),
     hidden: Boolean(d.hidden),
     memo: tab === "routine" ? "" : d.memo ?? "",
+    dday: tab !== "routine" && d.dday === true,
     bodyNote: d.bodyMarkdown ?? "",
     repeatDays: d.repeatDays ? [...d.repeatDays] : [...ALL_WEEKDAYS],
     targetCount: String(d.targetCount ?? 1),

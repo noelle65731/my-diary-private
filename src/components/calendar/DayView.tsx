@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { timeRangeLabel, todayISO } from "@/lib/date";
+import { stripDdayFlag } from "@/lib/dday";
 import { lunarLabel } from "@/lib/lunar";
 import { useSettings } from "@/state/settings";
 import { cn } from "@/lib/utils";
@@ -259,7 +260,7 @@ export function DayView({
                             <span className="ml-1 rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] not-italic text-ink-500">취소</span>
                           ) : null}
                         </span>
-                        {task.memo ? <span className="mt-0.5 block text-[calc(14px*var(--fs))] leading-snug text-ink-400">{task.memo}</span> : null}
+                        {stripDdayFlag(task.memo) ? <span className="mt-0.5 block text-[calc(14px*var(--fs))] leading-snug text-ink-400">{stripDdayFlag(task.memo)}</span> : null}
                       </button>
                     </li>
                   );

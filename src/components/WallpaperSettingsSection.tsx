@@ -12,10 +12,10 @@ const CORE_PARAMS: { param: string; place: string; desc: string }[] = [
 ];
 
 const EXTRA_PARAMS: { param: string; place: string; desc: string }[] = [
-  { param: "flow1 / flow2", place: "잠금 좌·우", desc: "오늘 중심 7일 롤링 (지난 3일+오늘 / 다음 3일)" },
-  { param: "week1 / week2", place: "잠금 좌·우", desc: "이번 주 7일 고정 분할 (앞 3일 / 뒤 4일 · 평일 넓게)" },
-  { param: "today / upcoming", place: "잠금 · 바탕화면", desc: "오늘만(바탕화면은 루틴 1줄 포함) / 내일부터 7일 미완료 (중복 없음)" },
-  { param: "flow / habits", place: "바탕화면 (중·대·4×6)", desc: "오늘 중심 7일 가로 표 / 주간 해빗 상위 6개 × 7일" },
+  { param: "flow1 / flow2", place: "잠금 좌·우", desc: "오늘을 가운데 둔 7일 흐름 (지난 3일 + 오늘 / 오늘 + 다음 3일)" },
+  { param: "week1 / week2", place: "잠금 좌·우", desc: "이번 주 7일을 앞 3일 / 뒤 4일로 나눠 표시 (평일은 넓게)" },
+  { param: "today / upcoming", place: "잠금 · 바탕화면", desc: "오늘만 (바탕화면은 루틴 1줄 포함) / 내일부터 7일간 남은 할 일 (겹치지 않게)" },
+  { param: "flow / habits", place: "바탕화면 (중·대·4×6)", desc: "오늘을 가운데 둔 7일 가로 표 / 이번 주 루틴 상위 6개를 7일 칸으로" },
 ];
 
 export function WallpaperSettingsSection() {
@@ -114,7 +114,7 @@ export function WallpaperSettingsSection() {
 
       {/* 추천 핵심 4종 + 보조 목록 */}
       <div className="space-y-2 rounded-2xl border border-paper-300 bg-paper-50/70 p-3.5">
-        <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 자주 쓰는 핵심 Parameter 4종</p>
+        <p className="text-[calc(14px*var(--fs))] font-semibold text-ink-900">3. 자주 쓰는 기본 옵션 4종</p>
         <p className="text-[calc(12.5px*var(--fs))] text-ink-500">
           뒤에 <code>-sun</code>(일요일 시작), <code>-mon</code>(월요일 시작), <code>-dark</code>, <code>-light</code>, <code>-link</code>(Safari 열기)를 붙일 수 있어요!
         </p>
@@ -122,7 +122,7 @@ export function WallpaperSettingsSection() {
           <table className="w-full text-left text-[calc(12.5px*var(--fs))]">
             <thead className="bg-paper-100 text-ink-600">
               <tr>
-                <th className="px-2.5 py-1.5 font-semibold">Parameter</th>
+                <th className="px-2.5 py-1.5 font-semibold">입력할 단어</th>
                 <th className="px-2.5 py-1.5 font-semibold">추천 위치</th>
                 <th className="px-2.5 py-1.5 font-semibold">표시 내용</th>
               </tr>
@@ -144,7 +144,7 @@ export function WallpaperSettingsSection() {
           onClick={() => setShowExtra((v) => !v)}
           className="btn-ghost btn-xs text-ink-500"
         >
-          {showExtra ? "보조 매개변수 접기" : "보조 매개변수 4종 더 보기 (flow · week1/2 · today · habits)"}
+          {showExtra ? "세부 옵션 접기" : "세부 옵션 더 보기"}
         </button>
 
         {showExtra ? (

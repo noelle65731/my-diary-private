@@ -9,12 +9,14 @@ import { ReminderField } from "@/components/common/ReminderField";
 import { Modal } from "@/components/common/primitives";
 import {
   SaveState,
+  WeekdayBadge,
   useCommitOnLeave,
   useDetailDraft,
   type SavePhase,
 } from "@/components/common/detail";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
-import { ENTRY_THEME, wrapMemoSelection } from "@/components/editors/entry-theme";
+import { InlineMemo } from "@/components/editors/MemoField";
+import { ENTRY_THEME } from "@/components/editors/entry-theme";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { hasDdayFlag, stripDdayFlag, withDdayFlag } from "@/lib/dday";
@@ -256,7 +258,9 @@ function TaskDetailInner({
   const [bodyDoc, setBodyDoc] = useState<Doc | null>(null);
   const [bodySaved, setBodySaved] = useState("");
   const [bodyEditing, setBodyEditing] = useState(false);
-  const [memoFocused, setMemoFocused] = useState(false);
+  const [memoEditing, setMemoEditing] = useState(false);
+  /** A124: 대기 대상·대기 내용·확인일이 이미 있을 때만 펼쳐 보이고, 비었으면 `+ 대기 메모`로 접습니다. */
+  const [waitOpen, setWaitOpen] = useState(Boolean(task.waitFor || task.waitNote || task.checkedAt));
 
   const [showAlarm, setShowAlarm] = useState(false);
   const [showBody, setShowBody] = useState(false);
@@ -275,6 +279,8 @@ function TaskDetailInner({
     reset(formFromTask(task));
     setBodyDoc(null);
     setBodyEditing(false);
+    setMemoEditing(false);
+    setWaitOpen(Boolean(task.waitFor || task.waitNote || task.checkedAt));
     setShowColor((taskColorOf(task.id) ?? "default") !== "default");
     setShowExtra((task.extra ?? []).length > 0);
   }, [task, reset, taskColorOf]);
@@ -458,7 +464,9 @@ function TaskDetailInner({
       urgent: draft.urgent,
       important: draft.important,
       hidden: draft.hidden,
-      memo: withDdayFlag(draft.memo, draft.dday),
+      /* A124: `dday:1` 같은 숨김 표시는 메모 글자로 넘기지 않고 dday 값으로 따로 넘깁니다. */
+      memo: draft.memo,
+      dday: draft.dday,
       bodyMarkdown: bodyDoc && !isEmptyDoc(bodyDoc) ? docToMarkdown(bodyDoc) : "",
       isCopy: true,
     };
@@ -626,9 +634,10 @@ function TaskDetailInner({
           />
         </div>
 
-        {/* 대기 중 상세 */}
+        {/* 대기 중 상세 — 값이 있을 때만 펼치고, 비었으면 작은 `+ 대기 메모` 한 줄로 접습니다. (기존 값은 지우지 않습니다) */}
         {draft.status === "대기 중" && !isProject ? (
-          <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5 text-[calc(12px*var(--fs))]">
+          waitOpen || draft.waitFor.trim() || draft.waitNote.trim() || draft.checkedAt ? (
+          <div data-task-wait-detail="true" className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5 text-[calc(12px*var(--fs))]">
             <div className="flex items-center gap-2">
               <span className="w-14 flex-none font-semibold text-amber-800">대기 대상</span>
               <input
@@ -654,12 +663,24 @@ function TaskDetailInner({
                 value={draft.checkedAt}
                 onChange={(e) => set("checkedAt", e.target.value)}
                 aria-label="확인일"
-                className="h-7 w-[9.2rem] rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none"
+                className="h-7 w-[8.4rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none"
               />
+              {/* A124: 날짜 입력 옆 한 글자 요일 배지 */}
+              <WeekdayBadge value={draft.checkedAt} />
               <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 3))} className="btn-outline btn-xs">3일 뒤</button>
               <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 7))} className="btn-outline btn-xs">1주 뒤</button>
             </div>
           </div>
+          ) : (
+            <button
+              type="button"
+              data-task-wait-memo="true"
+              onClick={() => setWaitOpen(true)}
+              className="whitespace-nowrap rounded-full border border-dashed border-amber-300 bg-amber-50/40 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-amber-800 transition hover:border-amber-500"
+            >
+              + 대기 메모
+            </button>
+          )
         ) : null}
 
         {/* 취소 사유 */}
@@ -828,13 +849,16 @@ function TaskDetailInner({
 
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">예정</span>
-            <input
-              type="date"
-              value={draft.date}
-              onChange={(e) => set("date", e.target.value)}
-              aria-label="예정일"
-              className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <input
+                type="date"
+                value={draft.date}
+                onChange={(e) => set("date", e.target.value)}
+                aria-label="예정일"
+                className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              />
+              <WeekdayBadge value={draft.date} />
+            </span>
             <button
               type="button"
               onClick={() => set("date", "")}
@@ -858,13 +882,16 @@ function TaskDetailInner({
 
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">마감</span>
-            <input
-              type="date"
-              value={draft.due}
-              onChange={(e) => set("due", e.target.value)}
-              aria-label="마감일"
-              className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <input
+                type="date"
+                value={draft.due}
+                onChange={(e) => set("due", e.target.value)}
+                aria-label="마감일"
+                className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              />
+              <WeekdayBadge value={draft.due} />
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -895,31 +922,21 @@ function TaskDetailInner({
 
           <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-[#00492C]">완료일</span>
-            <input
-              type="date"
-              value={draft.doneAt}
-              onChange={(e) => set("doneAt", e.target.value)}
-              aria-label="완료일"
-              className="h-7 min-w-[9.2rem] flex-1 rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-            />
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <input
+                type="date"
+                value={draft.doneAt}
+                onChange={(e) => set("doneAt", e.target.value)}
+                aria-label="완료일"
+                className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+              />
+              <WeekdayBadge value={draft.doneAt} />
+            </span>
             <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">체크 2번 시 자동</span>
           </div>
         </div>
 
-        {/* A119: 알림 — 일시 바로 밑에 둡니다 (일시 → 알림 → 메모) */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-task-alarm-toggle="true"
-            onClick={() => setShowAlarm((v) => !v)}
-            className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
-              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
-            )}
-          >
-            + 알림
-          </button>
-        </div>
+        {/* A124: 알림 설정 패널은 일시 바로 아래에 두고, 여는 `+ 알림` 토글은 하단 점선 칩 줄로 내렸습니다. */}
         {showAlarm ? (
           <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
             <ReminderField
@@ -934,42 +951,20 @@ function TaskDetailInner({
           </div>
         ) : null}
 
-        {/* 메모 (dday 메타 완전 제거 + 포커스 시 서식 툴바 노출) */}
-        <div
-          className="space-y-1"
-          onFocus={() => setMemoFocused(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMemoFocused(false);
-          }}
-        >
-          {memoFocused ? (
-            <div className="flex items-center gap-1 text-[calc(11px*var(--fs))] text-ink-500">
-              <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 font-bold">Ctrl+B</span>
-              <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 italic">Ctrl+I</span>
-              <span className="rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 line-through">Ctrl+Shift+S</span>
-              <span className="ml-auto text-[calc(10.5px*var(--fs))] text-ink-400">자동 저장</span>
-            </div>
-          ) : null}
-          <textarea
-            value={draft.memo}
-            onChange={(e) => set("memo", e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-                e.preventDefault();
-                wrapMemoSelection(e.currentTarget, "**", (next) => set("memo", next));
-              } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
-                e.preventDefault();
-                wrapMemoSelection(e.currentTarget, "*", (next) => set("memo", next));
-              } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
-                e.preventDefault();
-                wrapMemoSelection(e.currentTarget, "~~", (next) => set("memo", next));
-              }
-            }}
-            rows={3}
-            placeholder="메모"
-            className="w-full resize-y rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(14px*var(--fs))] text-ink-900 outline-none focus:border-ink-600"
-          />
-        </div>
+        {/* A124: 메모 — 읽기 모드에서는 서식·링크(새 탭) 그대로, 글자·빈 공간을 누르면 툴바(🔗 링크)와 함께 편집 */}
+        <InlineMemo
+          label="메모"
+          value={draft.memo}
+          onChange={(value) => set("memo", value)}
+          active={memoEditing}
+          onActivate={() => setMemoEditing(true)}
+          onDone={() => setMemoEditing(false)}
+          placeholder="메모"
+          showLabel={false}
+          rows={3}
+          accent="task"
+          hint="자동 저장"
+        />
 
         {/* 동적 섹션: 내용 (Notion 본문) */}
         {showBody ? (
@@ -992,13 +987,26 @@ function TaskDetailInner({
                 />
               </div>
             ) : !isEmptyDoc(bodyDoc) ? (
-              <button
-                type="button"
-                onClick={() => setBodyEditing(true)}
-                className="w-full text-left text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-700"
+              /* A124: `<button>` 안에 `<DocView>`(링크 `<a>`)를 넣지 않습니다 — 링크는 새 탭으로 열리고,
+                 본문·빈 공간을 눌렀을 때만 편집 모드로 들어갑니다. */
+              <div
+                role="button"
+                tabIndex={0}
+                data-doc-view-trigger="true"
+                onClick={(e) => {
+                  if ((e.target as HTMLElement | null)?.closest("a")) return;
+                  setBodyEditing(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  if ((e.target as HTMLElement | null)?.closest("a")) return;
+                  e.preventDefault();
+                  setBodyEditing(true);
+                }}
+                className="w-full cursor-text text-left text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-700"
               >
                 <DocView doc={bodyDoc} />
-              </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -1039,8 +1047,8 @@ function TaskDetailInner({
           </div>
         ) : null}
 
-        {/* 동적 섹션: 세부 속성 */}
-        {showExtra ? (
+        {/* 동적 섹션: 세부 속성 — 노션 DB 에 커스텀 속성이 실제로 있을 때만 그립니다(빈 상자 방지). */}
+        {showExtra && draft.extra.length > 0 ? (
           <div className="rounded-xl border border-paper-300 bg-paper-50 p-2.5">
             <DynamicProperties
               extra={draft.extra}
@@ -1050,8 +1058,19 @@ function TaskDetailInner({
           </div>
         ) : null}
 
-        {/* 점선 동적 버튼 */}
+        {/* 점선 동적 버튼 — `+ 알림` 토글도 이 줄에 나란히 */}
         <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            data-task-alarm-toggle="true"
+            onClick={() => setShowAlarm((v) => !v)}
+            className={cn(
+              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
+              showAlarm && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+            )}
+          >
+            + 알림
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -1075,29 +1094,34 @@ function TaskDetailInner({
           >
             + 색상
           </button>
-          <button
-            type="button"
-            onClick={() => setShowExtra((v) => !v)}
-            className={cn(
-              "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
-              showExtra && "border-solid border-ink-900 bg-paper-200 text-ink-900",
-            )}
-          >
-            + 세부 속성
-          </button>
+          {/* A124: 커스텀 속성이 하나도 없으면 `+ 세부 속성` 토글 자체를 숨깁니다. 나중에 노션 DB 에 열이 추가되면 자동으로 다시 보입니다. */}
+          {draft.extra.length > 0 ? (
+            <button
+              type="button"
+              data-task-extra-toggle="true"
+              onClick={() => setShowExtra((v) => !v)}
+              className={cn(
+                "whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:border-ink-700",
+                showExtra && "border-solid border-ink-900 bg-paper-200 text-ink-900",
+              )}
+            >
+              + 세부 속성
+            </button>
+          ) : null}
         </div>
 
-        {/* 하단 푸터 (4개 액션 유지) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-paper-200 pt-3">
-          <div className="flex flex-wrap items-center gap-1">
+        {/* 하단 푸터 — A124: 390px 모바일에서도 한 줄에 들어가게 문구·간격을 줄였습니다. */}
+        <div data-detail-footer="true" className="flex flex-nowrap items-center justify-between gap-1.5 border-t border-paper-200 pt-3">
+          <div className="flex min-w-0 items-center gap-0.5">
             {notionUrl ? (
               <a
                 href={notionUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900"
+                aria-label="노션에서 열기"
+                className="inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900"
               >
-                ↗ 노션에서 열기
+                ↗ 노션
               </a>
             ) : null}
             {!isProject && !task.trash ? (
@@ -1107,28 +1131,30 @@ function TaskDetailInner({
                   data-task-detail-copy="quick"
                   disabled={copying}
                   onClick={() => void handleQuickCopy()}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
+                  aria-label="그대로 복사"
+                  className="inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
                 >
-                  <CopyIcon size={12} /> 그대로 복사
+                  <CopyIcon size={11} /> 복사
                 </button>
                 <button
                   type="button"
                   data-task-detail-copy="edit"
                   disabled={copying}
                   onClick={() => void handleEditCopy()}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
+                  aria-label="수정해서 복사"
+                  className="inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-500 hover:bg-paper-100 hover:text-ink-900 disabled:opacity-40"
                 >
-                  <PencilIcon size={12} /> 수정해서 복사
+                  <PencilIcon size={11} /> 수정 복사
                 </button>
               </>
             ) : null}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-none items-center gap-1">
             {task.trash ? (
               <button
                 type="button"
                 onClick={() => void update("projects", task.id, { trash: false })}
-                className="rounded-lg border border-paper-300 bg-white px-2.5 py-1 text-[calc(12px*var(--fs))] font-semibold text-ink-700 hover:bg-paper-100"
+                className="whitespace-nowrap rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-semibold text-ink-700 hover:bg-paper-100"
               >
                 복원
               </button>
@@ -1139,7 +1165,7 @@ function TaskDetailInner({
                   void remove("projects", task.id);
                   onCloseDetail();
                 }}
-                className="rounded-lg px-2.5 py-1 text-[calc(12px*var(--fs))] font-semibold text-rose-600 hover:bg-rose-50"
+                className="whitespace-nowrap rounded-lg px-1.5 py-1 text-[calc(12px*var(--fs))] font-semibold text-rose-600 hover:bg-rose-50"
               >
                 삭제
               </button>

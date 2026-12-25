@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Portal, useOverlay } from "@/components/common/primitives";
-import { addDaysISO, todayISO, weekdayKo } from "@/lib/date";
+import { addDaysISO, todayISO, weekdayKo, weekdayShortKo } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronLeftIcon, TrashIcon, XIcon } from "@/components/icons";
@@ -677,6 +677,28 @@ export function DateInputWithDay({
           ({day}){holiday ? ` ${holiday}` : ""}
         </span>
       ) : null}
+    </span>
+  );
+}
+
+/**
+ * A124: 날짜 입력 옆에 붙는 콤팩트 요일 배지 — `월`~`일` 한 글자.
+ * 토요일은 하늘색, 일요일은 장미색, 평일은 잉크색. 값이 없으면 아무것도 그리지 않습니다.
+ */
+export function WeekdayBadge({ value, className }: { value: string | null | undefined; className?: string }) {
+  const day = weekdayShortKo(value ?? "");
+  if (!day) return null;
+  return (
+    <span
+      data-weekday-badge={day}
+      aria-hidden="true"
+      className={cn(
+        "flex h-7 min-w-[1.25rem] flex-none select-none items-center justify-center rounded-md border border-paper-200 bg-paper-50 px-1 text-[calc(11px*var(--fs))] font-bold leading-none",
+        day === "일" ? "text-rose-500" : day === "토" ? "text-sky-600" : "text-ink-500",
+        className,
+      )}
+    >
+      {day}
     </span>
   );
 }

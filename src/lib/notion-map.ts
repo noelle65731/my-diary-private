@@ -3,7 +3,7 @@
  * Property names match the original databases exactly.
  */
 
-import { coerceSpans, normalizeSpans } from "./richtext";
+import { coerceSpans, normalizeSpans, sanitizeHref } from "./richtext";
 import {
   binderProjectIdOfTag,
   binderProjectTag,
@@ -60,15 +60,21 @@ function readRichSpans(props: Props, name: string): RichTextSpan[] {
   const items = (prop(props, name) as { rich_text?: unknown } | undefined)?.rich_text;
   if (!Array.isArray(items)) return [];
   return normalizeSpans(
-    (items as NotionRichText[]).map((item) => ({
-      text: item.plain_text ?? item.text?.content ?? "",
-      ...(item.annotations?.bold ? { bold: true } : {}),
-      ...(item.annotations?.italic ? { italic: true } : {}),
-      ...(item.annotations?.underline ? { underline: true } : {}),
-      ...(item.annotations?.strikethrough ? { strike: true } : {}),
-      ...(item.annotations?.code ? { code: true } : {}),
-      ...(item.href ?? item.text?.link?.url ? { href: item.href ?? item.text?.link?.url ?? null } : {}),
-    })),
+    (items as NotionRichText[]).map((item) => {
+      /* A124: Notion 은 링크 주소를 `href` 또는 `text.link.url` 어느 쪽에 넣을 수도 있어 둘 다 읽습니다.
+         스킴 없이 `www.…`/`example.com` 으로만 저장된 주소도 그대로 보존합니다. */
+      const rawHref = item.href ?? item.text?.link?.url ?? null;
+      const href = typeof rawHref === "string" && rawHref.trim() ? rawHref.trim() : null;
+      return {
+        text: item.plain_text ?? item.text?.content ?? "",
+        ...(item.annotations?.bold ? { bold: true } : {}),
+        ...(item.annotations?.italic ? { italic: true } : {}),
+        ...(item.annotations?.underline ? { underline: true } : {}),
+        ...(item.annotations?.strikethrough ? { strike: true } : {}),
+        ...(item.annotations?.code ? { code: true } : {}),
+        ...(href ? { href } : {}),
+      };
+    }),
   );
 }
 
@@ -272,9 +278,11 @@ const richTextFromSpans = (spans: RichTextSpan[] | undefined) => {
     };
     for (let i = 0; i < span.text.length; i += 1900) {
       const content = span.text.slice(i, i + 1900);
+      /* A124: 위험한 스킴(`javascript:` 등)은 노션으로도 내보내지 않고, `www.…`는 https 로 정리합니다. */
+      const href = sanitizeHref(span.href);
       items.push({
         type: "text",
-        text: { content, ...(span.href ? { link: { url: span.href } } : {}) },
+        text: { content, ...(href ? { link: { url: href } } : {}) },
         ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
       });
     }
@@ -399,7 +407,10 @@ function dueDateValue(date: string | null, time: string | null): Record<string, 
 
 /** '기타' keeps formatting when the client sends `memoRich`; plain `memo` still works. */
 function memoValue(patch: Patch): Record<string, unknown> {
-  if (has(patch, "memoRich")) return richTextFromSpans(patch["memoRich"] as RichTextSpan[]);
+  /* A124: `memoRich` 키가 있어도 값이 비어 있으면(`undefined`) 평문 `memo`로 되돌아갑니다. */
+  if (has(patch, "memoRich") && Array.isArray(patch["memoRich"])) {
+    return richTextFromSpans(patch["memoRich"] as RichTextSpan[]);
+  }
   return richText(str(patch, "memo"));
 }
 

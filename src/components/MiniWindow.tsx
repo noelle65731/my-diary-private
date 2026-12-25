@@ -30,11 +30,11 @@ import {
   weekdayKo,
 } from "@/lib/date";
 import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
-import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
+import { plainOfSpans, spansFromMarkdown, editableMemo, normalizeSpans } from "@/lib/richtext";
 import { RichText } from "@/components/common/rich";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { categoryTone, toneVividColor } from "@/components/common/tone";
-import type { CalendarEvent, ProjectTask, TaskStatus } from "@/lib/types";
+import type { CalendarEvent, ProjectTask, RichTextSpan, TaskStatus } from "@/lib/types";
 import { CheckIcon, LockIcon, PlayTriIcon, PlusIcon, XIcon } from "@/components/icons";
 
 type MiniDoc = Window & { document: Document };
@@ -337,24 +337,28 @@ export function MiniContent({
     });
   };
 
-  const toggleMemo = (key: string, currentRawMemo: string) => {
+  /** A124: 편집 초안은 평문(`memo`)이 아니라 서식·링크가 든 마크다운(`editableMemo`)에서 시작합니다.
+      예전에는 평문으로 시작해 저장할 때 `memoRich`를 덮어써 기존 링크가 통째로 사라졌습니다. */
+  const toggleMemo = (key: string, item: { memo: string; memoRich?: RichTextSpan[] }) => {
     setOpenMemoIds((cur) => {
       const opening = !cur[key];
-      if (opening) setMemoDrafts((d) => ({ ...d, [key]: stripDdayFlag(currentRawMemo) }));
+      if (opening) setMemoDrafts((d) => ({ ...d, [key]: stripDdayFlag(editableMemo(item)) }));
       return { ...cur, [key]: opening };
     });
   };
 
   const saveInlineMemo = (type: "task" | "event", item: ProjectTask | CalendarEvent, key: string) => {
-    const draft = memoDrafts[key] ?? stripDdayFlag(item.memo);
+    const draft = memoDrafts[key] ?? stripDdayFlag(editableMemo(item));
     const keepDday = hasDdayFlag(item.memo);
-    const spans = draft.trim() ? spansFromMarkdown(draft) : [];
-    const plain = spans.length > 0 ? plainOfSpans(spans) : draft;
-    const nextMemo = withDdayFlag(plain, keepDday);
-    if (nextMemo !== (item.memo ?? "")) {
+    /* A124: 숨김 dday 표시를 보존한 문자열로 스팬·평문을 함께 만듭니다 — 링크와 표시가 둘 다 남습니다. */
+    const memoWithFlag = withDdayFlag(draft, keepDday);
+    const spans = spansFromMarkdown(memoWithFlag);
+    const plain = plainOfSpans(spans);
+    const sameSpans = JSON.stringify(normalizeSpans(item.memoRich ?? [])) === JSON.stringify(normalizeSpans(spans));
+    if (plain !== (item.memo ?? "") || !sameSpans) {
       void update(type === "task" ? "projects" : "calendar", item.id, {
-        memo: nextMemo,
-        memoRich: spans.length > 0 ? spans : undefined,
+        memo: plain,
+        memoRich: spans,
       });
     }
     setEditingMemoIds((cur) => ({ ...cur, [key]: false }));
@@ -371,7 +375,7 @@ export function MiniContent({
     setDetailDate(found.date ?? "");
     setDetailStartTime(found.startTime ?? "");
     setDetailDue(type === "task" ? (found as ProjectTask).due ?? "" : (found as CalendarEvent).endDate ?? "");
-    setDetailMemo(stripDdayFlag(found.memo));
+    setDetailMemo(stripDdayFlag(editableMemo(found)));
   };
 
   const saveInlineDetail = () => {
@@ -384,17 +388,17 @@ export function MiniContent({
       setDetailTarget(null);
       return;
     }
-    const spans = detailMemo.trim() ? spansFromMarkdown(detailMemo) : [];
-    const plain = spans.length > 0 ? plainOfSpans(spans) : detailMemo;
-    const nextMemo = withDdayFlag(plain, hasDdayFlag(found.memo));
+    const memoWithFlag = withDdayFlag(detailMemo, hasDdayFlag(found.memo));
+    const spans = spansFromMarkdown(memoWithFlag);
+    const plain = plainOfSpans(spans);
     if (detailTarget.type === "task") {
       void update("projects", detailTarget.id, {
         title: detailTitle.trim() || found.title,
         date: detailDate || null,
         startTime: detailStartTime || null,
         due: detailDue || null,
-        memo: nextMemo,
-        memoRich: spans.length > 0 ? spans : undefined,
+        memo: plain,
+        memoRich: spans,
       });
     } else {
       void update("calendar", detailTarget.id, {
@@ -403,8 +407,8 @@ export function MiniContent({
         startTime: detailStartTime || null,
         allDay: !detailStartTime,
         endDate: detailDue || detailDate || found.date,
-        memo: nextMemo,
-        memoRich: spans.length > 0 ? spans : undefined,
+        memo: plain,
+        memoRich: spans,
       });
     }
     setDetailTarget(null);
@@ -469,7 +473,7 @@ export function MiniContent({
     return (
       <li key={ev.id} className="rounded-lg border border-paper-200/80 bg-white px-2 py-1.5">
         <div
-          onClick={() => toggleMemo(key, ev.memo)}
+          onClick={() => toggleMemo(key, ev)}
           onContextMenu={(e) => {
             e.preventDefault();
             openInlineDetail("event", ev.id);
@@ -496,7 +500,7 @@ export function MiniContent({
           isEditingMemo ? (
             <textarea
               autoFocus
-              value={memoDrafts[key] ?? stripDdayFlag(ev.memo)}
+              value={memoDrafts[key] ?? stripDdayFlag(editableMemo(ev))}
               onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
               onBlur={() => saveInlineMemo("event", ev, key)}
               onKeyDown={(e) => {
@@ -512,7 +516,7 @@ export function MiniContent({
                 }
               }}
               rows={2}
-              placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
+              placeholder="메모 (링크·서식 지원)"
               className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500 focus:bg-white"
             />
           ) : (
@@ -623,7 +627,7 @@ export function MiniContent({
             const vivid = toneVividColor(tone);
             return (
               <div
-                onClick={() => toggleMemo(`e:${nextEvent.event.id}`, nextEvent.event.memo)}
+                onClick={() => toggleMemo(`e:${nextEvent.event.id}`, nextEvent.event)}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   openInlineDetail("event", nextEvent.event.id);
@@ -716,7 +720,7 @@ export function MiniContent({
                       </button>
                       <button
                         type="button"
-                        onClick={() => toggleMemo(key, task.memo)}
+                        onClick={() => toggleMemo(key, task)}
                         title="왼클릭: 메모 토글 / 우클릭: 세부 내역"
                         className={cn(
                           "min-w-0 flex-1 truncate text-left text-[13.5px]",
@@ -741,7 +745,7 @@ export function MiniContent({
                       editingMemoIds[key] ? (
                         <textarea
                           autoFocus
-                          value={memoDrafts[key] ?? stripDdayFlag(task.memo)}
+                          value={memoDrafts[key] ?? stripDdayFlag(editableMemo(task))}
                           onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
                           onBlur={() => saveInlineMemo("task", task, key)}
                           onKeyDown={(e) => {
@@ -757,7 +761,7 @@ export function MiniContent({
                             }
                           }}
                           rows={2}
-                          placeholder="메모 작성 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+Shift+S 취소선)"
+                          placeholder="메모 (링크·서식 지원)"
                           className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-white px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500"
                         />
                       ) : (

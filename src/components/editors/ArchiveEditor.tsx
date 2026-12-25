@@ -16,6 +16,7 @@ import { ENTRY_THEME } from "@/components/editors/entry-theme";
 import {
   DateInputWithDay,
   QuickDateBar,
+  WeekdayBadge,
 } from "@/components/common/detail";
 import { formatDotDate, todayISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -437,6 +438,7 @@ function ArchiveEditorInner({
               onChange={(event) => patch("endDate", event.target.value)}
               className="h-7 w-[8.8rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500"
             />
+            <WeekdayBadge value={form.endDate} />
             <span className="flex-none whitespace-nowrap font-medium text-ink-500">종료 시간</span>
             <input
               type="time"

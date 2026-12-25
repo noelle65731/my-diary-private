@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { paperBackground, type PaperStyle } from "@/lib/paper";
+import { isUrlLike, linkifyText, normalizeUrlInput, sanitizeHref } from "@/lib/richtext";
 import {
   HIGHLIGHT_COLORS,
   MOOD_STAMPS,
@@ -45,11 +46,35 @@ function escapeAttr(text: string): string {
   return escapeHtml(text).replace(/"/g, "&quot;");
 }
 
-export function spansToHtml(spans: DocSpan[]): string {
+function escapeHtmlWithBreaks(text: string): string {
+  return escapeHtml(text).replace(/\n/g, "<br>");
+}
+
+const DOC_LINK_CLASS = "text-accent-600 underline underline-offset-2";
+
+/**
+ * A124: 링크는 `target="_blank" rel="noopener noreferrer"`로만 내보내고, `javascript:` 같은
+ * 위험한 스킴은 거릅니다. 읽기 전용 `DocView`에서는 맨 URL도 자동으로 링크가 됩니다
+ * (`autoLink` — 편집 중인 contentEditable 에서는 캐럿이 깨지지 않게 쓰지 않습니다).
+ */
+export function spansToHtml(spans: DocSpan[], options: { autoLink?: boolean } = {}): string {
   return normalizeSpans(spans)
     .map((span) => {
-      let html = escapeHtml(span.text).replace(/\n/g, "<br>");
-      if (span.href) html = `<a href="${escapeAttr(span.href)}">${html}</a>`;
+      const href = sanitizeHref(span.href);
+      let html: string;
+      if (href) {
+        html = `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" class="${DOC_LINK_CLASS}">${escapeHtmlWithBreaks(span.text)}</a>`;
+      } else if (options.autoLink && !span.code) {
+        html = linkifyText(span.text)
+          .map((piece) =>
+            piece.href
+              ? `<a href="${escapeAttr(piece.href)}" target="_blank" rel="noopener noreferrer" class="${DOC_LINK_CLASS}">${escapeHtmlWithBreaks(piece.text)}</a>`
+              : escapeHtmlWithBreaks(piece.text),
+          )
+          .join("");
+      } else {
+        html = escapeHtmlWithBreaks(span.text);
+      }
       const styles: string[] = [];
       const color = textColorHex(span.color);
       if (color) styles.push(`color:${color}`);
@@ -310,13 +335,89 @@ export function RichDocEditor({
   const clearColor = () => {
     command("foreColor", "#111827");
   };
-  /** A48: 고른 글자에 링크를 겁니다 — 주소는 한 번만 물어봅니다. */
+  /**
+   * A48/A124: 고른 글자에 링크를 겁니다. 이미 링크가 있는 곳에 서 있으면 그 주소를 미리 채우고
+   * 주소를 고쳐 다시 걸 수 있으며, 선택한 글자가 URL 이면 그 주소를 미리 채웁니다.
+   * 빈 값으로 확인하면 기존 링크를 풉니다.
+   */
   const addLink = () => {
+    const selection = window.getSelection();
+    const node = activeId ? nodes.current.get(activeId) : null;
+    let existing: HTMLAnchorElement | null = null;
+    let selectedText = "";
+    if (selection && selection.rangeCount > 0) {
+      selectedText = selection.toString().trim();
+      if (selection.anchorNode) {
+        const anchorEl =
+          selection.anchorNode.nodeType === 1
+            ? (selection.anchorNode as HTMLElement)
+            : selection.anchorNode.parentElement;
+        const found = anchorEl?.closest("a") as HTMLAnchorElement | null;
+        if (found && node?.contains(found)) {
+          existing = found;
+          if (!selectedText) selectedText = (found.textContent ?? "").trim();
+        }
+      }
+    }
+    const initial = existing
+      ? sanitizeHref(existing.getAttribute("href")) ?? existing.getAttribute("href") ?? "https://"
+      : isUrlLike(selectedText)
+        ? normalizeUrlInput(selectedText) ?? "https://"
+        : "https://";
     promptingRef.current = true;
-    const url = window.prompt("링크 주소를 넣어 주세요", "https://");
+    const raw = window.prompt("링크 주소를 넣어 주세요 (비우고 확인하면 링크를 풉니다)", initial);
     promptingRef.current = false;
-    if (!url || url.trim() === "https://") return;
-    command("createLink", url.trim());
+    if (raw === null || !activeId || !node) return;
+    const cleaned = raw.trim();
+    const href = cleaned && cleaned !== "https://" ? normalizeUrlInput(cleaned) : null;
+    if (!cleaned || cleaned === "https://") {
+      if (existing) {
+        existing.replaceWith(document.createTextNode(existing.textContent ?? ""));
+        patchBlock(activeId, { spans: spansFromHtml(node) });
+        node.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (!href) return;
+    if (existing) {
+      existing.setAttribute("href", href);
+      existing.setAttribute("target", "_blank");
+      existing.setAttribute("rel", "noopener noreferrer");
+      patchBlock(activeId, { spans: spansFromHtml(node) });
+      node.focus({ preventScroll: true });
+      return;
+    }
+    if (selection && selection.rangeCount > 0) {
+      const range = selection.getRangeAt(0);
+      if (node.contains(range.commonAncestorContainer)) {
+        if (range.collapsed) {
+          // 선택 없이 링크를 누르면 주소 자체를 글자로 하는 링크를 넣습니다.
+          const anchor = document.createElement("a");
+          anchor.setAttribute("href", href);
+          anchor.setAttribute("target", "_blank");
+          anchor.setAttribute("rel", "noopener noreferrer");
+          anchor.textContent = href;
+          range.insertNode(anchor);
+          const after = document.createRange();
+          after.setStartAfter(anchor);
+          after.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(after);
+          patchBlock(activeId, { spans: spansFromHtml(node) });
+          node.focus({ preventScroll: true });
+          return;
+        }
+        const anchor = document.createElement("a");
+        anchor.setAttribute("href", href);
+        anchor.setAttribute("target", "_blank");
+        anchor.setAttribute("rel", "noopener noreferrer");
+        anchor.appendChild(range.extractContents());
+        range.insertNode(anchor);
+        patchBlock(activeId, { spans: spansFromHtml(node) });
+        node.focus({ preventScroll: true });
+        return;
+      }
+    }
   };
 
   /** 선택한 글자를 인라인 코드(<code>)로 감싸거나 풉니다. */
@@ -1068,6 +1169,16 @@ function BlockRow({
         onInput={() => onInput(spansFromHtml(ref.current))}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
+        onClick={(event) => {
+          // A124: 편집 중에는 Ctrl(⌘)+클릭으로 링크를 새 탭에서 열 수 있게 합니다.
+          if (!event.metaKey && !event.ctrlKey) return;
+          const anchor = (event.target as HTMLElement | null)?.closest("a");
+          if (!anchor) return;
+          const href = sanitizeHref(anchor.getAttribute("href"));
+          if (!href) return;
+          event.preventDefault();
+          window.open(href, "_blank", "noopener,noreferrer");
+        }}
         style={{ lineHeight: "var(--doc-rule)" }}
         className={cn(
           "min-w-0 flex-1 whitespace-pre-wrap break-words outline-none",
@@ -1089,7 +1200,14 @@ function BlockRow({
 export function DocView({ doc, className }: { doc: Doc; className?: string }) {
   if (!doc || doc.blocks.length === 0) return null;
   return (
-    <div className={cn("doc-view space-y-0.5", className)} data-doc-view>
+    <div
+      className={cn("doc-view space-y-0.5", className)}
+      data-doc-view
+      onClick={(event) => {
+        // A124: 링크를 누르면 새 탭으로 열리고, 편집 모드로 들어가지 않게 여기서 버블을 막습니다.
+        if ((event.target as HTMLElement | null)?.closest("a")) event.stopPropagation();
+      }}
+    >
       {/* A48: 저장된 날씨·기분 스탬프도 그대로 — 주간 전체 펼치기에서도 보입니다. */}
       {hasStamp(doc.stamp) ? (
         <p className="mb-0.5 flex items-center gap-1 text-[calc(15px*var(--fs))] leading-none" data-doc-view-stamp>
@@ -1098,7 +1216,8 @@ export function DocView({ doc, className }: { doc: Doc; className?: string }) {
         </p>
       ) : null}
       {doc.blocks.map((block) => {
-        const spans = block.spans.length > 0 ? spansToHtml(block.spans) : "";
+        /* A124: 읽기 보기에서는 맨 URL 도 자동으로 클릭 가능한 링크로 보여 줍니다. */
+        const spans = block.spans.length > 0 ? spansToHtml(block.spans, { autoLink: true }) : "";
         if (block.type === "divider") return <hr key={block.id} className="my-3 border-paper-300" />;
         const body = spans ? <span dangerouslySetInnerHTML={{ __html: spans }} /> : null;
         if (block.type === "todo") {

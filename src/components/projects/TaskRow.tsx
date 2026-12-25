@@ -4,7 +4,8 @@ import type { ProjectTask } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { addDaysISO, dueBadge, taskPeriodIncludesDay, taskPeriodLabel, todayISO } from "@/lib/date";
 import { taskDdayTarget } from "@/lib/dday";
-import { taskTone } from "@/components/common/tone";
+import { priorityOf, taskTone } from "@/components/common/tone";
+import { PriorityBadgePicker } from "@/components/common/PriorityBadgePicker";
 import { useCategoryColors } from "@/state/category-colors";
 import { CheckIcon, FlagIcon, PlayTriIcon } from "@/components/icons";
 import { RichText } from "@/components/common/rich";
@@ -120,18 +121,33 @@ export function TaskRow({
       >
         {done ? <CheckIcon size={10} /> : inProgress ? <PlayTriIcon size={9} /> : null}
       </button>
-      <button type="button" onClick={onOpen} onPointerDown={onPointerDragStart} className="min-w-0 flex-1 text-left">
-        <span className={cn("flex items-center gap-1 truncate text-[calc(15px*var(--fs))] text-ink-800", (done || task.status === "취소") && "text-ink-400 line-through")}>
-          {task.urgent ? <FlagIcon size={11} className="flex-none text-rose-400" /> : null}
-          <span className="truncate">{task.title}</span>
-          <ReminderBell resource="projects" targetId={task.id} size={12} />
-        </span>
-        {/* A5: '기타' keeps its own line breaks and partial links in the project list. */}
+      {/* A124: 메모의 링크도 목록에서 바로 열리도록 바깥 상자를 <button>이 아닌 <div>로 둡니다.
+          링크·버튼이 아닌 곳을 누르면 상세가 열립니다. */}
+      <div
+        className="min-w-0 flex-1 cursor-pointer"
+        onClick={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest("a, button, input, textarea, select")) return;
+          onOpen();
+        }}
+        onPointerDown={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest("a, [data-overdue-quick-actions]")) return;
+          onPointerDragStart?.(event);
+        }}
+      >
+        <button type="button" onClick={onOpen} className="block w-full text-left">
+          <span className={cn("flex items-center gap-1 truncate text-[calc(15px*var(--fs))] text-ink-800", (done || task.status === "취소") && "text-ink-400 line-through")}>
+            {task.urgent ? <FlagIcon size={11} className="flex-none text-rose-400" /> : null}
+            <span className="truncate">{task.title}</span>
+            <ReminderBell resource="projects" targetId={task.id} size={12} />
+          </span>
+        </button>
+        {/* A5/A124: '기타' 의 줄바꿈·서식·부분 링크를 목록에서도 그대로 — 링크는 새 탭으로 열립니다. */}
         {!compact && task.memo ? (
           <RichText
             spans={task.memoRich}
             value={task.memo}
-            links={false}
             className="mt-0.5 line-clamp-2 block text-[calc(14px*var(--fs))] leading-snug text-ink-400"
           />
         ) : null}
@@ -140,6 +156,8 @@ export function TaskRow({
             {hideCategory ? null : (
               <span className={cn("chip py-0", categoryColor.toneOf(task.category, taskTone(task.category)).bg, categoryColor.toneOf(task.category, taskTone(task.category)).solidText)}>{task.category}</span>
             )}
+            {/* A124: 우선순위 배지를 누르면 상세를 열지 않고 팝오버로 바로 바꿉니다. */}
+            {priorityOf(task) !== "기타" ? <PriorityBadgePicker task={task} /> : null}
             {showProjectName ? <span className="truncate">{showProjectName}</span> : null}
             {period ? (
               <DateStampText
@@ -191,7 +209,7 @@ export function TaskRow({
             ) : null}
           </span>
         ) : null}
-      </button>
+      </div>
       {trailing}
     </li>
   );

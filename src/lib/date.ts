@@ -154,6 +154,15 @@ export function weekdayKo(iso: string): string {
   return WEEKDAYS_KO[fromISO(iso).getDay()] ?? "";
 }
 
+/**
+ * A124: 날짜 입력 옆에 붙는 한 글자 요일(`월`~`일`). `YYYY-MM-DD` 가 아니면 빈 문자열입니다.
+ * 네이티브 `<input type="date">` 의 표시 형식은 건드리지 않고 옆에 따로 보여 줍니다.
+ */
+export function weekdayShortKo(iso: string | null | undefined): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  return weekdayKo(iso);
+}
+
 export function weekdayIndexMon(iso: string): number {
   return (fromISO(iso).getDay() + 6) % 7;
 }

@@ -530,32 +530,45 @@ export function blockSignature(block: DocBlock): string {
 
 /* ─────────────────────── 마크다운 ↔ 문서 ─────────────────────── */
 
-function escapeMarkdown(text: string): string {
-  return text.replace(/(\*\*|__|~~)/g, (match) => `\\${match}`);
+function escapeInlineText(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (ch === "\\" || ch === "*" || ch === "`" || ch === "[" || ch === "]") {
+      out += `\\${ch}`;
+    } else if ((ch === "_" || ch === "~") && text[i + 1] === ch) {
+      out += `\\${ch}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
+/**
+ * A124: 서식과 링크를 섞어도 잃지 않게 `[**글자**](주소)` 모양으로 씁니다.
+ * 앞뒤 공백은 표식 밖에 두어 `글**굵게**` 처럼 붙어도 다시 읽힙니다.
+ * (예전에는 `**[글자](주소)**`로 써서 `**…**`가 먼저 링크를 통째로 삼켰습니다.)
+ */
 export function spansToMarkdown(spans: DocSpan[]): string {
   return normalizeSpans(spans)
     .map((span) => {
-      if (span.href) {
-        let linked = `[${span.text}](${span.href})`;
-        if (span.strike) linked = `~~${linked}~~`;
-        if (span.underline) linked = `__${linked}__`;
-        if (span.italic) linked = `*${linked}*`;
-        if (span.bold) linked = `**${linked}**`;
-        return linked;
+      const text = span.text;
+      const lead = /^\s*/.exec(text)?.[0] ?? "";
+      const tail = /\s*$/.exec(text)?.[0] ?? "";
+      const core = lead.length + tail.length >= text.length ? "" : text.slice(lead.length, text.length - tail.length);
+      if (!core) return text;
+      let marked: string;
+      if (span.code) {
+        marked = `\`${core}\``;
+      } else {
+        marked = escapeInlineText(core);
+        if (span.strike) marked = `~~${marked}~~`;
+        if (span.underline) marked = `__${marked}__`;
+        if (span.italic) marked = `*${marked}*`;
+        if (span.bold) marked = `**${marked}**`;
       }
-      // 앞뒤 공백은 표식 밖에 두어야 `글**굵게**` 처럼 붙어도 다시 읽힙니다.
-      const lead = /^\s*/.exec(span.text)?.[0] ?? "";
-      const tail = /\s*$/.exec(span.text)?.[0] ?? "";
-      const core = span.text.slice(lead.length, span.text.length - tail.length);
-      if (!core) return span.text;
-      let marked = escapeMarkdown(core);
-      if (span.code) marked = `\`${marked}\``;
-      if (span.strike) marked = `~~${marked}~~`;
-      if (span.underline) marked = `__${marked}__`;
-      if (span.italic) marked = `*${marked}*`;
-      if (span.bold) marked = `**${marked}**`;
+      if (span.href) marked = `[${marked}](${span.href})`;
       return `${lead}${marked}${tail}`;
     })
     .join("");
@@ -600,33 +613,216 @@ export function docToMarkdown(doc: Doc): string {
   return lines.join("\n").replace(/\n+$/, "");
 }
 
-const INLINE = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
+/* A124: 서식과 링크를 함께 읽는 인라인 파서 — `**[글](주소)**` 와 `[**글**](주소)` 둘 다
+   같은 `{ bold, href }` 스팬으로 읽고, 괄호가 든 주소(`…/마케팅_(경영)`)도 끝까지 붙잡습니다. */
+
+interface InlineStyle {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
+  href?: string;
+}
+
+const ESCAPABLE = /[\\`*_~[\]]/;
+
+function pushInline(out: DocSpan[], text: string, style: InlineStyle): void {
+  if (!text) return;
+  out.push({
+    text,
+    ...(style.bold ? { bold: true } : {}),
+    ...(style.italic ? { italic: true } : {}),
+    ...(style.underline ? { underline: true } : {}),
+    ...(style.strike ? { strike: true } : {}),
+    ...(style.code ? { code: true } : {}),
+    ...(style.href ? { href: style.href } : {}),
+  });
+}
+
+function findDelimiter(text: string, from: number, marker: string): number {
+  let i = from;
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (marker === "`") {
+      if (ch === "\n") return -1;
+      if (ch === "`") return i > from ? i : -1;
+      i += 1;
+      continue;
+    }
+    if (marker === "*") {
+      if (ch === "\n") return -1;
+      if (ch === "*") {
+        if (text[i + 1] === "*") {
+          i += 2;
+          continue;
+        }
+        if (i > from) return i;
+      }
+      i += 1;
+      continue;
+    }
+    if (text.startsWith(marker, i)) {
+      if (marker === "**" && text[i + 2] === "*") {
+        i += 1;
+        continue;
+      }
+      return i > from ? i : -1;
+    }
+    i += 1;
+  }
+  return -1;
+}
+
+function matchInlineLink(text: string, start: number): { label: string; url: string; end: number } | null {
+  let i = start + 1;
+  let depth = 1;
+  let labelEnd = -1;
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === "\n") return null;
+    if (ch === "[") depth += 1;
+    else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        labelEnd = i;
+        break;
+      }
+    }
+    i += 1;
+  }
+  if (labelEnd < 0 || text[labelEnd + 1] !== "(") return null;
+  let j = labelEnd + 2;
+  let parens = 1;
+  let urlEnd = -1;
+  while (j < text.length) {
+    const ch = text[j]!;
+    if (ch === "\\") {
+      j += 2;
+      continue;
+    }
+    if (ch === "\n" || /\s/.test(ch) || ch === "<") return null;
+    if (ch === "(") parens += 1;
+    else if (ch === ")") {
+      parens -= 1;
+      if (parens === 0) {
+        urlEnd = j;
+        break;
+      }
+    }
+    j += 1;
+  }
+  if (urlEnd < 0) return null;
+  const label = text.slice(start + 1, labelEnd);
+  const url = text.slice(labelEnd + 2, urlEnd).trim();
+  if (!label || !url) return null;
+  return { label, url, end: urlEnd + 1 };
+}
+
+function parseInlineInto(text: string, style: InlineStyle, out: DocSpan[]): void {
+  let i = 0;
+  let buf = "";
+  const flush = () => {
+    if (buf) {
+      pushInline(out, buf, style);
+      buf = "";
+    }
+  };
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (ch === "\\" && i + 1 < text.length && ESCAPABLE.test(text[i + 1]!)) {
+      buf += text[i + 1]!;
+      i += 2;
+      continue;
+    }
+    if (ch === "`") {
+      const close = findDelimiter(text, i + 1, "`");
+      if (close > i + 1) {
+        flush();
+        pushInline(out, text.slice(i + 1, close), { ...style, code: true });
+        i = close + 1;
+        continue;
+      }
+      buf += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "[") {
+      const link = matchInlineLink(text, i);
+      if (link && !style.href) {
+        flush();
+        parseInlineInto(link.label, { ...style, href: link.url }, out);
+        i = link.end;
+        continue;
+      }
+      buf += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "*" || ch === "_" || ch === "~") {
+      if (ch === "*" && text.slice(i, i + 3) === "***") {
+        const close = findDelimiter(text, i + 3, "***");
+        if (close > i + 3) {
+          flush();
+          parseInlineInto(text.slice(i + 3, close), { ...style, bold: true, italic: true }, out);
+          i = close + 3;
+          continue;
+        }
+      }
+      const pair = text.slice(i, i + 2);
+      const flag: "bold" | "underline" | "strike" | null =
+        pair === "**" ? "bold" : pair === "__" ? "underline" : pair === "~~" ? "strike" : null;
+      if (flag) {
+        const close = findDelimiter(text, i + 2, pair);
+        if (close > i + 2) {
+          flush();
+          const nextStyle: InlineStyle = { ...style };
+          if (flag === "bold") nextStyle.bold = true;
+          else if (flag === "underline") nextStyle.underline = true;
+          else nextStyle.strike = true;
+          parseInlineInto(text.slice(i + 2, close), nextStyle, out);
+          i = close + 2;
+          continue;
+        }
+        buf += pair;
+        i += 2;
+        continue;
+      }
+      if (ch === "*") {
+        const close = findDelimiter(text, i + 1, "*");
+        if (close > i + 1) {
+          flush();
+          parseInlineInto(text.slice(i + 1, close), { ...style, italic: true }, out);
+          i = close + 1;
+          continue;
+        }
+      }
+      buf += ch;
+      i += 1;
+      continue;
+    }
+    buf += ch;
+    i += 1;
+  }
+  flush();
+}
 
 function spansFromInline(text: string): DocSpan[] {
   const out: DocSpan[] = [];
-  let last = 0;
-  let match: RegExpExecArray | null;
-  INLINE.lastIndex = 0;
-  while ((match = INLINE.exec(text)) !== null) {
-    if (match.index > last) out.push({ text: text.slice(last, match.index) });
-    const token = match[0];
-    if (token.startsWith("**")) out.push({ text: token.slice(2, -2), bold: true });
-    else if (token.startsWith("__")) out.push({ text: token.slice(2, -2), underline: true });
-    else if (token.startsWith("~~")) out.push({ text: token.slice(2, -2), strike: true });
-    else if (token.startsWith("`")) out.push({ text: token.slice(1, -1), code: true });
-    else if (token.startsWith("[")) {
-      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
-      if (link) out.push({ text: link[1]!, href: link[2]! });
-      else out.push({ text: token });
-    } else out.push({ text: token.slice(1, -1), italic: true });
-    last = INLINE.lastIndex;
-  }
-  if (last < text.length) out.push({ text: text.slice(last) });
+  parseInlineInto(text, {}, out);
   return normalizeSpans(out);
 }
 
 function unescapeMarkdown(text: string): DocSpan[] {
-  return spansFromInline(text.replace(/\\(\*\*|__|~~)/g, "$1"));
+  return spansFromInline(text);
 }
 
 /** 예전에 `기록 데이터` 에 마크다운으로 적어 둔 본문을 문서로. */
