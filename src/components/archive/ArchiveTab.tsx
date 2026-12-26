@@ -1141,6 +1141,7 @@ export function ArchiveTab() {
           title="분류 순서 편집"
           subtitle="↑ ↓ 버튼이나 드래그로 순서를 바꾸고 저장하세요"
           size="sm"
+          stackHeader
         >
           <div data-archive-kind-order-modal="true">
             <p className="label">분류 순서 (전체 다음부터)</p>
