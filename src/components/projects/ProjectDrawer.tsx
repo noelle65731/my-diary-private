@@ -22,6 +22,7 @@ import { reorderSameDate, sortProjectTaskList, taskSortDate } from "@/lib/order"
 import { useDnd } from "@/components/common/dnd";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
 import { ProjectCalendarPanel } from "@/components/projects/ProjectCalendarPanel";
+import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 import { buildTemplateFromProject, loadCustomTemplates, saveCustomTemplates } from "@/lib/templates";
 
@@ -697,6 +698,17 @@ export function ProjectDrawer({
             <span className="text-[calc(12.5px*var(--fs))] text-ink-400">{pastelOf(project.id).label}</span>
           </div>
 
+          <div className="flex items-center gap-2 rounded-xl bg-paper-100/70 px-3 py-1.5 text-[calc(13px*var(--fs))]">
+            <span className="flex-none font-semibold text-ink-500">설명</span>
+            <div className="min-w-0 flex-1">
+              <InlineSubtitle
+                cardKey={`p:${project.id}`}
+                fallback=""
+                className="text-[calc(13px*var(--fs))] text-ink-700"
+              />
+            </div>
+          </div>
+
           {project.memo ? (
             <p className="rounded-xl bg-paper-100/70 px-3 py-2 text-[calc(15px*var(--fs))] leading-relaxed text-ink-600">
               <RichText spans={project.memoRich} value={project.memo} />
@@ -895,6 +907,7 @@ export function ProjectDrawer({
         onClose={() => setCtxMenu(null)}
         onQuickCopy={(task) => void quickCopyTask(task)}
         onEditCopy={editCopyTask}
+        onDelete={(task) => void remove("projects", task.id)}
       />
     </Drawer>
   );

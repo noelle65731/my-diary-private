@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Portal } from "@/components/common/primitives";
-import { CopyIcon, PencilIcon } from "@/components/icons";
+import { CopyIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import type { ProjectTask } from "@/lib/types";
 
 export interface TaskContextMenuState {
@@ -19,11 +19,13 @@ export function TaskContextMenu({
   onClose,
   onQuickCopy,
   onEditCopy,
+  onDelete,
 }: {
   state: TaskContextMenuState | null;
   onClose: () => void;
   onQuickCopy: (task: ProjectTask) => void;
   onEditCopy: (task: ProjectTask) => void;
+  onDelete?: (task: ProjectTask) => void;
 }) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
@@ -102,6 +104,25 @@ export function TaskContextMenu({
           <PencilIcon size={14} className="flex-none text-ink-500" />
           수정해서 복사
         </button>
+        {onDelete ? (
+          <>
+            <div className="my-1 border-t border-paper-200" />
+            <button
+              type="button"
+              role="menuitem"
+              data-task-ctx-delete="true"
+              onClick={() => {
+                const target = state.task;
+                onClose();
+                onDelete(target);
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[calc(14px*var(--fs))] text-rose-600 transition hover:bg-rose-50"
+            >
+              <TrashIcon size={14} className="flex-none text-rose-500" />
+              삭제
+            </button>
+          </>
+        ) : null}
       </div>
     </Portal>
   );

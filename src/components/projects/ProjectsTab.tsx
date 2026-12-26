@@ -200,7 +200,7 @@ function readQuadrantLabels(): Record<string, string> {
 
 
 export function ProjectsTab() {
-  const { data: rawData, update, setRoutineCount, create, fetchBody, saveBody } = useData();
+  const { data: rawData, update, setRoutineCount, create, remove, fetchBody, saveBody } = useData();
   /** A122: 자정이 지나면 오늘 강조·마감 배지를 다시 그립니다. */
   const today = useTodayISO();
   /** A104(RowDay P2-3): 프라이버시 모드 — 고른 분류의 일정·할 일·루틴만 봅니다(모든 보기·기록 공통). */
@@ -1896,6 +1896,7 @@ export function ProjectsTab() {
         onClose={() => setCtxMenu(null)}
         onQuickCopy={(task) => void quickCopyTask(task)}
         onEditCopy={editCopyTask}
+        onDelete={(task) => void remove("projects", task.id)}
       />
 
       <RoutineEditor
@@ -2089,6 +2090,7 @@ function ProjectCard({
                 <InlineSubtitle
                   cardKey={`p:${project.id}`}
                   fallback={periodLabel}
+                  hideWhenEmpty
                   className="text-[calc(12.5px*var(--fs))] tabular-nums text-ink-600"
                 />
               );
@@ -2114,6 +2116,22 @@ function ProjectCard({
             {project.category}
           </span>
         )}
+        {onCreateTask ? (
+          <button
+            type="button"
+            data-project-header-add={project.id}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onCreateTask(project);
+            }}
+            className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-full border border-paper-300 bg-transparent text-ink-500 transition hover:border-ink-900 hover:bg-ink-900 hover:text-white"
+            aria-label={`${project.title}에 할 일 추가`}
+            title={`${project.title}에 할 일 바로 추가`}
+          >
+            <PlusIcon size={13} />
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => onOpenProject(project.id)}

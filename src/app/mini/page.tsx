@@ -8,6 +8,7 @@ import { CategoryColorProvider } from "@/state/category-colors";
 import { EventColorProvider } from "@/state/event-colors";
 import { ProjectColorProvider } from "@/state/project-colors";
 import { PrivacyProvider } from "@/state/privacy";
+import { ReminderProvider } from "@/state/reminders";
 import { MiniContent } from "@/components/MiniWindow";
 
 export default function MiniPage() {
@@ -19,8 +20,10 @@ export default function MiniPage() {
             <EventColorProvider>
               <ProjectColorProvider>
                 <PrivacyProvider>
-                  <SettingsSyncBridge />
-                  <MiniContent standalone />
+                  <ReminderProvider>
+                    <SettingsSyncBridge />
+                    <MiniContent standalone />
+                  </ReminderProvider>
                 </PrivacyProvider>
               </ProjectColorProvider>
             </EventColorProvider>

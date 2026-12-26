@@ -32,6 +32,7 @@ import {
 import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
 import { plainOfSpans, spansFromMarkdown, editableMemo, normalizeSpans } from "@/lib/richtext";
 import { RichText } from "@/components/common/rich";
+import { QuickCreateModal } from "@/components/editors/QuickCreateModal";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { categoryTone, toneVividColor } from "@/components/common/tone";
 import type { CalendarEvent, ProjectTask, RichTextSpan, TaskStatus } from "@/lib/types";
@@ -200,8 +201,31 @@ export function MiniContent({
   const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
   const [memoHeights, setMemoHeights] = useState<Record<string, number>>({});
   const [quickOpen, setQuickOpen] = useState(false);
-  const [quickKind, setQuickKind] = useState<"task" | "event">("task");
-  const [quickTitle, setQuickTitle] = useState("");
+  const [quickSeq, setQuickSeq] = useState(0);
+  const [miniZoom, setMiniZoom] = useState(1);
+
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("diary.mini.zoom"));
+      if (Number.isFinite(saved) && saved >= 0.8 && saved <= 1.6) {
+        setMiniZoom(Math.round(saved * 10) / 10);
+      }
+    } catch {
+      // localStorage 미지원 환경 무시
+    }
+  }, []);
+
+  const changeMiniZoom = (delta: number) => {
+    setMiniZoom((cur) => {
+      const next = Math.min(1.5, Math.max(0.9, Math.round((cur + delta) * 10) / 10));
+      try {
+        window.localStorage.setItem("diary.mini.zoom", String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [weeklyDraft, setWeeklyDraft] = useState("");
   const [detailTarget, setDetailTarget] = useState<{ type: "task" | "event"; id: string } | null>(null);
   const [detailTitle, setDetailTitle] = useState("");
@@ -484,18 +508,6 @@ export function MiniContent({
     }
   };
 
-  const submitQuick = () => {
-    const clean = quickTitle.trim();
-    if (!clean) return;
-    setQuickTitle("");
-    setQuickOpen(false);
-    if (quickKind === "task") {
-      void create("projects", { title: clean, kind: "할 일", category: "개인", status: "미완료", date: today });
-    } else {
-      void create("calendar", { title: clean, kind: "일정", category: "개인", date: today, allDay: true });
-    }
-  };
-
   const renderEventRow = (ev: CalendarEvent) => {
     const key = `e:${ev.id}`;
     const tone = categoryColors.toneOf(ev.category, categoryTone(ev.category));
@@ -574,6 +586,7 @@ export function MiniContent({
     <div
       className="relative flex h-dvh flex-col bg-paper-50 px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2.5 text-ink-900"
       data-mini-window="true"
+      style={{ zoom: miniZoom } as React.CSSProperties}
     >
       {/* 상단 바 */}
       <div className="flex items-center gap-1.5">
@@ -598,6 +611,43 @@ export function MiniContent({
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1">
+          <div
+            className="inline-flex items-center rounded-full border border-paper-300 bg-white text-[10.5px] font-medium text-ink-700"
+            aria-label="미니 탭 전용 배율"
+            title="미니 탭 전용 배율 (기본 탭 크기는 변하지 않음)"
+          >
+            <button
+              type="button"
+              onClick={() => changeMiniZoom(-0.1)}
+              aria-label="미니 탭 축소"
+              className="px-1.5 py-0.5 hover:text-ink-900"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMiniZoom(1);
+                try {
+                  window.localStorage.setItem("diary.mini.zoom", "1");
+                } catch {
+                  // ignore
+                }
+              }}
+              className="px-0.5 tabular-nums hover:text-ink-900"
+              title="100%로 초기화"
+            >
+              {Math.round(miniZoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => changeMiniZoom(0.1)}
+              aria-label="미니 탭 확대"
+              className="px-1.5 py-0.5 hover:text-ink-900"
+            >
+              +
+            </button>
+          </div>
           <button
             type="button"
             data-mini-lock="true"
@@ -1008,57 +1058,23 @@ export function MiniContent({
           )
         : null}
 
-      {/* 하단 + 빠른 생성 팝오버 */}
-      {quickOpen ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitQuick();
-          }}
-          className="absolute bottom-[calc(4.2rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 rounded-2xl border border-paper-300 bg-white p-2.5 shadow-lift"
-        >
-          <div className="mb-1.5 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setQuickKind("task")}
-              className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                quickKind === "task" ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600",
-              )}
-            >
-              할 일
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickKind("event")}
-              className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                quickKind === "event" ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-600",
-              )}
-            >
-              일정
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <input
-              autoFocus
-              value={quickTitle}
-              onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder={quickKind === "task" ? "할 일 입력 (Enter)" : "일정 입력 (Enter)"}
-              className="min-w-0 flex-1 rounded-lg bg-paper-100 px-2.5 py-1.5 text-[13px] outline-none focus:bg-white focus:ring-1 focus:ring-ink-400"
-            />
-            <button type="submit" className="rounded-lg bg-ink-900 px-2.5 py-1.5 text-[12px] font-medium text-white">
-              추가
-            </button>
-          </div>
-        </form>
-      ) : null}
+      {/* B안: + 버튼 클릭 시 본 앱과 동일한 QuickCreateModal 오픈 (반복·알림·분류·프로젝트·D-day·본문 전부) */}
+      <QuickCreateModal
+        open={quickOpen}
+        initialTab="task"
+        draft={{ date: today }}
+        seq={quickSeq}
+        onClose={() => setQuickOpen(false)}
+      />
 
       {/* 하단 우측 + 플로팅 버튼 */}
       <button
         type="button"
-        onClick={() => setQuickOpen((v) => !v)}
-        aria-label="빠른 생성"
+        onClick={() => {
+          setQuickSeq((n) => n + 1);
+          setQuickOpen(true);
+        }}
+        aria-label="새 항목 추가"
         className="absolute bottom-[calc(0.9rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-ink-900 text-white shadow-lift transition hover:bg-ink-800"
       >
         <PlusIcon size={20} />

@@ -12,10 +12,12 @@ export function InlineSubtitle({
   cardKey,
   fallback,
   className,
+  hideWhenEmpty = false,
 }: {
   cardKey: string;
   fallback: string;
   className?: string;
+  hideWhenEmpty?: boolean;
 }) {
   const { settings, set: setSetting } = useSettings();
   const custom = settings.cardSubtitles?.[cardKey] ?? "";
@@ -65,6 +67,8 @@ export function InlineSubtitle({
     );
   }
 
+  if (hideWhenEmpty && !shown) return null;
+
   return (
     <span
       role="button"
@@ -86,7 +90,7 @@ export function InlineSubtitle({
       }}
       className={cn(
         "block cursor-text truncate rounded px-0.5 transition hover:bg-black/[0.04]",
-        !shown && "text-[calc(11.5px*var(--fs))] text-ink-300 opacity-0 group-hover:opacity-100 hover:opacity-100",
+        !shown && "text-[calc(11.5px*var(--fs))] text-ink-400 hover:text-ink-700",
         className,
       )}
     >
