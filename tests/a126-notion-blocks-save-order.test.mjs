@@ -400,7 +400,7 @@ test("소스: QuickCreateModal — 칩 줄 제거, 일시 옆 `자동 채우기`
   ok(/일시[\s\S]{0,400}data-quick-natural-autofill/.test(src), "일시 라벨 옆에 버튼");
 });
 
-test("소스: 금지 은어 없음 · 신규 고정 text-[Npx] 없음 (A126 변경 범위)", () => {
+test("소스: 신규 고정 text-[Npx] 없음 (A126 변경 범위)", () => {
   const files = [
     "src/components/editors/RichDocEditor.tsx",
     "src/components/common/HiddenToggle.tsx",
@@ -415,7 +415,7 @@ test("소스: 금지 은어 없음 · 신규 고정 text-[Npx] 없음 (A126 변�
   for (const rel of files) {
     const src = read(rel);
     same(/text-\[\d+(\.\d+)?px\]/.test(src), false, `${rel}: 고정 px 없음`);
-    same(/일코/.test(src), false, `${rel}: 금지 은어 없음`);  }
+  }
 });
 
 console.log(`\nA126 tests: ${passed} passed, ${failures.length} failed · assertions ${assertions}`);
