@@ -131,6 +131,8 @@ function BinderEditorInner({
     initial: { form: initialForm.current, doc: initialDoc.current },
     itemUpdatedAt: existing?.updatedAt ?? null,
     hasContent: (d) => Boolean(d.form.title.trim() || docToMarkdown(d.doc).trim() || d.form.tags.length || d.form.photos.length),
+    /* A127: 문서는 블록 id 를 빼고 마크다운으로 비교 — 열었다 닫기만 해도 초안 배너가 뜨던 오탐 방지. */
+    signature: (d) => JSON.stringify({ form: d.form, doc: docToMarkdown(d.doc).trim() }),
     onResume: (d) => {
       setForm({ ...(initialForm.current as typeof d.form | null ?? d.form), ...d.form });
       setDoc(isDocLike(d.doc) ? d.doc : docFromMarkdown(""));

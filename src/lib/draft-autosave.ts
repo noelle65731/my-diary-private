@@ -100,6 +100,16 @@ export function draftDiffers(a: unknown, b: unknown): boolean {
   }
 }
 
+/** A127: 서명이 있으면 서명으로, 없으면 직렬화로 "같은 내용"인지 판단합니다. 서명 비교가 실패하면 같은 내용으로 봅니다. */
+export function draftContentSame<T>(a: T, b: T, signature?: (data: T) => string): boolean {
+  if (!signature) return !draftDiffers(a, b);
+  try {
+    return signature(a) === signature(b);
+  } catch {
+    return true;
+  }
+}
+
 export interface UseDraftAutosaveOptions<T> {
   storageKey: string;
   /** 지금 편집 중인 값 */
@@ -110,6 +120,12 @@ export interface UseDraftAutosaveOptions<T> {
   hasContent: (data: T) => boolean;
   onResume: (draft: T) => void;
   debounceMs?: number;
+  /**
+   * A127: 내용 비교용 서명. 노션에서 불러온 문서는 블록 id 가 들어 있어 같은 글이라도
+   * `JSON.stringify` 가 달라집니다(아무것도 고치지 않고 열었다 닫아도 초안 배너가 뜨던 원인).
+   * 서명을 주면 이 값으로 같음/다름을 판단하고, 같으면 초안을 쓰지도 남기지도 않습니다.
+   */
+  signature?: (data: T) => string;
 }
 
 export function useDraftAutosave<T>(options: UseDraftAutosaveOptions<T>): {
@@ -118,7 +134,9 @@ export function useDraftAutosave<T>(options: UseDraftAutosaveOptions<T>): {
   discard: () => void;
   clear: () => void;
 } {
-  const { storageKey, data, initial, itemUpdatedAt, hasContent, onResume, debounceMs = 600 } = options;
+  const { storageKey, data, initial, itemUpdatedAt, hasContent, onResume, debounceMs = 600, signature } = options;
+  /** A127: 서명이 있으면 서명으로, 없으면 기존처럼 직렬화 비교. 실패하면 '같음'으로 보아 헛배너를 막습니다. */
+  const sameContent = (a: T, b: T): boolean => draftContentSame(a, b, signature);
   const [pending, setPending] = useState<StoredDraft<T> | null>(null);
   const checkedKey = useRef<string | null>(null);
   const onResumeRef = useRef(onResume);
@@ -138,7 +156,9 @@ export function useDraftAutosave<T>(options: UseDraftAutosaveOptions<T>): {
       setPending(null);
       return;
     }
-    if (!draftDiffers(stored.data, initial)) {
+    if (sameContent(stored.data, initial)) {
+      /* A127: 저장본과 같은 내용의 옛 초안은 복구 대상이 아니므로 지웁니다. */
+      clearDraft(storageKey);
       setPending(null);
       return;
     }
@@ -157,7 +177,7 @@ export function useDraftAutosave<T>(options: UseDraftAutosaveOptions<T>): {
       content = false;
     }
     if (!content) return;
-    if (!draftDiffers(data, initial)) {
+    if (sameContent(data, initial)) {
       clearDraft(storageKey);
       return;
     }

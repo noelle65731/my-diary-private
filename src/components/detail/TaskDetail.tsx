@@ -20,7 +20,6 @@ import { ENTRY_THEME } from "@/components/editors/entry-theme";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { hasDdayFlag, stripDdayFlag, withDdayFlag } from "@/lib/dday";
-import { plusOneHour } from "@/lib/recurrence";
 import { addDaysISO, doneDateFor, todayISO } from "@/lib/date";
 import {
   TASK_STATUSES,
@@ -266,6 +265,8 @@ function TaskDetailInner({
   const [showBody, setShowBody] = useState(false);
   const [showColor, setShowColor] = useState((taskColorOf(task.id) ?? "default") !== "default");
   const [showExtra, setShowExtra] = useState((task.extra ?? []).length > 0);
+  /** A127: 종료 시간(선택) — 이미 값이 있으면 처음부터 펼쳐 보이고, 없으면 `+ 종료 시간`으로만 엽니다. */
+  const [endOpen, setEndOpen] = useState(Boolean(task.endTime));
 
   const [creatingCat, setCreatingCat] = useState(false);
   const [newCatName, setNewCatName] = useState("");
@@ -283,6 +284,7 @@ function TaskDetailInner({
     setWaitOpen(Boolean(task.waitFor || task.waitNote || task.checkedAt));
     setShowColor((taskColorOf(task.id) ?? "default") !== "default");
     setShowExtra((task.extra ?? []).length > 0);
+    setEndOpen(Boolean(task.endTime));
   }, [task, reset, taskColorOf]);
 
   useEffect(() => {
@@ -875,7 +877,14 @@ function TaskDetailInner({
             </span>
             <button
               type="button"
-              onClick={() => set("date", "")}
+              data-task-date-clear="true"
+              onClick={() => {
+                set("date", "");
+                /* A127: 날짜를 비우면 그날의 시각(시작·종료)도 함께 비웁니다. */
+                set("startTime", "");
+                set("endTime", "");
+                setEndOpen(false);
+              }}
               className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
               aria-label="예정일 지우기"
             >
@@ -884,15 +893,83 @@ function TaskDetailInner({
             <input
               type="time"
               value={draft.startTime}
+              data-task-start-time="true"
               onChange={(e) => {
                 const v = e.target.value;
                 set("startTime", v);
-                if (v && !draft.endTime) set("endTime", plusOneHour(v));
+                /* A127: 시작 시간을 넣어도 종료 시간을 몰래 채우지 않습니다.
+                   이미 있던 종료 시간이 새 시작 시간보다 이르거나 같으면 비웁니다. */
+                if (draft.endTime && (!v || draft.endTime <= v)) set("endTime", "");
               }}
               aria-label="시작 시간"
               className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
             />
+            <button
+              type="button"
+              data-task-start-time-clear="true"
+              disabled={!draft.startTime && !draft.endTime}
+              onClick={() => {
+                set("startTime", "");
+                set("endTime", "");
+                setEndOpen(false);
+              }}
+              className="flex-none px-0.5 text-ink-400 hover:text-ink-800 disabled:opacity-30"
+              aria-label="시작 시간 지우기"
+            >
+              ×
+            </button>
           </div>
+
+          {/* A127: 종료 시간(선택) — 값이 있으면 항상 보이고 지울 수 있습니다. 없으면 `+ 종료 시간`으로만 펼칩니다. */}
+          {draft.startTime || draft.endTime || endOpen ? (
+            endOpen || draft.endTime ? (
+              <div
+                data-task-end-time-row="true"
+                className="flex flex-nowrap items-center gap-1.5 text-[calc(12.5px*var(--fs))]"
+              >
+                <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">종료</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1">
+                  <input
+                    type="time"
+                    value={draft.endTime}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v && draft.startTime && v <= draft.startTime) {
+                        notify("종료 시간은 시작 시간보다 늦어야 해요", "error");
+                        return;
+                      }
+                      set("endTime", v);
+                    }}
+                    aria-label="종료 시간"
+                    className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
+                  />
+                </span>
+                <button
+                  type="button"
+                  data-task-end-time-clear="true"
+                  onClick={() => {
+                    set("endTime", "");
+                    setEndOpen(false);
+                  }}
+                  className="flex-none px-0.5 text-ink-400 hover:text-ink-800"
+                  aria-label="종료 시간 지우기"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <div className="flex">
+                <button
+                  type="button"
+                  data-task-end-time-toggle="true"
+                  onClick={() => setEndOpen(true)}
+                  className="whitespace-nowrap rounded-full border border-dashed border-paper-400 px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-ink-600 hover:border-ink-700"
+                >
+                  + 종료 시간
+                </button>
+              </div>
+            )
+          ) : null}
 
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">마감</span>

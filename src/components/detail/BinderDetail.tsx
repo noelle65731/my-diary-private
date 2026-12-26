@@ -133,6 +133,8 @@ function BinderDetailInner({
     initial: { draft: formFromEntry(entry), doc: docFromMarkdown(entry.body) },
     itemUpdatedAt: entry.updatedAt ?? null,
     hasContent: (d) => Boolean(d.draft.title.trim() || docToMarkdown(d.doc).trim() || d.draft.tags.length),
+    /* A127: 문서는 블록 id 를 빼고 마크다운으로 비교 — 열었다 닫기만 해도 초안 배너가 뜨던 오탐 방지. */
+    signature: (d) => JSON.stringify({ draft: d.draft, doc: docToMarkdown(d.doc).trim() }),
     onResume: (d) => {
       (Object.keys(d.draft) as (keyof BinderForm)[]).forEach((key) => set(key, d.draft[key]));
       setDoc(isDocLike(d.doc) ? d.doc : docFromMarkdown(entry.body));

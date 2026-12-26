@@ -14,7 +14,7 @@ import { withDdayFlag } from "@/lib/dday";
 import { docFromMarkdown, isEmptyDoc } from "@/lib/doc";
 import { plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { formatReminderPresetLabel, resolvePresetRemindAt } from "@/lib/reminders";
-import { expandRecurrenceRule, plusOneHour, type RecurrenceFreq } from "@/lib/recurrence";
+import { expandRecurrenceRule, type RecurrenceFreq } from "@/lib/recurrence";
 import { cn, uid } from "@/lib/utils";
 import { Modal } from "@/components/common/primitives";
 import { WeekdayBadge } from "@/components/common/detail";
@@ -412,7 +412,7 @@ export function QuickCreateModal({
             date: d || today,
             endDate: dates.length > 1 ? d : endDate || d || today,
             startTime: startTime || null,
-            endTime: hasTime ? endTime || plusOneHour(startTime) || null : null,
+            endTime: hasTime && endTime && endTime > startTime ? endTime : null,
             allDay: !hasTime,
             ...eventDoneFlags(status),
             cancelReason: eventStatus === "취소" ? cancelReason.trim() : "",
@@ -872,7 +872,9 @@ export function QuickCreateModal({
                 onChange={(e) => {
                   const v = e.target.value;
                   setStartTime(v);
-                  if (v && !endTime) setEndTime(plusOneHour(v));
+                  /* A127: 시작 시간을 넣어도 종료 시간을 몰래 채우지 않습니다.
+                     이미 있던 종료 시간이 새 시작 시간보다 이르거나 같으면 비웁니다. */
+                  if (endTime && (!v || endTime <= v)) setEndTime("");
                 }}
                 aria-label="시작 시간"
                 className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"

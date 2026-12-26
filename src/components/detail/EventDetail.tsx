@@ -28,7 +28,6 @@ import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "
 import { editableMemo, plainOfSpans, spansFromMarkdown } from "@/lib/richtext";
 import { startOfWeekISO, todayISO, weekKeyOf } from "@/lib/date";
 import { hasDdayFlag, stripDdayFlag, withDdayFlag } from "@/lib/dday";
-import { plusOneHour } from "@/lib/recurrence";
 import { cn, notionPageUrl } from "@/lib/utils";
 import {
   currentCalendarCategory,
@@ -637,7 +636,9 @@ function EventDetailInner({
                     const v = e.target.value;
                     set("startTime", v);
                     set("allDay", !v && !draft.endTime);
-                    if (v && !draft.endTime) set("endTime", plusOneHour(v));
+                    /* A127: 시작 시간을 넣어도 종료 시간을 몰래 채우지 않습니다.
+                       이미 있던 종료 시간이 새 시작 시간보다 이르거나 같으면 비웁니다. */
+                    if (draft.endTime && (!v || draft.endTime <= v)) set("endTime", "");
                   }}
                   aria-label="시작 시간"
                   className="h-7 min-w-[6.8rem] flex-none rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
