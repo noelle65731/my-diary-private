@@ -782,6 +782,8 @@ function DiaryRow({
   const idRef = useRef<string | null>(entry?.id ?? null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);
+  const { create, remove } = useData();
+  const [dayCtxMenu, setDayCtxMenu] = useState<{ x: number; y: number } | null>(null);
   /** 어느 기록의 문서를 이미 읽었는지 — 저장하며 본문이 바뀌어도 다시 읽지 않습니다. */
   const loadedFor = useRef<string | null | undefined>(undefined);
   const active = writing || expanded;
@@ -903,6 +905,12 @@ function DiaryRow({
       data-binder-day={day}
       data-today={isToday ? "true" : undefined}
       data-binder-weekend={dow === 6 ? "sat" : dow === 0 ? "sun" : undefined}
+      onContextMenu={(event) => {
+        if (!entry || writing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDayCtxMenu({ x: event.clientX, y: event.clientY });
+      }}
       /* A42: 토·일 칸은 요일 글자색보다 훨씬 연한 파랑·빨강 틴트로 칠해 주말이 한눈에 보이게. */
       className={cn(
         "group grid border-b border-paper-300 transition-colors",
@@ -1076,6 +1084,48 @@ function DiaryRow({
           </div>
         )}
       </div>
+      {entry ? (
+        <ContextMenu
+          open={!!dayCtxMenu}
+          x={dayCtxMenu?.x ?? 0}
+          y={dayCtxMenu?.y ?? 0}
+          title={entry.title || `${formatShort(day)} 일기`}
+          dataTestId={`binder-day-${entry.id}`}
+          onClose={() => setDayCtxMenu(null)}
+          items={[
+            {
+              key: "write",
+              label: "이어 쓰기",
+              onClick: onStartWriting,
+            },
+            {
+              key: "open",
+              label: "자세히 열기",
+              onClick: () => onOpenEntry(entry.id),
+            },
+            {
+              key: "to-archive",
+              label: "아카이브로 보내기",
+              onClick: () =>
+                void create("archive", {
+                  title: entry.title || `${formatShort(day)} 일기`,
+                  kind: "기록",
+                  body: entry.body,
+                }),
+            },
+            {
+              key: "delete",
+              label: "삭제",
+              tone: "danger",
+              dividerBefore: true,
+              onClick: () => {
+                if (!window.confirm(`‘${entry.title || `${formatShort(day)} 일기`}’를 휴지통으로 삭제할까요?`)) return;
+                void remove("binder", entry.id);
+              },
+            },
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

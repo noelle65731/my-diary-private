@@ -1066,6 +1066,11 @@ export function WeekBoard({
                       clickEvent.stopPropagation();
                       onOpenEvent(event.id);
                     }}
+                    onContextMenu={(ctxEvent) => {
+                      ctxEvent.preventDefault();
+                      ctxEvent.stopPropagation();
+                      setCtxMenu({ kind: "event", item: event, x: ctxEvent.clientX, y: ctxEvent.clientY });
+                    }}
                     className={cn(
                       "pointer-events-auto absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12px*var(--fs))] font-medium leading-[17px]",
                       cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
@@ -1214,6 +1219,11 @@ export function WeekBoard({
                     onClick={(clickEvent) => {
                       clickEvent.stopPropagation();
                       onOpenEvent(event.id);
+                    }}
+                    onContextMenu={(ctxEvent) => {
+                      ctxEvent.preventDefault();
+                      ctxEvent.stopPropagation();
+                      setCtxMenu({ kind: "event", item: event, x: ctxEvent.clientX, y: ctxEvent.clientY });
                     }}
                     title={`${event.title}${timeText ? ` · ${timeText}` : ""} · 끌어서 기간·순서 바꾸기`}
                     className={cn(

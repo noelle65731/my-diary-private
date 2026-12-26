@@ -18,7 +18,7 @@ import { normalizeArchiveKindOrder } from "@/lib/archive-kind-order";
 
 export type CalendarViewKey = "year" | "month" | "week" | "three" | "day" | "habit";
 /** A48: 화면 색감 테마 다섯 가지. */
-export type ThemeKey = "tone" | "vivid" | "pastel" | "sage" | "mono";
+export type ThemeKey = "tone" | "vivid" | "pastel" | "retro" | "green" | "blue" | "sage" | "mono";
 /** A48: 글꼴 세 가지 — 고딕 · 명조 · 손글씨. */
 export type FontKey = "gothic" | "serif" | "hand";
 /** A48: 화면 밀도. */
@@ -149,13 +149,13 @@ export const DEFAULT_SETTINGS: Settings = {
   cardSubtitles: {},
 };
 
-/** A48/A52: 설정 화면의 색감 미리보기 도트 — 테마마다 포인트 세 가지(업무·개인·공부)를 보여 줍니다. */
+/** A48/A132: 설정 화면의 5종 컬러 테마 — 기존 비비드(무수정) + 신규 파스텔·레트로·그린·블루. */
 export const THEME_OPTIONS: { value: ThemeKey; label: string; hint: string; dots: string[]; canvas: string }[] = [
-  { value: "tone", label: "차분한 톤다운", hint: "기본", dots: ["#0F3B59", "#7D929E", "#3E251E"], canvas: "#FCFBF9" },
-  { value: "vivid", label: "선명한 비비드", hint: "또렷하게", dots: ["#F86015", "#19532B", "#9ABC04"], canvas: "#FFFEFB" },
-  { value: "pastel", label: "포근한 파스텔", hint: "부드럽게", dots: ["#E89C73", "#657652", "#23617E"], canvas: "#FFFDFB" },
-  { value: "sage", label: "숲속 세이지", hint: "초록 결", dots: ["#339551", "#266533", "#F16838"], canvas: "#FCFDFA" },
-  { value: "mono", label: "시크 모노", hint: "딥 클래식", dots: ["#13273F", "#3B4935", "#B05118"], canvas: "#FCFCFD" },
+  { value: "vivid", label: "비비드", hint: "기존", dots: ["#F86015", "#19532B", "#9ABC04"], canvas: "#FFFEFB" },
+  { value: "pastel", label: "파스텔", hint: "부드럽게", dots: ["#037F71", "#EA5E86", "#FFD094"], canvas: "#FFFEFB" },
+  { value: "retro", label: "레트로", hint: "미드센추리", dots: ["#D54C15", "#8DB6C7", "#663924"], canvas: "#FFFEFB" },
+  { value: "green", label: "그린", hint: "신록 포레스트", dots: ["#1B693C", "#56992F", "#9BC43C"], canvas: "#FFFEFB" },
+  { value: "blue", label: "블루", hint: "셰이즈×아말피", dots: ["#2E5AA7", "#7098DA", "#FFA62B"], canvas: "#FFFEFB" },
 ];
 
 export const FONT_OPTIONS: { value: FontKey; label: string; hint: string; sample: string; family: string }[] = [
