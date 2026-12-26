@@ -33,7 +33,7 @@ function weekdayKoOf(iso: string): string {
 /**
  * Compact JSON API for iOS Scriptable native Lock Screen & Home Screen widgets.
  * By default (`nowOnly !== "0"`), strictly excludes items with `hidden === true` (NOW 숨김)
- * for workplace privacy ("일코").
+ * so items the user chose to hide stay off the widget.
  */
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);

@@ -420,9 +420,10 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[7.8rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
+        {/* A128(B1): 390px — 배지 `프로젝트 5` 포함 5개 탭이 플로팅 클러스터(실측 약 121px)와 겹치지 않도록 예약 폭을 8.2rem으로 맞추고, 모바일 탭 여백·글자·간격을 미세 조정했습니다. */}
+        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[8.2rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
           <div className="relative flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
+            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
               {TABS.map((item) => {
                 const active = tab === item.key;
                 return (
@@ -432,13 +433,13 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-1.5 py-1.5 text-[calc(13px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-1 py-1.5 text-[calc(12px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
                       active && "nav-pill-active",
                     )}
                   >
                     {item.label}
                     {item.key === "projects" && openProjectCount > 0 ? (
-                      <span className={cn("text-[calc(12px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
+                      <span className={cn("text-[calc(11px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
                         {openProjectCount}
                       </span>
                     ) : null}
@@ -630,13 +631,15 @@ export function AppShell() {
       ) : null}
 
       <div className="pointer-events-none fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[min(92vw,26rem)] -translate-x-1/2 flex-col gap-2 md:inset-x-8 md:bottom-6 md:left-auto md:translate-x-0">
-        {toasts.map((toast) => (
+        {toasts.map((toast, index) => (
           <div
             key={toast.id}
             data-toast="true"
             role="status"
             className={cn(
               "pointer-events-auto flex items-start gap-2 rounded-xl border px-3.5 py-2 text-[calc(15px*var(--fs))] shadow-lift animate-slide-up",
+              /* A128(B4): 모바일에서는 최근 토스트 2개만 보입니다 — 쌓일 때 아카이브 선택 일괄 바를 덮지 않게. */
+              index < toasts.length - 2 && "hidden sm:flex",
               toast.tone === "error"
                 ? "border-red-200 bg-red-50 text-red-600"
                 : toast.tone === "success"

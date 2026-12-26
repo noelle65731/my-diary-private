@@ -21,7 +21,7 @@ import { useTabReset, useUi } from "@/state/ui";
 import { cn, truncate } from "@/lib/utils";
 import { formatPeriod, formatShort, todayISO } from "@/lib/date";
 import type { CalendarEvent } from "@/lib/types";
-import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
+import { ARCHIVE_KINDS, isArchiveStatusMetaTag, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
 import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
 import { mergeArchiveKinds, moveArchiveKind } from "@/lib/archive-kind-order";
 import { Modal } from "@/components/common/primitives";
@@ -207,12 +207,15 @@ export function ArchiveTab() {
     const filtered = base
       .filter((item) => (category === "전체" ? true : item.kind === category))
       /* A117(B6/D3): 폴더는 태그로 통합 — 태그 필터 하나만 씁니다. */
-      .filter((item) => (tag ? item.tags.includes(tag) : true))
+      /* A128(I14): `status:…` 내부 상태 메타 태그는 필터·검색 대상에서 제외합니다. */
+      .filter((item) => (tag ? item.tags.some((itemTag) => itemTag === tag && !isArchiveStatusMetaTag(itemTag)) : true))
       .filter((item) => (pinnedOnly ? item.favorite : true))
       .filter((item) =>
         /* A117(B11): 검색에 기타(memo) 글도 포함 */
         query.trim()
-          ? `${item.title} ${item.body} ${item.memo ?? ""} ${item.tags.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase())
+          ? `${item.title} ${item.body} ${item.memo ?? ""} ${item.tags.filter((itemTag) => !isArchiveStatusMetaTag(itemTag)).join(" ")}`
+              .toLowerCase()
+              .includes(query.trim().toLowerCase())
           : true,
       );
     return filtered.sort((a, b) => {
@@ -243,6 +246,8 @@ export function ArchiveTab() {
     for (const item of data.archive) {
       if (item.trash) continue;
       for (const itemTag of item.tags) {
+        /* A128(I14): `status:reading` 같은 내부 상태 메타 태그는 태그 필터 칩에 보이지 않습니다. */
+        if (isArchiveStatusMetaTag(itemTag)) continue;
         /* A117(B6/D3): 예전 폴더 이름 태그도 일반 태그로 그대로 보입니다. */
         seen.set(itemTag, (seen.get(itemTag) ?? 0) + 1);
       }
@@ -803,7 +808,7 @@ export function ArchiveTab() {
           )}
         </div>
       ) : (
-        <div ref={gridRef} data-archive-grid data-archive-current-view={view} className={cn("select-none", selectMode && "pb-24")}>
+        <div ref={gridRef} data-archive-grid data-archive-current-view={view} className={cn("select-none", selectMode && "pb-44")}>
           {view === "list" ? (
             <div className="mt-3 flex flex-col gap-1.5">
               {items.map((item) => {
@@ -867,9 +872,10 @@ export function ArchiveTab() {
                         <span className="block truncate text-[calc(13px*var(--fs))] text-ink-400">{truncate(item.body.replace(/\n/g, " "), 90)}</span>
                       ) : null}
                     </button>
-                    {item.tags.length > 0 ? (
+                    {item.tags.some((itemTag) => !isArchiveStatusMetaTag(itemTag)) ? (
                       <span className="hidden flex-none items-center gap-1 sm:flex">
                         {item.tags
+                          .filter((itemTag) => !isArchiveStatusMetaTag(itemTag))
                           .slice(0, 2)
                           .map((itemTag) => (
                           <button
@@ -963,7 +969,8 @@ export function ArchiveTab() {
 
       {/* A46: 선택한 항목이 있을 때만 뜨는 일괄 작업 줄 */}
       {selected.length > 0 ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(8.9rem+env(safe-area-inset-bottom))] z-20 px-4 md:px-8 lg:px-10">
+        /* A128(B4): 모바일 토스트 2개(최대 높이 약 90px) 위로 올리고 z-index도 토스트(50)보다 높여 절대 가려지지 않게 합니다. */
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(10.2rem+env(safe-area-inset-bottom))] z-[55] px-4 md:px-8 lg:px-10">
           <div className="pointer-events-auto mx-auto flex w-full max-w-[46rem] items-center gap-2 rounded-2xl border border-ink-900/15 bg-white/95 px-3 py-2 shadow-lift backdrop-blur">
             <span className="flex-none text-[calc(14px*var(--fs))] font-medium text-ink-800">{selected.length}개 선택</span>
             <button
@@ -999,7 +1006,7 @@ export function ArchiveTab() {
           data-archive-move-menu
           role="dialog"
           aria-label="옮길 분류 고르기"
-          className="fixed inset-x-3 bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-50 max-h-[60vh] overflow-y-auto rounded-2xl border border-paper-300 bg-white p-2 shadow-lift"
+          className="fixed inset-x-3 bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-[56] max-h-[60vh] overflow-y-auto rounded-2xl border border-paper-300 bg-white p-2 shadow-lift"
         >
           <p className="px-2 py-1 text-[calc(13px*var(--fs))] text-ink-400">분류로 옮기기</p>
           <div className="flex flex-wrap gap-1.5 px-1 pb-2">

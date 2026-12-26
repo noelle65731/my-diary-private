@@ -4,11 +4,12 @@
  * - 안 B(초미니멀 읽기 중심)로 바뀌면서 `기타(memo)` 입력 칸은 UI 에서 사라졌습니다.
  * - 기존 노션 항목에 `기타(memo)` 값이 남아 있어도 저장할 때 절대 덮어쓰거나 지우지 않습니다.
  *   → `buildArchivePatch` 는 `memo` / `memoRich` 를 만들지 않습니다(무손실).
- * - 그 값은 상세에서 읽기 전용 보조 줄로만 보여 줍니다(`archiveLegacyMemo`).
+ * - A128: 아카이브 DB에는 `기타` 속성이 없어 상세의 레거시 읽기 전용 표시를 제거했습니다.
+ * - A128(I14): `status:` 접두사 내부 상태 메타 태그는 폼의 태그 목록에서 빼고 상태 배지로만 씁니다.
  */
-import { editableMemo, plainOfSpans, spansFromMarkdown } from "./richtext";
+import { editableMemo } from "./richtext";
 import { todayISO } from "./date";
-import type { ArchiveEntry, ArchiveKind } from "./types";
+import { isArchiveStatusMetaTag, type ArchiveEntry, type ArchiveKind } from "./types";
 
 export interface ArchiveForm {
   title: string;
@@ -32,7 +33,7 @@ export function archiveFormFromEntry(entry: ArchiveEntry): ArchiveForm {
     date: entry.date ?? todayISO(),
     rating: entry.rating,
     link: entry.link,
-    tags: entry.tags,
+    tags: entry.tags.filter((tag) => !isArchiveStatusMetaTag(tag)),
     favorite: entry.favorite,
     memo: editableMemo(entry),
     photos: entry.photos ?? [],
@@ -61,18 +62,7 @@ export function buildArchivePatch(draft: ArchiveForm, changed: string[]): Record
   return patch;
 }
 
-/** 예전 `기타(memo)` 에 적혀 있던 짧은 설명 — 있으면 상세에 읽기 전용으로만 보입니다. */
-export function archiveLegacyMemo(entry: Pick<ArchiveEntry, "memo">): string {
-  return (entry.memo ?? "").trim();
-}
-
 /** 본문 문서가 바뀌었을 때의 body patch (마크다운). */
 export function buildArchiveBodyPatch(markdown: string): Record<string, unknown> {
   return { body: markdown };
-}
-
-/** 기존 memo 를 보존한 채 memoRich/plain 을 만드는 규칙이 필요한 곳(다른 화면)을 위한 helper. */
-export function memoPatch(memo: string): Record<string, unknown> {
-  const spans = spansFromMarkdown(memo);
-  return { memoRich: spans, memo: plainOfSpans(spans) };
 }

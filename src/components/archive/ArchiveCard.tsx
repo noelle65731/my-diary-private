@@ -182,10 +182,14 @@ export function ArchiveCard({
           </button>
         ) : null}
 
-        <div className={cn("px-3 pb-2.5 pt-3", photo && "pt-2.5")}>
+        {/* A128(B3): 선택 모드 체크 원(좌상단 18px)이 제목 첫 글자를 덮지 않도록 사진 없는 카드는 왼쪽 패딩을 늘립니다. */}
+        <div className={cn("px-3 pb-2.5 pt-3", photo && "pt-2.5", selectMode && !photo && "pl-8")}>
+          {/* A128(B2): 선택 모드에서는 article onPointerDown 한 곳에서만 토글합니다 — 여기서 또 토글하면 두 번 토글되어 선택이 풀립니다. */}
           <div
             className="min-w-0 cursor-pointer"
-            onClick={() => (selectMode ? onToggleSelected(item.id) : onOpen(item.id))}
+            onClick={() => {
+              if (!selectMode) onOpen(item.id);
+            }}
             role="button"
             tabIndex={0}
             onKeyDown={(event) => {

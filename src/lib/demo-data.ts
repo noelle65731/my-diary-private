@@ -288,7 +288,6 @@ export function buildDemoData(): AllData {
     title,
     kind: "일기",
     date,
-    link: "",
     tags: [],
     archiveFlag: false,
     body,

@@ -354,7 +354,6 @@ function draftItem(resource: Resource, patch: Patch, id = uid("new")): AnyItem {
       ...base,
       kind: (patch["kind"] as BinderEntry["kind"]) ?? "일기",
       date: (patch["date"] as string | null) ?? todayISO(),
-      link: "",
       tags: (patch["tags"] as string[]) ?? [],
       archiveFlag: false,
       body: (patch["body"] as string) ?? "",

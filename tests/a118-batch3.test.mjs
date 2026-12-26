@@ -102,12 +102,6 @@ test("buildArchivePatch: 종료일·시간은 비우면 null", () => {
   assert.deepEqual(patch, { endDate: null, endTime: null });
 });
 
-test("archiveLegacyMemo: 있으면 다듬어 읽기 전용으로 보여 줄 값을 돌려준다", () => {
-  assert.equal(af.archiveLegacyMemo(legacyEntry), "예전 짧은 설명");
-  assert.equal(af.archiveLegacyMemo({ memo: "   " }), "");
-  assert.equal(af.archiveLegacyMemo({ memo: null }), "");
-});
-
 /* ── QuickCreateModal prefill / keepOpen ── */
 test("resolveQuickCreateTab: draft.tab → kind 순으로 탭을 정한다", () => {
   assert.equal(qc.resolveQuickCreateTab({ tab: "task", kind: "일정" }, "event"), "task");

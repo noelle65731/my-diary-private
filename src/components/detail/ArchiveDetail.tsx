@@ -27,7 +27,6 @@ import { docFromMarkdown, docToMarkdown, type Doc } from "@/lib/doc";
 import { sanitizeHref } from "@/lib/richtext";
 import {
   archiveFormFromEntry,
-  archiveLegacyMemo,
   buildArchivePatch,
   type ArchiveForm,
 } from "@/lib/archive-form";
@@ -47,7 +46,7 @@ import { DraftRecoveryBanner } from "@/components/common/DraftRecoveryBanner";
  * A118 (안 B · 초미니멀 읽기 중심형) 아카이브 상세.
  * - 상단 6px 버건디(#6B1D2A) 바 · 단일 닫기 ✕ · 파스텔 분류 배지 · 자동 저장 상태
  * - 큰 제목(밑줄 없음) · 한 줄 초슬림 메타 행(날짜·별점·종료일·고정·링크)
- * - `기타(memo)` 입력 제거 — 본문(RichDoc) 하나. 기존 노션 memo 값은 읽기 전용으로만 보존(무손실).
+ * - `기타(memo)` 입력 제거 — 본문(RichDoc) 하나. 아카이브 DB에는 `기타` 속성이 없어 표시하지 않습니다(A128).
  * - 접이식 툴바 + 테두리 없는 캔버스 · `+ 캡슐` 행 · sticky 하단 액션 바
  */
 export function ArchiveDetail({
@@ -189,7 +188,6 @@ function ArchiveDetailInner({
         ? "저장 대기"
         : "저장됨";
 
-  const legacyMemo = archiveLegacyMemo(entry);
   const notionUrl = notionPageUrl(entry);
   const linkDomain = (() => {
     const value = draft.link.trim();
@@ -474,19 +472,6 @@ function ArchiveDetailInner({
             >
               끄기
             </button>
-          </div>
-        ) : null}
-
-        {/* 기존 `기타(memo)` 값 — 입력 칸 없이 읽기 전용 보조 줄로만 남깁니다(무손실). */}
-        {legacyMemo ? (
-          <div
-            data-archive-legacy-memo
-            className="mt-2 rounded-lg border border-dashed border-paper-300 bg-paper-50/60 px-2.5 py-1.5"
-          >
-            <p className="text-[calc(11.5px*var(--fs))] font-semibold text-ink-400">예전에 적은 짧은 설명 (읽기 전용)</p>
-            <p className="whitespace-pre-wrap break-words text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-600">
-              {legacyMemo}
-            </p>
           </div>
         ) : null}
 

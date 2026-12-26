@@ -82,6 +82,11 @@ export type BinderKind = "일기" | "노트";
 /** A104: 기본 다섯 분류 + 사용자가 새로 만든 분류(노션 아카이브 `유형` select에 이름 그대로 저장). */
 export type ArchiveKind = "메모" | "책" | "영화" | "레퍼런스" | "읽을거리" | (string & {});
 
+/** A128(I14): `status:reading` 같은 내부 상태 메타 태그 — 태그 필터·일반 태그 칩·폼 태그에서 걸러냅니다. */
+export function isArchiveStatusMetaTag(tag: string): boolean {
+  return tag.startsWith("status:");
+}
+
 export interface RichTextSpan {
   text: string;
   bold?: boolean;
@@ -198,7 +203,6 @@ export interface BinderEntry extends BaseItem {
   /** A9: optional end of a record (date range). */
   endDate?: string | null;
   endTime?: string | null;
-  link: string;
   tags: string[];
   archiveFlag: boolean;
   /** 본문 (기록 데이터) */

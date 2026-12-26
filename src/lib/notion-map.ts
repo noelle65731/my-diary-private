@@ -575,16 +575,15 @@ export function mapBinder(page: NotionPage): BinderEntry {
   const props = page.properties;
   const when = readDate(props, "날짜");
   const rawTags = readMultiSelect(props, "태그");
-  /** A104(P1-1): 프로젝트 연결 — `연결 프로젝트` relation이 있으면 그것 + `태그`의 `proj:<id>` 숨김 태그.
-   *  일기·노트 DB에는 relation 열이 없어서 태그 규칙으로 연결합니다. */
-  const projectIds = [...new Set([...readRelation(props, "연결 프로젝트"), ...rawTags.map(binderProjectIdOfTag).filter(Boolean)])];
+  /** A104(P1-1): 프로젝트 연결 — 일기·노트 DB에는 `연결 프로젝트` relation 열이 없어서 `태그`의 `proj:<id>`로만 연결합니다.
+   *  A128: 스키마에 없는 `링크`·`연결 프로젝트`(relation) 읽기 경로를 정리했습니다. */
+  const projectIds = [...new Set(rawTags.map(binderProjectIdOfTag).filter(Boolean))];
   return {
     ...baseOf(page, props, "binder"),
     kind: (readSelect(props, "유형") ?? "일기") as BinderKind,
     date: when.date,
     endDate: when.endDate,
     endTime: when.endTime,
-    link: readUrl(props, "링크"),
     tags: rawTags.filter((tag) => !isBinderProjectTag(tag)),
     projectIds,
     archiveFlag: readCheckbox(props, "아카이브 표시"),
@@ -730,7 +729,7 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
           }
         : { date: null };
     }
-    if (has(patch, "link")) out["링크"] = url(str(patch, "link"));
+    /* A128: 일기·노트 DB에는 `링크` 속성이 없어 `link` 쓰기 경로를 정리했습니다. */
     if (has(patch, "tags") || has(patch, "projectIds")) {
       /* A104(P1-1): 일기·노트의 프로젝트 연결은 `태그`의 `proj:<id>`로 저장하고, 화면에는 보이지 않습니다. */
       const beforeTags = current ? readMultiSelect(current.properties as Props, "태그") : [];
