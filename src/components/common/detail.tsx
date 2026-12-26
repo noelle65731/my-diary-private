@@ -703,6 +703,80 @@ export function WeekdayBadge({ value, className }: { value: string | null | unde
   );
 }
 
+/** A129: 날짜 칸 안에 요일을 함께 표시하는 컴팩트 날짜 입력 (8.6rem, `2026-12-28 (월)`). */
+export function DateBoxWithDay({
+  value,
+  onChange,
+  ariaLabel,
+  placeholder = "연도-월-일",
+  className,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  ariaLabel?: string;
+  placeholder?: string;
+  className?: string;
+}) {
+  const day = weekdayShortKo(value ?? "");
+  return (
+    <span
+      onClick={(e) => {
+        const input = e.currentTarget.querySelector("input[type='date']") as (HTMLInputElement & { showPicker?: () => void }) | null;
+        if (input && typeof input.showPicker === "function") {
+          try {
+            input.showPicker();
+          } catch {
+            // Safari/모바일 등 미지원 환경에서는 기본 클릭 동작 사용
+          }
+        }
+      }}
+      className={cn(
+        "relative inline-flex h-7 w-[8.6rem] flex-none cursor-pointer items-center rounded-lg border border-paper-300 bg-paper-50 px-2 text-[calc(12px*var(--fs))] tabular-nums transition focus-within:border-ink-500 focus-within:bg-white",
+        className,
+      )}
+    >
+      <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-0.5 whitespace-nowrap">
+        {value ? (
+          <>
+            <span className="text-ink-900">{value}</span>
+            {day ? (
+              <span
+                data-weekday-badge={day}
+                className={cn(
+                  "text-[calc(11px*var(--fs))] font-semibold",
+                  day === "일" ? "text-rose-500" : day === "토" ? "text-sky-600" : "text-ink-500",
+                )}
+              >
+                ({day})
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <span className="text-ink-400">{placeholder}</span>
+        )}
+      </span>
+      <svg
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        className="pointer-events-none ml-1 h-3.5 w-3.5 flex-none text-ink-500"
+        aria-hidden="true"
+      >
+        <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+        <path d="M5.5 2v2.5M10.5 2v2.5M2.5 6.5h11" strokeLinecap="round" />
+      </svg>
+      <input
+        type="date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={ariaLabel}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      />
+    </span>
+  );
+}
+
 /** 날짜 빠른 선택 1줄 바 — 오늘 · 내일 · +2일 · +3일 · +1주 · 지우기 */
 export function QuickDateBar({
   onPick,

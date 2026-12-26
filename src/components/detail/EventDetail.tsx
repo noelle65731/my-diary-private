@@ -11,8 +11,8 @@ import { ReminderField } from "@/components/common/ReminderField";
 import { EVENT_COLORS } from "@/components/common/event-colors";
 import { Modal } from "@/components/common/primitives";
 import {
+  DateBoxWithDay,
   SaveState,
-  WeekdayBadge,
   useCommitOnLeave,
   useDetailDraft,
   type SavePhase,
@@ -607,20 +607,14 @@ function EventDetailInner({
             <>
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
                 <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">시작</span>
-                <span className="flex min-w-0 flex-1 items-center gap-1">
-                  <input
-                    type="date"
-                    value={draft.date}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      set("date", value);
-                      if (draft.endDate && value && draft.endDate < value) set("endDate", value);
-                    }}
-                    aria-label="시작 날짜"
-                    className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                  />
-                  <WeekdayBadge value={draft.date} />
-                </span>
+                <DateBoxWithDay
+                  value={draft.date}
+                  onChange={(value) => {
+                    set("date", value);
+                    if (draft.endDate && value && draft.endDate < value) set("endDate", value);
+                  }}
+                  ariaLabel="시작 날짜"
+                />
                 <button
                   type="button"
                   onClick={() => set("date", "")}
@@ -647,16 +641,11 @@ function EventDetailInner({
 
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
                 <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">종료</span>
-                <span className="flex min-w-0 flex-1 items-center gap-1">
-                  <input
-                    type="date"
-                    value={draft.endDate}
-                    onChange={(e) => set("endDate", e.target.value)}
-                    aria-label="종료 날짜"
-                    className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                  />
-                  <WeekdayBadge value={draft.endDate} />
-                </span>
+                <DateBoxWithDay
+                  value={draft.endDate}
+                  onChange={(value) => set("endDate", value)}
+                  ariaLabel="종료 날짜"
+                />
                 <button
                   type="button"
                   onClick={() => set("endDate", "")}
@@ -680,20 +669,14 @@ function EventDetailInner({
             </>
           ) : (
             <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
-              <span className="flex min-w-0 flex-1 items-center gap-1">
-                <input
-                  type="date"
-                  value={draft.date}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    set("date", value);
-                    if (draft.endDate && value && draft.endDate < value) set("endDate", value);
-                  }}
-                  aria-label="날짜"
-                  className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                />
-                <WeekdayBadge value={draft.date} />
-              </span>
+              <DateBoxWithDay
+                value={draft.date}
+                onChange={(value) => {
+                  set("date", value);
+                  if (draft.endDate && value && draft.endDate < value) set("endDate", value);
+                }}
+                ariaLabel="날짜"
+              />
               <button
                 type="button"
                 onClick={() => set("date", "")}

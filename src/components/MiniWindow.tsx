@@ -53,7 +53,7 @@ function nextThreeStage(status: TaskStatus): TaskStatus {
   return "미완료";
 }
 
-/** A112: 인라인 메모 서식 단축키 (Ctrl+B / Ctrl+I / Ctrl+Shift+S) */
+/** A112/A129: 인라인 메모 서식 단축키 (Ctrl+B / Ctrl+I / Ctrl+U / Ctrl+Shift+X·S / Ctrl+E) */
 function wrapSelection(
   el: HTMLTextAreaElement,
   marker: string,
@@ -69,6 +69,37 @@ function wrapSelection(
     el.focus();
     el.setSelectionRange(start + marker.length, end + marker.length);
   });
+}
+
+function handleMemoFormatKeyDown(
+  e: React.KeyboardEvent<HTMLTextAreaElement>,
+  onChange: (next: string) => void,
+) {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  const c = e.code;
+  if (!e.shiftKey && (k === "b" || c === "KeyB")) {
+    e.preventDefault();
+    wrapSelection(e.currentTarget, "**", onChange);
+  } else if (!e.shiftKey && (k === "i" || c === "KeyI")) {
+    e.preventDefault();
+    wrapSelection(e.currentTarget, "*", onChange);
+  } else if (!e.shiftKey && (k === "u" || c === "KeyU")) {
+    e.preventDefault();
+    wrapSelection(e.currentTarget, "__", onChange);
+  } else if (e.shiftKey && (k === "s" || c === "KeyS" || k === "x" || c === "KeyX")) {
+    e.preventDefault();
+    wrapSelection(e.currentTarget, "~~", onChange);
+  } else if (!e.shiftKey && (k === "e" || c === "KeyE")) {
+    e.preventDefault();
+    wrapSelection(e.currentTarget, "`", onChange);
+  }
+}
+
+function autoResizeTextarea(el: HTMLTextAreaElement | null, minHeight = 0) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${Math.max(minHeight, el.scrollHeight)}px`;
 }
 
 export function MiniWindowButton() {
@@ -167,6 +198,7 @@ export function MiniContent({
   const [openMemoIds, setOpenMemoIds] = useState<Record<string, boolean>>({});
   const [editingMemoIds, setEditingMemoIds] = useState<Record<string, boolean>>({});
   const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
+  const [memoHeights, setMemoHeights] = useState<Record<string, number>>({});
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickKind, setQuickKind] = useState<"task" | "event">("task");
   const [quickTitle, setQuickTitle] = useState("");
@@ -500,28 +532,27 @@ export function MiniContent({
           isEditingMemo ? (
             <textarea
               autoFocus
+              ref={(el) => autoResizeTextarea(el, memoHeights[key] ?? 0)}
               value={memoDrafts[key] ?? stripDdayFlag(editableMemo(ev))}
-              onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
-              onBlur={() => saveInlineMemo("event", ev, key)}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-                  e.preventDefault();
-                  wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
-                  e.preventDefault();
-                  wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
-                  e.preventDefault();
-                  wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                }
+              onChange={(e) => {
+                setMemoDrafts((d) => ({ ...d, [key]: e.target.value }));
+                autoResizeTextarea(e.currentTarget, memoHeights[key] ?? 0);
               }}
-              rows={2}
-              placeholder="메모 (링크·서식 지원)"
-              className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-paper-50 px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500 focus:bg-white"
+              onBlur={() => saveInlineMemo("event", ev, key)}
+              onKeyDown={(e) =>
+                handleMemoFormatKeyDown(e, (v) => setMemoDrafts((d) => ({ ...d, [key]: v })))
+              }
+              style={{ minHeight: memoHeights[key] ? `${memoHeights[key]}px` : undefined }}
+              placeholder="메모 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+U 밑줄 · Ctrl+Shift+X 취소선 · Ctrl+E 코드)"
+              className="mt-1.5 w-full resize-none overflow-hidden rounded-md border border-paper-300 bg-paper-50 px-2 py-1.5 text-[12px] leading-relaxed text-ink-800 outline-none focus:border-ink-500 focus:bg-white"
             />
           ) : (
             <div
-              onClick={() => setEditingMemoIds((cur) => ({ ...cur, [key]: true }))}
+              onClick={(e) => {
+                const h = e.currentTarget.offsetHeight;
+                setMemoHeights((cur) => ({ ...cur, [key]: h }));
+                setEditingMemoIds((cur) => ({ ...cur, [key]: true }));
+              }}
               className="mt-1.5 cursor-text rounded-md border border-paper-200 bg-paper-50/70 px-2 py-1.5 text-[12px] leading-relaxed text-ink-800"
             >
               {stripDdayFlag(ev.memo) ? (
@@ -745,28 +776,27 @@ export function MiniContent({
                       editingMemoIds[key] ? (
                         <textarea
                           autoFocus
+                          ref={(el) => autoResizeTextarea(el, memoHeights[key] ?? 0)}
                           value={memoDrafts[key] ?? stripDdayFlag(editableMemo(task))}
-                          onChange={(e) => setMemoDrafts((d) => ({ ...d, [key]: e.target.value }))}
-                          onBlur={() => saveInlineMemo("task", task, key)}
-                          onKeyDown={(e) => {
-                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-                              e.preventDefault();
-                              wrapSelection(e.currentTarget, "**", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
-                              e.preventDefault();
-                              wrapSelection(e.currentTarget, "*", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
-                              e.preventDefault();
-                              wrapSelection(e.currentTarget, "~~", (v) => setMemoDrafts((d) => ({ ...d, [key]: v })));
-                            }
+                          onChange={(e) => {
+                            setMemoDrafts((d) => ({ ...d, [key]: e.target.value }));
+                            autoResizeTextarea(e.currentTarget, memoHeights[key] ?? 0);
                           }}
-                          rows={2}
-                          placeholder="메모 (링크·서식 지원)"
-                          className="mt-1.5 w-full resize-none rounded-md border border-paper-300 bg-white px-2 py-1 text-[12px] text-ink-800 outline-none focus:border-ink-500"
+                          onBlur={() => saveInlineMemo("task", task, key)}
+                          onKeyDown={(e) =>
+                            handleMemoFormatKeyDown(e, (v) => setMemoDrafts((d) => ({ ...d, [key]: v })))
+                          }
+                          style={{ minHeight: memoHeights[key] ? `${memoHeights[key]}px` : undefined }}
+                          placeholder="메모 (Ctrl+B 굵게 · Ctrl+I 기울임 · Ctrl+U 밑줄 · Ctrl+Shift+X 취소선 · Ctrl+E 코드)"
+                          className="mt-1.5 w-full resize-none overflow-hidden rounded-md border border-paper-300 bg-white px-2 py-1.5 text-[12px] leading-relaxed text-ink-800 outline-none focus:border-ink-500"
                         />
                       ) : (
                         <div
-                          onClick={() => setEditingMemoIds((cur) => ({ ...cur, [key]: true }))}
+                          onClick={(e) => {
+                            const h = e.currentTarget.offsetHeight;
+                            setMemoHeights((cur) => ({ ...cur, [key]: h }));
+                            setEditingMemoIds((cur) => ({ ...cur, [key]: true }));
+                          }}
                           className="mt-1.5 cursor-text rounded-md border border-paper-200 bg-paper-50/70 px-2 py-1.5 text-[12px] leading-relaxed text-ink-800"
                         >
                           {stripDdayFlag(task.memo) ? (
@@ -931,11 +961,15 @@ export function MiniContent({
               />
             </div>
             <textarea
+              ref={(el) => autoResizeTextarea(el, 72)}
               value={detailMemo}
-              onChange={(e) => setDetailMemo(e.target.value)}
-              rows={3}
-              placeholder="메모 (링크·서식 지원)"
-              className="w-full resize-none rounded-lg border border-paper-300 px-2.5 py-1.5 text-[12px] outline-none focus:border-ink-600"
+              onChange={(e) => {
+                setDetailMemo(e.target.value);
+                autoResizeTextarea(e.currentTarget, 72);
+              }}
+              onKeyDown={(e) => handleMemoFormatKeyDown(e, setDetailMemo)}
+              placeholder="메모 (Ctrl+B · I · U · Ctrl+Shift+X 취소선 · Ctrl+E 코드)"
+              className="w-full resize-none overflow-hidden rounded-lg border border-paper-300 px-2.5 py-1.5 text-[12px] leading-relaxed outline-none focus:border-ink-600"
             />
             <div className="flex items-center justify-between pt-1">
               <button

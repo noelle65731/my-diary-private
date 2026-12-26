@@ -17,7 +17,7 @@ import { formatReminderPresetLabel, resolvePresetRemindAt } from "@/lib/reminder
 import { expandRecurrenceRule, type RecurrenceFreq } from "@/lib/recurrence";
 import { cn, uid } from "@/lib/utils";
 import { Modal } from "@/components/common/primitives";
-import { WeekdayBadge } from "@/components/common/detail";
+import { DateBoxWithDay } from "@/components/common/detail";
 import { EVENT_COLORS, type EventColorKey } from "@/components/common/event-colors";
 import { CheckIcon, PlayTriIcon, StarIcon } from "@/components/icons";
 import { HiddenToggle } from "@/components/common/HiddenToggle";
@@ -848,16 +848,11 @@ export function QuickCreateModal({
               <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">
                 {tab === "event" ? "시작" : "예정"}
               </span>
-              <span className="flex min-w-0 flex-1 items-center gap-1">
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  aria-label={tab === "event" ? "시작 날짜" : "예정일"}
-                  className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                />
-                <WeekdayBadge value={date} />
-              </span>
+              <DateBoxWithDay
+                value={date}
+                onChange={(value) => setDate(value)}
+                ariaLabel={tab === "event" ? "시작 날짜" : "예정일"}
+              />
               <button
                 type="button"
                 onClick={() => setDate("")}
@@ -887,16 +882,11 @@ export function QuickCreateModal({
               </span>
               {tab === "event" ? (
                 <>
-                  <span className="flex min-w-0 flex-1 items-center gap-1">
-                    <input
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      aria-label="종료 날짜"
-                      className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                    />
-                    <WeekdayBadge value={endDate} />
-                  </span>
+                  <DateBoxWithDay
+                    value={endDate}
+                    onChange={(value) => setEndDate(value)}
+                    ariaLabel="종료 날짜"
+                  />
                   <button
                     type="button"
                     onClick={() => setEndDate("")}
@@ -915,16 +905,11 @@ export function QuickCreateModal({
                 </>
               ) : (
                 <>
-                  <span className="flex min-w-0 flex-1 items-center gap-1">
-                    <input
-                      type="date"
-                      value={due}
-                      onChange={(e) => setDue(e.target.value)}
-                      aria-label="마감일"
-                      className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                    />
-                    <WeekdayBadge value={due} />
-                  </span>
+                  <DateBoxWithDay
+                    value={due}
+                    onChange={(value) => setDue(value)}
+                    ariaLabel="마감일"
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -959,16 +944,11 @@ export function QuickCreateModal({
             {tab === "task" && status === "완료" ? (
               <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[calc(12.5px*var(--fs))]">
                 <span className="w-9 flex-none whitespace-nowrap font-semibold text-[#00492C]">완료일</span>
-                <span className="flex min-w-0 flex-1 items-center gap-1">
-                  <input
-                    type="date"
-                    value={doneAt}
-                    onChange={(e) => setDoneAt(e.target.value)}
-                    aria-label="완료일"
-                    className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-                  />
-                  <WeekdayBadge value={doneAt} />
-                </span>
+                <DateBoxWithDay
+                  value={doneAt}
+                  onChange={(value) => setDoneAt(value)}
+                  ariaLabel="완료일"
+                />
                 <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">체크 2번 시 자동</span>
               </div>
             ) : null}
@@ -1144,16 +1124,12 @@ export function QuickCreateModal({
             ) : null}
             <div className="flex flex-nowrap items-center gap-2">
               <span className="flex-none whitespace-nowrap font-medium text-ink-600">반복 종료</span>
-              <span className="flex min-w-0 flex-1 items-center gap-1">
-                <input
-                  type="date"
-                  value={repeatEnd}
-                  onChange={(e) => setRepeatEnd(e.target.value)}
-                  aria-label="반복 종료일"
-                  className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none"
-                />
-                <WeekdayBadge value={repeatEnd} />
-              </span>
+              <DateBoxWithDay
+                value={repeatEnd}
+                onChange={(value) => setRepeatEnd(value)}
+                ariaLabel="반복 종료일"
+                className="bg-white"
+              />
             </div>
           </div>
         ) : null}

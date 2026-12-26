@@ -8,8 +8,8 @@ import { EVENT_COLORS } from "@/components/common/event-colors";
 import { ReminderField } from "@/components/common/ReminderField";
 import { Modal } from "@/components/common/primitives";
 import {
+  DateBoxWithDay,
   SaveState,
-  WeekdayBadge,
   useCommitOnLeave,
   useDetailDraft,
   type SavePhase,
@@ -668,15 +668,12 @@ function TaskDetailInner({
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="w-14 flex-none font-semibold text-amber-800">확인일</span>
-              <input
-                type="date"
+              <DateBoxWithDay
                 value={draft.checkedAt}
-                onChange={(e) => set("checkedAt", e.target.value)}
-                aria-label="확인일"
-                className="h-7 w-[8.4rem] flex-none rounded-lg border border-paper-300 bg-white px-2 text-[calc(12px*var(--fs))] tabular-nums outline-none"
+                onChange={(value) => set("checkedAt", value)}
+                ariaLabel="확인일"
+                className="bg-white"
               />
-              {/* A124: 날짜 입력 옆 한 글자 요일 배지 */}
-              <WeekdayBadge value={draft.checkedAt} />
               <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 3))} className="btn-outline btn-xs">3일 뒤</button>
               <button type="button" onClick={() => set("checkedAt", addDaysISO(todayISO(), 7))} className="btn-outline btn-xs">1주 뒤</button>
             </div>
@@ -865,16 +862,11 @@ function TaskDetailInner({
 
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">예정</span>
-            <span className="flex min-w-0 flex-1 items-center gap-1">
-              <input
-                type="date"
-                value={draft.date}
-                onChange={(e) => set("date", e.target.value)}
-                aria-label="예정일"
-                className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-              />
-              <WeekdayBadge value={draft.date} />
-            </span>
+            <DateBoxWithDay
+              value={draft.date}
+              onChange={(value) => set("date", value)}
+              ariaLabel="예정일"
+            />
             <button
               type="button"
               data-task-date-clear="true"
@@ -973,16 +965,11 @@ function TaskDetailInner({
 
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-ink-700">마감</span>
-            <span className="flex min-w-0 flex-1 items-center gap-1">
-              <input
-                type="date"
-                value={draft.due}
-                onChange={(e) => set("due", e.target.value)}
-                aria-label="마감일"
-                className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-              />
-              <WeekdayBadge value={draft.due} />
-            </span>
+            <DateBoxWithDay
+              value={draft.due}
+              onChange={(value) => set("due", value)}
+              ariaLabel="마감일"
+            />
             <button
               type="button"
               onClick={() => {
@@ -1013,16 +1000,11 @@ function TaskDetailInner({
 
           <div className="flex flex-nowrap items-center gap-1.5 border-t border-paper-200 pt-2 text-[calc(12.5px*var(--fs))]">
             <span className="w-9 flex-none whitespace-nowrap font-semibold text-[#00492C]">완료일</span>
-            <span className="flex min-w-0 flex-1 items-center gap-1">
-              <input
-                type="date"
-                value={draft.doneAt}
-                onChange={(e) => set("doneAt", e.target.value)}
-                aria-label="완료일"
-                className="h-7 min-w-0 flex-1 rounded-lg border border-paper-300 bg-paper-50 px-1.5 text-[calc(12px*var(--fs))] tabular-nums outline-none focus:border-ink-500 focus:bg-white"
-              />
-              <WeekdayBadge value={draft.doneAt} />
-            </span>
+            <DateBoxWithDay
+              value={draft.doneAt}
+              onChange={(value) => set("doneAt", value)}
+              ariaLabel="완료일"
+            />
             <span className="ml-auto whitespace-nowrap text-[calc(11px*var(--fs))] text-ink-400">체크 2번 시 자동</span>
           </div>
         </div>

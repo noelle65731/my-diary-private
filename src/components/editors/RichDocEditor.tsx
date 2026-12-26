@@ -297,15 +297,15 @@ function applyBlockType(block: DocBlock, type: DocBlockType): DocBlock {
   return next;
 }
 
-/** A126: 스페이스/Enter 단축 입력(`[] `, `- `, `1. `, `> `, `>> `, `### `, `---`, ```` ``` ````)을 블록 종류로. */
+/** A126/A129: 스페이스/Enter 단축 입력 — 노션과 동일하게 `> ` 토글(기존 `>> `도 호환), `" ` 인용. */
 function markdownShortcut(block: DocBlock, text: string): { type: DocBlockType; checked?: boolean; language?: string } | null {
   if (block.type !== "paragraph") return null;
   if (text === "[]" || text === "[ ]") return { type: "todo", checked: false };
   if (text === "[x]" || text === "[X]") return { type: "todo", checked: true };
   if (text === "-" || text === "*") return { type: "bullet" };
   if (text === "1.") return { type: "numbered" };
-  if (text === ">") return { type: "quote" };
-  if (text === ">>") return { type: "toggle" };
+  if (text === ">" || text === ">>") return { type: "toggle" };
+  if (text === "\"" || text === "“") return { type: "quote" };
   if (text === "###") return { type: "heading3" };
   if (text === "##") return { type: "heading2" };
   if (text === "#") return { type: "heading1" };
