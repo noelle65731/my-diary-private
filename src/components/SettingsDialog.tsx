@@ -664,7 +664,7 @@ export function SettingsDialog() {
                   2번 클릭은 첫 클릭에 ‘진행 중(▶)’ 표시, 두 번째 클릭에 ‘완료(✓)’로 바뀝니다. 빠르고 단순하게 쓰고 싶을 땐 1번 클릭으로 바꿀 수 있어요.
                 </p>
               </div>
-              {/* A28: 남은 할 일의 날짜 정렬 방향 — 완료된 기록은 늘 최근 것이 위입니다. */}
+              {/* A28 → A126: 미진행·완료 모두 같은 날짜 정렬 방향을 따릅니다. */}
               <div data-project-task-order="true">
                 <p className="label">할 일 날짜 정렬</p>
                 <Segmented<TaskDateOrder>
@@ -677,7 +677,7 @@ export function SettingsDialog() {
                   ]}
                 />
                 <p className="mt-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-400">
-                  ‘남은 할 일’이 이 순서로 놓입니다 — 가까운 날짜순(오름차순)이 기본이고 먼 날짜순(내림차순)도 고를 수 있습니다. 완료한 기록은 어느 쪽을 골라도 항상 아래에 최근 것부터 쌓입니다.
+                  미진행과 완료 항목 모두 이 순서(예정·방문일 → 마감일 → 완료일 기준)로 놓입니다.
                 </p>
               </div>
               {/* A19: 카드 한 장에 보여 줄 남은 할 일 수 (3~8). */}

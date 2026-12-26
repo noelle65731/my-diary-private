@@ -9,6 +9,7 @@
 
 import {
   blockFromNotion,
+  blockHasChildren,
   blockPayload,
   blockSignature,
   blocksFromDoc,
@@ -467,10 +468,34 @@ export async function replacePageBody(pageId: string, text: string): Promise<Pag
  * 앞서 쓰던 블록을 지우고 새로 붙입니다. 이미지·토글처럼 우리가 다루지 않는 블록은
  * 건드리지 않습니다.
  */
+/**
+ * A126: 자식을 거느리는 블록(표의 table_row · 토글의 children)만 자식을 읽어 붙입니다.
+ * API 호출 수가 폭증하지 않게 `has_children && (table | toggle)` 인 블록만 순서대로 조회합니다.
+ */
+const DOC_CHILD_BLOCK_TYPES = new Set(["table", "toggle"]);
+
+async function attachDocChildren(blocks: NotionBlock[]): Promise<NotionBlock[]> {
+  const out: NotionBlock[] = [];
+  for (const block of blocks) {
+    if (block.has_children && DOC_CHILD_BLOCK_TYPES.has(String(block.type))) {
+      try {
+        const children = await listBlockChildren(block.id);
+        out.push({ ...block, __docChildren: children } as NotionBlock);
+        continue;
+      } catch {
+        /* 자식을 못 읽으면 블록 본체만이라도 그대로 둡니다. */
+      }
+    }
+    out.push(block);
+  }
+  return out;
+}
+
 export async function writeDocBlocks(pageId: string, doc: Doc): Promise<void> {
   const blocks = await listBlockChildren(pageId);
   const managed = blocks.filter((block) => !block.archived && MANAGED_BLOCK_TYPES.has(String(block.type)));
-  const parsed = managed
+  const enriched = await attachDocChildren(managed);
+  const parsed = enriched
     .map((raw) => ({ raw, block: blockFromNotion(raw) }))
     .filter((item): item is { raw: NotionBlock; block: DocBlock } => item.block !== null);
 
@@ -484,16 +509,22 @@ export async function writeDocBlocks(pageId: string, doc: Doc): Promise<void> {
     });
 
   if (sameShape) {
+    let rebuild = false;
     for (let index = 0; index < target.length; index += 1) {
       const current = parsed[index]!.block;
       const next = target[index]!;
       if (blockSignature(current) === blockSignature(next)) continue;
+      /* A126: 표·토글 children 은 노션 PATCH 로 바꿀 수 없어 바뀜을 감지하면 통째로 다시 만듭니다. */
+      if (blockHasChildren(current) || blockHasChildren(next)) {
+        rebuild = true;
+        break;
+      }
       const payload = blockPayload(next) as Record<string, unknown>;
       const type = String(payload.type);
       const body = { ...(payload[type] as Record<string, unknown>) };
       await request(`/blocks/${parsed[index]!.raw.id}`, { method: "PATCH", body: JSON.stringify({ [type]: body }) });
     }
-    return;
+    if (!rebuild) return;
   }
 
   for (let index = 0; index < parsed.length; index += 6) {
@@ -506,7 +537,8 @@ export async function writeDocBlocks(pageId: string, doc: Doc): Promise<void> {
 export async function readDocBlocks(pageId: string): Promise<{ blocks: NotionBlock[]; preserved: string[] }> {
   const blocks = await listBlockChildren(pageId);
   const preserved = [...new Set(blocks.filter((block) => !block.archived && !MANAGED_BLOCK_TYPES.has(String(block.type))).map((block) => String(block.type)))];
-  return { blocks: blocks.filter((block) => !block.archived), preserved };
+  const enriched = await attachDocChildren(blocks.filter((block) => !block.archived));
+  return { blocks: enriched, preserved };
 }
 
 /**

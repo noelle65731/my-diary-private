@@ -209,6 +209,13 @@ function ArchiveEditorInner({
     return true;
   };
 
+  /** A126: 제목 Enter·Ctrl/⌘+Enter — 저장 버튼과 같은 동작(저장 후 닫기). */
+  const saveAndClose = (): Promise<boolean> =>
+    save().then((ok) => {
+      if (ok) onClose();
+      return ok;
+    });
+
   /** X · 바깥 클릭 · 뒤로 가기로 닫아도 고친 내용은 저장합니다. */
   const closeWithSave = () => {
     if (closing.current) return;
@@ -251,12 +258,7 @@ function ArchiveEditorInner({
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() =>
-            save().then((ok) => {
-              if (ok) onClose();
-              return ok;
-            })
-          }
+          onSave={() => saveAndClose()}
           onDelete={existing ? () => void remove("archive", existing.id).then(() => { draftBackup.clear(); onClose(); }) : undefined}
           onRestore={existing ? () => void update("archive", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
@@ -271,7 +273,15 @@ function ArchiveEditorInner({
         </div>
       ) : null}
 
-      <div className="px-4 pb-5 pt-2.5 sm:px-6">
+      <div
+        className="px-4 pb-5 pt-2.5 sm:px-6"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void saveAndClose();
+          }
+        }}
+      >
         <SheetHeaderRow
           onClose={closeWithSave}
           saveLabel={existing ? "아카이브 수정" : "새 메모"}
@@ -336,6 +346,7 @@ function ArchiveEditorInner({
           autoFocus
           value={form.title}
           onChange={(value) => patch("title", value)}
+          onEnter={() => void saveAndClose()}
           placeholder="제목 없음"
         />
 
@@ -461,6 +472,7 @@ function ArchiveEditorInner({
             collapsibleToolbar
             minimal
             placeholder="내용을 적어 보세요"
+            onSaveRequest={() => void saveAndClose()}
           />
         </div>
 

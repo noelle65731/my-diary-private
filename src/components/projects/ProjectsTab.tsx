@@ -2100,7 +2100,8 @@ function ProjectCard({
             pressed={!!project.hidden}
             onClick={() => void update("projects", project.id, { hidden: !project.hidden })}
             size="sm"
-            className="rounded-full px-1.5"
+            iconOnly
+            className="rounded-full"
             ariaLabel={project.hidden ? `${project.title} 숨김 해제` : `${project.title} 숨기기`}
             title={
               project.hidden
@@ -2472,7 +2473,8 @@ function RoutineWeekRow({
           pressed={!!routine.hidden}
           onClick={onToggleNow}
           size="sm"
-          className="rounded-full px-1.5"
+          iconOnly
+          className="rounded-full"
           ariaLabel={routine.hidden ? `${routine.title} 숨김 해제` : `${routine.title} 숨기기`}
           title={
             routine.hidden

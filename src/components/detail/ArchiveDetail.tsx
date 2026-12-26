@@ -166,6 +166,13 @@ function ArchiveDetailInner({
     onPhase: setPhase,
   });
 
+  /** A126: `저장` 버튼·Ctrl/⌘+Enter·제목 Enter — 자동 저장을 기다리지 않고 바로 저장합니다. */
+  const saveNow = async () => {
+    if (!dirty) return;
+    const ok = await run();
+    if (ok) notify("저장됐어요", "success");
+  };
+
   const leave = (action: () => void) => {
     void run().then((ok) => {
       if (ok) action();
@@ -177,8 +184,8 @@ function ArchiveDetailInner({
     : phase === "saving"
       ? "저장 중…"
       : dirty
-        ? "자동 저장"
-        : "자동 저장됨";
+        ? "저장 대기"
+        : "저장됨";
 
   const legacyMemo = archiveLegacyMemo(entry);
   const notionUrl = notionPageUrl(entry);
@@ -232,6 +239,19 @@ function ArchiveDetailInner({
             <CopyIcon size={13} /> 복사
           </SheetActionButton>
           <span className="ml-auto flex flex-none items-center gap-1.5">
+            <button
+              type="button"
+              data-detail-save="true"
+              disabled={!dirty || phase === "saving"}
+              aria-label={dirty ? "저장" : "저장됨"}
+              onClick={() => void saveNow()}
+              className={cn(
+                "flex-none whitespace-nowrap rounded-full px-2.5 py-1 text-[calc(13px*var(--fs))] font-semibold transition",
+                dirty ? "bg-ink-900 text-white hover:bg-ink-700" : "bg-paper-200/70 text-ink-400",
+              )}
+            >
+              {phase === "saving" ? "저장 중…" : dirty ? "저장" : "저장됨"}
+            </button>
             {entry.trash ? (
               <button
                 type="button"
@@ -329,6 +349,7 @@ function ArchiveDetailInner({
         <SheetTitleInput
           value={draft.title}
           onChange={(value) => set("title", value)}
+          onEnter={() => void saveNow()}
           invalid={invalidField === "title"}
         />
 
@@ -479,6 +500,7 @@ function ArchiveDetailInner({
             collapsibleToolbar
             minimal
             placeholder="내용을 적어 보세요"
+            onSaveRequest={() => void saveNow()}
           />
         </div>
 

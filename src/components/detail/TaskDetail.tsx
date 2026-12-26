@@ -345,6 +345,14 @@ function TaskDetailInner({
     onPhase: setPhase,
   });
 
+  /** A126: `저장` 버튼·Ctrl/⌘+Enter·제목 Enter — 자동 저장을 기다리지 않고 바로 저장합니다. */
+  const saveNow = async () => {
+    if (!isDirty && !bodyDirty) return;
+    const ok = await run();
+    if (ok) notify("저장됐어요", "success");
+  };
+  const dirty = isDirty || bodyDirty;
+
   useEffect(() => {
     registerFlush?.(run);
     return () => registerFlush?.(null);
@@ -718,6 +726,12 @@ function TaskDetailInner({
           <input
             value={draft.title}
             onChange={(e) => set("title", e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void saveNow();
+              }
+            }}
             placeholder={isProject ? "프로젝트 이름" : "할 일 제목"}
             className={cn(
               "min-w-0 flex-1 bg-transparent text-[calc(19px*var(--fs))] font-bold text-ink-900 outline-none placeholder:text-ink-300",
@@ -984,6 +998,7 @@ function TaskDetailInner({
                   minHeight={96}
                   placeholder="내용을 적어 보세요"
                   onBlurOutside={() => setBodyEditing(false)}
+                  onSaveRequest={() => void saveNow()}
                 />
               </div>
             ) : !isEmptyDoc(bodyDoc) ? (
@@ -1005,7 +1020,16 @@ function TaskDetailInner({
                 }}
                 className="w-full cursor-text text-left text-[calc(13.5px*var(--fs))] leading-relaxed text-ink-700"
               >
-                <DocView doc={bodyDoc} />
+                <DocView
+                  doc={bodyDoc}
+                  onToggleTodo={(blockId, nextChecked) =>
+                    setBodyDoc((prev) =>
+                      prev
+                        ? { ...prev, blocks: prev.blocks.map((item) => (item.id === blockId ? { ...item, checked: nextChecked } : item)) }
+                        : prev,
+                    )
+                  }
+                />
               </div>
             ) : (
               <button
@@ -1150,6 +1174,21 @@ function TaskDetailInner({
             ) : null}
           </div>
           <div className="flex flex-none items-center gap-1">
+            <button
+              type="button"
+              data-detail-save="true"
+              disabled={!dirty || phase === "saving"}
+              aria-label={dirty ? "저장" : "저장됨"}
+              onClick={() => void saveNow()}
+              className={cn(
+                "whitespace-nowrap rounded-lg px-2 py-1 text-[calc(12px*var(--fs))] font-semibold transition",
+                dirty
+                  ? "bg-ink-900 text-white hover:bg-ink-700"
+                  : "bg-paper-200/70 text-ink-400",
+              )}
+            >
+              {phase === "saving" ? "저장 중…" : dirty ? "저장" : "저장됨"}
+            </button>
             {task.trash ? (
               <button
                 type="button"

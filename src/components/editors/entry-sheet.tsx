@@ -119,6 +119,7 @@ export function SheetTitleInput({
   autoFocus,
   invalid,
   className,
+  onEnter,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -126,6 +127,8 @@ export function SheetTitleInput({
   autoFocus?: boolean;
   invalid?: boolean;
   className?: string;
+  /** A126: 한 줄 제목에서 Enter — 즉시 저장(한글 IME 조합 중에는 무시) */
+  onEnter?: () => void;
 }) {
   return (
     <input
@@ -133,6 +136,12 @@ export function SheetTitleInput({
       aria-label="제목"
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          onEnter?.();
+        }
+      }}
       placeholder={placeholder}
       className={cn(
         "mt-1 w-full border-0 bg-transparent px-0 py-0.5 text-[calc(23px*var(--fs))] font-bold leading-snug tracking-tight text-ink-900 outline-none placeholder:text-ink-300",

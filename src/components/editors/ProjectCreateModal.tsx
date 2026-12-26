@@ -70,6 +70,13 @@ function ProjectCreateModalInner({
     return true;
   };
 
+  /** A126: 제목 Enter·Ctrl/⌘+Enter — `만들기` 버튼과 같은 동작. */
+  const saveAndClose = (): Promise<boolean> =>
+    save().then((ok) => {
+      if (ok) onClose();
+      return ok;
+    });
+
   return (
     <Modal
       open
@@ -80,19 +87,22 @@ function ProjectCreateModalInner({
       footer={
         <EditorFooter
           onClose={onClose}
-          onSave={() =>
-            save().then((ok) => {
-              if (ok) onClose();
-              return ok;
-            })
-          }
+          onSave={() => saveAndClose()}
           saveLabel="만들기"
         />
       }
     >
       <SheetBar color={theme.bar} kind="project" />
 
-      <div className="px-5 pb-5 pt-2.5">
+      <div
+        className="px-5 pb-5 pt-2.5"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void saveAndClose();
+          }
+        }}
+      >
         <SheetHeaderRow
           onClose={onClose}
           saveLabel="새 프로젝트"
@@ -106,7 +116,7 @@ function ProjectCreateModalInner({
           }
         />
 
-        <SheetTitleInput autoFocus value={title} onChange={setTitle} placeholder="프로젝트 이름" />
+        <SheetTitleInput autoFocus value={title} onChange={setTitle} onEnter={() => void saveAndClose()} placeholder="프로젝트 이름" />
 
         <label className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-paper-300 bg-white px-3 py-2 text-[calc(12.5px*var(--fs))]">
           <span className="flex-none whitespace-nowrap text-ink-500">분류</span>

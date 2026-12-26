@@ -135,6 +135,13 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
     return true;
   };
 
+  /** A126: 제목 Enter·Ctrl/⌘+Enter — 저장 버튼과 같은 동작(저장 후 닫기). */
+  const saveAndClose = (): Promise<boolean> =>
+    save().then((ok) => {
+      if (ok) onClose();
+      return ok;
+    });
+
   /** A16: X · 바깥 클릭 · 뒤로 가기로 닫아도 고친 내용은 저장합니다. */
   const closeWithSave = () => {
     if (closing.current) return;
@@ -159,12 +166,7 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() =>
-            save().then((ok) => {
-              if (ok) onClose();
-              return ok;
-            })
-          }
+          onSave={() => saveAndClose()}
           onDelete={existing ? () => void remove("routines", existing.id).then(onClose) : undefined}
           onRestore={existing ? () => void update("routines", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
@@ -174,7 +176,15 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
     >
       <SheetBar color={theme.bar} kind="routine" />
 
-      <div className="px-5 pb-5 pt-2.5">
+      <div
+        className="px-5 pb-5 pt-2.5"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void saveAndClose();
+          }
+        }}
+      >
         <SheetHeaderRow
           onClose={closeWithSave}
           saveLabel={existing ? "루틴 수정" : "새 루틴"}
@@ -192,6 +202,7 @@ function RoutineEditorInner({ routineId, onClose }: { routineId: string | null; 
           autoFocus
           value={form.title}
           onChange={(value) => patch("title", value)}
+          onEnter={() => void saveAndClose()}
           placeholder="예: 물 마시기, 스트레칭"
         />
 

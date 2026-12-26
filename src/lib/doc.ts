@@ -7,6 +7,8 @@
  * 변환을 담습니다. 브라우저와 서버가 함께 쓰는 순수 함수만 둡니다.
  */
 
+import { sanitizeHref } from "./richtext";
+
 export type DocColor =
   | "default"
   | "gray"
@@ -29,7 +31,27 @@ export type DocBlockType =
   | "callout"
   | "todo"
   | "bullet"
-  | "divider";
+  | "divider"
+  /* A126: 노션 핵심 양식 — 번호 목록·토글·코드·북마크·표 */
+  | "numbered"
+  | "toggle"
+  | "code"
+  | "bookmark"
+  | "table";
+
+/** A126: 코드 블록에서 고를 수 있는 언어 — 노션 `code` 블록의 language 값과 같습니다. */
+export const CODE_LANGUAGES = [
+  "plain text",
+  "javascript",
+  "typescript",
+  "python",
+  "html",
+  "css",
+  "json",
+  "sql",
+  "bash",
+  "markdown",
+] as const;
 
 export interface DocSpan {
   text: string;
@@ -56,6 +78,20 @@ export interface DocBlock {
   emoji?: string;
   /** 인용구·강조 박스의 파스텔 배경 이름 */
   tone?: DocColor | null;
+  /** A126: 토글 접힘 여부 — 기본은 펼침(false) */
+  collapsed?: boolean;
+  /** A126: 토글 안쪽 본문 — 줄바꿈으로 문단을 나눕니다(노션 toggle children) */
+  childrenText?: string;
+  /** A126: 코드 블록 언어 */
+  language?: string;
+  /** A126: 북마크 주소·설명 — 주소는 sanitizeHref 를 통과한 것만 링크로 씁니다 */
+  url?: string;
+  caption?: string;
+  /** A126: 표 — rows[0] 이 머리글 행, 각 행은 셀 글자 배열 */
+  rows?: string[][];
+  hasColumnHeader?: boolean;
+  /** A126: 표 너비(열 수) — 저장 시 노션 table_width 로 씁니다 */
+  tableWidth?: number;
 }
 
 export interface DocStamp {
@@ -201,12 +237,22 @@ export function emptyDoc(): Doc {
 export function cloneDoc(doc: Doc): Doc {
   return {
     stamp: { ...doc.stamp },
-    blocks: doc.blocks.map((block) => ({ ...block, spans: block.spans.map((span) => ({ ...span })) })),
+    blocks: doc.blocks.map((block) => ({
+      ...block,
+      spans: block.spans.map((span) => ({ ...span })),
+      ...(block.rows ? { rows: block.rows.map((row) => [...row]) } : {}),
+    })),
   };
 }
 
+/** A126: 블록에 보여 줄 내용이 있는지 — 구분선은 그것 자체로 내용입니다. */
+export function blockHasContent(block: DocBlock): boolean {
+  if (block.type === "divider") return true;
+  return blockText(block).trim().length > 0;
+}
+
 export function isEmptyDoc(doc: Doc): boolean {
-  return !hasStamp(doc.stamp) && doc.blocks.every((block) => !blockText(block).trim());
+  return !hasStamp(doc.stamp) && doc.blocks.every((block) => !blockHasContent(block));
 }
 
 export function docEqual(a: Doc, b: Doc): boolean {
@@ -215,13 +261,37 @@ export function docEqual(a: Doc, b: Doc): boolean {
 
 /** 모양만 다듬습니다 — 빈 문단도 그대로 둡니다(Enter 로 만든 빈 줄이 사라지면 커서가 튀기 때문). */
 export function normalizeDoc(doc: Doc): Doc {
-  const blocks = doc.blocks.map((block) => ({
-    ...block,
-    spans: normalizeSpans(block.spans),
-    ...(block.type === "todo" ? { checked: !!block.checked } : {}),
-    ...(block.type === "callout" ? { emoji: block.emoji || "💡" } : {}),
-  }));
+  const blocks = doc.blocks.map((block) => {
+    const base: DocBlock = {
+      ...block,
+      spans: normalizeSpans(block.spans ?? []),
+      ...(block.type === "todo" ? { checked: !!block.checked } : {}),
+      ...(block.type === "callout" ? { emoji: block.emoji || "💡" } : {}),
+      ...(block.type === "toggle"
+        ? { collapsed: !!block.collapsed, childrenText: block.childrenText ?? "" }
+        : {}),
+      ...(block.type === "code" ? { language: block.language || "plain text" } : {}),
+      ...(block.type === "bookmark"
+        ? { url: (block.url ?? "").trim(), caption: block.caption ?? "" }
+        : {}),
+      ...(block.type === "table" ? normalizeTable(block) : {}),
+    };
+    return base;
+  });
   return { stamp: { ...doc.stamp }, blocks: blocks.length > 0 ? blocks : [{ id: newBlockId(), type: "paragraph", spans: [] }] };
+}
+
+/** A126: 표 모양을 다듬습니다 — 줄마다 열 수를 맞추고 최소 1×1 은 남깁니다. */
+function normalizeTable(block: DocBlock): Pick<DocBlock, "rows" | "tableWidth" | "hasColumnHeader"> {
+  const raw = Array.isArray(block.rows) ? block.rows : [];
+  const rows = (raw.length > 0 ? raw : [["", ""], ["", ""]]) .map((row) => (Array.isArray(row) ? row.map((cell) => (typeof cell === "string" ? cell : cell == null ? "" : String(cell))) : [""]));
+  const width = Math.max(block.tableWidth ?? 0, ...rows.map((row) => row.length), 1);
+  const padded = rows.map((row) => [...row, ...Array.from({ length: Math.max(0, width - row.length) }, () => "")]);
+  return {
+    rows: padded,
+    tableWidth: width,
+    hasColumnHeader: block.hasColumnHeader !== false,
+  };
 }
 
 /** A117: 붙어 있는 빈 문단은 하나로 합칩니다 — 문단 사이 간격은 한 줄만 남습니다. */
@@ -255,7 +325,14 @@ export function docShowsPlaceholder(doc: Doc): boolean {
 /* ─────────────────────────── 스팬 helpers ─────────────────────────── */
 
 export function blockText(block: DocBlock): string {
-  return block.spans.map((span) => span.text).join("");
+  if (block.type === "table") return (block.rows ?? []).map((row) => row.join(" ")).join("\n").trim();
+  if (block.type === "bookmark") return [block.caption, block.url].filter(Boolean).join(" ").trim();
+  if (block.type === "toggle") {
+    const title = (block.spans ?? []).map((span) => span.text).join("");
+    return `${title} ${block.childrenText ?? ""}`.trim();
+  }
+  if (block.type === "divider") return "";
+  return (block.spans ?? []).map((span) => span.text).join("");
 }
 
 export function normalizeSpans(spans: DocSpan[]): DocSpan[] {
@@ -383,6 +460,66 @@ export function blockFromNotion(raw: NotionBlockLike): DocBlock | null {
     }
     case "bulleted_list_item":
       return { id, type: "bullet", spans: spansOfRichText(payloadOf("bulleted_list_item").rich_text) };
+    case "numbered_list_item":
+      return { id, type: "numbered", spans: spansOfRichText(payloadOf("numbered_list_item").rich_text) };
+    case "toggle": {
+      const payload = payloadOf("toggle");
+      const children = docChildrenOf(raw);
+      const childrenText = children
+        .map((child) => notionBlockPlainText(child))
+        .join("\n");
+      return {
+        id,
+        type: "toggle",
+        spans: spansOfRichText(payload.rich_text),
+        collapsed: false,
+        childrenText,
+      };
+    }
+    case "code": {
+      const payload = payloadOf("code") as { rich_text?: unknown; language?: string };
+      return {
+        id,
+        type: "code",
+        spans: spansOfRichText(payload.rich_text),
+        language: typeof payload.language === "string" && payload.language ? payload.language : "plain text",
+      };
+    }
+    case "bookmark": {
+      const payload = payloadOf("bookmark") as { url?: string; caption?: unknown };
+      return {
+        id,
+        type: "bookmark",
+        spans: [],
+        url: typeof payload.url === "string" ? payload.url : "",
+        caption: richTextPlain(payload.caption),
+      };
+    }
+    case "table": {
+      const payload = payloadOf("table") as { has_column_header?: boolean; table_width?: number };
+      const children = docChildrenOf(raw);
+      const rows: string[][] = [];
+      for (const child of children) {
+        if (child?.type !== "table_row") continue;
+        const payloadRow = (child.table_row ?? {}) as { cells?: unknown };
+        const cells = Array.isArray(payloadRow.cells) ? payloadRow.cells : [];
+        rows.push(cells.map((cell) => richTextPlain(cell)));
+      }
+      const width = Math.max(payload.table_width ?? 0, ...rows.map((row) => row.length), rows.length > 0 ? rows[0]!.length : 0);
+      const safeRows = (rows.length > 0 ? rows : [["", ""], ["", ""]]).map((row) => {
+        const copy = [...row];
+        while (copy.length < Math.max(width, 1)) copy.push("");
+        return copy;
+      });
+      return {
+        id,
+        type: "table",
+        spans: [],
+        rows: safeRows,
+        tableWidth: Math.max(width, safeRows[0]?.length ?? 1),
+        hasColumnHeader: payload.has_column_header !== false,
+      };
+    }
     case "divider":
       return { id, type: "divider", spans: [] };
     default:
@@ -390,7 +527,28 @@ export function blockFromNotion(raw: NotionBlockLike): DocBlock | null {
   }
 }
 
-/** 본문 문서로 다루는 블록 종류 — 이 종류만 다시 쓰고, 나머지(이미지·토글…)는 건드리지 않습니다. */
+/** A126: `readDocBlocks` 가 미리 읽어 붙인 자식 블록(표의 table_row · 토글의 children). */
+function docChildrenOf(raw: NotionBlockLike): NotionBlockLike[] {
+  const attached = (raw.__docChildren ?? raw.children) as unknown;
+  return Array.isArray(attached) ? (attached as NotionBlockLike[]) : [];
+}
+
+function richTextPlain(items: unknown): string {
+  if (!Array.isArray(items)) return "";
+  return (items as NotionSpanLike[]).map((item) => item?.plain_text ?? item?.text?.content ?? "").join("");
+}
+
+function notionBlockPlainText(raw: NotionBlockLike): string {
+  const type = typeof raw?.type === "string" ? raw.type : "";
+  if (type === "table_row") {
+    const cells = ((raw.table_row ?? {}) as { cells?: unknown }).cells;
+    if (Array.isArray(cells)) return cells.map((cell) => richTextPlain(cell)).join(" | ");
+  }
+  const payload = (raw[type] ?? {}) as { rich_text?: unknown };
+  return richTextPlain(payload.rich_text);
+}
+
+/** 본문 문서로 다루는 블록 종류 — 이 종류만 다시 쓰고, 나머지(이미지·임베드…)는 건드리지 않습니다. */
 export const MANAGED_BLOCK_TYPES = new Set([
   "paragraph",
   "heading_1",
@@ -401,6 +559,10 @@ export const MANAGED_BLOCK_TYPES = new Set([
   "to_do",
   "bulleted_list_item",
   "numbered_list_item",
+  "toggle",
+  "code",
+  "bookmark",
+  "table",
   "divider",
 ]);
 
@@ -453,6 +615,22 @@ export function stampBlock(doc: Doc): DocBlock | null {
   return stamped ? { id: "__stamp__", type: "paragraph", spans: [{ text: stamped }] } : null;
 }
 
+/** A126: 여러 줄 글자를 노션 rich_text 로 — 빈 줄도 문단으로 남겨 왕복에서 잃지 않습니다. */
+function notionPlainSpans(text: string): NotionPayload[] {
+  if (!text) return [];
+  return notionSpans([{ text }]);
+}
+
+function paragraphPayload(text: string): NotionPayload {
+  return { object: "block", type: "paragraph", paragraph: { rich_text: notionPlainSpans(text) } };
+}
+
+/** A126: 표 — 스팡·줄만 받는 `table` 모델을 노션 묵성으로. */
+function tableCellRichText(cell: string): NotionPayload[] {
+  if (!cell) return [];
+  return notionSpans([{ text: cell }]);
+}
+
 /** 문서 블록 하나 → 노션에 보낼 블록 본문. */
 export function blockPayload(block: DocBlock): NotionPayload {
   const rich = notionSpans(block.spans);
@@ -480,6 +658,58 @@ export function blockPayload(block: DocBlock): NotionPayload {
       return { object: "block", type: "to_do", to_do: { rich_text: rich, checked: !!block.checked } };
     case "bullet":
       return { object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: rich } };
+    case "numbered":
+      return { object: "block", type: "numbered_list_item", numbered_list_item: { rich_text: rich } };
+    case "toggle": {
+      const lines = (block.childrenText ?? "").split("\n");
+      const children = lines.length > 0 && lines.some((line) => line.trim()) ? lines.map((line) => paragraphPayload(line)) : undefined;
+      return {
+        object: "block",
+        type: "toggle",
+        toggle: { rich_text: rich, color: "default" },
+        ...(children ? { children } : {}),
+      };
+    }
+    case "code":
+      return {
+        object: "block",
+        type: "code",
+        code: { rich_text: rich, language: block.language || "plain text" },
+      };
+    case "bookmark": {
+      const href = sanitizeHref(block.url ?? "");
+      if (!href) {
+        // 안전하지 않은 주소는 북마크로 보내지 않고 글자만 남깁니다(노션이 400 을 내지 않게).
+        const text = [block.caption, block.url].filter(Boolean).join(" ");
+        return paragraphPayload(text);
+      }
+      return {
+        object: "block",
+        type: "bookmark",
+        bookmark: {
+          url: href,
+          ...(block.caption ? { caption: notionPlainSpans(block.caption) } : {}),
+        },
+      };
+    }
+    case "table": {
+      const rows = normalizeTable(block).rows ?? [["", ""]];
+      const width = Math.max(1, ...rows.map((row) => row.length));
+      return {
+        object: "block",
+        type: "table",
+        table: {
+          table_width: width,
+          has_column_header: block.hasColumnHeader !== false,
+          has_row_header: false,
+        },
+        children: rows.map((row) => ({
+          object: "block",
+          type: "table_row",
+          table_row: { cells: row.map((cell) => tableCellRichText(cell)) },
+        })),
+      };
+    }
     case "divider":
       return { object: "block", type: "divider", divider: {} };
     default:
@@ -505,6 +735,16 @@ export function notionTypeOf(block: DocBlock): string {
       return "to_do";
     case "bullet":
       return "bulleted_list_item";
+    case "numbered":
+      return "numbered_list_item";
+    case "toggle":
+      return "toggle";
+    case "code":
+      return "code";
+    case "bookmark":
+      return sanitizeHref(block.url ?? "") ? "bookmark" : "paragraph";
+    case "table":
+      return "table";
     case "divider":
       return "divider";
     default:
@@ -525,7 +765,27 @@ export function blockSignature(block: DocBlock): string {
     checked: block.type === "todo" ? !!block.checked : null,
     emoji: block.type === "callout" ? block.emoji || "💡" : null,
     tone: block.type === "quote" || block.type === "callout" ? block.tone ?? null : null,
+    childrenText: block.type === "toggle" ? block.childrenText ?? "" : null,
+    language: block.type === "code" ? block.language || "plain text" : null,
+    bookmark:
+      block.type === "bookmark"
+        ? { url: sanitizeHref(block.url ?? "") ?? "", caption: block.caption ?? "" }
+        : null,
+    table:
+      block.type === "table"
+        ? (() => {
+            const table = normalizeTable(block);
+            return { rows: table.rows, hasColumnHeader: table.hasColumnHeader, tableWidth: table.tableWidth };
+          })()
+        : null,
   });
+}
+
+/** A126: 자식 블록을 거느리는 종류 — 내용이 바뀌면 블록을 다시 만들어야 합니다(노션 PATCH 제약). */
+export function blockHasChildren(block: DocBlock): boolean {
+  if (block.type === "table") return true;
+  if (block.type === "toggle") return (block.childrenText ?? "").trim().length > 0;
+  return false;
 }
 
 /* ─────────────────────── 마크다운 ↔ 문서 ─────────────────────── */
@@ -578,7 +838,9 @@ export function docToMarkdown(doc: Doc): string {
   const lines: string[] = [];
   const stamped = stampLine(doc.stamp);
   if (stamped) lines.push(stamped);
+  let numberedIndex = 0;
   for (const block of doc.blocks) {
+    if (block.type !== "numbered") numberedIndex = 0;
     const text = spansToMarkdown(block.spans);
     switch (block.type) {
       case "heading1":
@@ -603,6 +865,44 @@ export function docToMarkdown(doc: Doc): string {
       case "bullet":
         lines.push(`- ${text}`.trimEnd());
         break;
+      case "numbered":
+        numberedIndex += 1;
+        lines.push(`${numberedIndex}. ${text}`.trimEnd());
+        break;
+      case "toggle": {
+        lines.push(`>> ${text}`.trimEnd());
+        if ((block.childrenText ?? "").trim()) {
+          for (const child of (block.childrenText ?? "").split("\n")) lines.push(`  ${child}`);
+        }
+        break;
+      }
+      case "code": {
+        const lang = block.language && block.language !== "plain text" ? block.language : "";
+        lines.push("```" + lang);
+        lines.push(blockText(block));
+        lines.push("```");
+        break;
+      }
+      case "bookmark": {
+        const href = sanitizeHref(block.url ?? "");
+        const cap = (block.caption ?? "").trim();
+        if (href) lines.push(cap ? `[🔖 ${cap}](${href})` : `[🔖](${href})`);
+        else lines.push(`[🔖 ${cap || block.url || ""}]`.trimEnd());
+        break;
+      }
+      case "table": {
+        const rows = block.rows ?? [];
+        if (rows.length > 0) {
+          const width = Math.max(...rows.map((row) => row.length), 1);
+          const cellOf = (value: string | undefined) => (value ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+          const rowLine = (row: string[]) =>
+            `| ${Array.from({ length: width }, (_, i) => cellOf(row[i])).join(" | ")} |`;
+          lines.push(rowLine(rows[0]!));
+          lines.push(`| ${Array.from({ length: width }, () => "---").join(" | ")} |`);
+          for (const row of rows.slice(1)) lines.push(rowLine(row));
+        }
+        break;
+      }
       case "divider":
         lines.push("---");
         break;
@@ -832,7 +1132,34 @@ export function docFromMarkdown(text: string): Doc {
   let stamp: DocStamp = { weather: null, mood: null };
   let index = 0;
 
-  for (const rawLine of lines) {
+  /** A126: 표 구분줄(`| --- | --- |`)인지 — 둘째 줄이 이 모양이면 바로 윗줄을 표 머리글로 읽습니다. */
+  const isTableSeparator = (line: string) => /\|/.test(line) && /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(line.trim());
+  const splitTableRow = (line: string): string[] => {
+    let body = line.trim();
+    if (body.startsWith("|")) body = body.slice(1);
+    if (body.endsWith("|")) body = body.slice(0, -1);
+    const cells: string[] = [];
+    let buffer = "";
+    for (let i = 0; i < body.length; i += 1) {
+      const ch = body[i]!;
+      if (ch === "\\" && body[i + 1] === "|") {
+        buffer += "|";
+        i += 1;
+        continue;
+      }
+      if (ch === "|") {
+        cells.push(buffer.trim());
+        buffer = "";
+        continue;
+      }
+      buffer += ch;
+    }
+    cells.push(buffer.trim());
+    return cells;
+  };
+
+  while (index < lines.length) {
+    const rawLine = lines[index]!;
     const line = rawLine.trimEnd();
     if (index === 0) {
       const found = parseStampLine(line);
@@ -845,6 +1172,66 @@ export function docFromMarkdown(text: string): Doc {
     index += 1;
     if (!line.trim()) {
       blocks.push({ id: newBlockId(), type: "paragraph", spans: [] });
+      continue;
+    }
+    /* 코드 펜스 */
+    if (line.trim().startsWith("```")) {
+      const language = line.trim().slice(3).trim() || "plain text";
+      const codeLines: string[] = [];
+      while (index < lines.length && !lines[index]!.trim().startsWith("```")) {
+        codeLines.push(lines[index]!);
+        index += 1;
+      }
+      if (index < lines.length) index += 1;
+      blocks.push({
+        id: newBlockId(),
+        type: "code",
+        spans: codeLines.length > 0 ? [{ text: codeLines.join("\n") }] : [],
+        language,
+      });
+      continue;
+    }
+    /* 표 — 머리글 줄 + 구분줄 + 본문 줄 */
+    if (line.includes("|") && index < lines.length && isTableSeparator(lines[index]!)) {
+      const header = splitTableRow(line);
+      index += 1;
+      const rows: string[][] = [header];
+      while (index < lines.length && lines[index]!.includes("|") && lines[index]!.trim()) {
+        rows.push(splitTableRow(lines[index]!));
+        index += 1;
+      }
+      const width = Math.max(1, ...rows.map((row) => row.length));
+      blocks.push({
+        id: newBlockId(),
+        type: "table",
+        spans: [],
+        rows: rows.map((row) => [...row, ...Array.from({ length: width - row.length }, () => "")]),
+        tableWidth: width,
+        hasColumnHeader: true,
+      });
+      continue;
+    }
+    /* 토글 — `>> 제목` + 두 칸 들여쓴 자식 줄 */
+    const toggle = /^>>\s?(.*)$/.exec(line);
+    if (toggle) {
+      const children: string[] = [];
+      while (index < lines.length && lines[index]!.startsWith("  ")) {
+        children.push(lines[index]!.slice(2));
+        index += 1;
+      }
+      blocks.push({
+        id: newBlockId(),
+        type: "toggle",
+        spans: unescapeMarkdown(toggle[1] ?? ""),
+        collapsed: false,
+        childrenText: children.join("\n"),
+      });
+      continue;
+    }
+    /* 북마크 — `[🔖 설명](주소)` */
+    const bookmark = /^\[🔖(?:\s(.*?))?\]\((.+)\)$/.exec(line.trim());
+    if (bookmark) {
+      blocks.push({ id: newBlockId(), type: "bookmark", spans: [], url: bookmark[2] ?? "", caption: bookmark[1] ?? "" });
       continue;
     }
     if (/^---+$/.test(line.trim())) {
@@ -880,7 +1267,7 @@ export function docFromMarkdown(text: string): Doc {
     }
     const ordered = /^\d+\.\s+(.*)$/.exec(line);
     if (ordered) {
-      blocks.push({ id: newBlockId(), type: "bullet", spans: unescapeMarkdown(ordered[1] ?? "") });
+      blocks.push({ id: newBlockId(), type: "numbered", spans: unescapeMarkdown(ordered[1] ?? "") });
       continue;
     }
     blocks.push({ id: newBlockId(), type: "paragraph", spans: unescapeMarkdown(line) });

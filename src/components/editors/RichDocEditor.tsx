@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { paperBackground, type PaperStyle } from "@/lib/paper";
 import { isUrlLike, linkifyText, normalizeUrlInput, sanitizeHref } from "@/lib/richtext";
 import {
+  CODE_LANGUAGES,
   HIGHLIGHT_COLORS,
   MOOD_STAMPS,
   TEXT_COLORS,
@@ -214,25 +215,100 @@ function splitSpans(spans: DocSpan[], offset: number): { head: DocSpan[]; tail: 
 
 const CALLOUT_EMOJIS = ["💡", "📌", "⭐", "✅", "🎵", "☕"];
 
-/** A118: 접이식 툴바의 기본 1줄 메뉴에 보이는 문단 종류 이름. */
-const BLOCK_PICKS: { type: DocBlockType; label: string }[] = [
-  { type: "paragraph", label: "본문" },
-  { type: "todo", label: "체크" },
-  { type: "bullet", label: "목록" },
-  { type: "quote", label: "인용" },
-  { type: "callout", label: "강조" },
+/** A118 → A126: 블록 메뉴·`/` 슬래시 메뉴가 함께 쓰는 노션 양식 전체 목록. */
+interface BlockPick {
+  type: DocBlockType;
+  label: string;
+  keywords: string;
+}
+
+const BLOCK_PICKS: BlockPick[] = [
+  { type: "paragraph", label: "본문", keywords: "paragraph text 본문 글" },
+  { type: "heading1", label: "제목1", keywords: "h1 heading 제목1 대제목" },
+  { type: "heading2", label: "제목2", keywords: "h2 heading 제목2 중제목" },
+  { type: "heading3", label: "제목3", keywords: "h3 heading 제목3 소제목" },
+  { type: "todo", label: "체크", keywords: "todo checkbox 체크 할일 체크박스" },
+  { type: "bullet", label: "글머리 목록", keywords: "bullet list 글머리 목록" },
+  { type: "numbered", label: "번호 목록", keywords: "numbered ordered 번호 목록 1." },
+  { type: "toggle", label: "토글", keywords: "toggle 접기 토글" },
+  { type: "quote", label: "인용", keywords: "quote 인용" },
+  { type: "callout", label: "강조", keywords: "callout 강조 박스" },
+  { type: "code", label: "코드", keywords: "code 코드" },
+  { type: "table", label: "표", keywords: "table 표 테이블" },
+  { type: "bookmark", label: "북마크", keywords: "bookmark link 북마크 링크" },
+  { type: "divider", label: "구분선", keywords: "divider hr 구분선" },
 ];
+
+function slashOptions(query: string): BlockPick[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return BLOCK_PICKS;
+  return BLOCK_PICKS.filter(
+    (item) =>
+      item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q) || item.type.includes(q),
+  );
+}
 
 function blockTypeLabel(type: DocBlockType | undefined): string {
   if (type === "heading1") return "제목1";
   if (type === "heading" || type === "heading2") return "제목2";
   if (type === "heading3") return "제목3";
   if (type === "todo") return "체크";
-  if (type === "bullet") return "목록";
+  if (type === "bullet") return "글머리";
+  if (type === "numbered") return "번호";
+  if (type === "toggle") return "토글";
   if (type === "quote") return "인용";
   if (type === "callout") return "강조";
+  if (type === "code") return "코드";
+  if (type === "table") return "표";
+  if (type === "bookmark") return "북마크";
   if (type === "divider") return "구분선";
   return "본문";
+}
+
+/** A126: 블록 종류를 바꿀 때 종류별 기본값을 채웁니다(표 2×2, 코드 언어 등). */
+function applyBlockType(block: DocBlock, type: DocBlockType): DocBlock {
+  const next: DocBlock = { ...block, type };
+  if (type === "callout") {
+    next.emoji = block.emoji ?? "💡";
+    next.tone = block.tone ?? ("yellow" as DocColor);
+  }
+  if (type === "quote") next.tone = block.tone ?? ("gray" as DocColor);
+  if (type === "todo") next.checked = block.checked ?? false;
+  if (type === "toggle") {
+    next.collapsed = block.collapsed ?? false;
+    next.childrenText = block.childrenText ?? "";
+  }
+  if (type === "code") next.language = block.language ?? "plain text";
+  if (type === "bookmark") {
+    const text = (block.spans ?? []).map((span) => span.text).join("").trim();
+    next.url = block.url ?? "";
+    next.caption = block.caption ?? text;
+    next.spans = [];
+  }
+  if (type === "table") {
+    const existing = Array.isArray(block.rows) && block.rows.length > 0 ? block.rows : null;
+    next.rows = existing ? existing.map((row) => [...row]) : [["", ""], ["", ""]];
+    next.tableWidth = Math.max(...next.rows.map((row) => row.length), 2);
+    next.hasColumnHeader = block.hasColumnHeader !== false;
+    next.spans = [];
+  }
+  if (type === "divider") next.spans = [];
+  return next;
+}
+
+/** A126: 스페이스/Enter 단축 입력(`[] `, `- `, `1. `, `> `, `>> `, `### `, `---`, ```` ``` ````)을 블록 종류로. */
+function markdownShortcut(block: DocBlock, text: string): { type: DocBlockType; checked?: boolean; language?: string } | null {
+  if (block.type !== "paragraph") return null;
+  if (text === "[]" || text === "[ ]") return { type: "todo", checked: false };
+  if (text === "[x]" || text === "[X]") return { type: "todo", checked: true };
+  if (text === "-" || text === "*") return { type: "bullet" };
+  if (text === "1.") return { type: "numbered" };
+  if (text === ">") return { type: "quote" };
+  if (text === ">>") return { type: "toggle" };
+  if (text === "###") return { type: "heading3" };
+  if (text === "##") return { type: "heading2" };
+  if (text === "#") return { type: "heading1" };
+  return null;
 }
 
 export function RichDocEditor({
@@ -249,6 +325,7 @@ export function RichDocEditor({
   collapsibleToolbar = false,
   minimal = false,
   onBlurOutside,
+  onSaveRequest,
 }: {
   doc: Doc;
   onChange: (next: Doc) => void;
@@ -265,12 +342,16 @@ export function RichDocEditor({
   /** A118: 테두리 없는 읽기형 캔버스(아카이브·바인더 상세). */
   minimal?: boolean;
   onBlurOutside?: () => void;
+  /** A126: 본문 안에서 Ctrl/⌘+Enter 를 누르면 즉시 저장 */
+  onSaveRequest?: () => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(doc.blocks[0]?.id ?? null);
   const [focused, setFocused] = useState(autoFocus);
   const [selectionBusy, setSelectionBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [blockMenuOpen, setBlockMenuOpen] = useState(false);
+  /** A126: `/` 슬래시 메뉴 — 지금 친 블록과 검색어, 키보드로 고른 항목 번호 */
+  const [slash, setSlash] = useState<{ blockId: string; query: string; index: number } | null>(null);
   const promptingRef = useRef(false);
   const nodes = useRef<Map<string, HTMLDivElement | null>>(new Map());
   const pendingCaret = useRef<{ id: string; offset: number | null } | null>(null);
@@ -448,15 +529,21 @@ export function RichDocEditor({
   const setBlockType = (type: DocBlockType) => {
     if (!activeBlock) return;
     const block = activeBlock;
-    const next: DocBlock = {
-      ...block,
-      type,
-      ...(type === "callout" ? { emoji: block.emoji ?? "💡", tone: block.tone ?? ("yellow" as DocColor) } : {}),
-      ...(type === "quote" ? { tone: block.tone ?? ("gray" as DocColor) } : {}),
-      ...(type === "todo" ? { checked: block.checked ?? false } : {}),
-    };
-    patchBlock(block.id, next);
+    patchBlock(block.id, applyBlockType(block, type));
     setActiveId(block.id);
+    setBlockMenuOpen(false);
+  };
+
+  /** A126: `/` 슬래시 메뉴에서 고른 블록으로 바꿉니다 — 검색어(`/체크` 등)는 지워집니다. */
+  const chooseSlash = (blockId: string, type: DocBlockType) => {
+    const block = doc.blocks.find((item) => item.id === blockId);
+    setSlash(null);
+    if (!block) return;
+    const next: DocBlock = { ...applyBlockType(block, type), spans: [] };
+    patchBlock(blockId, next);
+    setActiveId(blockId);
+    const caretBlock = next.type !== "table" && next.type !== "bookmark" && next.type !== "code" && next.type !== "divider";
+    if (caretBlock) pendingCaret.current = { id: blockId, offset: 0 };
   };
 
   const addBlockAfter = (id: string, tail: DocSpan[] = []) => {
@@ -466,9 +553,10 @@ export function RichDocEditor({
       id: newBlockId(),
       type: "paragraph",
       spans: tail,
-      // 체크리스트 안에서 Enter 를 누르면 다음 줄도 체크리스트로 이어집니다.
+      // 체크리스트·목록 안에서 Enter 를 누르면 다음 줄도 같은 종류로 이어집니다.
       ...(source?.type === "todo" ? { type: "todo" as DocBlockType, checked: false } : {}),
       ...(source?.type === "bullet" ? { type: "bullet" as DocBlockType } : {}),
+      ...(source?.type === "numbered" ? { type: "numbered" as DocBlockType } : {}),
     };
     const blocks = [...doc.blocks];
     blocks.splice(index + 1, 0, next);
@@ -488,17 +576,108 @@ export function RichDocEditor({
     commit({ ...doc, blocks });
   };
 
+  /** A126: 본문을 입력하다 맨 앞 `/` 로 시작하면 슬래시 블록 메뉴를 열고 검색어를 따라갑니다. */
+  const handleBlockInput = (block: DocBlock, spans: DocSpan[]) => {
+    const text = spans.map((span) => span.text).join("");
+    if (block.type === "paragraph" && text.startsWith("/") && !text.includes("\n")) {
+      const query = text.slice(1);
+      setSlash((prev) => (prev && prev.blockId === block.id ? { ...prev, query, index: 0 } : { blockId: block.id, query, index: 0 }));
+    } else if (slash && slash.blockId === block.id) {
+      setSlash(null);
+    }
+    patchBlock(block.id, { spans });
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, block: DocBlock) => {
+    /* A126: Ctrl/⌘+Enter 는 어떤 블록 안에서도 즉시 저장 */
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      event.stopPropagation();
+      onSaveRequest?.();
+      return;
+    }
+    /* A126: `/` 슬래시 메뉴가 열려 있으면 ↑↓·Enter·Esc 로 고릅니다. */
+    if (slash && slash.blockId === block.id) {
+      const options = slashOptions(slash.query);
+      if (event.key === "ArrowDown" && options.length > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSlash({ ...slash, index: (slash.index + 1) % options.length });
+        return;
+      }
+      if (event.key === "ArrowUp" && options.length > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSlash({ ...slash, index: (slash.index - 1 + options.length) % options.length });
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        const pick = options[slash.index] ?? options[0];
+        if (pick) chooseSlash(block.id, pick.type);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSlash(null);
+        return;
+      }
+    }
+    const rawText = block.spans.map((span) => span.text).join("");
+    /* A126: 마크다운 단축 입력 — `[] `, `- `, `1. `, `> `, `>> `, `# `, `### ` */
+    if (event.key === " " && !event.shiftKey && block.type === "paragraph") {
+      const node = nodes.current.get(block.id);
+      const offset = node ? caretOffset(node) : rawText.length;
+      if (offset >= rawText.length) {
+        const conv = markdownShortcut(block, rawText.trim());
+        if (conv) {
+          event.preventDefault();
+          const next: DocBlock = {
+            ...applyBlockType(block, conv.type),
+            spans: [],
+            ...(conv.checked !== undefined ? { checked: conv.checked } : {}),
+          };
+          patchBlock(block.id, next);
+          pendingCaret.current = { id: block.id, offset: 0 };
+          return;
+        }
+      }
+    }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
+      /* A126: `---` 은 구분선으로, ```` ``` ```` 는 코드 블록으로 바꿉니다. */
+      if (block.type === "paragraph") {
+        const trimmed = rawText.trim();
+        if (trimmed === "---") {
+          const index = doc.blocks.findIndex((item) => item.id === block.id);
+          const divider: DocBlock = { id: block.id, type: "divider", spans: [] };
+          const after: DocBlock = { id: newBlockId(), type: "paragraph", spans: [] };
+          const blocks = [...doc.blocks];
+          blocks.splice(index, 1, divider, after);
+          pendingCaret.current = { id: after.id, offset: 0 };
+          setActiveId(after.id);
+          commit({ ...doc, blocks });
+          return;
+        }
+        if (trimmed.startsWith("```")) {
+          const language = trimmed.slice(3).trim() || "plain text";
+          patchBlock(block.id, { ...applyBlockType(block, "code"), spans: [], language });
+          return;
+        }
+      }
       const node = nodes.current.get(block.id);
-      const offset = node ? caretOffset(node) : blockText(block).length;
+      const offset = node ? caretOffset(node) : rawText.length;
       const { head, tail } = splitSpans(block.spans, offset);
       if (tail.length > 0) {
         const index = doc.blocks.findIndex((item) => item.id === block.id);
         const next: DocBlock = {
           id: newBlockId(),
-          type: block.type === "todo" ? "todo" : block.type === "bullet" ? "bullet" : "paragraph",
+          type:
+            block.type === "todo" || block.type === "bullet" || block.type === "numbered"
+              ? block.type
+              : "paragraph",
           spans: tail,
           ...(block.type === "todo" ? { checked: false } : {}),
         };
@@ -557,11 +736,30 @@ export function RichDocEditor({
   const showToolbar = !toolbarOnFocus || focused;
   /* A117(B1): 플레이스홀더는 문서가 완전히 비어 있는 첫 블록에만 — Enter 로 생긴 빈 줄마다 반복하지 않습니다. */
   const showPlaceholder = docShowsPlaceholder(doc);
+  /* A126: 이어진 `번호 목록` 블록마다 화면에 자동 번호(1. 2. 3.)를 붙입니다. */
+  const numberedAt = new Map<string, number>();
+  let runningNumber = 0;
+  for (const item of doc.blocks) {
+    if (item.type === "numbered") {
+      runningNumber += 1;
+      numberedAt.set(item.id, runningNumber);
+    } else {
+      runningNumber = 0;
+    }
+  }
   return (
     <div
       className={cn("doc-editor", className)}
       data-doc-editor
       data-paper={paper}
+      onKeyDown={(event) => {
+        /* A126: 입력칸(코드·토글 본문·표 셀·북마크 주소) 안에서도 Ctrl/⌘+Enter 로 즉시 저장 */
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+          onSaveRequest?.();
+        }
+      }}
       onFocus={() => setFocused(true)}
       onBlur={(event) => {
         if (promptingRef.current) return;
@@ -629,46 +827,18 @@ export function RichDocEditor({
       >
         {/* 기본 1줄 — 모바일에서도 한 줄로 접힙니다. */}
         <div className="flex flex-nowrap items-center gap-1 overflow-x-auto px-1.5 py-1" data-doc-toolbar-row>
-          <div className="relative flex-none" data-doc-block-menu>
-            <button
-              type="button"
-              onMouseDown={keepSelection}
-              onClick={() => setBlockMenuOpen((v) => !v)}
-              aria-expanded={blockMenuOpen}
-              aria-label="문단 종류"
-              data-doc-block-menu-toggle
-              className="inline-flex h-7 flex-none items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-[calc(13px*var(--fs))] font-semibold text-ink-700 transition hover:bg-paper-200"
-            >
-              {blockTypeLabel(activeBlock?.type)}
-              <span aria-hidden="true" className="text-[0.72em] text-ink-400">▾</span>
-            </button>
-            {blockMenuOpen ? (
-              <div
-                role="menu"
-                data-doc-block-menu-list
-                className="absolute left-0 top-full z-30 mt-1 flex min-w-[6.5rem] flex-col gap-0.5 rounded-xl border border-paper-300 bg-white p-1 shadow-lift"
-              >
-                {BLOCK_PICKS.map((item) => (
-                  <button
-                    key={item.type}
-                    type="button"
-                    role="menuitem"
-                    onMouseDown={keepSelection}
-                    onClick={() => {
-                      setBlockType(item.type);
-                      setBlockMenuOpen(false);
-                    }}
-                    className={cn(
-                      "flex items-center whitespace-nowrap rounded-lg px-2 py-1 text-left text-[calc(13px*var(--fs))] transition hover:bg-paper-200",
-                      activeBlock?.type === item.type ? "bg-ink-900 font-semibold text-white hover:bg-ink-900" : "text-ink-700",
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <DocBlockMenu
+            activeBlock={activeBlock}
+            open={blockMenuOpen}
+            setOpen={setBlockMenuOpen}
+            onPick={setBlockType}
+            keepSelection={keepSelection}
+          />
+          <QuickTodoButton
+            activeBlock={activeBlock}
+            onToggle={() => activeBlock && setBlockType(activeBlock.type === "todo" ? "paragraph" : "todo")}
+            keepSelection={keepSelection}
+          />
           <span className="h-5 w-px flex-none bg-paper-300" aria-hidden />
           <div className="flex flex-none items-center gap-0.5">
             <ToolButton label="굵게" onClick={() => command("bold")} active={false} bold compact>
@@ -783,6 +953,29 @@ export function RichDocEditor({
                 ))}
               </div>
             ) : null}
+            <div className="flex flex-wrap items-center gap-1" data-doc-more-actions>
+              <span className="mr-0.5 whitespace-nowrap text-[calc(11.5px*var(--fs))] text-ink-400">서식</span>
+              <button
+                type="button"
+                onMouseDown={keepSelection}
+                onClick={toggleCode}
+                aria-label="인라인 코드"
+                data-doc-inline-code
+                className="h-7 flex-none whitespace-nowrap rounded-md px-1.5 font-mono text-[calc(12px*var(--fs))] text-ink-600 transition hover:bg-paper-200"
+              >
+                &lt;/&gt;
+              </button>
+              <button
+                type="button"
+                onMouseDown={keepSelection}
+                onClick={() => command("removeFormat")}
+                aria-label="서식 지우기"
+                data-doc-clear-format
+                className="h-7 flex-none whitespace-nowrap rounded-md px-1.5 text-[calc(12.5px*var(--fs))] text-ink-600 transition hover:bg-paper-200"
+              >
+                서식 지우기
+              </button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -854,32 +1047,20 @@ export function RichDocEditor({
         <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
 
         <div className="flex items-center gap-1" data-doc-block-types>
-          {(
-            [
-              { type: "paragraph", label: "본문" },
-              { type: "todo", label: "체크" },
-              { type: "bullet", label: "목록" },
-              { type: "quote", label: "인용" },
-              { type: "callout", label: "강조" },
-            ] as { type: DocBlockType; label: string }[]
-          ).map((item) => (
-            <button
-              key={item.type}
-              type="button"
-              onMouseDown={keepSelection}
-              onClick={() => setBlockType(item.type)}
-              aria-pressed={activeBlock?.type === item.type}
-              data-tip={item.label}
-              data-block-type={item.type}
-              className={cn(
-                "flex-none whitespace-nowrap rounded-full font-medium transition active:scale-95",
-                compact ? "px-2 py-0.5 text-[calc(12.5px*var(--fs))]" : "px-3 py-1.5 text-[calc(14px*var(--fs))]",
-                activeBlock?.type === item.type ? "bg-ink-900 text-white" : "text-ink-500 hover:bg-paper-200",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+          <DocBlockMenu
+            activeBlock={activeBlock}
+            open={blockMenuOpen}
+            setOpen={setBlockMenuOpen}
+            onPick={setBlockType}
+            keepSelection={keepSelection}
+            compact={compact}
+          />
+          <QuickTodoButton
+            activeBlock={activeBlock}
+            onToggle={() => activeBlock && setBlockType(activeBlock.type === "todo" ? "paragraph" : "todo")}
+            keepSelection={keepSelection}
+            compact={compact}
+          />
         </div>
 
         <span className={cn("w-px bg-paper-300", compact ? "h-5" : "h-6")} aria-hidden />
@@ -969,28 +1150,186 @@ export function RichDocEditor({
         data-doc-blocks
       >
         {doc.blocks.map((block) => (
-          <BlockRow
-            key={block.id}
-            block={block}
-            active={activeBlock?.id === block.id}
-            placeholder={showPlaceholder ? placeholder : ""}
-            busy={selectionBusy}
-            register={(node) => {
-              nodes.current.set(block.id, node);
-            }}
-            onFocus={() => setActiveId(block.id)}
-            onInput={(spans) => patchBlock(block.id, { spans })}
-            onKeyDown={(event) => onKeyDown(event, block)}
-            onPaste={(event) => onPaste(event, block)}
-            onToggle={() => patchBlock(block.id, { checked: !block.checked })}
-            onEmoji={() => {
-              const index = CALLOUT_EMOJIS.indexOf(block.emoji ?? "💡");
-              patchBlock(block.id, { emoji: CALLOUT_EMOJIS[(index + 1) % CALLOUT_EMOJIS.length]! });
-            }}
-            onRemove={() => removeBlock(block.id)}
-          />
+          <div key={block.id} className="relative">
+            <BlockRow
+              block={block}
+              number={numberedAt.get(block.id) ?? null}
+              active={activeBlock?.id === block.id}
+              placeholder={showPlaceholder ? placeholder : ""}
+              busy={selectionBusy}
+              register={(node) => {
+                nodes.current.set(block.id, node);
+              }}
+              onFocus={() => setActiveId(block.id)}
+              onInput={(spans) => handleBlockInput(block, spans)}
+              onKeyDown={(event) => onKeyDown(event, block)}
+              onPaste={(event) => onPaste(event, block)}
+              onToggle={() => patchBlock(block.id, { checked: !block.checked })}
+              onEmoji={() => {
+                const index = CALLOUT_EMOJIS.indexOf(block.emoji ?? "💡");
+                patchBlock(block.id, { emoji: CALLOUT_EMOJIS[(index + 1) % CALLOUT_EMOJIS.length]! });
+              }}
+              onRemove={() => removeBlock(block.id)}
+              patch={(next) => patchBlock(block.id, next)}
+            />
+            {slash && slash.blockId === block.id ? (
+              <SlashMenu
+                query={slash.query}
+                index={slash.index}
+                onHover={(index) => setSlash((prev) => (prev && prev.blockId === block.id ? { ...prev, index } : prev))}
+                onPick={(type) => chooseSlash(block.id, type)}
+                keepSelection={keepSelection}
+              />
+            ) : null}
+          </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A126: 블록 종류 드롭다운 — 접이식·일반 툴바가 같은 노션 양식 전체 목록을 씁니다. */
+function DocBlockMenu({
+  activeBlock,
+  open,
+  setOpen,
+  onPick,
+  keepSelection,
+  compact,
+}: {
+  activeBlock: DocBlock | null;
+  open: boolean;
+  setOpen: (next: boolean) => void;
+  onPick: (type: DocBlockType) => void;
+  keepSelection: (event: React.MouseEvent) => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className="relative flex-none" data-doc-block-menu>
+      <button
+        type="button"
+        onMouseDown={keepSelection}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label="문단 종류"
+        data-doc-block-menu-toggle
+        className={cn(
+          "inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-lg px-2 font-semibold text-ink-700 transition hover:bg-paper-200",
+          compact ? "h-7 text-[calc(13px*var(--fs))]" : "h-8 text-[calc(13.5px*var(--fs))]",
+        )}
+      >
+        {blockTypeLabel(activeBlock?.type)}
+        <span aria-hidden="true" className="text-[0.72em] text-ink-400">▾</span>
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          data-doc-block-menu-list
+          className="absolute left-0 top-full z-40 mt-1 grid w-max min-w-[9.5rem] grid-cols-2 gap-0.5 rounded-xl border border-paper-300 bg-white p-1 shadow-lift"
+        >
+          {BLOCK_PICKS.map((item) => (
+            <button
+              key={item.type}
+              type="button"
+              role="menuitem"
+              onMouseDown={keepSelection}
+              onClick={() => onPick(item.type)}
+              data-block-pick={item.type}
+              className={cn(
+                "flex items-center whitespace-nowrap rounded-lg px-2 py-1 text-left text-[calc(13px*var(--fs))] transition hover:bg-paper-200",
+                activeBlock?.type === item.type ? "bg-ink-900 font-semibold text-white hover:bg-ink-900" : "text-ink-700",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A126: 어느 툴바에서도 한 번에 누르는 체크박스 블록 전환 버튼. */
+function QuickTodoButton({
+  activeBlock,
+  onToggle,
+  keepSelection,
+  compact,
+}: {
+  activeBlock: DocBlock | null;
+  onToggle: () => void;
+  keepSelection: (event: React.MouseEvent) => void;
+  compact?: boolean;
+}) {
+  const on = activeBlock?.type === "todo";
+  return (
+    <button
+      type="button"
+      onMouseDown={keepSelection}
+      onClick={onToggle}
+      aria-pressed={on}
+      aria-label="체크박스"
+      data-doc-quick-todo
+      className={cn(
+        "inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-lg px-2 font-medium transition",
+        compact ? "h-7 text-[calc(13px*var(--fs))]" : "h-8 text-[calc(13.5px*var(--fs))]",
+        on ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-paper-200",
+      )}
+    >
+      ☑ 체크
+    </button>
+  );
+}
+
+/** A126: `/` 를 친 자리 바로 아래에 뜨는 블록 선택 메뉴 — 키보드·터치 모두 지원. */
+function SlashMenu({
+  query,
+  index,
+  onHover,
+  onPick,
+  keepSelection,
+}: {
+  query: string;
+  index: number;
+  onHover: (index: number) => void;
+  onPick: (type: DocBlockType) => void;
+  keepSelection: (event: React.MouseEvent) => void;
+}) {
+  const options = slashOptions(query);
+  return (
+    <div
+      role="listbox"
+      data-slash-menu
+      aria-label="블록 고르기"
+      className="absolute left-0 top-full z-40 mt-1 max-h-64 w-[min(17rem,calc(100vw-2.5rem))] overflow-y-auto rounded-xl border border-paper-300 bg-white p-1 shadow-lift"
+    >
+      <p className="px-2 py-1 text-[calc(11.5px*var(--fs))] text-ink-400">
+        {query ? `/${query}` : "/"} — 블록 고르기
+      </p>
+      {options.length === 0 ? (
+        <p className="px-2 py-2 text-[calc(12.5px*var(--fs))] text-ink-400">맞는 블록이 없어요</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-0.5">
+          {options.map((item, i) => (
+            <button
+              key={item.type}
+              type="button"
+              role="option"
+              aria-selected={i === index}
+              data-slash-option={item.type}
+              onMouseDown={keepSelection}
+              onMouseEnter={() => onHover(i)}
+              onClick={() => onPick(item.type)}
+              className={cn(
+                "flex items-center whitespace-nowrap rounded-lg px-2 py-1 text-left text-[calc(13px*var(--fs))] transition",
+                i === index ? "bg-ink-900 font-semibold text-white" : "text-ink-700 hover:bg-paper-200",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1042,6 +1381,7 @@ function ToolButton({
 
 function BlockRow({
   block,
+  number,
   active,
   placeholder,
   busy,
@@ -1053,8 +1393,10 @@ function BlockRow({
   onToggle,
   onEmoji,
   onRemove,
+  patch,
 }: {
   block: DocBlock;
+  number: number | null;
   active: boolean;
   placeholder: string;
   busy: boolean;
@@ -1066,8 +1408,10 @@ function BlockRow({
   onToggle: () => void;
   onEmoji: () => void;
   onRemove: () => void;
+  patch: (next: Partial<DocBlock>) => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const [copied, setCopied] = useState(false);
   const html = spansToHtml(block.spans);
 
   useEffect(() => {
@@ -1087,10 +1431,271 @@ function BlockRow({
           type="button"
           onClick={onRemove}
           aria-label="구분선 지우기"
-          className="text-[calc(12px*var(--fs))] text-ink-300 opacity-0 transition group-hover:opacity-100"
+          className="text-[calc(12px*var(--fs))] text-ink-300 opacity-0 transition group-hover:opacity-100 focus:opacity-100"
         >
           ×
         </button>
+      </div>
+    );
+  }
+
+  /* A126: 토글 — 제목 줄(contentEditable) + 펼친 내부 본문(textarea, 줄바꿈 = 문단). */
+  if (block.type === "toggle") {
+    const open = !block.collapsed;
+    return (
+      <div
+        data-doc-block="toggle"
+        data-doc-block-active={active ? "true" : undefined}
+        className="group relative px-0.5"
+      >
+        <div className="flex items-start gap-1.5">
+          <button
+            type="button"
+            onClick={() => patch({ collapsed: !block.collapsed })}
+            aria-expanded={open}
+            aria-label={open ? "토글 접기" : "토글 펼치기"}
+            data-toggle-arrow
+            className="mt-[0.15em] flex h-5 w-5 flex-none items-center justify-center rounded text-[calc(12px*var(--fs))] text-ink-500 transition hover:bg-paper-200"
+          >
+            {open ? "▾" : "▸"}
+          </button>
+          <div
+            ref={(node) => {
+              ref.current = node;
+              register(node);
+            }}
+            contentEditable
+            suppressContentEditableWarning
+            role="textbox"
+            aria-multiline
+            aria-label="토글 제목"
+            data-doc-input="toggle"
+            spellCheck={false}
+            onFocus={onFocus}
+            onInput={() => onInput(spansFromHtml(ref.current))}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            style={{ lineHeight: "var(--doc-rule)" }}
+            className="min-w-0 flex-1 whitespace-pre-wrap break-words font-medium outline-none"
+          />
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label="토글 지우기"
+            className="flex-none px-1 text-[calc(12px*var(--fs))] text-ink-300 opacity-0 transition hover:text-rose-500 group-hover:opacity-100 focus:opacity-100"
+          >
+            ×
+          </button>
+        </div>
+        {open ? (
+          <textarea
+            value={block.childrenText ?? ""}
+            onChange={(event) => patch({ childrenText: event.target.value })}
+            placeholder="토글 안 내용"
+            aria-label="토글 내용"
+            data-toggle-body
+            rows={Math.max(2, (block.childrenText ?? "").split("\n").length)}
+            className="ml-6 mt-1 block w-[calc(100%-1.5rem)] resize-y rounded-lg border border-paper-200 bg-paper-50/70 px-2 py-1 text-[calc(14px*var(--fs))] leading-relaxed text-ink-700 outline-none placeholder:text-ink-300 focus:border-paper-400"
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  /* A126: 코드 블록 — 언어 선택·복사 버튼·고정폭 입력. */
+  if (block.type === "code") {
+    const code = block.spans.map((span) => span.text).join("");
+    const languages = Array.from(new Set([block.language || "plain text", ...CODE_LANGUAGES]));
+    const copyCode = async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1200);
+      } catch {
+        /* 클립보드를 못 쓰면 조용히 넘어갑니다. */
+      }
+    };
+    return (
+      <div
+        data-doc-block="code"
+        data-doc-block-active={active ? "true" : undefined}
+        className="group relative my-1.5 rounded-xl border border-paper-300 bg-paper-50 px-2 py-1.5"
+      >
+        <div className="mb-1 flex items-center gap-1">
+          <select
+            value={block.language || "plain text"}
+            onChange={(event) => patch({ language: event.target.value })}
+            aria-label="코드 언어"
+            data-code-language
+            className="h-6 rounded-md border border-paper-300 bg-white px-1 text-[calc(12px*var(--fs))] text-ink-600 outline-none"
+          >
+            {languages.map((lang) => (
+              <option key={lang} value={lang}>
+                {lang}
+              </option>
+            ))}
+          </select>
+          <span className="ml-auto" />
+          <button
+            type="button"
+            onClick={() => void copyCode()}
+            data-code-copy
+            className="flex-none rounded-md px-1.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200"
+          >
+            {copied ? "복사됨" : "복사"}
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label="코드 블록 지우기"
+            className="flex-none rounded-md px-1 text-[calc(13px*var(--fs))] text-ink-300 transition hover:text-rose-500"
+          >
+            ×
+          </button>
+        </div>
+        <textarea
+          value={code}
+          onChange={(event) => patch({ spans: event.target.value ? [{ text: event.target.value }] : [] })}
+          aria-label="코드"
+          spellCheck={false}
+          data-code-input
+          placeholder="코드를 적어 보세요"
+          rows={Math.max(2, code.split("\n").length)}
+          className="block w-full resize-y rounded-lg border border-paper-200 bg-white/85 px-2 py-1.5 font-mono text-[calc(13px*var(--fs))] leading-relaxed text-ink-800 outline-none placeholder:text-ink-300 focus:border-paper-400"
+        />
+      </div>
+    );
+  }
+
+  /* A126: 표 — 2×2 기본, 각 셀 인라인 입력, + 행/열·− 행/열·머리글 전환, 모바일 가로 스크롤. */
+  if (block.type === "table") {
+    const rows = block.rows && block.rows.length > 0 ? block.rows : [["", ""], ["", ""]];
+    const width = Math.max(...rows.map((row) => row.length), 1);
+    const header = block.hasColumnHeader !== false;
+    const normalize = (source: string[][], nextWidth: number) =>
+      source.map((row) => Array.from({ length: nextWidth }, (_, index) => row[index] ?? ""));
+    const setCell = (r: number, c: number, value: string) => {
+      const next = rows.map((row, ri) =>
+        Array.from({ length: width }, (_, ci) => (ri === r && ci === c ? value : row[ci] ?? "")),
+      );
+      patch({ rows: next, tableWidth: width });
+    };
+    const addRow = () =>
+      patch({ rows: [...normalize(rows, width), Array.from({ length: width }, () => "")], tableWidth: width });
+    const addColumn = () =>
+      patch({ rows: rows.map((row) => [...Array.from({ length: width }, (_, i) => row[i] ?? ""), ""]), tableWidth: width + 1 });
+    const removeRow = () => {
+      if (rows.length <= 1) return;
+      patch({ rows: normalize(rows.slice(0, -1), width), tableWidth: width });
+    };
+    const removeColumn = () => {
+      if (width <= 1) return;
+      patch({ rows: normalize(rows.map((row) => row.slice(0, width - 1)), width - 1), tableWidth: width - 1 });
+    };
+    return (
+      <div
+        data-doc-block="table"
+        data-doc-block-active={active ? "true" : undefined}
+        className="group relative my-1.5 px-0.5"
+      >
+        <div className="overflow-x-auto rounded-lg border border-paper-300" data-doc-table-scroll>
+          <table className="w-full min-w-max border-collapse text-[calc(13.5px*var(--fs))]" data-doc-table>
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={r}>
+                  {Array.from({ length: width }, (_, c) => {
+                    const value = row[c] ?? "";
+                    const input = (
+                      <input
+                        value={value}
+                        onChange={(event) => setCell(r, c, event.target.value)}
+                        aria-label={`표 ${r + 1}행 ${c + 1}열`}
+                        data-table-cell={`${r}-${c}`}
+                        className="w-full min-w-[5.5rem] bg-transparent px-2 py-1 text-inherit outline-none"
+                      />
+                    );
+                    return header && r === 0 ? (
+                      <th key={c} scope="col" className="border border-paper-200 bg-paper-100 p-0 text-left font-semibold text-ink-800">
+                        {input}
+                      </th>
+                    ) : (
+                      <td key={c} className="border border-paper-200 p-0 align-top text-ink-700">
+                        {input}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-1" data-table-controls>
+          <TableControl label="+ 행" onClick={addRow} />
+          <TableControl label="+ 열" onClick={addColumn} />
+          <TableControl label="− 행" onClick={removeRow} disabled={rows.length <= 1} />
+          <TableControl label="− 열" onClick={removeColumn} disabled={width <= 1} />
+          <TableControl label={header ? "머리글 끄기" : "머리글 켜기"} onClick={() => patch({ hasColumnHeader: !header })} />
+          <TableControl label="표 지우기" onClick={onRemove} danger />
+        </div>
+      </div>
+    );
+  }
+
+  /* A126: 북마크 — 주소·설명 입력 + 안전한 주소만 새 탭 링크 카드. */
+  if (block.type === "bookmark") {
+    const href = sanitizeHref(block.url ?? "");
+    return (
+      <div
+        data-doc-block="bookmark"
+        data-doc-block-active={active ? "true" : undefined}
+        className="group relative my-1.5 rounded-xl border border-paper-300 bg-paper-50 p-2"
+      >
+        <div className="flex flex-wrap items-center gap-1">
+          <input
+            value={block.url ?? ""}
+            onChange={(event) => patch({ url: event.target.value })}
+            placeholder="https://"
+            inputMode="url"
+            aria-label="북마크 주소"
+            data-bookmark-url
+            className="min-w-0 flex-1 rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(13px*var(--fs))] outline-none focus:border-ink-500"
+          />
+          <input
+            value={block.caption ?? ""}
+            onChange={(event) => patch({ caption: event.target.value })}
+            placeholder="설명 (선택)"
+            aria-label="북마크 설명"
+            data-bookmark-caption
+            className="w-[8rem] min-w-0 flex-none rounded-lg border border-paper-300 bg-white px-2 py-1 text-[calc(13px*var(--fs))] outline-none focus:border-ink-500"
+          />
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label="북마크 지우기"
+            className="flex-none px-1 text-[calc(13px*var(--fs))] text-ink-300 transition hover:text-rose-500"
+          >
+            ×
+          </button>
+        </div>
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-bookmark-card
+            className="mt-1.5 flex items-center gap-2 rounded-lg border border-paper-200 bg-white px-2.5 py-2 transition hover:border-paper-400"
+          >
+            <span className="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-paper-200 text-[calc(13px*var(--fs))]">🔗</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">{block.caption?.trim() || href}</span>
+              <span className="block truncate text-[calc(11.5px*var(--fs))] text-ink-400">{href}</span>
+            </span>
+          </a>
+        ) : (
+          <p className="mt-1 text-[calc(12px*var(--fs))] text-ink-400">
+            {block.url?.trim() ? "안전한 주소(https:// 등)를 넣어야 링크 카드가 만들어져요" : "주소를 넣으면 새 탭으로 열리는 링크 카드가 됩니다"}
+          </p>
+        )}
       </div>
     );
   }
@@ -1137,6 +1742,15 @@ function BlockRow({
             </svg>
           ) : null}
         </button>
+      ) : null}
+
+      {block.type === "numbered" ? (
+        <span
+          data-numbered-index
+          className="mt-[0.05em] min-w-[1.15rem] flex-none whitespace-nowrap text-right text-[calc(14.5px*var(--fs))] font-medium tabular-nums leading-[var(--doc-rule)] text-ink-500"
+        >
+          {number ?? 1}.
+        </span>
       ) : null}
 
       {block.type === "callout" ? (
@@ -1194,11 +1808,91 @@ function BlockRow({
   );
 }
 
+function TableControl({
+  label,
+  onClick,
+  disabled,
+  danger,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "h-6 flex-none whitespace-nowrap rounded-md border border-paper-300 bg-white px-1.5 text-[calc(11.5px*var(--fs))] font-medium transition disabled:opacity-40",
+        danger ? "text-rose-500 hover:border-rose-300 hover:bg-rose-50" : "text-ink-600 hover:border-ink-400 hover:bg-paper-100",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
 /* ─────────────────────────── 읽기 전용 보기 ─────────────────────────── */
 
+/** A126: 읽기 화면의 코드 블록 — 복사 버튼 포함. */
+function CodeBlockView({ block }: { block: DocBlock }) {
+  const [copied, setCopied] = useState(false);
+  const code = (block.spans ?? []).map((span) => span.text).join("");
+  const copy = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch {
+      /* noop */
+    }
+  };
+  return (
+    <div data-doc-view-code className="my-1.5 overflow-hidden rounded-lg border border-paper-300 bg-paper-50">
+      <div className="flex items-center justify-between gap-2 border-b border-paper-200 px-2 py-1">
+        <span className="text-[calc(11.5px*var(--fs))] font-medium text-ink-400">{block.language || "plain text"}</span>
+        <button
+          type="button"
+          data-code-copy
+          onClick={(event) => void copy(event)}
+          className="rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-ink-500 transition hover:bg-paper-200"
+        >
+          {copied ? "복사됨" : "복사"}
+        </button>
+      </div>
+      <pre className="overflow-x-auto px-2.5 py-1.5 font-mono text-[calc(13px*var(--fs))] leading-relaxed text-ink-800">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 /** 저장된 문서를 상세 화면에서 읽습니다(편집기에 들어가기 전 모양). */
-export function DocView({ doc, className }: { doc: Doc; className?: string }) {
+export function DocView({
+  doc,
+  className,
+  onToggleTodo,
+}: {
+  doc: Doc;
+  className?: string;
+  /** A126: 읽기 화면에서 체크박스를 누르면 편집 모드 없이 바로 체크 상태를 바꿉니다. */
+  onToggleTodo?: (blockId: string, nextChecked: boolean) => void;
+}) {
+  const [openToggles, setOpenToggles] = useState<Record<string, boolean>>({});
   if (!doc || doc.blocks.length === 0) return null;
+  const numbers = new Map<string, number>();
+  let running = 0;
+  for (const block of doc.blocks) {
+    if (block.type === "numbered") {
+      running += 1;
+      numbers.set(block.id, running);
+    } else {
+      running = 0;
+    }
+  }
   return (
     <div
       className={cn("doc-view space-y-0.5", className)}
@@ -1221,17 +1915,122 @@ export function DocView({ doc, className }: { doc: Doc; className?: string }) {
         if (block.type === "divider") return <hr key={block.id} className="my-3 border-paper-300" />;
         const body = spans ? <span dangerouslySetInnerHTML={{ __html: spans }} /> : null;
         if (block.type === "todo") {
+          const markClass = cn(
+            "mt-[0.3em] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border text-[calc(10px*var(--fs))]",
+            block.checked ? "border-sage-500 bg-sage-500 text-white" : "border-paper-400",
+          );
           return (
             <div key={block.id} className="flex items-start gap-2">
-              <span
-                className={cn(
-                  "mt-[0.3em] flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border text-[calc(10px*var(--fs))]",
-                  block.checked ? "border-sage-500 bg-sage-500 text-white" : "border-paper-400",
-                )}
-              >
-                {block.checked ? "✓" : ""}
-              </span>
+              {onToggleTodo ? (
+                <button
+                  type="button"
+                  data-doc-view-todo
+                  aria-label={block.checked ? "체크 해제" : "체크"}
+                  aria-pressed={!!block.checked}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleTodo(block.id, !block.checked);
+                  }}
+                  className={cn(markClass, !block.checked && "hover:border-ink-500")}
+                >
+                  {block.checked ? "✓" : ""}
+                </button>
+              ) : (
+                <span className={markClass}>{block.checked ? "✓" : ""}</span>
+              )}
               <span className={cn("min-w-0 flex-1", block.checked && "text-ink-400 line-through")}>{body}</span>
+            </div>
+          );
+        }
+        if (block.type === "numbered") {
+          return (
+            <div key={block.id} className="flex items-start gap-2">
+              <span className="min-w-[1.2rem] flex-none text-right text-[calc(14px*var(--fs))] tabular-nums text-ink-500">
+                {numbers.get(block.id) ?? 1}.
+              </span>
+              <span className="min-w-0 flex-1">{body}</span>
+            </div>
+          );
+        }
+        if (block.type === "toggle") {
+          const open = openToggles[block.id] ?? !block.collapsed;
+          return (
+            <div key={block.id} data-doc-view-toggle>
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setOpenToggles((prev) => ({ ...prev, [block.id]: !open }));
+                }}
+                className="flex w-full items-start gap-1.5 text-left"
+              >
+                <span className="mt-[0.15em] flex h-5 w-5 flex-none items-center justify-center rounded text-[calc(12px*var(--fs))] text-ink-500">
+                  {open ? "▾" : "▸"}
+                </span>
+                <span className="min-w-0 flex-1 font-medium">{body}</span>
+              </button>
+              {open && (block.childrenText ?? "").trim() ? (
+                <div className="ml-6 mt-0.5 whitespace-pre-wrap break-words text-ink-700" data-doc-view-toggle-body>
+                  {block.childrenText}
+                </div>
+              ) : null}
+            </div>
+          );
+        }
+        if (block.type === "code") {
+          return <CodeBlockView key={block.id} block={block} />;
+        }
+        if (block.type === "bookmark") {
+          const href = sanitizeHref(block.url ?? "");
+          if (!href) {
+            return (
+              <p key={block.id} className="text-ink-400">
+                {block.caption || block.url}
+              </p>
+            );
+          }
+          return (
+            <a
+              key={block.id}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-doc-view-bookmark
+              className="my-1 flex items-center gap-2 rounded-lg border border-paper-300 bg-white px-2.5 py-2 transition hover:border-paper-400"
+            >
+              <span className="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-paper-200 text-[calc(13px*var(--fs))]">🔗</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[calc(13.5px*var(--fs))] font-semibold text-ink-800">{block.caption?.trim() || href}</span>
+                <span className="block truncate text-[calc(11.5px*var(--fs))] text-ink-400">{href}</span>
+              </span>
+            </a>
+          );
+        }
+        if (block.type === "table") {
+          const rows = block.rows ?? [];
+          const header = block.hasColumnHeader !== false;
+          return (
+            <div key={block.id} className="my-1.5 overflow-x-auto rounded-lg border border-paper-300" data-doc-view-table>
+              <table className="w-full min-w-max border-collapse text-[calc(13.5px*var(--fs))]">
+                <tbody>
+                  {rows.map((row, r) => (
+                    <tr key={r}>
+                      {(row ?? []).map((cell, c) =>
+                        header && r === 0 ? (
+                          <th key={c} scope="col" className="border border-paper-200 bg-paper-100 px-2 py-1 text-left font-semibold text-ink-800">
+                            {cell}
+                          </th>
+                        ) : (
+                          <td key={c} className="border border-paper-200 px-2 py-1 align-top text-ink-700">
+                            {cell}
+                          </td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           );
         }

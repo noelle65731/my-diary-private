@@ -499,7 +499,7 @@ export function CalendarTab() {
   /** A104/A112: 주간 메모 한 줄을 할 일로 — 내용이 채워진 상태로 할 일 세부 설정/생성 모달을 엽니다. */
   const createTaskFromMemo = async (title: string): Promise<boolean> => {
     const category = mode !== "all" && mode !== "custom" && mode !== "now" ? categoryNameOf(String(mode)) : "개인";
-    openQuickCreate({ tab: "task", title, kind: "할 일", category, status: "미완료", date: todayISO() });
+    openQuickCreate({ tab: "task", title, kind: "할 일", category, status: "미완료" });
     return false;
   };
 

@@ -353,7 +353,8 @@ export function ProjectDrawer({
                 kind: "할 일",
                 projectId: project?.id,
                 category: project ? project.category : INDEX_CATEGORY,
-                date: todayISO(),
+                /* A126: 프로젝트 서랍은 날짜 문맥이 아니라 새 할 일 날짜를 비워 둡니다. */
+                date: undefined,
               })
             }
             className="btn-primary inline-flex h-8 items-center gap-1 whitespace-nowrap px-3 text-[calc(14px*var(--fs))]"

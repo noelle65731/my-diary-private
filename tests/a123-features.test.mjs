@@ -387,15 +387,16 @@ test("소스: 오프라인 배지 — 연결되면 자동 저장 문구, 온라�
 });
 
 /* ───────────────────────── 빠른 입력 힌트 UI ───────────────────────── */
-test("소스: QuickCreateModal 힌트 칩 — 탭해서 적용, 자동 덮어쓰기 없음", () => {
+/* A126 (#27908 확정): 힌트 칩 줄은 없애고 `일시` 옆 `자동 채우기` 버튼으로만 조용히 제시합니다. */
+test("소스: QuickCreateModal 자동 채우기 — 칩 줄 없이 일시 옆 버튼만, 누를 때만 적용", () => {
   const src = read("src/components/editors/QuickCreateModal.tsx");
   assert.match(src, /parseQuickNaturalInput\(title, today, \{ categories \}\)/);
-  assert.match(src, /data-quick-natural-chips="true"/);
-  assert.match(src, /data-quick-natural-chip=\{hint\.kind\}/);
-  assert.match(src, /onClick=\{\(\) => applyNaturalHint\(hint\)\}/);
+  assert.doesNotMatch(src, /data-quick-natural-chips="true"/, "읽은 힌트 칩 줄은 기본 숨김(제거)");
+  assert.match(src, /data-quick-natural-autofill="true"/, "일시 옆 자동 채우기 버튼");
   assert.match(src, /const applyNaturalHint = \(hint: QuickNaturalHint\) => \{/);
-  assert.match(src, /격주\(?|\(매주로 저장\)/);
-  // 제목 입력 onChange 는 제목만 바꿉니다(파서 결과를 바로 fields 에 쓰지 않음)
+  assert.match(src, /자동 채우기/);
+  assert.match(src, /naturalHints\.forEach\(\(hint\) => applyNaturalHint\(hint\)\)/, "누르면 감지된 힌트를 한 번에 반영");
+  assert.match(src, /제목에서 읽은 내용을 채웠어요/, "토스트 안내");
   assert.match(src, /onChange=\{\(e\) => setTitle\(e\.target\.value\)\}/);
 });
 

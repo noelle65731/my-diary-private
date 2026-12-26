@@ -110,7 +110,10 @@ export function resolveQuickCreateTab(draft?: QuickCreateDraft | null, fallback:
 export function prefillQuickCreate(draft: QuickCreateDraft | null | undefined, today: string): QuickCreatePrefill {
   const d = draft ?? {};
   const tab = resolveQuickCreateTab(d, "event");
-  const dated = d.date !== undefined && d.date !== null ? String(d.date).slice(0, 10) : tab === "routine" ? "" : today;
+  /* A126: 날짜는 캘린더 셀처럼 **명시적으로 넘어온 날짜만** 채웁니다.
+     새 할 일은 날짜를 비워 두고, 일정만 날짜가 필수라 오늘로 채웁니다. */
+  const explicitDate = d.date !== undefined && d.date !== null ? String(d.date).slice(0, 10) : "";
+  const dated = explicitDate || (tab === "event" ? today : "");
   return {
     tab,
     title: d.title ?? "",

@@ -17,6 +17,7 @@ export function HiddenToggle({
   ariaLabel,
   size = "md",
   className,
+  iconOnly = false,
   ...rest
 }: {
   pressed: boolean;
@@ -25,6 +26,8 @@ export function HiddenToggle({
   ariaLabel?: string;
   size?: "sm" | "md";
   className?: string;
+  /** A126: 프로젝트·루틴 카드처럼 좁은 곳에서는 `숨김` 글자 없이 자물쇠만 보입니다. */
+  iconOnly?: boolean;
 } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
     <button
@@ -37,8 +40,12 @@ export function HiddenToggle({
         onClick();
       }}
       className={cn(
-        "inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full border font-medium transition",
-        size === "sm" ? "h-[22px] px-1.5 text-[calc(11.5px*var(--fs))]" : "h-7 px-2.5 text-[calc(12.5px*var(--fs))]",
+        "inline-flex flex-none items-center justify-center whitespace-nowrap rounded-full border font-medium transition",
+        iconOnly
+          ? size === "sm"
+            ? "h-[22px] w-[22px] p-0"
+            : "h-7 w-7 p-0"
+          : cn(size === "sm" ? "h-[22px] px-1.5 text-[calc(11.5px*var(--fs))]" : "h-7 px-2.5 text-[calc(12.5px*var(--fs))]", "gap-1"),
         pressed
           ? "border-ink-900 bg-ink-900 text-white"
           : "border-paper-300 bg-white text-ink-500 hover:border-ink-500 hover:text-ink-800",
@@ -47,7 +54,7 @@ export function HiddenToggle({
       {...rest}
     >
       <LockIcon size={size === "sm" ? 11 : 13} />
-      숨김
+      {iconOnly ? null : "숨김"}
     </button>
   );
 }

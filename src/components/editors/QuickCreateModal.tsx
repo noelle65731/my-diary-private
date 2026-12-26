@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useData } from "@/state/store";
+import { useUi } from "@/state/ui";
 import { useSettings } from "@/state/settings";
 import { useReminders } from "@/state/reminders";
 import { useCategoryOptions } from "@/state/categories";
@@ -60,6 +61,7 @@ export function QuickCreateModal({
   onClose: () => void;
 }) {
   const { data, create, saveBody } = useData();
+  const { notify } = useUi();
   const { settings, addCategory } = useSettings();
   const { addReminder } = useReminders();
   const categories = useCategoryOptions();
@@ -193,6 +195,13 @@ export function QuickCreateModal({
     setAppliedNaturalKeys((current) => (current.includes(hint.key) ? current : [...current, hint.key]));
   };
 
+  /** A126: 제목에서 읽은 힌트를 한 번에 해당 입력칸에 반영합니다(누를 때만). */
+  const applyAllNaturalHints = () => {
+    if (naturalHints.length === 0) return;
+    naturalHints.forEach((hint) => applyNaturalHint(hint));
+    notify("제목에서 읽은 내용을 채웠어요", "success");
+  };
+
   useEffect(() => {
     if (!open) return;
     const pre = prefillQuickCreate(draft, today);
@@ -202,7 +211,7 @@ export function QuickCreateModal({
     setBodyByTab({ event: "", task: "", routine: "", [pre.tab]: pre.bodyNote });
     setColorKey("default");
     setDate(pre.date);
-    setEndDate(pre.endDate || pre.date || today);
+    setEndDate(pre.endDate || pre.date || (pre.tab === "event" ? today : ""));
     setStartTime(pre.startTime);
     setEndTime(pre.endTime);
     setDue(pre.due);
@@ -493,7 +502,16 @@ export function QuickCreateModal({
         <div className="h-[6px] w-full transition-colors" style={{ backgroundColor: ENTRY_THEME[tab].bar }} />
       </div>
 
-      <div className="mt-3 space-y-3">
+      <div
+        className="mt-3 space-y-3"
+        onKeyDown={(event) => {
+          /* A126: 본문·제목 등 어떤 칸에서도 Ctrl/⌘+Enter 로 즉시 저장 */
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            if (!busy && title.trim()) void submit();
+          }
+        }}
+      >
         {/* 3탭 전환 */}
         <div className="inline-flex rounded-xl bg-paper-200/80 p-1">
           {(
@@ -651,25 +669,7 @@ export function QuickCreateModal({
           />
         </div>
 
-        {/* A123: 제목 한 줄에서 읽은 힌트 미리보기 — 누르면 그 칸에 적용됩니다. */}
-        {naturalHints.length > 0 ? (
-          <div data-quick-natural-chips="true" className="mt-1.5 flex flex-wrap items-center gap-1">
-            <span className="text-[calc(12px*var(--fs))] text-ink-400">읽은 힌트</span>
-            {naturalHints.map((hint) => (
-              <button
-                key={hint.key}
-                type="button"
-                data-quick-natural-chip={hint.kind}
-                onClick={() => applyNaturalHint(hint)}
-                className="rounded-full border border-paper-300 bg-paper-50 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-500 hover:text-ink-900"
-              >
-                {hint.kind === "repeat" && (hint.value as QuickNaturalRepeat).freq === "biweekly"
-                  ? `${hint.label} (매주로 저장)`
-                  : hint.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {/* A126: 제목의 자연어 힌트는 칩으로 띄우지 않고 `일시` 옆 `자동 채우기` 버튼으로만 조용히 제시합니다. */}
 
         {/* 분류(왼쪽) ↔ 프로젝트(오른쪽) 캡슐 + 새로 만들기 */}
         {tab !== "routine" ? (
@@ -794,7 +794,20 @@ export function QuickCreateModal({
         {tab !== "routine" ? (
           <div className="space-y-2 rounded-xl border-2 border-paper-400 bg-white p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">일시</span>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="whitespace-nowrap text-[calc(12.5px*var(--fs))] font-bold text-ink-700">일시</span>
+                {naturalHints.length > 0 ? (
+                  <button
+                    type="button"
+                    data-quick-natural-autofill="true"
+                    onClick={applyAllNaturalHints}
+                    title="제목에서 읽은 날짜·시간 등을 한 번에 채웁니다"
+                    className="whitespace-nowrap rounded-full border border-paper-300 bg-paper-50 px-2 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-ink-600 transition hover:border-ink-500 hover:text-ink-900"
+                  >
+                    자동 채우기{naturalHints[0]?.label ? ` · ${naturalHints[0].label}` : ""}
+                  </button>
+                ) : null}
+              </div>
               <div className="flex items-center gap-1.5">
                 {tab === "event" ? (
                   <button

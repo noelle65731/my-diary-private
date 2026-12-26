@@ -200,6 +200,13 @@ function BinderEditorInner({
     return true;
   };
 
+  /** A126: 제목 Enter·Ctrl/⌘+Enter — 저장 버튼과 같은 동작(저장 후 닫기). */
+  const saveAndClose = (): Promise<boolean> =>
+    save().then((ok) => {
+      if (ok) onClose();
+      return ok;
+    });
+
   /** A16: X · 바깥 클릭 · 뒤로 가기로 닫아도 쓴 내용은 저장합니다(빈 새 기록은 만들지 않음). */
   const closeWithSave = () => {
     if (closing.current) return;
@@ -236,12 +243,7 @@ function BinderEditorInner({
       footer={
         <EditorFooter
           onClose={closeWithSave}
-          onSave={() =>
-            save().then((ok) => {
-              if (ok) onClose();
-              return ok;
-            })
-          }
+          onSave={() => saveAndClose()}
           onDelete={existing ? () => void remove("binder", existing.id).then(() => { draftBackup.clear(); onClose(); }) : undefined}
           onRestore={existing ? () => void update("binder", existing.id, { trash: false }).then(onClose) : undefined}
           trashed={existing?.trash}
@@ -256,7 +258,15 @@ function BinderEditorInner({
         </div>
       ) : null}
 
-      <div className="px-4 pb-5 pt-2.5 sm:px-6">
+      <div
+        className="px-4 pb-5 pt-2.5 sm:px-6"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void saveAndClose();
+          }
+        }}
+      >
         <SheetHeaderRow
           onClose={closeWithSave}
           saveLabel={existing ? "기록 수정" : form.kind === "일기" ? "새 일기" : "새 노트"}
@@ -309,6 +319,7 @@ function BinderEditorInner({
           autoFocus
           value={form.title}
           onChange={(value) => patch("title", value)}
+          onEnter={() => void saveAndClose()}
           placeholder={form.kind === "일기" ? "오늘의 제목" : "노트 제목"}
         />
 
@@ -398,6 +409,7 @@ function BinderEditorInner({
             collapsibleToolbar
             minimal
             placeholder="오늘 있었던 일을 적어 보세요."
+            onSaveRequest={() => void saveAndClose()}
           />
         </div>
 

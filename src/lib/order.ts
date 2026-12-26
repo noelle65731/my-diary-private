@@ -14,10 +14,10 @@ type Sortable = { id: string; sort: number | null };
 
 /* ───────────────── project content ordering ───────────────── */
 
-/** Date a task is filed under — open items use date/due (near first); closed items use doneAt/cancelAt/date/due (newest first). */
+/** Date a task is filed under — A126: 화면에 보이는 날짜가 먼저! 예정·방문일(date) → 마감일(due) → 완료일(doneAt) → 취소일(cancelAt). */
 export function taskSortDate(task: ProjectTask): string {
   if (task.status === "완료" || task.status === "취소") {
-    return (task.doneAt ?? "").slice(0, 10) || (task.cancelAt ?? "").slice(0, 10) || (task.date ?? "").slice(0, 10) || (task.due ?? "").slice(0, 10);
+    return (task.date ?? "").slice(0, 10) || (task.due ?? "").slice(0, 10) || (task.doneAt ?? "").slice(0, 10) || (task.cancelAt ?? "").slice(0, 10);
   }
   return (task.date ?? "").slice(0, 10) || (task.due ?? "").slice(0, 10);
 }
@@ -94,18 +94,17 @@ export function isClosedTask(task: ProjectTask): boolean {
 }
 
 /**
- * A10: the one order every project task list uses (card, drawer, detail list).
- * Open → closed, so 남은 할 일 is always above 최근 기록; inside the open group the
- * date runs the way the user picked (A28: 기본은 가까운 날짜순), and completed
- * records always keep the newest date on top. The manual `sort` only reorders
- * items that sit on the same date, so a drag can never break the date order.
+ * A10 → A126: the one order every project task list uses (card, drawer, detail list).
+ * Open → closed, so 남은 할 일 is always above 최근 기록; inside both the open and the
+ * closed group the date runs the way the user picked in settings (`near` 가까운 날짜순 /
+ * `far` 먼 날짜순). The manual `sort` only reorders items that sit on the same date,
+ * so a drag can never break the date order.
  */
 export function sortProjectTaskList(tasks: ProjectTask[], order: TaskDateOrder = "near"): ProjectTask[] {
   return [...tasks].sort((a, b) => {
     const closedA = isClosedTask(a);
     const closedB = isClosedTask(b);
     if (closedA !== closedB) return closedA ? 1 : -1;
-    if (closedA) return compareTasksNewestFirst(a, b);
     return compareTasksByDate(a, b, order);
   });
 }
