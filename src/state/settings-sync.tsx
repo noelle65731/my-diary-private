@@ -5,7 +5,7 @@ import { useData } from "@/state/store";
 import { useSettings, type Settings } from "@/state/settings";
 import { extractJsonFence } from "@/lib/reminders";
 import { todayISO } from "@/lib/date";
-import { pickSyncableSettings, syncableSettingsSignature } from "@/lib/settings-sync";
+import { pickSyncableSettings, readRemoteSettings, syncableSettingsSignature } from "@/lib/settings-sync";
 
 const SETTINGS_PAGE_TITLE = "[설정목록]";
 
@@ -75,18 +75,11 @@ export function SettingsSyncBridge() {
       const parsed = extractJsonFence<StoredSettingsPayload>(payload.text);
       if (parsed?.settings && typeof parsed.settings === "object") {
         // A104(C): 레거시 키와 옛 루틴 분류 `life`는 원격에서 읽을 때도 버립니다.
-        const { allDayCollapse: _a, projectCompletedPreview: _b, ...remote } = parsed.settings as Partial<Settings> & {
-          allDayCollapse?: unknown;
-          projectCompletedPreview?: unknown;
-        };
-        void _a;
-        void _b;
-        const cleaned: Partial<Settings> = {
-          ...remote,
-          ...(Array.isArray(remote.hiddenCategories)
-            ? { hiddenCategories: remote.hiddenCategories.filter((name) => name !== "life") }
-            : {}),
-        };
+        // A125: `archiveKindOrder`는 배열로 정리하고, 원격에 이 항목이 아직 없으면(구버전 데이터)
+        // 이 기기에 남아 있는 순서를 그대로 둡니다.
+        const remoteRaw = parsed.settings as Partial<Settings> & { allDayCollapse?: unknown; projectCompletedPreview?: unknown };
+        const cleaned = readRemoteSettings(remoteRaw) as Partial<Settings>;
+        if (!("archiveKindOrder" in remoteRaw)) delete cleaned.archiveKindOrder;
         applyRemote(cleaned);
         awaitingBaselineRef.current = true;
       }

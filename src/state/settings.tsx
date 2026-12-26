@@ -14,6 +14,7 @@ import type { TaskDateOrder } from "@/lib/order";
 import { pushToast } from "@/lib/toast-bus";
 import { setClockFormat, setDoneDateBasis } from "@/lib/date";
 import { DEFAULT_REMINDER_PRESETS, normalizeReminderPresets, type ReminderPreset } from "@/lib/reminders";
+import { normalizeArchiveKindOrder } from "@/lib/archive-kind-order";
 
 export type CalendarViewKey = "year" | "month" | "week" | "three" | "day" | "habit";
 /** A48: 화면 색감 테마 다섯 가지. */
@@ -70,6 +71,8 @@ export interface Settings {
   archiveDefaultCategory: "전체" | ArchiveKind;
   /** A104: 사용자가 새로 만든 아카이브 분류(기본 5종 외) — 노션 `아카이브.유형` select에 이름으로 저장됩니다. */
   customArchiveKinds: string[];
+  /** A125: 사용자가 정한 아카이브 분류 순서 — 노션 [설정목록]으로 기기 간 동기화. `[]`이면 기본 순서. */
+  archiveKindOrder: string[];
   /** A104(RowDay P1-4): 주간·일간 머리글에 음력 1일·15일(음 11.15)을 보여 줄지. */
   showLunar: boolean;
   /** A104(RowDay P1-5): 밝게 / 어둡게 / 기기 설정 따르기 — 기기별로 저장됩니다. */
@@ -128,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   binderWeekSchedule: false,
   archiveDefaultCategory: "전체",
   customArchiveKinds: [],
+  archiveKindOrder: [],
   showLunar: true,
   appearance: "light",
   showDeferCount: true,
@@ -253,6 +257,8 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 const STORAGE_KEY = "my-diary:settings:v1";
+/** A125: 예전에 아카이브 탭이 이 브라우저에만 저장하던 분류 순서 — 처음 한 번 설정으로 옮깁니다. */
+const LEGACY_ARCHIVE_KIND_ORDER_KEY = "my-diary:archive-kind-order:v1";
 
 /**
  * A18: 글자 크기 9단계. 1~3은 새로 더한 작은 단계이고, 6단계가 `html { font-size: 15px }`
@@ -280,6 +286,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
+      /* A125: 예전 브라우저 전용 분류 순서를 설정(`archiveKindOrder`)으로 한 번 옮깁니다. */
+      let legacyKindOrder: string[] | null = null;
+      const legacyOrderRaw = window.localStorage.getItem(LEGACY_ARCHIVE_KIND_ORDER_KEY);
+      if (legacyOrderRaw) {
+        const parsedLegacyOrder = JSON.parse(legacyOrderRaw) as unknown;
+        legacyKindOrder = normalizeArchiveKindOrder(parsedLegacyOrder);
+        window.localStorage.removeItem(LEGACY_ARCHIVE_KIND_ORDER_KEY);
+      }
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<Settings> & { fontSizeVersion?: number };
@@ -304,10 +318,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           weekDayItems: Math.max(3, Math.min(7, Number(parsed.weekDayItems) || DEFAULT_SETTINGS.weekDayItems)) as Settings["weekDayItems"],
           projectTaskOrder: (parsed.projectTaskOrder === "far" ? "far" : "near") as TaskDateOrder,
           reminderPresets: normalizeReminderPresets(parsed.reminderPresets),
+          archiveKindOrder: Array.isArray(parsed.archiveKindOrder)
+            ? normalizeArchiveKindOrder(parsed.archiveKindOrder)
+            : (legacyKindOrder ?? []),
           projectViewVersion: 2,
         };
         setSettings(next);
-        if (legacy || legacyCompleted) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        const migratedKindOrder = legacyKindOrder !== null && legacyKindOrder.length > 0 && !Array.isArray(parsed.archiveKindOrder);
+        if (legacy || legacyCompleted || migratedKindOrder) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } else if (legacyKindOrder && legacyKindOrder.length > 0) {
+        const next = { ...DEFAULT_SETTINGS, archiveKindOrder: legacyKindOrder };
+        setSettings(next);
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));
       }
     } catch {
       /* ignore broken storage */
@@ -432,6 +454,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         ...partial,
         ...(partial.reminderPresets !== undefined
           ? { reminderPresets: normalizeReminderPresets(partial.reminderPresets) }
+          : {}),
+        /* A125: 원격 분류 순서는 문자열 배열만 — 배열이 아니면 빈 배열(기본 순서)로 폴백합니다. */
+        ...(partial.archiveKindOrder !== undefined
+          ? { archiveKindOrder: normalizeArchiveKindOrder(partial.archiveKindOrder) }
           : {}),
         // Keep fontSize & density device-local (PC vs mobile screen size differs)
         fontSize: current.fontSize,

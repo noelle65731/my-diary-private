@@ -23,6 +23,7 @@ import { formatPeriod, formatShort, todayISO } from "@/lib/date";
 import type { CalendarEvent } from "@/lib/types";
 import { ARCHIVE_KINDS, type ArchiveEntry, type ArchiveKind as ArchiveKindType } from "@/lib/types";
 import { cleanArchiveKind, useArchiveKinds } from "@/state/archive-kinds";
+import { mergeArchiveKinds, moveArchiveKind } from "@/lib/archive-kind-order";
 import { Modal } from "@/components/common/primitives";
 import { ArchiveIcon, ArrowUpRightIcon, CheckIcon, PaletteIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "@/components/icons";
 import { EmptyState, StarRating, Switch } from "@/components/common/primitives";
@@ -35,8 +36,6 @@ import { QuickMemoBar } from "@/components/archive/QuickMemo";
 import { usePhotoAttach } from "@/components/archive/use-photo-attach";
 import { useArchiveLook, KIND_COLOR_KEYS, KIND_COLOR_STYLES } from "@/state/archive-look";
 import { plainBodyText } from "@/lib/archive-card";
-
-const ARCHIVE_KIND_ORDER_KEY = "my-diary:archive-kind-order:v1";
 
 type SortKey = "recent" | "rating" | "title";
 
@@ -57,46 +56,19 @@ export function ArchiveTab() {
 
   /** A122: 아카이브 탭 기본은 늘 `전체` — 탭에 들어오거나 다시 누르면 전체로 돌아옵니다. */
   const [category, setCategory] = useState<"전체" | ArchiveKindType>("전체");
-  /** A104/A115: 기본 5종 + 사용자가 만든 분류 + 사용자 지정 순서(localStorage 유지). */
-  const { kinds: rawArchiveKinds, addKind, removeKind } = useArchiveKinds();
-  const [kindOrder, setKindOrder] = useState<string[]>([]);
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(ARCHIVE_KIND_ORDER_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setKindOrder(parsed.filter((v): v is string => typeof v === "string"));
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const archiveKinds = useMemo(() => {
-    if (kindOrder.length === 0) return rawArchiveKinds;
-    const rank = new Map<string, number>();
-    kindOrder.forEach((k, i) => rank.set(k, i));
-    return [...rawArchiveKinds].sort((a, b) => {
-      const ra = rank.has(a) ? rank.get(a)! : Number.MAX_SAFE_INTEGER;
-      const rb = rank.has(b) ? rank.get(b)! : Number.MAX_SAFE_INTEGER;
-      if (ra !== rb) return ra - rb;
-      return rawArchiveKinds.indexOf(a) - rawArchiveKinds.indexOf(b);
-    });
-  }, [rawArchiveKinds, kindOrder]);
+  /** A104/A115/A125: 기본 5종 + 사용자가 만든 분류 + 사용자 지정 순서(설정 archiveKindOrder — 기기 간 동기화). */
+  const { kinds: archiveKinds, addKind, removeKind, reorderKinds, resetKindOrder } = useArchiveKinds();
   const shiftArchiveKind = (kind: string, delta: -1 | 1) => {
-    const next = [...archiveKinds];
-    const idx = next.indexOf(kind);
+    const idx = archiveKinds.indexOf(kind);
     const target = idx + delta;
-    if (idx < 0 || target < 0 || target >= next.length) return;
-    const [moved] = next.splice(idx, 1);
-    if (!moved) return;
-    next.splice(target, 0, moved);
-    setKindOrder(next);
-    try {
-      window.localStorage.setItem(ARCHIVE_KIND_ORDER_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
+    if (idx < 0 || target < 0 || target >= archiveKinds.length) return;
+    reorderKinds(moveArchiveKind(archiveKinds, idx, target), { silent: true });
   };
+  /** A125: 분류 순서 편집 모달 — `+ 순서 편집` 버튼으로 열고, 저장을 눌러야 반영됩니다. */
+  const [orderModal, setOrderModal] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<string[]>([]);
+  const [orderDragKind, setOrderDragKind] = useState<string | null>(null);
+  const [orderDragOver, setOrderDragOver] = useState<string | null>(null);
   const [kindModal, setKindModal] = useState(false);
   const [kindName, setKindName] = useState("");
   const [tag, setTag] = useState<string | null>(null);
@@ -197,6 +169,39 @@ export function ArchiveTab() {
 
   /* A120: 아카이브 휴지통은 통합 휴지통(TrashDialog · 아카이브 필터) 하나로 — 인페이지 휴지통 모드 제거 */
   const base = useMemo(() => data.archive.filter((item) => !item.trash), [data.archive]);
+
+  /** A125: 기본 순서(사용자 순서 없음) — 모달의 `기본 순서로`가 초안을 되돌릴 때 씁니다. */
+  const defaultKindOrder = useMemo(
+    () => mergeArchiveKinds(settings.customArchiveKinds ?? [], base.map((item) => item.kind)),
+    [settings.customArchiveKinds, base],
+  );
+
+  const openOrderModal = () => {
+    setOrderDraft([...archiveKinds]);
+    setOrderDragKind(null);
+    setOrderDragOver(null);
+    setOrderModal(true);
+  };
+
+  const moveOrderDraft = (kind: string, delta: -1 | 1) => {
+    setOrderDraft((current) => {
+      const idx = current.indexOf(kind);
+      return moveArchiveKind(current, idx, idx + delta);
+    });
+  };
+
+  /** A125: 데스크톱 끌어서 순서 바꾸기 — 핸들(⋮⋮)에서 시작해 다른 항목 위에 놓으면 그 자리로 옵니다. */
+  const dropOrderKind = (from: string | null, to: string) => {
+    setOrderDragKind(null);
+    setOrderDragOver(null);
+    if (!from || from === to) return;
+    setOrderDraft((current) => {
+      const fromIdx = current.indexOf(from);
+      const toIdx = current.indexOf(to);
+      if (fromIdx < 0 || toIdx < 0) return current;
+      return moveArchiveKind(current, fromIdx, toIdx);
+    });
+  };
 
   const items = useMemo(() => {
     const filtered = base
@@ -566,6 +571,15 @@ export function ArchiveTab() {
           className="inline-flex flex-none items-center gap-1 rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-300 hover:text-ink-700"
         >
           <PlusIcon size={11} /> 분류 편집
+        </button>
+        <button
+          type="button"
+          data-archive-kind-order
+          onClick={openOrderModal}
+          aria-label="아카이브 분류 순서 편집"
+          className="inline-flex flex-none items-center gap-1 rounded-full border border-dashed border-paper-400 px-2.5 py-1 text-[calc(13.5px*var(--fs))] text-ink-400 transition hover:border-ink-300 hover:text-ink-700"
+        >
+          <PlusIcon size={11} /> 순서 편집
         </button>
       </div>
 
@@ -1115,6 +1129,132 @@ export function ArchiveTab() {
             >
               분류 추가
             </button>
+          </div>
+        </Modal>
+      ) : null}
+
+      {/* A125: 분류 순서 편집 — `+ 순서 편집` 버튼 옆에 열리는 전용 모달(저장을 눌러야 반영) */}
+      {orderModal ? (
+        <Modal
+          open
+          onClose={() => setOrderModal(false)}
+          title="분류 순서 편집"
+          subtitle="↑ ↓ 버튼이나 드래그로 순서를 바꾸고 저장하세요"
+          size="sm"
+        >
+          <div data-archive-kind-order-modal="true">
+            <p className="label">분류 순서 (전체 다음부터)</p>
+            <ul data-archive-kind-order-list="true" className="space-y-1">
+              {orderDraft.map((kind, i) => {
+                const style = look.styleOf(kind);
+                const dragging = orderDragKind === kind;
+                const over = orderDragOver === kind && orderDragKind !== kind;
+                return (
+                  <li
+                    key={kind}
+                    data-archive-kind-order-row={kind}
+                    onDragOver={(event) => {
+                      if (!orderDragKind || orderDragKind === kind) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      if (orderDragOver !== kind) setOrderDragOver(kind);
+                    }}
+                    onDragLeave={() => {
+                      if (orderDragOver === kind) setOrderDragOver(null);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      dropOrderKind(orderDragKind, kind);
+                    }}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 transition",
+                      over ? "border-ink-900 ring-1 ring-ink-900/20" : "border-paper-300",
+                      dragging && "opacity-50",
+                    )}
+                  >
+                    <span
+                      data-archive-kind-order-handle={kind}
+                      draggable
+                      aria-hidden="true"
+                      title="끌어서 순서 바꾸기 (PC)"
+                      onDragStart={(event) => {
+                        setOrderDragKind(kind);
+                        event.dataTransfer.effectAllowed = "move";
+                        try {
+                          event.dataTransfer.setData("text/plain", kind);
+                        } catch {
+                          /* ignore */
+                        }
+                      }}
+                      onDragEnd={() => {
+                        setOrderDragKind(null);
+                        setOrderDragOver(null);
+                      }}
+                      className="flex h-7 w-5 flex-none cursor-grab select-none items-center justify-center rounded-md text-[calc(13px*var(--fs))] leading-none text-ink-300 transition hover:text-ink-500 active:cursor-grabbing"
+                    >
+                      ⋮⋮
+                    </span>
+                    <span className={cn("h-[7px] w-[7px] flex-none rounded-full", style.dot)} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-[calc(14px*var(--fs))] font-medium text-ink-800">{kind}</span>
+                    {counts[kind] ? (
+                      <span className="flex-none text-[calc(12.5px*var(--fs))] tabular-nums text-ink-400">{counts[kind]}</span>
+                    ) : null}
+                    <button
+                      type="button"
+                      data-archive-kind-order-up={kind}
+                      aria-label={`${kind} 위로 이동`}
+                      disabled={i === 0}
+                      onClick={() => moveOrderDraft(kind, -1)}
+                      className="flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-paper-300 bg-paper-50 text-[calc(14px*var(--fs))] leading-none text-ink-600 transition hover:bg-paper-200 disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      data-archive-kind-order-down={kind}
+                      aria-label={`${kind} 아래로 이동`}
+                      disabled={i === orderDraft.length - 1}
+                      onClick={() => moveOrderDraft(kind, 1)}
+                      className="flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-paper-300 bg-paper-50 text-[calc(14px*var(--fs))] leading-none text-ink-600 transition hover:bg-paper-200 disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-[calc(12.5px*var(--fs))] leading-relaxed text-ink-400">
+              전체 칩은 늘 맨 앞에 있고, 새 분류는 목록 맨 뒤에 붙습니다. 저장하면 기기끼리 같은 순서로 맞춰 집니다.
+            </p>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              data-archive-kind-order-reset
+              onClick={() => {
+                resetKindOrder();
+                setOrderDraft([...defaultKindOrder]);
+              }}
+              className="rounded-lg px-2 py-1 text-[calc(13px*var(--fs))] text-ink-400 transition hover:bg-paper-100 hover:text-ink-700"
+            >
+              기본 순서로
+            </button>
+            <div className="flex gap-2">
+              <button type="button" data-archive-kind-order-cancel onClick={() => setOrderModal(false)} className="btn-outline btn-sm">
+                취소
+              </button>
+              <button
+                type="button"
+                data-archive-kind-order-save
+                onClick={() => {
+                  reorderKinds(orderDraft);
+                  setOrderModal(false);
+                }}
+                className="btn-primary btn-sm"
+              >
+                저장
+              </button>
+            </div>
           </div>
         </Modal>
       ) : null}

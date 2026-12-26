@@ -8,6 +8,10 @@
  *  ① 사용자가 새로 만든 분류(설정 `customArchiveKinds` — 노션 [설정목록]으로 동기화)
  *  ② 실제 기록이 이미 쓰고 있는 분류(다른 기기·노션에서 붙여넣은 이름도 자동으로 보임)
  * 를 합쳐 보여 줍니다.
+ *
+ * A125: 사용자가 정한 분류 순서(설정 `archiveKindOrder` — 노션 [설정목록]으로 동기화)를
+ * `mergeArchiveKinds(custom, used, order)`로 얹어, 아카이브 탭·편집·상세·빠른 메모·설정이
+ * 모두 같은 순서를 쓰게 합니다.
  */
 
 import { useCallback, useMemo } from "react";
@@ -15,40 +19,38 @@ import { ARCHIVE_KINDS } from "@/lib/types";
 import { pushToast } from "@/lib/toast-bus";
 import { useSettings } from "@/state/settings";
 import { useData } from "@/state/store";
+import {
+  cleanArchiveKind,
+  isDefaultArchiveKindOrder,
+  mergeArchiveKinds,
+  normalizeArchiveKindOrder,
+} from "@/lib/archive-kind-order";
 
-export function mergeArchiveKinds(custom: string[] = [], used: string[] = []): string[] {
-  const out: string[] = [];
-  const add = (name: string | null | undefined) => {
-    const clean = (name ?? "").trim();
-    if (!clean || out.includes(clean)) return;
-    out.push(clean);
-  };
-  for (const base of ARCHIVE_KINDS) add(base);
-  for (const name of custom) add(name);
-  for (const name of [...used].sort((a, b) => a.localeCompare(b, "ko"))) add(name);
-  return out;
-}
-
-export function cleanArchiveKind(name: string): string {
-  return name.trim().replace(/^#+/, "").trim().slice(0, 14);
-}
+export { cleanArchiveKind, mergeArchiveKinds, normalizeArchiveKindOrder } from "@/lib/archive-kind-order";
 
 export function useArchiveKinds(): {
   kinds: string[];
   addKind: (name: string) => string | null;
   removeKind: (name: string) => void;
+  /** A125: 분류 순서를 저장합니다. 기본 순서와 같으면 archiveKindOrder를 `[]`로 비웁니다. */
+  reorderKinds: (nextOrder: string[], options?: { silent?: boolean }) => void;
+  /** A125: 분류 순서를 기본 순서로 되돌립니다(archiveKindOrder → `[]`). */
+  resetKindOrder: (options?: { silent?: boolean }) => void;
 } {
   const { settings, set } = useSettings();
   const { data } = useData();
   const custom = settings.customArchiveKinds ?? [];
+  const order = settings.archiveKindOrder ?? [];
 
-  const kinds = useMemo(() => {
-    const used: string[] = [];
+  const used = useMemo(() => {
+    const list: string[] = [];
     for (const item of data.archive) {
-      if (!item.trash && item.kind) used.push(item.kind);
+      if (!item.trash && item.kind) list.push(item.kind);
     }
-    return mergeArchiveKinds(custom, used);
-  }, [custom, data.archive]);
+    return list;
+  }, [data.archive]);
+
+  const kinds = useMemo(() => mergeArchiveKinds(custom, used, order), [custom, used, order]);
 
   const addKind = useCallback(
     (name: string): string | null => {
@@ -81,5 +83,23 @@ export function useArchiveKinds(): {
     [custom, set],
   );
 
-  return { kinds, addKind, removeKind };
+  const reorderKinds = useCallback(
+    (nextOrder: string[], options?: { silent?: boolean }) => {
+      const clean = normalizeArchiveKindOrder(nextOrder);
+      /* A125: 새 분류가 생겨도 맨 뒤에 자연스럽게 붙도록, 기본 순서와 같으면 빈 배열로 둡니다. */
+      set("archiveKindOrder", isDefaultArchiveKindOrder(clean, custom, used) ? [] : clean);
+      if (!options?.silent) pushToast("분류 순서를 저장했습니다", "success");
+    },
+    [custom, used, set],
+  );
+
+  const resetKindOrder = useCallback(
+    (options?: { silent?: boolean }) => {
+      set("archiveKindOrder", []);
+      if (!options?.silent) pushToast("분류 순서를 기본 순서로 되돌렸습니다");
+    },
+    [set],
+  );
+
+  return { kinds, addKind, removeKind, reorderKinds, resetKindOrder };
 }
