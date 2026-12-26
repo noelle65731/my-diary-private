@@ -31,6 +31,7 @@ import { ArchiveEditor } from "@/components/editors/ArchiveEditor";
 import { ArchiveDetail } from "@/components/detail/ArchiveDetail";
 import { useDnd } from "@/components/common/dnd";
 import { ArchiveCard } from "@/components/archive/ArchiveCard";
+import { ContextMenu } from "@/components/common/ContextMenu";
 import { MasonryGrid } from "@/components/archive/MasonryGrid";
 import { QuickMemoBar } from "@/components/archive/QuickMemo";
 import { usePhotoAttach } from "@/components/archive/use-photo-attach";
@@ -47,7 +48,8 @@ interface MarqueeRect {
 }
 
 export function ArchiveTab() {
-  const { data, update } = useData();
+  const { data, update, remove } = useData();
+  const [ctxMenu, setCtxMenu] = useState<{ item: ArchiveEntry; x: number; y: number } | null>(null);
   const { settings, set: setSetting } = useSettings();
   const view = settings.archiveView;
   const { focus, clearFocus, notify, openTrash } = useUi();
@@ -386,6 +388,11 @@ export function ArchiveTab() {
       onOpen={setEditorId}
       onToggleSelected={toggleSelected}
       onStartDrag={startCardDrag}
+      onContextMenu={(event, target) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setCtxMenu({ item: target, x: event.clientX, y: event.clientY });
+      }}
     />
   );
 
@@ -411,6 +418,49 @@ export function ArchiveTab() {
       }}
     >
       {/* ── 머리글 ── */}
+      <ContextMenu
+        open={!!ctxMenu}
+        x={ctxMenu?.x ?? 0}
+        y={ctxMenu?.y ?? 0}
+        title={ctxMenu?.item.title || "아카이브"}
+        dataTestId={ctxMenu ? `archive-${ctxMenu.item.id}` : undefined}
+        onClose={() => setCtxMenu(null)}
+        items={
+          ctxMenu
+            ? [
+                {
+                  key: "pin",
+                  label: ctxMenu.item.favorite ? "고정핀 해제" : "고정핀 켜기",
+                  onClick: () => void update("archive", ctxMenu.item.id, { favorite: !ctxMenu.item.favorite }),
+                },
+                ...(ctxMenu.item.link
+                  ? [
+                      {
+                        key: "link",
+                        label: "링크 열기",
+                        onClick: () => window.open(ctxMenu.item.link, "_blank", "noopener,noreferrer"),
+                      },
+                    ]
+                  : []),
+                {
+                  key: "open",
+                  label: "상세 열기",
+                  onClick: () => setEditorId(ctxMenu.item.id),
+                },
+                {
+                  key: "delete",
+                  label: "삭제",
+                  tone: "danger" as const,
+                  dividerBefore: true,
+                  onClick: () => {
+                    if (!window.confirm(`‘${ctxMenu.item.title || "이 항목"}’을(를) 휴지통으로 삭제할까요?`)) return;
+                    void remove("archive", ctxMenu.item.id);
+                  },
+                },
+              ]
+            : []
+        }
+      />
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <div className="min-w-[8.5rem] flex-1">
           <p className="truncate text-[calc(13.5px*var(--fs))] text-ink-400">

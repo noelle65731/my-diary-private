@@ -907,6 +907,13 @@ export function ProjectDrawer({
         onClose={() => setCtxMenu(null)}
         onQuickCopy={(task) => void quickCopyTask(task)}
         onEditCopy={editCopyTask}
+        onSetStatus={(task, status) => {
+          void update("projects", task.id, {
+            status,
+            doneAt: status === "완료" ? doneDateFor(task) : "",
+          });
+        }}
+        onMoveDate={(task, date) => void update("projects", task.id, { date })}
         onDelete={(task) => void remove("projects", task.id)}
       />
     </Drawer>

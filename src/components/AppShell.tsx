@@ -409,8 +409,8 @@ export function AppShell() {
       ) : null}
 
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-[calc(3.4rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-6 lg:px-8">
-        <div className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-2 pb-[calc(3.4rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-3 lg:px-3">
+        <div className="mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col">
           {tab === "calendar" ? <CalendarTab /> : null}
           {tab === "projects" ? <ProjectsTab /> : null}
           {tab === "binder" ? <BinderTab /> : null}

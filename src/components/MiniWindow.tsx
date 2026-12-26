@@ -33,6 +33,7 @@ import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFl
 import { plainOfSpans, spansFromMarkdown, editableMemo, normalizeSpans } from "@/lib/richtext";
 import { RichText } from "@/components/common/rich";
 import { QuickCreateModal } from "@/components/editors/QuickCreateModal";
+import { CalendarItemContextMenu, type CalendarCtxState } from "@/components/calendar/CalendarItemContextMenu";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { categoryTone, toneVividColor } from "@/components/common/tone";
 import type { CalendarEvent, ProjectTask, RichTextSpan, TaskStatus } from "@/lib/types";
@@ -228,6 +229,7 @@ export function MiniContent({
   };
   const [weeklyDraft, setWeeklyDraft] = useState("");
   const [detailTarget, setDetailTarget] = useState<{ type: "task" | "event"; id: string } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<CalendarCtxState | null>(null);
   const [detailTitle, setDetailTitle] = useState("");
   const [detailDate, setDetailDate] = useState("");
   const [detailStartTime, setDetailStartTime] = useState("");
@@ -520,7 +522,8 @@ export function MiniContent({
           onClick={() => toggleMemo(key, ev)}
           onContextMenu={(e) => {
             e.preventDefault();
-            openInlineDetail("event", ev.id);
+            e.stopPropagation();
+            setCtxMenu({ kind: "event", item: ev, x: e.clientX, y: e.clientY });
           }}
           className="flex cursor-pointer items-center gap-1.5"
         >
@@ -711,7 +714,8 @@ export function MiniContent({
                 onClick={() => toggleMemo(`e:${nextEvent.event.id}`, nextEvent.event)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  openInlineDetail("event", nextEvent.event.id);
+                  e.stopPropagation();
+                  setCtxMenu({ kind: "event", item: nextEvent.event, x: e.clientX, y: e.clientY });
                 }}
                 className="cursor-pointer rounded-xl border border-paper-300 bg-white px-3 py-2.5"
                 style={{ borderLeftWidth: 4, borderLeftColor: vivid || "#64748b" }}
@@ -773,7 +777,8 @@ export function MiniContent({
                     <div
                       onContextMenu={(e) => {
                         e.preventDefault();
-                        openInlineDetail("task", task.id);
+                        e.stopPropagation();
+                        setCtxMenu({ kind: "task", item: task, x: e.clientX, y: e.clientY });
                       }}
                       className="flex items-center gap-1.5"
                     >
@@ -1059,6 +1064,12 @@ export function MiniContent({
         : null}
 
       {/* B안: + 버튼 클릭 시 본 앱과 동일한 QuickCreateModal 오픈 (반복·알림·분류·프로젝트·D-day·본문 전부) */}
+      <CalendarItemContextMenu
+        state={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onOpenEvent={(id) => openInlineDetail("event", id)}
+        onOpenTask={(id) => openInlineDetail("task", id)}
+      />
       <QuickCreateModal
         open={quickOpen}
         initialTab="task"

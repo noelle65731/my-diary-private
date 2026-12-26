@@ -13,6 +13,7 @@ import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { MonthSidePanel } from "@/components/calendar/MonthSidePanel";
+import { CalendarItemContextMenu, type CalendarCtxState } from "@/components/calendar/CalendarItemContextMenu";
 import { DayListPanel, type DayListItem } from "@/components/calendar/DayListPanel";
 import { spanDayLanes, spanSegments, isSpanned } from "@/components/calendar/span-bars";
 import { useDnd } from "@/components/common/dnd";
@@ -124,6 +125,7 @@ export function MonthView({
   /** A19: 할 일 밑줄은 그 할 일이 속한 프로젝트의 색을 그대로 씁니다. */
   const { pastelOf } = useProjectColors();
   const dnd = useDnd();
+  const [ctxMenu, setCtxMenu] = useState<CalendarCtxState | null>(null);
   /** A41: 폰(좁은 화면)에서는 날짜 숫자를 눌러도 하루 목록이 먼저 열립니다. */
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -716,6 +718,11 @@ export function MonthView({
                                     event.stopPropagation();
                                     onOpenEvent(item.event.id);
                                   }}
+                                  onContextMenu={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setCtxMenu({ kind: "event", item: item.event, x: event.clientX, y: event.clientY });
+                                  }}
                                   className={cn(
                                     "flex w-full items-start gap-1 rounded px-0.5 py-[1px] text-left text-[calc(13px*var(--fs))] leading-[1.3] text-ink-900 transition md:px-1 md:text-[calc(14px*var(--fs))] md:leading-[1.35]",
                                     item.event.canceled && "line-through opacity-50",
@@ -813,6 +820,11 @@ export function MonthView({
                                     // A108: 개별 할 일도 중간 목록을 거치지 않고 바로 상세/수정 창을 엽니다.
                                     event.stopPropagation();
                                     onOpenTask(item.task.id);
+                                  }}
+                                  onContextMenu={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setCtxMenu({ kind: "task", item: item.task, x: event.clientX, y: event.clientY });
                                   }}
                                   className={cn(
                                     "flex min-w-0 flex-1 items-center gap-0.5 rounded px-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] text-ink-900 transition md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
@@ -975,6 +987,12 @@ export function MonthView({
           onMoveItem={(type, id, date) => onMoveItem?.(type, id, date, openDayDate)}
         />
       ) : null}
+      <CalendarItemContextMenu
+        state={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onOpenEvent={onOpenEvent}
+        onOpenTask={onOpenTask}
+      />
     </div>
   );
 }

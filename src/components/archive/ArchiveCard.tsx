@@ -52,6 +52,7 @@ export function ArchiveCard({
   onOpen,
   onToggleSelected,
   onStartDrag,
+  onContextMenu,
 }: {
   item: ArchiveEntry;
   selectMode: boolean;
@@ -62,6 +63,7 @@ export function ArchiveCard({
   onOpen: (id: string) => void;
   onToggleSelected: (id: string) => void;
   onStartDrag: (event: React.PointerEvent<HTMLElement>, item: ArchiveEntry) => void;
+  onContextMenu?: (event: React.MouseEvent, item: ArchiveEntry) => void;
 }) {
   const { update, destroy, fetchBody, saveBody } = useData();
   const { notify } = useUi();
@@ -148,6 +150,7 @@ export function ArchiveCard({
     <article
       data-archive-card={item.id}
       data-archive-selected={selected ? "true" : undefined}
+      onContextMenu={onContextMenu ? (event) => onContextMenu(event, item) : undefined}
       onPointerDown={(event) => {
         const target = event.target as HTMLElement | null;
         if (target?.closest("button, a, input, textarea, select")) return;

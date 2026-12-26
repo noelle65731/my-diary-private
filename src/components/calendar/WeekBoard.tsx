@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { mergeCategories } from "@/state/categories";
 import { priorityOf, projectEmoji, routineTone, taskTone, toneVividColor } from "@/components/common/tone";
 import { PriorityBadgePicker } from "@/components/common/PriorityBadgePicker";
+import { CalendarItemContextMenu, type CalendarCtxState } from "@/components/calendar/CalendarItemContextMenu";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlayTriIcon, XIcon, BookIcon } from "@/components/icons";
 import { PostponeModal } from "@/components/calendar/PostponeModal";
 import { isSpanned, spanSegments } from "@/components/calendar/span-bars";
@@ -197,6 +198,7 @@ export function WeekBoard({
   /** A6: the first project row carries the collapse-all control for the whole project area. */
   const [projectsCollapsed, setProjectsCollapsed] = useState(false);
   const [postponeOpen, setPostponeOpen] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<CalendarCtxState | null>(null);
   /** A92/A95: 주간 일정 섹션 보기 방식 — 시간표형(기본, RowDay 타임블록) / 목록형. */
   const [scheduleMode, setScheduleMode] = useState<"list" | "timeline">("timeline");
   useEffect(() => {
@@ -734,6 +736,11 @@ export function WeekBoard({
         onClick={(clickEvent) => {
           clickEvent.stopPropagation();
           onOpenEvent(event.id);
+        }}
+        onContextMenu={(ctxEvent) => {
+          ctxEvent.preventDefault();
+          ctxEvent.stopPropagation();
+          setCtxMenu({ kind: "event", item: event, x: ctxEvent.clientX, y: ctxEvent.clientY });
         }}
         title={`${event.title}${timeText ? ` · ${timeText}` : ""} · 끌어서 순서·날짜 바꾸기`}
         className={cn(
@@ -1499,6 +1506,11 @@ export function WeekBoard({
                             data-drop-day={day}
                             data-drop-project={key}
                             onClick={(event) => event.stopPropagation()}
+                            onContextMenu={(ctxEvent) => {
+                              ctxEvent.preventDefault();
+                              ctxEvent.stopPropagation();
+                              setCtxMenu({ kind: "task", item: task, x: ctxEvent.clientX, y: ctxEvent.clientY });
+                            }}
                             onPointerDown={(event) => {
                               if (!onMoveTask && !onMoveTaskToProject) return;
                               dnd.start(
@@ -2071,6 +2083,12 @@ export function WeekBoard({
         </div>
       ) : null}
       <PostponeModal open={postponeOpen} onClose={() => setPostponeOpen(false)} />
+      <CalendarItemContextMenu
+        state={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onOpenEvent={onOpenEvent}
+        onOpenTask={onOpenTask}
+      />
       {/* A104(RowDay P1-3): 루틴 칸 한 줄 메모 — 하루 한 줄을 그날 체크 기록의 기타에 저장합니다. */}
       {routineMemoEdit ? (
         <RoutineMemoModal

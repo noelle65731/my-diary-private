@@ -32,6 +32,7 @@ import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { writeRoutineNow } from "@/lib/routine-now";
 import { sortProjectTaskList, sortTasksByDate } from "@/lib/order";
 import { TaskContextMenu, type TaskContextMenuState } from "@/components/common/TaskContextMenu";
+import { ContextMenu } from "@/components/common/ContextMenu";
 import { copyDraftFromTask, duplicatePayloadFromTask } from "@/lib/task-duplicate";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { DateStampText } from "@/components/common/DateStampText";
@@ -253,6 +254,7 @@ export function ProjectsTab() {
   /** A118: 새 프로젝트 만들기 전용 A116 모달 (옛 TaskEditor 의 프로젝트 생성 경로). */
   const [projectCreate, setProjectCreate] = useState<{ category?: TaskCategory } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<TaskContextMenuState | null>(null);
+  const [projectCtxMenu, setProjectCtxMenu] = useState<{ project: ProjectTask; x: number; y: number } | null>(null);
   const [indexExpanded, setIndexExpanded] = useState(false);
   /** A92/A95: 진행 탭 기본값은 RowDay 스타일 분류별 컬럼 분리(`category`), 격자(`grid`) 토글 지원. */
   const [groupMode, setGroupMode] = useState<"grid" | "category">("category");
@@ -415,7 +417,14 @@ export function ProjectsTab() {
   const openTaskContextMenu = (event: React.MouseEvent, task: ProjectTask) => {
     event.preventDefault();
     event.stopPropagation();
+    setProjectCtxMenu(null);
     setCtxMenu({ task, x: event.clientX, y: event.clientY });
+  };
+  const openProjectContextMenu = (event: React.MouseEvent, project: ProjectTask) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setCtxMenu(null);
+    setProjectCtxMenu({ project, x: event.clientX, y: event.clientY });
   };
 
   const quickCopyTask = async (task: ProjectTask) => {
@@ -992,6 +1001,7 @@ export function ProjectsTab() {
                       openQuickCreate({ tab: "task", kind: "할 일", category: target.category, projectId: target.id })
                     }
                     onTaskContextMenu={openTaskContextMenu}
+                    onCardContextMenu={openProjectContextMenu}
                     onPointerDragStart={startTaskPointerDrag}
                     onCardPointerDown={startCardDrag(key)}
                     drag={{
@@ -1173,7 +1183,13 @@ export function ProjectsTab() {
           </li>
         ) : null}
       </ul>
-      <RecentLog logKey="index" tasks={indexRecent} onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)} onEdit={(id) => void openTask(id)} />
+      <RecentLog
+        logKey="index"
+        tasks={indexRecent}
+        onOpenDrawer={() => setProjectId(INDEX_DRAWER_ID)}
+        onEdit={(id) => void openTask(id)}
+        onContextMenu={openTaskContextMenu}
+      />
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -1896,7 +1912,71 @@ export function ProjectsTab() {
         onClose={() => setCtxMenu(null)}
         onQuickCopy={(task) => void quickCopyTask(task)}
         onEditCopy={editCopyTask}
+        onSetStatus={(task, status) => {
+          void update("projects", task.id, {
+            status,
+            doneAt: status === "완료" ? doneDateFor(task) : "",
+          });
+        }}
+        onMoveDate={(task, date) => void update("projects", task.id, { date })}
         onDelete={(task) => void remove("projects", task.id)}
+      />
+
+      <ContextMenu
+        open={!!projectCtxMenu}
+        x={projectCtxMenu?.x ?? 0}
+        y={projectCtxMenu?.y ?? 0}
+        title={projectCtxMenu?.project.title}
+        dataTestId={projectCtxMenu ? `project-${projectCtxMenu.project.id}` : undefined}
+        onClose={() => setProjectCtxMenu(null)}
+        items={
+          projectCtxMenu
+            ? [
+                {
+                  key: "add-task",
+                  label: "할 일 추가",
+                  icon: <PlusIcon size={14} className="text-ink-500" />,
+                  onClick: () =>
+                    openQuickCreate({
+                      tab: "task",
+                      kind: "할 일",
+                      category: projectCtxMenu.project.category,
+                      projectId: projectCtxMenu.project.id,
+                    }),
+                },
+                {
+                  key: "open-drawer",
+                  label: "서랍 열기",
+                  icon: <ChevronRightIcon size={14} className="text-ink-500" />,
+                  onClick: () => setProjectId(projectCtxMenu.project.id),
+                },
+                {
+                  key: "toggle-hidden",
+                  label: projectCtxMenu.project.hidden ? "숨김(자물쇠) 해제" : "숨김(자물쇠) 켜기",
+                  onClick: () =>
+                    void update("projects", projectCtxMenu.project.id, {
+                      hidden: !projectCtxMenu.project.hidden,
+                    }),
+                },
+                {
+                  key: "toggle-history",
+                  label: projectCtxMenu.project.history ? "기록에서 꺼내기" : "기록으로 보내기",
+                  onClick: () =>
+                    void update("projects", projectCtxMenu.project.id, {
+                      history: !projectCtxMenu.project.history,
+                    }),
+                },
+                {
+                  key: "delete-project",
+                  label: "프로젝트 삭제",
+                  icon: <TrashIcon size={14} className="text-rose-500" />,
+                  tone: "danger",
+                  dividerBefore: true,
+                  onClick: () => void remove("projects", projectCtxMenu.project.id),
+                },
+              ]
+            : []
+        }
       />
 
       <RoutineEditor
@@ -1928,6 +2008,7 @@ function ProjectCard({
   onToggleTask,
   onCreateTask,
   onTaskContextMenu,
+  onCardContextMenu,
   onRestore,
   restoreLabel = "되살리기",
   drag,
@@ -1945,6 +2026,7 @@ function ProjectCard({
   onToggleTask: (task: ProjectTask) => void;
   onCreateTask?: (project: ProjectTask) => void;
   onTaskContextMenu?: (event: React.MouseEvent, task: ProjectTask) => void;
+  onCardContextMenu?: (event: React.MouseEvent, project: ProjectTask) => void;
   /** A39: 손가락으로 할 일을 끌기 시작할 때(카드·index·일정 사이 이동). */
   onPointerDragStart?: (event: React.PointerEvent<HTMLElement>, task: ProjectTask) => void;
   /** A40: 카드 자체를 끌어 순서 바꾸기(웹·모바일 공통). */
@@ -2028,6 +2110,7 @@ function ProjectCard({
   return (
     <article
       data-project-card={project.id}
+      onContextMenu={onCardContextMenu ? (event) => onCardContextMenu(event, project) : undefined}
       data-drop-card={mode === "track" ? project.id : undefined}
       data-drop-zone={mode === "track" ? "project-card" : undefined}
       data-drop-project={mode === "track" ? project.id : undefined}
@@ -2176,7 +2259,13 @@ function ProjectCard({
         ) : null}
       </ul>
 
-      <RecentLog logKey={project.id} tasks={recent} onOpenDrawer={() => onOpenProject(project.id)} onEdit={onOpenTask} />
+      <RecentLog
+        logKey={project.id}
+        tasks={recent}
+        onOpenDrawer={() => onOpenProject(project.id)}
+        onEdit={onOpenTask}
+        onContextMenu={onTaskContextMenu}
+      />
 
       {/* A104(RowDay P1-1): 트랙(프로젝트) 카드에 연결된 기록 — 빠른 추가·바인더의 일기가 여기에도 보입니다. */}
       {linkedRecords.length > 0 ? (
@@ -2256,12 +2345,14 @@ function RecentLog({
   tasks,
   onOpenDrawer,
   onEdit,
+  onContextMenu,
 }: {
   logKey: string;
   tasks: ProjectTask[];
   /** A42: 기록 줄도 카드와 같게 — 누르면 서랍, 연필이면 바로 수정. */
   onOpenDrawer: () => void;
   onEdit: (id: string) => void;
+  onContextMenu?: (event: React.MouseEvent, task: ProjectTask) => void;
 }) {
   if (tasks.length === 0) return null;
   return (
@@ -2269,7 +2360,11 @@ function RecentLog({
       <p className="text-[calc(13px*var(--fs))] text-ink-400">최근 기록</p>
       <ul className="mt-0.5 space-y-0.5">
         {tasks.map((task) => (
-          <li key={task.id} className="flex items-center gap-1.5">
+          <li
+            key={task.id}
+            onContextMenu={onContextMenu ? (event) => onContextMenu(event, task) : undefined}
+            className="flex items-center gap-1.5"
+          >
             <button
               type="button"
               onClick={onOpenDrawer}

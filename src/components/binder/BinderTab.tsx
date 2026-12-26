@@ -37,6 +37,7 @@ import { pushToast } from "@/lib/toast-bus";
 import { paperBackground, PAPER_OPTIONS, type PaperStyle } from "@/lib/paper";
 import { docFromMarkdown, docToMarkdown, emptyDoc, isEmptyDoc, type Doc } from "@/lib/doc";
 import { DocView, RichDocEditor } from "@/components/editors/RichDocEditor";
+import { ContextMenu } from "@/components/common/ContextMenu";
 import { BinderEditor } from "@/components/editors/BinderEditor";
 import { BinderDetail } from "@/components/detail/BinderDetail";
 import { eventCoversDay, tasksForDay } from "@/components/calendar/calendar-utils";
@@ -1721,6 +1722,8 @@ function NotesView({
   onPin: (note: BinderEntry) => void;
   onCreateEntry: (title: string, date: string) => Promise<void>;
 }) {
+  const { create, remove } = useData();
+  const [noteCtxMenu, setNoteCtxMenu] = useState<{ note: BinderEntry; x: number; y: number } | null>(null);
   const [query, setQuery] = useState("");
   const filtered = notes
     .filter((note) => (month === "all" ? true : (note.date ?? "").slice(0, 7) === month))
@@ -1780,6 +1783,11 @@ function NotesView({
                 tabIndex={0}
                 data-note-card={note.id}
                 onClick={() => onOpen(note.id)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setNoteCtxMenu({ note, x: event.clientX, y: event.clientY });
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
@@ -1836,6 +1844,61 @@ function NotesView({
           })}
         </div>
       )}
+      <ContextMenu
+        open={!!noteCtxMenu}
+        x={noteCtxMenu?.x ?? 0}
+        y={noteCtxMenu?.y ?? 0}
+        title={noteCtxMenu?.note.title || "노트"}
+        dataTestId={noteCtxMenu ? `binder-${noteCtxMenu.note.id}` : undefined}
+        onClose={() => setNoteCtxMenu(null)}
+        items={
+          noteCtxMenu
+            ? [
+                {
+                  key: "pin",
+                  label: noteCtxMenu.note.favorite ? "상단 고정 해제" : "상단 고정",
+                  onClick: () => onPin(noteCtxMenu.note),
+                },
+                {
+                  key: "open",
+                  label: "노트 상세 열기",
+                  onClick: () => onOpen(noteCtxMenu.note.id),
+                },
+                {
+                  key: "dup",
+                  label: "복제",
+                  onClick: () =>
+                    void create("binder", {
+                      title: `${noteCtxMenu.note.title} (복사)`,
+                      kind: noteCtxMenu.note.kind,
+                      date: noteCtxMenu.note.date,
+                      body: noteCtxMenu.note.body,
+                    }),
+                },
+                {
+                  key: "to-archive",
+                  label: "아카이브로 보내기",
+                  onClick: () =>
+                    void create("archive", {
+                      title: noteCtxMenu.note.title,
+                      kind: "기록",
+                      body: noteCtxMenu.note.body,
+                    }),
+                },
+                {
+                  key: "delete",
+                  label: "삭제",
+                  tone: "danger" as const,
+                  dividerBefore: true,
+                  onClick: () => {
+                    if (!window.confirm(`‘${noteCtxMenu.note.title}’ 노트를 휴지통으로 삭제할까요?`)) return;
+                    void remove("binder", noteCtxMenu.note.id);
+                  },
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }
