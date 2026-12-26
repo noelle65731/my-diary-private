@@ -291,6 +291,7 @@ test("소스: RichDocEditor — 체크 원클릭 노출·`/` 메뉴·노션 블�
   same(src.includes("onSaveRequest"), true, "즉시 저장 콜백");
   ok(/event\.key === "Enter" && \(event\.ctrlKey \|\| event\.metaKey\)/.test(src), "Ctrl/⌘+Enter");
   same(src.includes("data-doc-block-menu-toggle"), true, "블록 종류 드롭다운");
+  same(src.includes("createPortal(menu, document.body)"), true, "가로 스크롤 툴바에서 잘리지 않게 body 포털로 띄우기");
   // 신규 블록 UI 조각
   for (const marker of ["data-toggle-arrow", "data-toggle-body", "data-code-language", "data-code-copy", "data-doc-table-scroll", "data-table-cell", "data-bookmark-url", "data-bookmark-card", "data-numbered-index"]) {
     same(src.includes(marker), true, marker);

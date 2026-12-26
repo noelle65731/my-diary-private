@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { paperBackground, type PaperStyle } from "@/lib/paper";
 import { isUrlLike, linkifyText, normalizeUrlInput, sanitizeHref } from "@/lib/richtext";
@@ -1188,7 +1189,8 @@ export function RichDocEditor({
   );
 }
 
-/** A126: 블록 종류 드롭다운 — 접이식·일반 툴바가 같은 노션 양식 전체 목록을 씁니다. */
+/** A126: 블록 종류 드롭다운 — 접이식·일반 툴바가 같은 노션 양식 전체 목록을 씁니다.
+ * 1줄 툴바가 가로 스크롤(`overflow-x-auto`)이라 메뉴가 잘리지 않게 body 로 포털해 버튼 바로 아래에 띄웁니다. */
 function DocBlockMenu({
   activeBlock,
   open,
@@ -1204,12 +1206,59 @@ function DocBlockMenu({
   keepSelection: (event: React.MouseEvent) => void;
   compact?: boolean;
 }) {
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number }>({ left: 8, top: 0 });
+  const place = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = 168;
+    setPos({ left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)), top: rect.bottom + 4 });
+  };
+  useEffect(() => {
+    if (!open) return;
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open]);
+  const menu = open ? (
+    <div
+      role="menu"
+      data-doc-block-menu-list
+      style={{ position: "fixed", left: pos.left, top: pos.top, zIndex: 80 }}
+      className="grid w-max min-w-[9.5rem] max-w-[calc(100vw-1rem)] grid-cols-2 gap-0.5 rounded-xl border border-paper-300 bg-white p-1 shadow-lift"
+    >
+      {BLOCK_PICKS.map((item) => (
+        <button
+          key={item.type}
+          type="button"
+          role="menuitem"
+          onMouseDown={keepSelection}
+          onClick={() => onPick(item.type)}
+          data-block-pick={item.type}
+          className={cn(
+            "flex items-center whitespace-nowrap rounded-lg px-2 py-1 text-left text-[calc(13px*var(--fs))] transition hover:bg-paper-200",
+            activeBlock?.type === item.type ? "bg-ink-900 font-semibold text-white hover:bg-ink-900" : "text-ink-700",
+          )}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  ) : null;
   return (
     <div className="relative flex-none" data-doc-block-menu>
       <button
+        ref={buttonRef}
         type="button"
         onMouseDown={keepSelection}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) place();
+          setOpen(!open);
+        }}
         aria-expanded={open}
         aria-label="문단 종류"
         data-doc-block-menu-toggle
@@ -1221,30 +1270,7 @@ function DocBlockMenu({
         {blockTypeLabel(activeBlock?.type)}
         <span aria-hidden="true" className="text-[0.72em] text-ink-400">▾</span>
       </button>
-      {open ? (
-        <div
-          role="menu"
-          data-doc-block-menu-list
-          className="absolute left-0 top-full z-40 mt-1 grid w-max min-w-[9.5rem] grid-cols-2 gap-0.5 rounded-xl border border-paper-300 bg-white p-1 shadow-lift"
-        >
-          {BLOCK_PICKS.map((item) => (
-            <button
-              key={item.type}
-              type="button"
-              role="menuitem"
-              onMouseDown={keepSelection}
-              onClick={() => onPick(item.type)}
-              data-block-pick={item.type}
-              className={cn(
-                "flex items-center whitespace-nowrap rounded-lg px-2 py-1 text-left text-[calc(13px*var(--fs))] transition hover:bg-paper-200",
-                activeBlock?.type === item.type ? "bg-ink-900 font-semibold text-white hover:bg-ink-900" : "text-ink-700",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      {menu ? createPortal(menu, document.body) : null}
     </div>
   );
 }
