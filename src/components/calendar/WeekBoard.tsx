@@ -1099,7 +1099,7 @@ export function WeekBoard({
                       height: barLane - 2,
                     }}
                   >
-                    <span className="min-w-0 truncate">{event.title}</span>
+                    <span className="min-w-0 flex-1 truncate">{event.title}</span>
                     <DdayPillIf
                       badge={barBadge}
                       kind="event"
@@ -1284,7 +1284,7 @@ export function WeekBoard({
                         className="absolute inset-y-0 left-0 w-[8px] cursor-ew-resize bg-black/[0.06] opacity-60 transition hover:opacity-100"
                       />
                     ) : null}
-                    <span className={cn("min-w-0 truncate", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
+                    <span className={cn("min-w-0 flex-1 truncate", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
                     <DdayPillIf
                       badge={barBadge}
                       kind="event"

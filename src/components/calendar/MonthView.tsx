@@ -647,10 +647,11 @@ export function MonthView({
                             />
                           ) : null}
                           <span className={cn("flex min-w-0 flex-1 items-center gap-1", onResizeSpan && "pl-1.5")}>
-                            <span className="min-w-0 truncate">
+                            <span className="min-w-0 flex-1 truncate">
                               {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
                               {segment.event.title}
                             </span>
+                            {/* A129: 막대 배지는 막대 오른쪽 끝(기준 날짜 = 끝일 칸)에 붙입니다. */}
                             <DdayPillIf
                               badge={segBadge}
                               kind="event"
