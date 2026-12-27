@@ -1222,8 +1222,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [demo, reportError],
   );
 
+  /**
+   * A135(C-03): 같은 페이지의 본문 PUT 을 한 줄로 직렬화하기 위한 체인과,
+   * A135(C-04): 본문 저장 응답으로 받은 새 `updatedAt`(페이지 last_edited_time) 기억.
+   */
+  const saveBodyChainRef = useRef<Map<string, Promise<boolean>>>(new Map());
+  const bodyUpdatedAtRef = useRef<Map<string, string>>(new Map());
+
   const saveBody = useCallback<DataContextValue["saveBody"]>(
-    async (resource, id, payload, options = {}) => {
+    (resource, id, payload, options = {}) => {
       const key = `${resource}:${id}`;
       const asDoc = typeof payload === "string" ? null : trimDoc(cloneDoc(payload));
       const text = asDoc ? docToMarkdown(asDoc) : (payload as string);
@@ -1233,25 +1240,62 @@ export function DataProvider({ children }: { children: ReactNode }) {
         else docCache.current[key] = docFromMarkdown(text);
         if (!options.silent) notify("내용을 저장했습니다");
         setLastSavedAt(Date.now());
-        return true;
+        return Promise.resolve(true);
       }
-      setSavingCount((n) => n + 1);
-      try {
-        await requestJson(`/api/notion/${resource}/${id}/blocks`, {
-          method: "PUT",
-          body: JSON.stringify(asDoc ? { doc: asDoc, text } : { text }),
+      const previous = saveBodyChainRef.current.get(key) ?? Promise.resolve(true);
+      const run = previous
+        .catch(() => false)
+        .then(async (): Promise<boolean> => {
+          setSavingCount((n) => n + 1);
+          try {
+            const currentItem = (dataRef.current[resource] as AnyItem[] | undefined)?.find((item) => item.id === id);
+            /* A135(C-04): 직전 본문 저장이 돌려준 `updatedAt` 을 우선 사용 — 속성 저장(409)과 어긋나지 않게. */
+            const expectedUpdatedAt = bodyUpdatedAtRef.current.get(key) ?? currentItem?.updatedAt ?? "";
+            const send = (withExpected: boolean) =>
+              requestJson<{ data?: { updatedAt?: string } }>(`/api/notion/${resource}/${id}/blocks`, {
+                method: "PUT",
+                body: JSON.stringify({
+                  ...(asDoc ? { doc: asDoc, text } : { text }),
+                  ...(withExpected && expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+                }),
+              });
+            let result: { data?: { updatedAt?: string } };
+            try {
+              result = await send(true);
+            } catch (error) {
+              /* 본문 버전이 어긋나면(409) 한 번은 현재 버전 기준으로 다시 씁니다 — 본문은 최신 저장이 이깁니다. */
+              if (error instanceof RequestError && error.code === "conflict") result = await send(false);
+              else throw error;
+            }
+            const updatedAt = result?.data?.updatedAt ?? "";
+            if (updatedAt) {
+              bodyUpdatedAtRef.current.set(key, updatedAt);
+              /* A135(C-04): 본문 저장 뒤 페이지 `last_edited_time` 이 바뀝니다 — item.updatedAt 을 즉시 맞춰
+                 다음 속성 저장이 409 충돌 창을 띄우지 않게 합니다. */
+              setData((current) => {
+                const list = current[resource] as AnyItem[];
+                const found = list.find((item) => item.id === id);
+                if (!found || found.updatedAt === updatedAt) return current;
+                return { ...current, [resource]: replaceIn(list, { ...found, updatedAt }) } as AllData;
+              });
+            }
+            bodyCache.current[key] = text;
+            docCache.current[key] = asDoc ?? docFromMarkdown(text);
+            if (!options.silent) notify("내용을 저장했습니다");
+            setLastSavedAt(Date.now());
+            return true;
+          } catch (error) {
+            reportError(error instanceof Error ? error.message : "내용을 저장하지 못했습니다.");
+            return false;
+          } finally {
+            setSavingCount((n) => Math.max(0, n - 1));
+          }
         });
-        bodyCache.current[key] = text;
-        docCache.current[key] = asDoc ?? docFromMarkdown(text);
-        if (!options.silent) notify("내용을 저장했습니다");
-        setLastSavedAt(Date.now());
-        return true;
-      } catch (error) {
-        reportError(error instanceof Error ? error.message : "내용을 저장하지 못했습니다.");
-        return false;
-      } finally {
-        setSavingCount((n) => Math.max(0, n - 1));
-      }
+      saveBodyChainRef.current.set(key, run);
+      void run.finally(() => {
+        if (saveBodyChainRef.current.get(key) === run) saveBodyChainRef.current.delete(key);
+      });
+      return run;
     },
     [demo, notify, reportError],
   );

@@ -69,7 +69,7 @@ export function DdayView({
         daysLeft: diffDays(due, today),
         status: item.status,
         ownerTitle: owner ? owner.title : item.kind === "프로젝트" ? "프로젝트" : "index",
-        ownerLine: pastel ? pastel.line : "#9ca3af",
+        ownerLine: pastel ? pastel.line : "rgb(var(--c-ink-300))",
         taskRef: item,
       });
     }
@@ -87,7 +87,7 @@ export function DdayView({
         target,
         daysLeft: diffDays(target, today),
         ownerTitle: `일정 · ${event.category}`,
-        ownerLine: "#64748b",
+        ownerLine: "rgb(var(--c-ink-500))",
       });
     }
 

@@ -8,6 +8,7 @@ import {
   readDocBlocks,
   readPageBody,
   replacePageBody,
+  retrievePage,
   writeDocBlocks,
 } from "@/lib/notion";
 import { docFromBlocks, docToMarkdown, type Doc } from "@/lib/doc";
@@ -68,6 +69,16 @@ export async function GET(
   }
 }
 
+/** A135(C-04): 본문을 쓴 뒤 페이지의 갱신된 `last_edited_time` 을 돌려줍니다(실패해도 저장 자체는 성공). */
+async function freshUpdatedAt(pageId: string): Promise<string> {
+  try {
+    const page = await retrievePage(pageId);
+    return page.last_edited_time ?? "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * A5: replaces the paragraph text of the page body, leaving other blocks intact.
  * A45: when the client sends a `doc`, the whole formatted document (quote · callout ·
@@ -80,11 +91,37 @@ export async function PUT(
   const checked = await guard(request, context);
   if (checked instanceof NextResponse) return checked;
 
-  let body: { text?: unknown; doc?: unknown };
+  let body: { text?: unknown; doc?: unknown; expectedUpdatedAt?: unknown };
   try {
-    body = (await request.json()) as { text?: unknown; doc?: unknown };
+    body = (await request.json()) as { text?: unknown; doc?: unknown; expectedUpdatedAt?: unknown };
   } catch {
     return NextResponse.json({ ok: false, error: { message: "잘못된 요청입니다.", code: "bad_request" } }, { status: 400 });
+  }
+
+  /*
+   * A135(C-03 · C-04): 본문 PUT 의 버전 가드(선택) — 클라이언트가 편집하던 `updatedAt` 을 보내면
+   * 그 사이 페이지가 바뀌었을 때 409 로 알립니다(하위호환: 안 보내면 예전처럼 그냥 씁니다).
+   * 성공하면 갱신된 `updatedAt`(= last_edited_time)을 응답에 담아 클라이언트가 다음 속성 저장에서
+   * 409 충돌을 겪지 않게 합니다.
+   */
+  const expectedUpdatedAt = typeof body.expectedUpdatedAt === "string" && body.expectedUpdatedAt ? body.expectedUpdatedAt : "";
+  if (expectedUpdatedAt) {
+    try {
+      const current = await retrievePage(checked.id);
+      const stamp = current.last_edited_time ?? "";
+      if (stamp && stamp !== expectedUpdatedAt) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: { message: "다른 곳에서 먼저 수정되었습니다.", code: "conflict" },
+            serverUpdatedAt: stamp,
+          },
+          { status: 409 },
+        );
+      }
+    } catch (error) {
+      return fail(error);
+    }
   }
 
   if (body.doc && typeof body.doc === "object") {
@@ -100,7 +137,8 @@ export async function PUT(
     }
     try {
       await writeDocBlocks(checked.id, doc);
-      return NextResponse.json({ ok: true, data: { text: docToMarkdown(doc), doc } });
+      const updatedAt = await freshUpdatedAt(checked.id);
+      return NextResponse.json({ ok: true, data: { text: docToMarkdown(doc), doc, updatedAt } });
     } catch (error) {
       return fail(error);
     }
@@ -115,7 +153,9 @@ export async function PUT(
   }
 
   try {
-    return NextResponse.json({ ok: true, data: await replacePageBody(checked.id, text) });
+    const page = await replacePageBody(checked.id, text);
+    const updatedAt = await freshUpdatedAt(checked.id);
+    return NextResponse.json({ ok: true, data: { ...page, updatedAt } });
   } catch (error) {
     return fail(error);
   }

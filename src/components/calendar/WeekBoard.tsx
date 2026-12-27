@@ -747,7 +747,8 @@ export function WeekBoard({
     const timeText = event.allDay || !event.startTime ? "" : eventTimeLabelForDay(event, day);
     /* A134: 좁은 칸(모바일·태블릿)에서는 배지를 아래 줄로 내리고 시각도 시작 시각만 있어 제목 자리를 지킵니다. */
     const stackedEventRow = narrow || stackBadge;
-    const shownTime = stackedEventRow && timeText.includes("~") ? timeText.split("~")[0] : timeText;
+    /* A135(W-03): 마지막 날 `~18:00` 은 `~` 앞이 비어 있습니다 — 앞이 비면 뒤(끝 시각)를 씁니다. */
+    const shownTime = stackedEventRow && timeText.includes("~") ? (timeText.split("~")[0] || timeText.split("~")[1] || "").trim() : timeText;
     return (
       <button
         key={event.id}
@@ -792,7 +793,7 @@ export function WeekBoard({
           ) : null}
           <span
             className={cn(
-              "min-w-0 flex-1 truncate text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900",
+              "min-w-0 flex-1 break-all text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900",
               (event.canceled || event.done) && "line-through opacity-60",
             )}
           >
@@ -1044,12 +1045,12 @@ export function WeekBoard({
       <div
         data-week-frame="true"
         className={cn(
-          "flex min-w-0 flex-col overflow-clip rounded-xl border-[2.5px] border-[#374151] bg-white",
+          "flex min-w-0 flex-col overflow-clip rounded-xl border-2 border-ink-700 bg-white",
           /* A18: 내용이 짧으면 남는 높이를 채우고, 길면 잘리지 않고 게시판과 함께 자랍니다. */
           narrow ? "min-h-0 flex-none" : "min-h-fit flex-1",
         )}
       >
-      <section data-week-section="schedule" className="flex-none overflow-clip border-b-2 border-[#475569]">
+      <section data-week-section="schedule" className="flex-none overflow-clip border-b-2 border-ink-500">
       <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-200 py-[2px] pl-2 pr-1.5">
         <span className="truncate text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
           일정{weekEventCount > 0 ? ` · ${weekEventCount}개` : ""}
@@ -1139,7 +1140,7 @@ export function WeekBoard({
                       height: barLane - 2,
                     }}
                   >
-                    <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                    <span className="min-w-0 flex-1 break-all">{event.title}</span>
                     <DdayPillIf
                       badge={barBadge}
                       kind="event"
@@ -1172,7 +1173,7 @@ export function WeekBoard({
       /* A42: 시간표(0~24시 눈금) 없이 — 왼쪽 라벨 `일정` 하나에, 두 날 이상은 위 연결 막대,
          하루짜리는 그 아래 요일 칸 목록으로 모읍니다. */
       <div className="grid" style={grid} data-week-list-block="true">
-        <div className="sticky left-0 z-20 flex items-start justify-end border-r border-[#cbd5e1] bg-white px-2 pt-1 text-[calc(13px*var(--fs))] text-ink-400">
+        <div className="sticky left-0 z-20 flex items-start justify-end border-r border-line bg-white px-2 pt-1 text-[calc(13px*var(--fs))] text-ink-400">
           일정
         </div>
         <div className="relative min-w-0" style={{ gridColumn: `2 / span ${days.length}` }}>
@@ -1200,9 +1201,9 @@ export function WeekBoard({
                     onOpenDaySummary?.(day);
                   }}
                   className={cn(
-                    "group/daycol flex min-w-0 flex-col border-l border-[#cbd5e1] pb-1",
+                    "group/daycol flex min-w-0 flex-col border-l border-line pb-1",
                     /* 오늘 열은 배경과 얇은 테두리로만 표시합니다 — 현재 시각 빨간 선은 일간 보기에만. */
-                    isToday && cn(todayCell, "ring-1 ring-inset ring-[#cdd9ea]"),
+                    isToday && cn(todayCell, "ring-1 ring-inset ring-sky-200"),
                     todayPulse && isToday && "today-pulse",
                   )}
                   style={{ paddingTop: colTopPad }}
@@ -1325,7 +1326,7 @@ export function WeekBoard({
                         className="absolute inset-y-0 left-0 w-[8px] cursor-ew-resize bg-black/[0.06] opacity-60 transition hover:opacity-100"
                       />
                     ) : null}
-                    <span className={cn("min-w-0 flex-1 truncate", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
+                    <span className={cn("min-w-0 flex-1 break-all", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
                     <DdayPillIf
                       badge={barBadge}
                       kind="event"
@@ -1342,7 +1343,6 @@ export function WeekBoard({
                       /* A42: 좁은 폰에서는 제목 자리를 지키도록 시각을 숨깁니다(막대를 누르면 상세에 보입니다). */
                       <span className="ml-auto hidden flex-none text-[calc(11px*var(--fs))] tabular-nums opacity-80 md:inline">{timeText}</span>
                     ) : null}
-                    {cutEnd ? <span className="absolute right-[9px] top-0 leading-[17px] opacity-70">›</span> : null}
                     {onResizeSpan ? (
                       <span
                         role="separator"
@@ -1380,7 +1380,7 @@ export function WeekBoard({
         data-week-section="projects"
         data-week-projects="true"
         className={cn(
-          "overflow-clip border-b-2 border-[#475569]",
+          "overflow-clip border-b-2 border-ink-500",
           /* A44: `할 일` 토글이 꺼져 프로젝트 행이 없을 때는 머리글 줄만 남기고 자리를 비우지 않습니다. */
           narrow || !showTasks ? "flex-none" : "min-h-fit flex-1",
         )}
@@ -1430,7 +1430,7 @@ export function WeekBoard({
           const project = row.project;
           const tone = project ? categoryColor.toneOf(project.category, taskTone(project.category)) : null;
           return (
-            <div key={key} className="grid border-b border-[#cbd5e1] last:border-b-0" style={grid}>
+            <div key={key} className="grid border-b border-line last:border-b-0" style={grid}>
               {/* A19: 프로젝트 이름(색 점 포함, index 행 포함)은 왼쪽 열 안에서 가로·세로 가운데로
                   모읍니다. 예전에는 이름이 왼쪽 벽에 붙어 있었습니다. */}
               <div
@@ -1468,7 +1468,7 @@ export function WeekBoard({
                     onClick={() =>
                       onOpenProject ? onOpenProject(key) : project ? onOpenTask(project.id) : onCreateTaskForProject("")
                     }
-                    className="min-w-0 flex-1 truncate whitespace-nowrap text-left text-[calc(14px*var(--fs))] font-semibold leading-tight text-ink-900 hover:text-ink-900"
+                    className="min-w-0 flex-1 break-all text-left text-[calc(14px*var(--fs))] font-semibold leading-tight text-ink-900 hover:text-ink-900 line-clamp-2"
                     title={project?.title ?? "index"}
                     aria-label={project?.title ?? "index"}
                   >
@@ -1522,8 +1522,8 @@ export function WeekBoard({
                       setCellSheet({ key, title: project?.title ?? "index", day });
                     }}
                     className={cn(
-                      "group/cell relative min-h-[2rem] border-l border-[#cbd5e1] py-0.5",
-                      narrow ? "px-[3px] pr-5" : "px-1 pr-6",
+                      "group/cell relative min-h-[2rem] border-l border-line py-0.5",
+                      narrow ? "px-[3px] pr-1" : "px-1 pr-6",
                       isSameISO(day, today) && todayCell,
                     )}
                   >
@@ -1557,7 +1557,7 @@ export function WeekBoard({
                           className="flex w-full items-center gap-1 rounded-md bg-paper-100 px-1 py-[1px] text-left text-[calc(12.5px*var(--fs))] leading-tight text-ink-600 ring-1 ring-inset ring-paper-300 transition hover:bg-paper-200 hover:text-ink-900"
                         >
                           <BookIcon size={10} className="flex-none text-ink-400" />
-                          <span className="truncate">{rec.title || "기록"}</span>
+                          <span className="min-w-0 break-all">{rec.title || "기록"}</span>
                         </button>
                       ))}
                       {cell.map((task) => {
@@ -1713,13 +1713,13 @@ export function WeekBoard({
                                   className={cn(
                                     "min-w-0 text-ink-800",
                                     /* 두 줄까지는 그대로 보여 주고, 그 뒤에야 …으로 줄입니다. */
-                                    "line-clamp-2 break-keep text-[calc(14px*var(--fs))] leading-[1.2]",
+                                    "line-clamp-2 break-all text-[calc(14px*var(--fs))] leading-[1.2]",
                                     (done || canceled) && "text-ink-400 line-through",
                                   )}
                                 >
                                   {task.title}
                                 </span>
-                                <ReminderBell resource="projects" targetId={task.id} size={11} compact className="mt-[2px]" />
+                                {narrow ? null : <ReminderBell resource="projects" targetId={task.id} size={11} compact className="mt-[2px]" />}
                                 {/* A134: 칸이 좀으면(narrow·stackBadge) `취소`·`대기` 배지도 제목 옆이 아니라 아래 줄로 내려 제목을 지킵니다. */}
                                 {canceled && !narrow && !stackBadge ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(11px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
@@ -1739,8 +1739,9 @@ export function WeekBoard({
                                   />
                                 ) : null}
                               </span>
-                              {narrow && (priority !== "기타" || waiting || canceled || !!dueBadge || !!task.startTime || !!task.dueTime) ? (
+                              {narrow ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                                  <ReminderBell resource="projects" targetId={task.id} size={11} compact />
                                   {task.startTime ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(8.8px*var(--fs))] tabular-nums leading-[1.35] text-ink-500">
                                       {timeRangeLabel(task.startTime, task.endTime)}
@@ -1787,23 +1788,9 @@ export function WeekBoard({
                                 </span>
                               ) : null}
                               {memoLine ? (
-                                <span className="mt-0.5 block truncate text-[calc(13px*var(--fs))] leading-tight text-ink-400">{memoLine}</span>
+                                <span className="mt-0.5 block break-all text-[calc(13px*var(--fs))] leading-tight text-ink-400">{memoLine}</span>
                               ) : null}
                             </button>
-                            {narrow ? (
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  onOpenTask(task.id);
-                                }}
-                                aria-label="상세 열기"
-                                title="상세 열기"
-                                className="mt-[1px] flex h-[20px] w-[15px] flex-none items-center justify-center rounded text-ink-300 transition hover:text-ink-800"
-                              >
-                                <ChevronRightIcon size={11} />
-                              </button>
-                            ) : null}
                           </div>
                         );
                       })}
@@ -1850,7 +1837,7 @@ export function WeekBoard({
             const rows = routineRows.filter((row) => row.category === group.category);
             const groupTone = categoryColor.toneOf(group.category, taskTone(group.category));
             return (
-              <div key={group.category} data-week-routine-group={group.category} className="border-t border-[#cbd5e1] first:border-t-0">
+              <div key={group.category} data-week-routine-group={group.category} className="border-t border-line first:border-t-0">
                 {/* A105(RowDay): 분류별 섹션 그룹 줄 — `루틴 · 개인` */}
                 <div className="flex items-center gap-1.5 py-[2px] pl-2.5 pr-1.5">
                   <span className="text-[calc(12.5px*var(--fs))] font-medium text-ink-500">루틴</span>
@@ -1872,14 +1859,14 @@ export function WeekBoard({
                   const target = routine.targetCount ?? 1;
                   const tone = routineTone(index);
                   return (
-                    <div key={routine.id} className="group/row grid border-t border-[#cbd5e1]" style={grid}>
+                    <div key={routine.id} className="group/row grid border-t border-line" style={grid}>
                       <button
                         type="button"
                         data-drop-zone="week-routine-row"
                         data-drop-routine={routine.id}
                         data-week-routine-row={routine.id}
                         onClick={() => onOpenRoutine(routine.id)}
-                        className="sticky left-0 z-20 flex min-w-0 items-center gap-1.5 border-r border-[#cbd5e1] bg-white py-[3px] pl-[0.9rem] pr-1 text-left hover:text-ink-900"
+                        className="sticky left-0 z-20 flex min-w-0 items-center gap-1.5 border-r border-line bg-white py-[3px] pl-[0.9rem] pr-1 text-left hover:text-ink-900"
                         style={{ position: "sticky" }}
                         title={`${group.category} · ${routine.title}`}
                       >
@@ -1899,7 +1886,7 @@ export function WeekBoard({
                           ⠿
                         </span>
                         <span className={cn("h-1.5 w-1.5 flex-none rounded-full", tone.dot)} aria-hidden="true" />
-                        <span className="truncate text-[calc(14px*var(--fs))] text-ink-800">{routine.title}</span>
+                        <span className="min-w-0 break-all text-[calc(14px*var(--fs))] text-ink-800">{routine.title}</span>
                       </button>
                       {days.map((day) => {
                         const scheduled = routine.repeatDays.length === 0 || routine.repeatDays.includes(weekdayKo(day));

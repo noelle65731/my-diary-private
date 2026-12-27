@@ -11,11 +11,12 @@ import {
   type ReviewRecord,
 } from "@/lib/review";
 import { localDayOf } from "@/lib/date";
+import { collectLatestByPrefix, REVIEW_TITLE_PREFIX } from "@/lib/system-pages";
 
 const REVIEWS_STORAGE_KEY = "my-diary:reviews:v1";
 const PREFS_STORAGE_KEY = "my-diary:review-prefs:v1";
 const LAST_TYPE_KEY = "my-diary:review-last-type:v1";
-const NOTION_TITLE_PREFIX = "[회고] ";
+const NOTION_TITLE_PREFIX = REVIEW_TITLE_PREFIX;
 const JSON_START = "```json\n";
 const JSON_END = "\n```";
 
@@ -141,24 +142,34 @@ export function useReviews() {
   const fetchedKeysRef = useRef<Set<string>>(new Set());
   const pendingRetryRef = useRef<ReviewRecord | null>(null);
 
-  /** Map reviewKey → Notion calendar page ID (hidden 주간 메모 / 월간 메모). */
+  /**
+   * Map reviewKey → Notion calendar page ID (hidden 주간 메모 / 월간 메모).
+   * A135(C-02 · C-07 · S-01): 같은 키의 `[회고]` 페이지가 2개면(예: weekly:2026-12-21 중복)
+   * 배열 순서가 아니라 **최신 `updatedAt` 페이지**를 씁니다 — 공용 `collectLatestByPrefix`.
+   */
   const notionPageByKey = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of data.calendar) {
-      if (item.trash) continue;
-      if (item.title.startsWith(NOTION_TITLE_PREFIX)) {
-        const key = item.title.slice(NOTION_TITLE_PREFIX.length).trim();
-        if (key) map.set(key, item.id);
-      }
+    const { map: latest, duplicates } = collectLatestByPrefix(data.calendar, NOTION_TITLE_PREFIX);
+    const out = new Map<string, string>();
+    for (const [key, item] of latest) out.set(key, item.id);
+    if (duplicates.size > 0 && typeof console !== "undefined") {
+      console.warn(`[reviews] 중복 [회고] 페이지 감지: ${[...duplicates.entries()].map(([key, list]) => `${key} (+${list.length})`).join(", ")} — 최신 페이지를 사용합니다.`);
     }
-    return map;
+    return out;
   }, [data.calendar]);
+
+  /**
+   * A135(C-07): 저장이 겹치면 같은 키에 `[회고]` 페이지가 두 개 만들어지던 문제 —
+   * 첫 저장이 만든 페이지 id 를 새 렌더를 기다리지 않고 이 ref 에 즉시 기록하고,
+   * 같은 키의 저장은 promise 체인으로 한 줄씩 직렬화합니다.
+   */
+  const createdPageRef = useRef<Map<string, string>>(new Map());
+  const persistChainRef = useRef<Map<string, Promise<void>>>(new Map());
 
   /** Hydrate a specific reviewKey from Notion if a remote page exists and is newer. */
   const syncKeyFromNotion = useCallback(
     async (reviewKey: string) => {
       if (demo) return;
-      const pageId = notionPageByKey.get(reviewKey);
+      const pageId = createdPageRef.current.get(reviewKey) ?? notionPageByKey.get(reviewKey);
       if (!pageId || fetchedKeysRef.current.has(reviewKey)) return;
       fetchedKeysRef.current.add(reviewKey);
       const payload = await fetchBody("calendar", pageId);
@@ -178,48 +189,57 @@ export function useReviews() {
   );
 
   const persistToNotion = useCallback(
-    async (record: ReviewRecord) => {
-      if (demo) {
-        setSaveStatus("saved");
-        return;
-      }
-      setSaveStatus("saving");
-      try {
-        let pageId = notionPageByKey.get(record.reviewKey);
-        if (!pageId) {
-          const created = await create(
-            "calendar",
-            {
-              title: `${NOTION_TITLE_PREFIX}${record.reviewKey}`,
-              kind: record.periodType === "weekly" ? "주간 메모" : "월간 메모",
-              category: "개인",
-              date: record.periodStart,
-              weekKey: record.periodStart,
-              baseDate: record.periodStart,
-              hidden: true,
-              memo: `${record.periodStart} ~ ${record.periodEnd} 회고`,
-            },
-            { silent: true, skipHistory: true },
-          );
-          if (!created) {
+    (record: ReviewRecord): Promise<void> => {
+      const key = record.reviewKey;
+      const previous = persistChainRef.current.get(key) ?? Promise.resolve();
+      /* A135(C-07): 같은 키의 저장을 직렬화 — 앞 저장이 페이지를 만든 뒤 다음 저장이 그 id 로 본문을 고칩니다. */
+      const run = previous.catch(() => undefined).then(async () => {
+        if (demo) {
+          setSaveStatus("saved");
+          return;
+        }
+        setSaveStatus("saving");
+        try {
+          let pageId = createdPageRef.current.get(key) ?? notionPageByKey.get(key);
+          if (!pageId) {
+            const created = await create(
+              "calendar",
+              {
+                title: `${NOTION_TITLE_PREFIX}${record.reviewKey}`,
+                kind: record.periodType === "weekly" ? "주간 메모" : "월간 메모",
+                category: "개인",
+                date: record.periodStart,
+                weekKey: record.periodStart,
+                baseDate: record.periodStart,
+                hidden: true,
+                memo: `${record.periodStart} ~ ${record.periodEnd} 회고`,
+              },
+              { silent: true, skipHistory: true },
+            );
+            if (!created) {
+              pendingRetryRef.current = record;
+              setSaveStatus("error");
+              return;
+            }
+            pageId = created.id;
+          }
+          /* 생성 직후 즉시 기록 — 다음 저장(같은 렌더의 옛 맵을 들고 있어도)이 다시 create 하지 않습니다. */
+          createdPageRef.current.set(key, pageId);
+          const ok = await saveBody("calendar", pageId, serializeReviewToBody(record), { silent: true });
+          if (ok) {
+            pendingRetryRef.current = null;
+            setSaveStatus("saved");
+          } else {
             pendingRetryRef.current = record;
             setSaveStatus("error");
-            return;
           }
-          pageId = created.id;
-        }
-        const ok = await saveBody("calendar", pageId, serializeReviewToBody(record), { silent: true });
-        if (ok) {
-          pendingRetryRef.current = null;
-          setSaveStatus("saved");
-        } else {
+        } catch {
           pendingRetryRef.current = record;
           setSaveStatus("error");
         }
-      } catch {
-        pendingRetryRef.current = record;
-        setSaveStatus("error");
-      }
+      });
+      persistChainRef.current.set(key, run);
+      return run;
     },
     [create, demo, notionPageByKey, saveBody],
   );
@@ -232,7 +252,7 @@ export function useReviews() {
         writeReviewsLocal(map);
         return map;
       });
-      if (!hasReviewContent(stamped) && !notionPageByKey.has(stamped.reviewKey)) {
+      if (!hasReviewContent(stamped) && !createdPageRef.current.has(stamped.reviewKey) && !notionPageByKey.has(stamped.reviewKey)) {
         return;
       }
       setSaveStatus("saving");

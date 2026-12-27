@@ -15,6 +15,7 @@ import { pushToast } from "@/lib/toast-bus";
 import { setClockFormat, setDoneDateBasis } from "@/lib/date";
 import { DEFAULT_REMINDER_PRESETS, normalizeReminderPresets, type ReminderPreset } from "@/lib/reminders";
 import { normalizeArchiveKindOrder } from "@/lib/archive-kind-order";
+import { normalizeThemeKey, serializeStoredSettings } from "@/lib/settings-migrate";
 
 export type CalendarViewKey = "year" | "month" | "week" | "three" | "day" | "habit";
 /** A48: 화면 색감 테마 다섯 가지. */
@@ -81,7 +82,7 @@ export interface Settings {
   showDeferCount: boolean;
   /** A104(RowDay P2-5): 완료 처리할 때 `완료일`에 무엇을 적을지 — 체크한 날 / 할 일 날짜. */
   doneDateBasis: DoneDateBasis;
-  /** A48: 화면 전체 색감 테마 (기본: 차분한 톤다운). */
+  /** A48/A135: 화면 전체 색감 테마 (기본: 비비드 — PC 기준). */
   theme: ThemeKey;
   /** A48: 화면 글꼴 (기본: 깔끔한 고딕). */
   font: FontKey;
@@ -136,7 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: "light",
   showDeferCount: true,
   doneDateBasis: "checked",
-  theme: "tone",
+  theme: "vivid",
   font: "gothic",
   density: "comfortable",
   timeFormat: "24",
@@ -257,6 +258,18 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 const STORAGE_KEY = "my-diary:settings:v1";
+
+/**
+ * A135(W-13): 설정을 저장하는 단 하나의 길 — 어느 경로(설정 변경·분류 추가/삭제·원격 반영)든
+ * 항상 `fontSizeVersion: 2`·`projectViewVersion: 2` 를 함께 남겨 글자 크기 6→9단계 재이주를 막습니다.
+ */
+function persistSettings(next: Settings): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, serializeStoredSettings(next as unknown as Record<string, unknown>));
+  } catch {
+    /* ignore */
+  }
+}
 /** A125: 예전에 아카이브 탭이 이 브라우저에만 저장하던 분류 순서 — 처음 한 번 설정으로 옮깁니다. */
 const LEGACY_ARCHIVE_KIND_ORDER_KEY = "my-diary:archive-kind-order:v1";
 
@@ -307,9 +320,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         // 기본(남은 할 일)으로 되돌려, 첫 화면에서 카드가 비어 보이지 않게 합니다.
         const legacyCompleted = (parsed as { projectViewVersion?: number }).projectViewVersion !== 2;
         const completed = legacyCompleted ? DEFAULT_SETTINGS.showCompletedTasks : (parsed.showCompletedTasks ?? DEFAULT_SETTINGS.showCompletedTasks);
+        /* A135(W-04): 예전 기본 `tone`·선택 불가 `sage`·`mono` 테마는 비비드로 옮깁니다. */
+        const migratedTheme = normalizeThemeKey(parsed.theme ?? DEFAULT_SETTINGS.theme) as Settings["theme"];
+        const themeChanged = (parsed.theme ?? "") !== migratedTheme;
         const next = {
           ...DEFAULT_SETTINGS,
           ...parsed,
+          theme: migratedTheme,
           fontSize: fontSize ?? DEFAULT_SETTINGS.fontSize,
           fontSizeVersion: 2,
           showCompletedTasks: completed,
@@ -325,11 +342,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         };
         setSettings(next);
         const migratedKindOrder = legacyKindOrder !== null && legacyKindOrder.length > 0 && !Array.isArray(parsed.archiveKindOrder);
-        if (legacy || legacyCompleted || migratedKindOrder) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        if (legacy || legacyCompleted || migratedKindOrder || themeChanged) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } else if (legacyKindOrder && legacyKindOrder.length > 0) {
         const next = { ...DEFAULT_SETTINGS, archiveKindOrder: legacyKindOrder };
         setSettings(next);
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));
+        window.localStorage.setItem(STORAGE_KEY, serializeStoredSettings(next));
       }
     } catch {
       /* ignore broken storage */
@@ -381,13 +398,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((current) => {
       const next = { ...current, [key]: value };
-      try {
-        /* A119: 저장할 때 버전 표시를 함께 남깁니다 — 빠지면 새로고침 때 글자 크기 이전값(+3) 이주가 다시 돌아
-           글자 크기(그리고 모달의 --fs)가 6→9단계로 뛰었습니다. */
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));
-      } catch {
-        /* ignore */
-      }
+      /* A135(W-13): 저장은 persistSettings 한 길로 — 항상 fontSizeVersion: 2 · projectViewVersion: 2 를 함께 남깁니다. */
+      persistSettings(next);
       return next;
     });
     setRevision((n) => n + 1);
@@ -405,11 +417,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         hiddenCategories: current.hiddenCategories.filter((item) => item !== clean),
         customCategories: current.customCategories.includes(clean) ? current.customCategories : [...current.customCategories, clean],
       };
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
+      persistSettings(next);
       return next;
     });
     setRevision((n) => n + 1);
@@ -426,11 +434,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         customCategories: current.customCategories.filter((item) => item !== clean),
         hiddenCategories: current.hiddenCategories.includes(clean) ? current.hiddenCategories : [...current.hiddenCategories, clean],
       };
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
+      persistSettings(next);
       return next;
     });
     setRevision((n) => n + 1);
@@ -465,11 +469,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         // A104: 화면 밝기도 기기마다 다르므로 이 기기의 값을 유지합니다.
         appearance: current.appearance,
       };
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, fontSizeVersion: 2, projectViewVersion: 2 }));
-      } catch {
-        /* ignore */
-      }
+      persistSettings(next);
       return next;
     });
   }, []);

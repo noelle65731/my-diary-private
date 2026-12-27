@@ -21,6 +21,7 @@ import {
   type ReminderState,
   type StoredPushSubscription,
 } from "@/lib/reminders";
+import { findSystemPage as resolveSystemPage } from "@/lib/system-pages";
 
 export function vapidPublicKey(): string {
   return (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
@@ -54,9 +55,15 @@ async function findSystemPage(title: string): Promise<NotionPage | null> {
       property: "제목",
       title: { equals: title },
     },
-    pageSize: 5,
+    /* A135(C-01 · C-02 · S-01): 명시적 정렬(최신 수정 우선) + 공용 resolver — 같은 제목 페이지가 2개면 경고 후 최신을 씁니다. */
+    sorts: [{ timestamp: "last_edited_time", direction: "descending" }],
+    pageSize: 20,
   });
-  return pages.find((p) => !p.archived && pageTitle(p) === title) ?? null;
+  const candidates = pages
+    .filter((p) => !p.archived)
+    .map((p) => ({ page: p, id: p.id, title: pageTitle(p), archived: p.archived, lastEditedTime: p.last_edited_time ?? null }));
+  const { page } = resolveSystemPage(candidates, title);
+  return page?.page ?? null;
 }
 
 async function ensureSystemPage(title: string, initialBody: string): Promise<string | null> {

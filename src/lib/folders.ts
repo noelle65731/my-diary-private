@@ -1,57 +1,12 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-
-/** A9: archive folders live in this browser — name + emoji, no Notion property needed. */
+/**
+ * A9: archive folders 의 이름·이모지 목록과 타입.
+ * A135(U-04): 폴더→태그 통합(A104) 뒤 호출 0곳인 `useArchiveFolders` 훅과 `archive-folders:v1` 키를 걷어냈습니다.
+ * 지금은 `PhotoField` 가 이모지 목록(`FOLDER_EMOJIS`)과 타입(`ArchiveFolder`)만 씁니다.
+ */
 export interface ArchiveFolder {
   id: string;
   name: string;
   emoji: string;
-}
-
-const KEY = "my-diary:archive-folders:v1";
-
-export function useArchiveFolders() {
-  const [folders, setFolders] = useState<ArchiveFolder[]>([]);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(KEY);
-      const parsed = raw ? (JSON.parse(raw) as ArchiveFolder[]) : [];
-      if (Array.isArray(parsed)) setFolders(parsed.filter((folder) => folder?.name));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const persist = useCallback((next: ArchiveFolder[]) => {
-    setFolders(next);
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const add = useCallback(
-    (name: string, emoji: string) => {
-      const clean = name.trim().slice(0, 14);
-      if (!clean) return;
-      const folder: ArchiveFolder = { id: `folder-${clean}`, name: clean, emoji: emoji || "📁" };
-      const next = [...folders.filter((item) => item.name !== clean), folder];
-      persist(next);
-    },
-    [folders, persist],
-  );
-
-  const remove = useCallback(
-    (id: string) => {
-      persist(folders.filter((folder) => folder.id !== id));
-    },
-    [folders, persist],
-  );
-
-  return { folders, add, remove };
 }
 
 export const FOLDER_EMOJIS = ["📁", "📚", "🎬", "🎧", "✈️", "🍳", "🧠", "🪴", "💡", "🗂️", "🎨", "🧾", "❤️", "⭐️"];

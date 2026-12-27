@@ -347,10 +347,10 @@ export function NotificationPopup({ onOpenDrawer }: { onOpenDrawer: () => void }
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="rounded bg-amber-100 px-1.5 py-[1px] text-[11px] font-semibold text-amber-800">
+            <span className="rounded bg-amber-100 px-1.5 py-[1px] text-[calc(11px*var(--fs))] font-semibold text-amber-800">
               {activePopup.targetResource === "calendar" ? "일정 알림" : "할 일 알림"}
             </span>
-            <span className="text-[11.5px] tabular-nums text-ink-400">
+            <span className="text-[calc(11.5px*var(--fs))] tabular-nums text-ink-400">
               {formatRemindAt(activePopup.remindAt)}
             </span>
           </div>

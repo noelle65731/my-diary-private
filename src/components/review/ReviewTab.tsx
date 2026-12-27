@@ -874,7 +874,7 @@ export function ReviewTab() {
                 title={`컨디션: ${m.label}`}
                 aria-pressed={record.mood === m.key}
                 className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full text-[13px] transition",
+                  "flex h-6 w-6 items-center justify-center rounded-full text-[calc(13px*var(--fs))] transition",
                   record.mood === m.key ? "bg-ink-900/10 ring-1 ring-ink-700" : "opacity-55 hover:opacity-100",
                 )}
               >
@@ -920,7 +920,7 @@ export function ReviewTab() {
                         <span className="w-4 text-center">{item.mood ? moodEmoji(item.mood) : "•"}</span>
                         <span className="min-w-0 flex-1 truncate text-ink-800">{info.title}</span>
                         {item.status === "finalized" ? (
-                          <span className="rounded bg-sage-100 px-1 text-[11px] text-sage-600">확정</span>
+                          <span className="rounded bg-sage-100 px-1 text-[calc(11px*var(--fs))] text-sage-600">확정</span>
                         ) : null}
                       </button>
                     );
@@ -1357,7 +1357,7 @@ export function ReviewTab() {
                           className="h-3.5 w-3.5 accent-ink-900"
                         />
                         <span className="min-w-0 flex-1 truncate text-ink-800">{task.title}</span>
-                        <span className="flex-none text-[11px] text-ink-400">{task.status}</span>
+                        <span className="flex-none text-[calc(11px*var(--fs))] text-ink-400">{task.status}</span>
                       </label>
                     );
                   })

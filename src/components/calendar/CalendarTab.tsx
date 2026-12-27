@@ -938,7 +938,7 @@ export function CalendarTab() {
               onClick={() => window.print()}
               aria-label="인쇄"
               title="현재 화면 인쇄"
-              className="hidden h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[13px] text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900 sm:inline-flex print:hidden"
+              className="hidden h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[calc(13px*var(--fs))] text-ink-600 transition hover:bg-paper-300/70 hover:text-ink-900 sm:inline-flex print:hidden"
             >
               🖨
             </button>
@@ -988,7 +988,7 @@ export function CalendarTab() {
               <button
                 type="button"
                 onClick={() => setWeekPanelOpen(false)}
-                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:bg-paper-300/70"
               >
                 닫기
               </button>
@@ -1016,7 +1016,7 @@ export function CalendarTab() {
               <button
                 type="button"
                 onClick={() => setMonthPanelOpen(false)}
-                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:bg-paper-300/70"
               >
                 닫기
               </button>
@@ -1063,7 +1063,7 @@ export function CalendarTab() {
               <button
                 type="button"
                 onClick={() => setMonthRoutineDrawerOpen(false)}
-                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[12px] font-medium text-ink-600 hover:bg-paper-300/70"
+                className="rounded-full bg-paper-200 px-2.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-600 hover:bg-paper-300/70"
               >
                 닫기
               </button>

@@ -356,7 +356,7 @@ export function DayListPanel({
                         <span
                           className="px-0.5"
                           style={{
-                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "#94a3b8"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
+                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "rgb(var(--c-ink-300))"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
                           }}
                         >
                           {task.title}
@@ -422,7 +422,7 @@ export function DayListPanel({
                         <span
                           className="px-0.5"
                           style={{
-                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "#94a3b8"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
+                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "rgb(var(--c-ink-300))"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
                           }}
                         >
                           {task.title}

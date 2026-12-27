@@ -453,7 +453,7 @@ export function ArchiveTab() {
                   tone: "danger" as const,
                   dividerBefore: true,
                   onClick: () => {
-                    if (!window.confirm(`‘${ctxMenu.item.title || "이 항목"}’을(를) 휴지통으로 삭제할까요?`)) return;
+                    /* A135(W-09): 브라우저 확인창(confirm) 제거 — 삭제 직후 4초 되돌리기 토스트로 되돌립니다. */
                     void remove("archive", ctxMenu.item.id);
                   },
                 },

@@ -2,15 +2,19 @@
 
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
-import { daysInMonth, diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
+import { daysInMonth, formatShort, todayISO, weekdayKo } from "@/lib/date";
 import { useTodayISO } from "@/lib/use-today";
-import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, taskDdayTarget } from "@/lib/dday";
+import { DDAY_BADGE_CLASS, ddayLabel, ddayTone } from "@/lib/dday";
+import { buildDdayDrawer, DRAWER_DONE_BADGE, type DdayDrawerEntry } from "@/lib/dday-drawer";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
+import { CheckIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { routineTone } from "@/components/common/tone";
 
 /** A134: 서랍 한 화면에 보여 줄 최대 줄 수 — 12건. */
 const DDAY_DRAWER_LIMIT = 12;
+
+type DrawerRowState = "upcoming" | "past" | "completed";
 
 interface MonthSidePanelProps {
   cursor: string;
@@ -53,85 +57,45 @@ export function MonthSidePanel({
     [monthPrefix, totalDays],
   );
 
+  /**
+   * A135(#1 · W-22): 월간 `마감·디데이` 서랍은 주간 우측 패널(WeekPanel)과 같은 공용 기준
+   * (`buildDdayDrawer`)을 씁니다. 완료된 할 일도 마감일 기준으로 함께 보여 주고(취소 제외),
+   * 위 = 다가오는 미완료 / 아래 구분선 = 지난 디데이(미완료) + 완료 항목.
+   */
   const ddayItems = useMemo(() => {
-    const upcoming: Array<{
-      kind: "task" | "event";
-      id: string;
-      title: string;
-      date: string;
-      daysLeft: number;
-    }> = [];
-    const past: Array<{
-      kind: "task" | "event";
-      id: string;
-      title: string;
-      date: string;
-      daysLeft: number;
-    }> = [];
+    const lastDay = `${monthPrefix}-${String(totalDays).padStart(2, "0")}`;
+    return buildDdayDrawer(tasks, events, { from: `${monthPrefix}-01`, to: lastDay }, today);
+  }, [events, monthPrefix, tasks, today, totalDays]);
 
-    for (const task of tasks) {
-      if (task.kind !== "할 일" || task.trash || task.history) continue;
-      if (task.status === "완료" || task.status === "취소") continue;
-      /* A112(2안): D-day 표시(dday:1)를 켠 할 일만 마감·디데이에 모읍니다. */
-      const target = taskDdayTarget(task);
-      if (!target || !target.startsWith(monthPrefix)) continue;
-      const daysLeft = diffDays(target, today);
-      (daysLeft >= 0 ? upcoming : past).push({
-        kind: "task",
-        id: task.id,
-        title: task.title,
-        date: target,
-        daysLeft,
-      });
-    }
-
-    for (const event of events) {
-      if (event.trash || event.canceled || event.done) continue;
-      if (event.kind !== "일정") continue;
-      /* A112(2안): 종료일(endDate)이 있어도 D-day 표시(dday:1)를 켠 일정만 표시 — 요가 등 일반 일정 오노출 해결. */
-      const target = eventDdayTarget(event);
-      if (!target || !target.startsWith(monthPrefix)) continue;
-      const daysLeft = diffDays(target, today);
-      (daysLeft >= 0 ? upcoming : past).push({
-        kind: "event",
-        id: event.id,
-        title: event.title,
-        date: target,
-        daysLeft,
-      });
-    }
-
-    /* A134: 다가오는 것(D-day→D-1→D-2…)이 위, 지난 것(D+1→D+2…)은 아래 — 최근 지난 순. */
-    upcoming.sort((a, b) => a.daysLeft - b.daysLeft || a.date.localeCompare(b.date) || a.title.localeCompare(b.title, "ko"));
-    past.sort((a, b) => b.daysLeft - a.daysLeft || b.date.localeCompare(a.date) || a.title.localeCompare(b.title, "ko"));
-    return { upcoming, past, all: [...upcoming, ...past] };
-  }, [events, monthPrefix, tasks, today]);
-
-  /* A134: 12건 자를 때 다가오는 항목이 밀리지 않도록 다가오는 것을 먼저 채웁니다. 전체 개수는 그대로 표시. */
+  /* A134: 12건 자를 때 다가오는 항목이 밀리지 않도록 다가오는 것 → 지난 것 → 완료 순으로 채웁니다. 전체 개수는 그대로 표시. */
   const shownUpcoming = ddayItems.upcoming.slice(0, DDAY_DRAWER_LIMIT);
   const shownPast = ddayItems.past.slice(0, Math.max(0, DDAY_DRAWER_LIMIT - shownUpcoming.length));
-  const shownCount = shownUpcoming.length + shownPast.length;
+  const shownCompleted = ddayItems.completed.slice(0, Math.max(0, DDAY_DRAWER_LIMIT - shownUpcoming.length - shownPast.length));
+  const shownCount = shownUpcoming.length + shownPast.length + shownCompleted.length;
   const totalDdayCount = ddayItems.all.length;
 
-  const renderDdayRow = (item: { kind: "task" | "event"; id: string; title: string; date: string; daysLeft: number }, isPast: boolean) => {
-    /* A129/A134: 글자·색 톤은 캘린더 디데이 배지와 같은 규칙 — 당일은 `D-day` 하나로 통일. */
-    const badge = ddayLabel(item.daysLeft, item.kind, { compact: true });
-    const tone = ddayTone(item.daysLeft);
+  const renderDdayRow = (item: DdayDrawerEntry, state: DrawerRowState) => {
+    /* A129/A134/A135: 글자·색 톤은 캘린더 디데이 배지와 같은 규칙 — 당일은 `D-day`, 완료는 고정 `완료`. */
+    const badge = state === "completed" ? DRAWER_DONE_BADGE.text : ddayLabel(item.daysLeft, item.kind, { compact: true });
+    const tone = state === "completed" ? DRAWER_DONE_BADGE.tone : ddayTone(item.daysLeft);
+    const isPast = state === "past";
+    const isDone = state === "completed";
     const canToggle = (item.kind === "task" && onToggleTask) || (item.kind === "event" && onToggleEventDone);
     return (
       <li
         key={`${item.kind}-${item.id}`}
         data-dday-drawer-item={`${item.kind}-${item.id}`}
-        data-dday-state={isPast ? "past" : "upcoming"}
+        data-dday-state={state}
+        data-dday-done={isDone ? "true" : undefined}
         className="flex items-center gap-1.5 py-1.5"
       >
         <span
           data-dday-tone={tone}
           data-dday-text={badge}
           className={cn(
-            "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[10.5px] font-semibold tabular-nums",
+            "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[calc(10.5px*var(--fs))] font-semibold tabular-nums",
             /* A134: 지난 디데이는 중립 회색 저대비로 — 다가오는 것보다 분명히 흐리게. */
-            isPast ? "bg-ink-900/[0.05] text-ink-400" : DDAY_BADGE_CLASS[tone],
+            isPast ? "bg-ink-900/[0.05] text-ink-400" : isDone ? DDAY_BADGE_CLASS.done : DDAY_BADGE_CLASS[tone],
           )}
         >
           {badge}
@@ -148,24 +112,36 @@ export function MonthSidePanel({
                 if (found) onToggleEventDone(found);
               }
             }}
-            aria-label="완료"
+            aria-label={isDone ? "완료 해제" : "완료"}
+            aria-pressed={isDone}
             className={cn(
-              "flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-300 transition hover:border-ink-600",
-              isPast && "opacity-60",
+              "flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border transition hover:border-ink-600",
+              isDone
+                ? "border-ink-900 bg-ink-900 text-white"
+                : isPast
+                  ? "border-ink-300 opacity-60"
+                  : "border-ink-300",
             )}
-          />
+          >
+            {isDone ? <CheckIcon size={9} /> : null}
+          </button>
         ) : null}
         <button
           type="button"
           onClick={() => (item.kind === "task" ? onOpenTask(item.id) : onOpenEvent(item.id))}
           className={cn(
             "min-w-0 flex-1 truncate text-left text-[calc(13.5px*var(--fs))] hover:underline",
-            isPast ? "text-ink-400" : "text-ink-700",
+            isPast ? "text-ink-400" : isDone ? "text-ink-400 line-through" : "text-ink-700",
           )}
         >
           {item.title}
         </button>
-        <span className={cn("flex-none whitespace-nowrap text-[11px] tabular-nums", isPast ? "text-ink-300" : "text-ink-400")}>
+        <span
+          className={cn(
+            "flex-none whitespace-nowrap text-[calc(11px*var(--fs))] tabular-nums",
+            isPast || isDone ? "text-ink-300" : "text-ink-400",
+          )}
+        >
           {formatShort(item.date)} {weekdayKo(item.date)}
         </span>
       </li>
@@ -176,6 +152,8 @@ export function MonthSidePanel({
     () => routines.filter((r) => r.kind === "루틴" && !r.history && !r.trash),
     [routines],
   );
+
+  const hasBelowDivider = shownPast.length + shownCompleted.length > 0;
 
   return (
     <aside
@@ -196,23 +174,27 @@ export function MonthSidePanel({
           <p className="mt-2 text-[calc(13px*var(--fs))] text-ink-400">이번 달 마감이 없습니다.</p>
         ) : (
           <ul className="mt-2 divide-y divide-paper-200/70">
-            {shownUpcoming.map((item) => renderDdayRow(item, false))}
-            {shownPast.length > 0 ? (
+            {shownUpcoming.map((item) => renderDdayRow(item, item.done ? "completed" : "upcoming"))}
+            {hasBelowDivider ? (
               <li
                 aria-hidden="true"
                 data-dday-past-divider="true"
                 className="flex items-center gap-2 py-1.5"
               >
                 <span className="h-px flex-1 bg-paper-300/70" />
-                <span className="flex-none text-[11.5px] font-medium text-ink-400">지난 디데이 · {ddayItems.past.length}</span>
+                <span className="flex-none text-[calc(11.5px*var(--fs))] font-medium text-ink-400">
+                  지난 디데이 · {ddayItems.past.length}
+                  {ddayItems.completed.length > 0 ? ` · 완료 ${ddayItems.completed.length}` : ""}
+                </span>
                 <span className="h-px flex-1 bg-paper-300/70" />
               </li>
             ) : null}
-            {shownPast.map((item) => renderDdayRow(item, true))}
+            {shownPast.map((item) => renderDdayRow(item, "past"))}
+            {shownCompleted.map((item) => renderDdayRow(item, "completed"))}
           </ul>
         )}
         {totalDdayCount > shownCount ? (
-          <p className="mt-1.5 text-[11.5px] text-ink-400">
+          <p className="mt-1.5 text-[calc(11.5px*var(--fs))] text-ink-400">
             외{" "}
             {onViewAllDday ? (
               <button
@@ -266,7 +248,7 @@ export function MonthSidePanel({
                       <span className="truncate text-[calc(13px*var(--fs))] font-medium text-ink-700">
                         {routine.title}
                       </span>
-                      <span className="flex-none text-[11.5px] tabular-nums text-ink-500">
+                      <span className="flex-none text-[calc(11.5px*var(--fs))] tabular-nums text-ink-500">
                         {doneDays}/{totalDays}일
                       </span>
                     </div>

@@ -432,7 +432,7 @@ export function MonthView({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="grid flex-none grid-cols-7 border-b border-[#cbd5e1]">
+      <div className="grid flex-none grid-cols-7 border-b border-line">
         {weekdays.map((label, index) => {
           const dow = weekStartsOn === 1 ? (index + 1) % 7 : index;
           return (
@@ -508,7 +508,7 @@ export function MonthView({
                   if (target.closest("[data-month-item]") || target.closest("[data-day-num]") || target.closest("[data-month-more]")) return;
                   onSelectWeek(weekStartDay);
                 }}
-                className="group/row relative flex min-h-0 flex-1 flex-col border-b border-[#cbd5e1] transition-colors last:border-b-0"
+                className="group/row relative flex min-h-0 flex-1 flex-col border-b border-line transition-colors last:border-b-0"
                 style={{ minHeight: cellMinHeight + barsHeight }}
               >
                 {/* 오늘 날짜 칸 강조 테두리 박스 — 날짜 숫자부터 항목 끝까지 한 번에 감쌉니다. */}
@@ -582,14 +582,14 @@ export function MonthView({
                         {lunar ? (
                           <span
                             data-lunar-label="true"
-                            className="min-w-0 truncate text-[calc(9.5px*var(--fs))] leading-none tabular-nums text-ink-400"
+                            className="min-w-0 break-all text-[calc(9.5px*var(--fs))] leading-none tabular-nums text-ink-400"
                           >
                             {lunar}
                           </span>
                         ) : null}
                         </span>
                         {holiday ? (
-                          <span className="ml-auto min-w-0 truncate text-right text-[calc(11px*var(--fs))] text-red-500 md:text-[calc(12px*var(--fs))]">
+                          <span className="ml-auto min-w-0 break-all text-right text-[calc(11px*var(--fs))] text-red-500 md:text-[calc(12px*var(--fs))]">
                             {holiday}
                           </span>
                         ) : null}
@@ -648,7 +648,7 @@ export function MonthView({
                             />
                           ) : null}
                           <span className={cn("flex min-w-0 flex-1 items-center gap-1", onResizeSpan && "pl-1.5")}>
-                            <span className="min-w-0 flex-1 truncate">
+                            <span className="min-w-0 flex-1 break-all">
                               {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
                               {segment.event.title}
                             </span>
@@ -660,7 +660,6 @@ export function MonthView({
                             />
                             <ReminderBell resource="calendar" targetId={segment.event.id} size={11} compact />
                           </span>
-                          {segment.cutEnd ? <span className="flex-none opacity-70">›</span> : null}
                           {onResizeSpan ? (
                             <span
                               role="separator"
@@ -697,7 +696,7 @@ export function MonthView({
                         onClick={() => openCell(day)}
                         style={{ paddingTop: (dayLanes[dayIndex] ?? 0) * LANE_PITCH }}
                         className={cn(
-                          "group relative min-h-0 overflow-hidden border-r border-[#cbd5e1] px-0.5 pb-1 last:border-r-0 md:px-2 md:pb-1",
+                          "group relative min-h-0 overflow-hidden border-r border-line px-0.5 pb-1 last:border-r-0 md:px-2 md:pb-1",
                           !inMonth && "bg-paper-200/25",
                         )}
                       >
@@ -737,7 +736,9 @@ export function MonthView({
                                     setCtxMenu({ kind: "event", item: item.event, x: event.clientX, y: event.clientY });
                                   }}
                                   className={cn(
+                                    /* A135(#4): 좁은 칸(narrow)에서는 제목이 한 줄 폭을 다 쓰고 배지·종은 아래 줄로 내려 글자가 최대한 차도록. */
                                     "flex w-full items-start gap-1 rounded px-0.5 py-[1px] text-left text-[calc(13px*var(--fs))] leading-[1.3] text-ink-900 transition md:px-1 md:text-[calc(14px*var(--fs))] md:leading-[1.35]",
+                                    narrow && "flex-wrap",
                                     item.event.canceled && "line-through opacity-50",
                                     /* A34: 완료한 일정도 할 일처럼 제목에 줄을 긋습니다. */
                                     item.event.done && "line-through opacity-60",
@@ -756,7 +757,9 @@ export function MonthView({
                                       {formatClock(item.event.startTime)}
                                     </span>
                                   ) : null}
-                                  <span className="min-w-0 line-clamp-2 text-ink-900 md:line-clamp-1">{item.event.title}</span>
+                                  <span className={cn("min-w-0 break-all text-ink-900", narrow ? "flex-1 basis-[calc(100%-0.9rem)]" : "line-clamp-2")}>
+                                    {item.event.title}
+                                  </span>
                                   <DdayPillIf
                                     badge={eventBadge}
                                     kind="event"
@@ -771,7 +774,7 @@ export function MonthView({
                             const taskColor = toneForTask(item.task);
                             const owner = item.task.projectIds[0] ? projectById.get(item.task.projectIds[0]!) : undefined;
                             /* A19: 네모 배경 대신 프로젝트 색 밑줄 하나 — 프로젝트가 없으면 옅은 회색. */
-                            const underline = owner ? pastelOf(owner.id).line : "#94a3b8";
+                            const underline = owner ? pastelOf(owner.id).line : "rgb(var(--c-ink-300))";
                             const taskTip = item.task.startTime
                               ? `${formatClock(item.task.startTime)} ${item.task.title}`
                               : item.task.title;
@@ -785,7 +788,11 @@ export function MonthView({
                                 data-drop-group={dayItemGroup(item)}
                                 data-drop-day={day}
                                 onPointerDown={(pointerEvent) => startItemDrag(pointerEvent, item, day)}
-                                className="flex min-h-[1rem] w-full items-center gap-[1px] px-0.5 py-[1px] md:min-h-[1.05rem] md:gap-1 md:px-1"
+                                /* A135(#4): 좁은 칸에서는 제목이 한 줄 폭을 다 쓰고 디데이 배지는 아래 줄로 — 글자가 최대한 차도록. */
+                                className={cn(
+                                  "flex min-h-[1rem] w-full items-center gap-[1px] px-0.5 py-[1px] md:min-h-[1.05rem] md:gap-1 md:px-1",
+                                  narrow && "flex-wrap",
+                                )}
                               >
                                 <button
                                   type="button"
@@ -847,6 +854,7 @@ export function MonthView({
                                   }}
                                   className={cn(
                                     "flex min-w-0 flex-1 items-center gap-0.5 rounded px-0.5 text-left text-[calc(13px*var(--fs))] leading-[1.35] text-ink-900 transition md:text-[calc(14px*var(--fs))] md:leading-[1.45]",
+                                    narrow && "min-w-[calc(100%-0.95rem)]",
                                     taskDone && "text-ink-400 line-through",
                                   )}
                                   style={
@@ -857,7 +865,7 @@ export function MonthView({
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
                                   <span
-                                    className="min-w-0 truncate px-0.5"
+                                    className={cn("min-w-0 break-all px-0.5", !narrow && "line-clamp-2")}
                                     style={{
                                       background: `linear-gradient(transparent 62%, color-mix(in srgb, ${underline} ${taskDone ? 22 : 52}%, transparent) 62%)`,
                                     }}
@@ -925,7 +933,7 @@ export function MonthView({
                                 openCell(day);
                               }}
                               aria-label={`${formatShort(day)} 할 일 ${hiddenTaskCount}개 — 눌러서 그 날 목록 열기`}
-                              className="block w-full truncate whitespace-nowrap px-0.5 text-left text-[calc(11.5px*var(--fs))] leading-tight text-ink-300 hover:text-ink-500 md:px-1 md:text-[calc(13px*var(--fs))]"
+                              className="block w-full break-all px-0.5 text-left text-[calc(11.5px*var(--fs))] leading-tight text-ink-300 hover:text-ink-500 md:px-1 md:text-[calc(13px*var(--fs))]"
                             >
                               할 일 {hiddenTaskCount}개
                             </button>
@@ -951,7 +959,6 @@ export function MonthView({
                     className="pointer-events-none absolute right-1 top-1 z-20 hidden items-center gap-0.5 rounded-full border border-paper-300 bg-white/95 px-1.5 py-[1px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.3] text-ink-500 opacity-0 shadow-sm transition hover:border-ink-900 hover:text-ink-900 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 lg:flex"
                   >
                     이 주 보기
-                    <span aria-hidden>›</span>
                   </button>
                 ) : null}
               </div>
@@ -1056,7 +1063,7 @@ export function RoutineHeat({
 
   return (
     /* A121: 이번 달 루틴 미니 달력 — 패딩·칸 높이·글자를 줄여 스크롤 없이 더 많은 루틴이 한눈에 들어옵니다(테두리 1px 유지). */
-    <div data-routine-heat={routine.id} className="rounded-2xl border border-[#cbd5e1] p-2">
+    <div data-routine-heat={routine.id} className="rounded-2xl border border-line p-2">
       <header className="flex items-start justify-between gap-1.5">
         <div className="flex min-w-0 items-center gap-1">
           <span className={cn("flex h-4 w-4 flex-none items-center justify-center rounded text-[calc(11px*var(--fs))]", tone.soft, tone.text)}>루</span>

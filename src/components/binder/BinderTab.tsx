@@ -918,7 +918,7 @@ function DiaryRow({
         dow === 6 && "bg-sky-50/70",
         dow === 0 && "bg-rose-50/70",
         isToday && (dow === 6 ? "bg-sky-100/70" : dow === 0 ? "bg-rose-100/70" : "bg-paper-200/40"),
-        writing && "bg-white shadow-[inset_0_0_0_1px_#94a3b8]",
+        writing && "bg-white shadow-[inset_0_0_0_1px_rgb(var(--c-line-strong))]",
       )}
       style={{
         gridTemplateColumns: "3.6rem minmax(0,1fr)",
@@ -1119,7 +1119,7 @@ function DiaryRow({
               tone: "danger",
               dividerBefore: true,
               onClick: () => {
-                if (!window.confirm(`‘${entry.title || `${formatShort(day)} 일기`}’를 휴지통으로 삭제할까요?`)) return;
+                /* A135(W-09): 브라우저 확인창(confirm) 제거 — 삭제 직후 4초 되돌리기 토스트로 되돌립니다. */
                 void remove("binder", entry.id);
               },
             },
@@ -1941,7 +1941,7 @@ function NotesView({
                   tone: "danger" as const,
                   dividerBefore: true,
                   onClick: () => {
-                    if (!window.confirm(`‘${noteCtxMenu.note.title}’ 노트를 휴지통으로 삭제할까요?`)) return;
+                    /* A135(W-09): 브라우저 확인창(confirm) 제거 — 삭제 직후 4초 되돌리기 토스트로 되돌립니다. */
                     void remove("binder", noteCtxMenu.note.id);
                   },
                 },

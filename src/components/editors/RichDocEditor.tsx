@@ -353,6 +353,13 @@ export function RichDocEditor({
   const [blockMenuOpen, setBlockMenuOpen] = useState(false);
   /** A126: `/` 슬래시 메뉴 — 지금 친 블록과 검색어, 키보드로 고른 항목 번호 */
   const [slash, setSlash] = useState<{ blockId: string; query: string; index: number } | null>(null);
+  /**
+   * A135(W-09): 인라인 링크 입력 팝오버 — 예전 브라우저 prompt 대화상자 대신 툴바 아래 입력 줄에서
+   * 주소를 넣고 Enter 또는 `넣기` 로 링크를 겁니다(빈 값·`링크 풀기` 로 기존 링크를 풉니다).
+   */
+  const [linkPopover, setLinkPopover] = useState<{ value: string; hasExisting: boolean } | null>(null);
+  const linkRangeRef = useRef<Range | null>(null);
+  const linkExistingRef = useRef<HTMLAnchorElement | null>(null);
   const promptingRef = useRef(false);
   const nodes = useRef<Map<string, HTMLDivElement | null>>(new Map());
   const pendingCaret = useRef<{ id: string; offset: number | null } | null>(null);
@@ -422,13 +429,14 @@ export function RichDocEditor({
    * 주소를 고쳐 다시 걸 수 있으며, 선택한 글자가 URL 이면 그 주소를 미리 채웁니다.
    * 빈 값으로 확인하면 기존 링크를 풉니다.
    */
-  const addLink = () => {
+  const openLinkPopover = () => {
     const selection = window.getSelection();
     const node = activeId ? nodes.current.get(activeId) : null;
     let existing: HTMLAnchorElement | null = null;
     let selectedText = "";
     if (selection && selection.rangeCount > 0) {
       selectedText = selection.toString().trim();
+      linkRangeRef.current = selection.getRangeAt(0).cloneRange();
       if (selection.anchorNode) {
         const anchorEl =
           selection.anchorNode.nodeType === 1
@@ -440,16 +448,45 @@ export function RichDocEditor({
           if (!selectedText) selectedText = (found.textContent ?? "").trim();
         }
       }
+    } else {
+      linkRangeRef.current = null;
     }
     const initial = existing
       ? sanitizeHref(existing.getAttribute("href")) ?? existing.getAttribute("href") ?? "https://"
       : isUrlLike(selectedText)
         ? normalizeUrlInput(selectedText) ?? "https://"
         : "https://";
-    promptingRef.current = true;
-    const raw = window.prompt("링크 주소를 넣어 주세요 (비우고 확인하면 링크를 풉니다)", initial);
-    promptingRef.current = false;
-    if (raw === null || !activeId || !node) return;
+    linkExistingRef.current = existing;
+    setLinkPopover({ value: initial, hasExisting: !!existing });
+  };
+
+  const closeLinkPopover = () => {
+    setLinkPopover(null);
+    linkExistingRef.current = null;
+    linkRangeRef.current = null;
+  };
+
+  /** 팝오버의 주소로 링크를 겁니다(빈 값이면 기존 링크를 풉니다). `rawOverride` 는 `링크 풀기` 용. */
+  const applyLinkValue = (rawOverride?: string) => {
+    if (!linkPopover && rawOverride === undefined) return;
+    const raw = rawOverride !== undefined ? rawOverride : (linkPopover?.value ?? "");
+    const existing = linkExistingRef.current;
+    const node = activeId ? nodes.current.get(activeId) : null;
+    const selection = window.getSelection();
+    /* 팝오버 입력칸으로 포커스가 옮겨 가 선택이 풀렸을 수 있어, 열 때 기억한 범위를 되살립니다. */
+    if (selection && linkRangeRef.current) {
+      selection.removeAllRanges();
+      selection.addRange(linkRangeRef.current.cloneRange());
+    }
+    setLinkPopover(null);
+    linkExistingRef.current = null;
+    const hadRange = linkRangeRef.current;
+    linkRangeRef.current = null;
+    if (!raw && !existing) {
+      if (hadRange && selection) selection.removeAllRanges();
+      return;
+    }
+    if (!activeId || !node) return;
     const cleaned = raw.trim();
     const href = cleaned && cleaned !== "https://" ? normalizeUrlInput(cleaned) : null;
     if (!cleaned || cleaned === "https://") {
@@ -854,7 +891,7 @@ export function RichDocEditor({
             <ToolButton label="취소선" onClick={() => command("strikeThrough")} active={false} strike compact>
               S
             </ToolButton>
-            <ToolButton label="링크" onClick={addLink} active={false} compact>
+            <ToolButton label="링크" onClick={openLinkPopover} active={false} compact>
               🔗
             </ToolButton>
           </div>
@@ -1037,7 +1074,7 @@ export function RichDocEditor({
           <ToolButton label="코드" onClick={toggleCode} active={false} compact={compact}>
             <span className="font-mono text-[0.82em]">&lt;/&gt;</span>
           </ToolButton>
-          <ToolButton label="링크" onClick={addLink} active={false} compact={compact}>
+          <ToolButton label="링크" onClick={openLinkPopover} active={false} compact={compact}>
             🔗
           </ToolButton>
           <ToolButton label="서식 지우기" onClick={() => command("removeFormat")} active={false} compact={compact}>
@@ -1137,6 +1174,69 @@ export function RichDocEditor({
         ) : null}
       </div>
       )
+      ) : null}
+
+      {/* A135(W-09): 인라인 링크 입력 팝오버 — 툴바 아래 한 줄 */}
+      {linkPopover ? (
+        <div
+          data-doc-link-popover="true"
+          className="mb-1.5 flex flex-wrap items-center gap-1 rounded-xl border border-paper-300 bg-white px-1.5 py-2 shadow-soft"
+        >
+          <input
+            autoFocus
+            data-doc-link-input="true"
+            type="url"
+            inputMode="url"
+            aria-label="링크 주소"
+            placeholder="https://"
+            value={linkPopover.value}
+            onChange={(event) => {
+              const value = event.target.value;
+              setLinkPopover((prev) => (prev ? { ...prev, value } : prev));
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+                applyLinkValue();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                closeLinkPopover();
+              }
+            }}
+            className="h-8 min-w-[9rem] flex-1 rounded-lg border-2 border-paper-300 bg-white px-2 py-1 text-[calc(13.5px*var(--fs))] text-ink-900 outline-none focus:border-ink-500"
+          />
+          <button
+            type="button"
+            data-doc-link-apply="true"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => applyLinkValue()}
+            className="btn-primary btn-xs flex-none whitespace-nowrap"
+          >
+            넣기
+          </button>
+          {linkPopover.hasExisting ? (
+            <button
+              type="button"
+              data-doc-link-remove="true"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => applyLinkValue("")}
+              className="btn-outline btn-xs flex-none whitespace-nowrap"
+            >
+              링크 풀기
+            </button>
+          ) : null}
+          <button
+            type="button"
+            data-doc-link-cancel="true"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={closeLinkPopover}
+            className="btn-outline btn-xs flex-none whitespace-nowrap"
+          >
+            취소
+          </button>
+        </div>
       ) : null}
 
       {/* 블록 */}

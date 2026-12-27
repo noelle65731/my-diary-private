@@ -576,7 +576,7 @@ export function ProjectDrawer({
                 setDrawerView((cur) => (cur === "list" ? "week" : "list"));
               }}
               className={cn(
-                "flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                "flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold transition",
                 drawerView !== "list"
                   ? "border-blue-600 bg-blue-600 text-white"
                   : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
@@ -598,7 +598,7 @@ export function ProjectDrawer({
                 setDrawerView((cur) => (cur === "list" ? "week" : "list"));
               }}
               className={cn(
-                "flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition",
+                "flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold transition",
                 drawerView !== "list"
                   ? "border-blue-600 bg-blue-600 text-white"
                   : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",

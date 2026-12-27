@@ -113,12 +113,17 @@ export function recurrenceSpanHint(frequency: RecurrenceFrequency): string {
   return frequency === "none" ? "" : "종료일 비우면 3개월치 생성";
 }
 
-/** 시작 시각(`HH:MM`)에 1시간을 더한 종료 시각 제안 */
+/**
+ * 시작 시각(`HH:MM`)에 1시간을 더한 종료 시각 제안.
+ * A135(W-15): 23시대(23:xx + 1시간)는 같은 날 24시가 없어 예전에는 23:30 → "23:30"(시작=종료)이 됐습니다 —
+ * 하루 끝 시각 `23:59` 로 보정합니다(A127 무회귀: 종료 시각 자동 입력은 여전히 사용자가 누를 때만).
+ */
 export function plusOneHour(hhmm: string): string {
   const [hStr, mStr] = hhmm.split(":");
   const h = Number(hStr);
   const m = Number(mStr);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return "";
+  if (h >= 23) return "23:59";
   const nextH = Math.min(23, h + 1);
   return `${String(nextH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }

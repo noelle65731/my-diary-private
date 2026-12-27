@@ -53,6 +53,20 @@ export const JSON_END = "\n```";
 
 const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
+/** A135(W-14): UTC 타임스탬프(ISO)를 Asia/Seoul 기준 날짜 "YYYY-MM-DD" 로 자릅니다. */
+export function kstDayOf(timestamp: string | null | undefined): string {
+  if (!timestamp) return "";
+  const at = new Date(timestamp);
+  if (Number.isNaN(at.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
+  return parts.slice(0, 10);
+}
+
 /** 현재 시각을 Asia/Seoul 기준 "YYYY-MM-DDTHH:MM" 으로. */
 export function nowKST(): string {
   const parts = new Intl.DateTimeFormat("sv-SE", {

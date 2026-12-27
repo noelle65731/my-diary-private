@@ -128,7 +128,7 @@ export function PostponeModal({ open, onClose }: { open: boolean; onClose: () =>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               {task.status === "진행 중" ? (
-                <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1 py-[1px] text-[11px] font-semibold text-sky-700">
+                <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1 py-[1px] text-[calc(11px*var(--fs))] font-semibold text-sky-700">
                   <PlayTriIcon size={8} /> 진행 중
                 </span>
               ) : null}

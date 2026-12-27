@@ -170,8 +170,9 @@ export function SettingsDialog() {
               <div data-theme-options="true">
                 <div className="mb-2 flex items-baseline justify-between">
                   <p className="text-[calc(15px*var(--fs))] font-medium text-ink-800">색감 테마</p>
-                  <span className="text-[calc(14px*var(--fs))] text-ink-400">
-                    {THEME_OPTIONS.find((option) => option.value === settings.theme)?.label}
+                  <span className="text-[calc(14px*var(--fs))] text-ink-400" data-theme-label="true">
+                    {/* A135(W-04): 예전 톤 값(tone·sage·mono)으로 저장된 설정도 빈칸 대신 비비드로 보여 줍니다. */}
+                    {THEME_OPTIONS.find((option) => option.value === settings.theme)?.label ?? THEME_OPTIONS[0]?.label}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

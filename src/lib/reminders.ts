@@ -1,6 +1,7 @@
 import { addDaysISO, todayISO } from "./date";
 import {
   chunkText,
+  kstDayOf,
   nowKST,
   serializeReminderState,
   type ReminderItem,
@@ -27,8 +28,8 @@ export type {
   StoredPushSubscription,
 } from "./push-schedule";
 
-export const REMINDERS_PAGE_TITLE = "[알림목록]";
-export const PUSH_SUBS_PAGE_TITLE = "[푸시구독]";
+/* A135: 시스템 페이지 제목 상수는 `lib/system-pages.ts` 한 곳에서 관리하고 여기서 다시 내보냅니다. */
+export { REMINDERS_PAGE_TITLE, PUSH_SUBS_PAGE_TITLE } from "./system-pages";
 
 /** Add minutes to a "YYYY-MM-DDTHH:MM" KST string. */
 export function addMinutesKST(isoLocal: string, minutes: number): string {
@@ -206,7 +207,8 @@ export function serializeStateBody(state: ReminderState): string {
 export function serializePushSubsBody(subs: StoredPushSubscription[]): string {
   const lines: string[] = [
     `# 푸시 알림 등록 기기 (${subs.length}대)`,
-    ...subs.map((s, i) => `- ${i + 1}. ${s.deviceLabel ?? "기기"} (${s.createdAt.slice(0, 10)})`),
+    /* A135(W-14): 날짜는 KST 기준 — 예전에는 UTC 로 잘려 한국 새벽 0~8시에 어제 날짜가 찍혔습니다. */
+    ...subs.map((s, i) => `- ${i + 1}. ${s.deviceLabel ?? "기기"} (${kstDayOf(s.createdAt) || nowKST().slice(0, 10)})`),
   ];
   lines.push("", "---", "", ...chunkText(JSON.stringify(subs)));
   return lines.join("\n");

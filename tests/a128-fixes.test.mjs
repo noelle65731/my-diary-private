@@ -54,11 +54,12 @@ test("B1 소스(A129 개선 계약): 하단 탭 예약 폭 7.5rem(389px 이하 7
 });
 
 test("B1 소스(A129 개선 계약): 모바일 탭 글자 13.5px·배지 11.5px·px 3px, 오른쪽 버튼 모바일 h-8 w-8", () => {
+  /* A135(#3): 모바일 탭 14px·py-2·410px+ 15.5px 로 확대(예약 폭 7.5rem 은 그대로) */
   ok(
-    shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-[3px] py-1.5 text-[calc(13.5px*var(--fs))] max-[389px]:px-[2px] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5"),
-    "모바일 탭 13.5px·px 3px, sm/md 유지",
+    shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-1 py-2 text-[calc(14px*var(--fs))] max-[389px]:px-[3px] min-[410px]:text-[calc(15.5px*var(--fs))] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"),
+    "모바일 탭 14px·410px+ 15.5px·py-2, sm/md 유지",
   );
-  ok(shell.includes("items-center justify-start gap-0 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0"), "모바일 탭 간격 gap-0, sm/md 유지");
+  ok(shell.includes("items-center justify-start gap-0.5 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0"), "모바일 탭 간격 gap-0.5, sm/md 유지");
   ok(shell.includes("text-[calc(11.5px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]"), "프로젝트 수 배지 모바일 11.5px");
   ok(shell.includes('inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-[calc(14px*var(--fs))] font-semibold shadow-soft transition active:scale-95 md:h-9 md:w-auto md:px-3.5'), "집중 타이머 모바일 30px(h-8 w-8)");
   ok(shell.includes('relative inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-paper-300 bg-white text-ink-700 shadow-soft transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900 active:scale-95 md:h-9 md:w-auto md:px-3.5'), "알림 모바일 30px(h-8 w-8)");

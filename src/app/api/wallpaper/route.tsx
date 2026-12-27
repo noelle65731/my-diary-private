@@ -6,6 +6,7 @@ import { hasNotionToken, queryDatabase } from "@/lib/notion";
 import { mapCalendar, mapRoutine, mapTask } from "@/lib/notion-map";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { addDaysISO, startOfWeekISO, weekDays } from "@/lib/date";
+import { monthGridLength } from "@/lib/month-grid";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -217,14 +218,8 @@ function renderMonthMode(
   const monthStart = startOfWeekISO(firstOfMonth, weekStart);
   const thisWeekStart = startOfWeekISO(today, weekStart);
 
-  // Smart row count: 1 week (weekOnly) / 4 weeks (28 days) if month fits / 5 weeks (35 days)
-  let totalDays = 35;
-  if (weekOnly) {
-    totalDays = 7;
-  } else {
-    const day29 = addDaysISO(monthStart, 28);
-    if (day29.slice(0, 7) !== today.slice(0, 7)) totalDays = 28;
-  }
+  // Smart row count: 1 week (weekOnly) / 5 weeks (35 days) if month fits / 6 weeks (42 days) — A135(W-01): 6주 달 월말 잘림 수정
+  const totalDays = weekOnly ? 7 : monthGridLength(monthStart, today.slice(0, 7));
   const gridStart = weekOnly ? thisWeekStart : monthStart;
   const days = Array.from({ length: totalDays }, (_, i) => addDaysISO(gridStart, i));
   const headers = weekStart === 1 ? ["월", "화", "수", "목", "금", "토", "일"] : ["일", "월", "화", "수", "목", "금", "토"];
@@ -243,7 +238,7 @@ function renderMonthMode(
     const end = e.endDate && e.endDate > e.date ? e.endDate : e.date;
     let cur = e.date;
     let guard = 0;
-    while (cur <= end && guard < 35) {
+    while (cur <= end && guard < 42) {
       if (cur >= firstDay && cur <= lastDay) {
         push(cur, { title: e.title, color: colorForCategory(e.category, p), done: e.done });
       }
@@ -623,7 +618,8 @@ function renderSplitMode(
 
   const firstOfMonth = `${today.slice(0, 7)}-01`;
   const gridStart = startOfWeekISO(firstOfMonth, weekStart);
-  const days = Array.from({ length: 35 }, (_, i) => addDaysISO(gridStart, i));
+  /* A135(W-01): 6주 달(42칸)도 월말까지 표시 — 예전에는 항상 35칸이라 잘렸습니다. */
+  const days = Array.from({ length: monthGridLength(gridStart, today.slice(0, 7)) }, (_, i) => addDaysISO(gridStart, i));
   const headers = weekStart === 1 ? ["월", "화", "수", "목", "금", "토", "일"] : ["일", "월", "화", "수", "목", "금", "토"];
 
   const busyDays = new Set<string>();

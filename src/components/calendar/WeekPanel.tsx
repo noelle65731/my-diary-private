@@ -5,6 +5,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { addDaysISO, diffDays, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { useTodayISO } from "@/lib/use-today";
 import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, taskDdayTarget } from "@/lib/dday";
+import { buildDdayDrawer, DRAWER_DONE_BADGE } from "@/lib/dday-drawer";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { isClosedTask } from "@/lib/order";
@@ -335,6 +336,16 @@ export function WeekPanel({
   const [deferCounts, setDeferCounts] = useState<Record<string, number>>({});
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const today = useTodayISO();
+  /**
+   * A135(#1 · W-22): 월간 서랍(MonthSidePanel)과 같은 공용 기준(`buildDdayDrawer`)으로 이번 주 범위의
+   * 마감일이 있는 **완료된 할 일**(취소 제외)을 모읍니다 — 아래 구분선(`완료`) 뒤에 흐린 색 +
+   * 체크 표시 + 취소선 + 배지 `완료`로 보여 줍니다.
+   */
+  const weekDrawer = useMemo(
+    () => buildDdayDrawer(tasks, events, { from: weekStart, to: weekEnd }, today),
+    [events, tasks, today, weekEnd, weekStart],
+  );
+  const completedThisWeek = weekDrawer.completed;
 
   useEffect(() => {
     try {
@@ -551,7 +562,7 @@ export function WeekPanel({
                 });
               }}
               className={cn(
-                "whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium transition",
+                "whitespace-nowrap rounded-full border px-2 py-0.5 text-[calc(11px*var(--fs))] font-medium transition",
                 selectMode ? "border-ink-900 bg-paper-200 text-ink-900" : "border-paper-300 bg-white text-ink-600 hover:border-ink-400",
               )}
             >
@@ -567,7 +578,7 @@ export function WeekPanel({
                     today,
                   );
                 }}
-                className="whitespace-nowrap rounded-full bg-ink-900 px-2 py-0.5 text-[11px] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+                className="whitespace-nowrap rounded-full bg-ink-900 px-2 py-0.5 text-[calc(11px*var(--fs))] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
               >
                 {bulkMoving ? "이동 중…" : "모두 오늘로"}
               </button>
@@ -638,7 +649,7 @@ export function WeekPanel({
                           </button>
                           {deferCount > 0 && settings.showDeferCount ? (
                             <span
-                              className="flex-none whitespace-nowrap rounded-full bg-paper-200 px-1.5 py-[1px] text-[10.5px] font-medium tabular-nums text-ink-500"
+                              className="flex-none whitespace-nowrap rounded-full bg-paper-200 px-1.5 py-[1px] text-[calc(10.5px*var(--fs))] font-medium tabular-nums text-ink-500"
                               title={`${deferCount}번 미뤘어요`}
                             >
                               {deferCount}회
@@ -702,7 +713,7 @@ export function WeekPanel({
                                 onMoveTask(task.id, target);
                                 incrementDeferCount([task.id]);
                               }}
-                              className="h-5 w-[3.4rem] flex-none appearance-none rounded-full border border-paper-300 bg-white px-1 text-center text-[10.5px] font-medium text-ink-600 transition hover:border-ink-500"
+                              className="h-5 w-[3.4rem] flex-none appearance-none rounded-full border border-paper-300 bg-white px-1 text-center text-[calc(10.5px*var(--fs))] font-medium text-ink-600 transition hover:border-ink-500"
                             >
                               <option value="">옮기기</option>
                               <option value="today">오늘</option>
@@ -720,7 +731,7 @@ export function WeekPanel({
                               type="date"
                               value={customMoveDate}
                               onChange={(event) => setCustomMoveDate(event.target.value)}
-                              className="input h-7 flex-1 text-[12px] tabular-nums"
+                              className="input h-7 flex-1 text-[calc(12px*var(--fs))] tabular-nums"
                             />
                             <button
                               type="button"
@@ -758,7 +769,7 @@ export function WeekPanel({
                         type="button"
                         disabled={bulkMoving || selectedOverdue.length === 0}
                         onClick={() => void moveManyTasks(selectedOverdue, today)}
-                        className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[11.5px] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
+                        className="rounded-full bg-ink-900 px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-white transition hover:bg-ink-800 disabled:opacity-40"
                       >
                         오늘로
                       </button>
@@ -766,7 +777,7 @@ export function WeekPanel({
                         type="button"
                         disabled={bulkMoving || selectedOverdue.length === 0}
                         onClick={() => void moveManyTasks(selectedOverdue, addDaysISO(today, 1))}
-                        className="rounded-full border border-paper-300 bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-ink-700 transition hover:border-ink-500 disabled:opacity-40"
+                        className="rounded-full border border-paper-300 bg-white px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-ink-700 transition hover:border-ink-500 disabled:opacity-40"
                       >
                         내일
                       </button>
@@ -778,7 +789,7 @@ export function WeekPanel({
                           setBulkDateOpen((cur) => !cur);
                         }}
                         className={cn(
-                          "rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition disabled:opacity-40",
+                          "rounded-full border px-2.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium transition disabled:opacity-40",
                           bulkDateOpen ? "border-ink-900 bg-ink-900 text-white" : "border-paper-300 bg-white text-ink-700 hover:border-ink-500",
                         )}
                       >
@@ -791,7 +802,7 @@ export function WeekPanel({
                           type="date"
                           value={bulkMoveDate}
                           onChange={(event) => setBulkMoveDate(event.target.value)}
-                          className="input h-7 flex-1 text-[12px] tabular-nums"
+                          className="input h-7 flex-1 text-[calc(12px*var(--fs))] tabular-nums"
                         />
                         <button
                           type="button"
@@ -832,7 +843,7 @@ export function WeekPanel({
           ‘긴급·중요’ 할 일과 이번 주 마감이 모여요.
         </p>
 
-        {favorites.length === 0 ? (
+        {favorites.length === 0 && completedThisWeek.length === 0 ? (
           <p className="mt-1 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">아직 없습니다.</p>
         ) : (
           <ul
@@ -855,7 +866,7 @@ export function WeekPanel({
                     ? taskDdayTarget(item as ProjectTask)
                     : "";
               const ddayDelta = ddayTarget ? diffDays(ddayTarget, today) : null;
-              /* A129: 캘린더 디데이 배지와 같은 글자·색 톤(좁은 알약이라 오늘은 `오늘`). */
+              /* A129/A134/A135: 캘린더 디데이 배지와 같은 글자·색 톤(좁은 칸에서도 당일은 `D-day` 로 통일). */
               const ddayLabelText = ddayDelta === null ? null : ddayLabel(ddayDelta, kind, { compact: true });
               const ddayToneKey = ddayDelta === null ? null : ddayTone(ddayDelta);
               /* A112: 괄호 없이 "12/26 토" 형식 */
@@ -876,7 +887,7 @@ export function WeekPanel({
                       data-dday-text={ddayLabelText}
                       className={cn(
                         /* A134: `D-day`가 줄바꿈·잘림 없이 알약 안에 균일하게 들어가도록 최소 폭 확보. */
-                        "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[10.5px] font-semibold tabular-nums",
+                        "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[calc(10.5px*var(--fs))] font-semibold tabular-nums",
                         DDAY_BADGE_CLASS[ddayToneKey],
                       )}
                     >
@@ -927,6 +938,70 @@ export function WeekPanel({
                 </li>
               );
             })}
+            {completedThisWeek.length > 0 ? (
+              <>
+                <li
+                  aria-hidden="true"
+                  data-week-done-divider="true"
+                  className="flex items-center gap-2 py-1"
+                >
+                  <span className="h-px flex-1 bg-paper-300/70" />
+                  <span className="flex-none text-[calc(11.5px*var(--fs))] font-medium text-ink-400">완료 · {completedThisWeek.length}</span>
+                  <span className="h-px flex-1 bg-paper-300/70" />
+                </li>
+                {completedThisWeek.map((entry) => {
+                  const task = tasks.find((candidate) => candidate.id === entry.id);
+                  if (!task) return null;
+                  const period = taskPeriodLabel(task, { weekday: true });
+                  return (
+                    <li
+                      key={`done-${entry.kind}-${entry.id}`}
+                      data-week-favorite-done={task.id}
+                      data-dday-state="completed"
+                      data-dday-done="true"
+                      className="flex items-center gap-1.5 py-[4px]"
+                    >
+                      <span
+                        data-dday-tone={DRAWER_DONE_BADGE.tone}
+                        data-dday-text={DRAWER_DONE_BADGE.text}
+                        className={cn(
+                          "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[calc(10.5px*var(--fs))] font-semibold tabular-nums",
+                          DDAY_BADGE_CLASS[DRAWER_DONE_BADGE.tone],
+                        )}
+                      >
+                        {DRAWER_DONE_BADGE.text}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onToggleTask(task)}
+                        aria-label="완료 해제"
+                        aria-pressed={true}
+                        className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-900 bg-ink-900 text-white transition"
+                      >
+                        <CheckIcon size={9} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenTask(entry.id)}
+                        className="min-w-0 flex-1 truncate text-left text-[calc(14.5px*var(--fs))] leading-[1.3] text-ink-400 transition hover:text-ink-600"
+                      >
+                        {entry.title}
+                      </button>
+                      {period ? (
+                        <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-300">
+                          <DateStampText
+                            text={period}
+                            iso={task.due ?? task.date}
+                            showDday={false}
+                            isToday={false}
+                          />
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </>
+            ) : null}
           </ul>
         )}
 

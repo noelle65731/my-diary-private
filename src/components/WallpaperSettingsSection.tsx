@@ -91,7 +91,7 @@ export function WallpaperSettingsSection() {
             readOnly
             value={scriptCode}
             rows={8}
-            className="w-full rounded-xl border border-paper-300 bg-white p-2 font-mono text-[11px] text-ink-700"
+            className="w-full rounded-xl border border-paper-300 bg-white p-2 font-mono text-[calc(11px*var(--fs))] text-ink-700"
           />
         ) : null}
       </div>

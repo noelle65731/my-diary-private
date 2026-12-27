@@ -149,7 +149,7 @@ export function ReminderPresetsSettingsSection() {
                     disabled={index === 0}
                     onClick={() => movePreset(index, -1)}
                     aria-label="위로 이동"
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-paper-300 text-[12px] text-ink-600 transition hover:bg-paper-100 disabled:opacity-30"
+                    className="flex h-6 w-6 items-center justify-center rounded-md border border-paper-300 text-[calc(12px*var(--fs))] text-ink-600 transition hover:bg-paper-100 disabled:opacity-30"
                   >
                     ↑
                   </button>
@@ -158,7 +158,7 @@ export function ReminderPresetsSettingsSection() {
                     disabled={index === presets.length - 1}
                     onClick={() => movePreset(index, 1)}
                     aria-label="아래로 이동"
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-paper-300 text-[12px] text-ink-600 transition hover:bg-paper-100 disabled:opacity-30"
+                    className="flex h-6 w-6 items-center justify-center rounded-md border border-paper-300 text-[calc(12px*var(--fs))] text-ink-600 transition hover:bg-paper-100 disabled:opacity-30"
                   >
                     ↓
                   </button>

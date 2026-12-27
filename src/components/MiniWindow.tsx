@@ -527,7 +527,7 @@ export function MiniContent({
           }}
           className="flex cursor-pointer items-center gap-1.5"
         >
-          <span className="h-3.5 w-[3px] flex-none rounded-full" style={{ backgroundColor: vivid || "#64748b" }} />
+          <span className="h-3.5 w-[3px] flex-none rounded-full" style={{ backgroundColor: vivid || "rgb(var(--c-ink-500))" }} />
           {ev.startTime ? (
             <span className="flex-none text-[11px] font-bold tabular-nums" style={vivid ? { color: vivid } : undefined}>
               {formatClock(ev.startTime)}
@@ -538,7 +538,7 @@ export function MiniContent({
           </span>
           <span
             className="flex-none rounded px-1 py-[0.5px] text-[10px] font-medium"
-            style={{ backgroundColor: `color-mix(in srgb, ${vivid || "#94a3b8"} 16%, transparent)`, color: vivid || "#475569" }}
+            style={{ backgroundColor: `color-mix(in srgb, ${vivid || "rgb(var(--c-ink-400))"} 16%, transparent)`, color: vivid || "rgb(var(--c-ink-600))" }}
           >
             {ev.category}
           </span>
@@ -718,14 +718,14 @@ export function MiniContent({
                   setCtxMenu({ kind: "event", item: nextEvent.event, x: e.clientX, y: e.clientY });
                 }}
                 className="cursor-pointer rounded-xl border border-paper-300 bg-white px-3 py-2.5"
-                style={{ borderLeftWidth: 4, borderLeftColor: vivid || "#64748b" }}
+                style={{ borderLeftWidth: 4, borderLeftColor: vivid || "rgb(var(--c-ink-500))" }}
               >
                 <div className="flex items-center gap-1.5">
                   <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900">
                     {nextEvent.event.startTime ? `${formatClock(nextEvent.event.startTime)} ` : ""}
                     {nextEvent.event.title}
                   </span>
-                  <span className="flex-none rounded px-1.5 py-[1px] text-[10px] font-medium" style={{ backgroundColor: `color-mix(in srgb, ${vivid || "#94a3b8"} 16%, transparent)`, color: vivid || "#475569" }}>
+                  <span className="flex-none rounded px-1.5 py-[1px] text-[10px] font-medium" style={{ backgroundColor: `color-mix(in srgb, ${vivid || "rgb(var(--c-ink-400))"} 16%, transparent)`, color: vivid || "rgb(var(--c-ink-600))" }}>
                     {nextEvent.event.category}
                   </span>
                 </div>
@@ -797,8 +797,8 @@ export function MiniContent({
                         style={
                           !inProg
                             ? done
-                              ? { backgroundColor: projLine || "#111827", borderColor: projLine || "#111827" }
-                              : { borderColor: projLine || "#94a3b8" }
+                              ? { backgroundColor: projLine || "rgb(var(--c-ink-900))", borderColor: projLine || "rgb(var(--c-ink-900))" }
+                              : { borderColor: projLine || "rgb(var(--c-ink-300))" }
                             : undefined
                         }
                       >

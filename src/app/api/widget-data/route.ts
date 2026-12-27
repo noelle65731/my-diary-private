@@ -8,6 +8,8 @@ import { extractJsonFence } from "@/lib/reminders";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { addDaysISO, startOfWeekISO, weekDays } from "@/lib/date";
 import { holidayName } from "@/lib/holidays";
+import { findSystemPage, SETTINGS_PAGE_TITLE } from "@/lib/system-pages";
+import { monthGridLength } from "@/lib/month-grid";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,7 +80,8 @@ export async function GET(request: NextRequest) {
 
   // If weekStart was not explicitly passed, auto-read from hidden `[설정목록]` page!
   if (weekStartParam === null) {
-    const settingsPage = allCal.find((item) => !item.trash && item.title === "[설정목록]");
+    /* A135(C-01 · S-01): 공용 resolver — 최신 `updatedAt` 우선(중복이면 경고). */
+    const settingsPage = findSystemPage(allCal, SETTINGS_PAGE_TITLE).page;
     if (settingsPage) {
       try {
         const body = await readPageBody(settingsPage.id);
@@ -269,7 +272,8 @@ export async function GET(request: NextRequest) {
   // 4. Month grid (smart 4 or 5 weeks)
   const firstOfMonth = `${today.slice(0, 7)}-01`;
   const mStart = startOfWeekISO(firstOfMonth, weekStart);
-  const totalMonthDays = addDaysISO(mStart, 28).slice(0, 7) !== today.slice(0, 7) ? 28 : 35;
+  /* A135(W-01): 35번째 칸(index 34)까지 이번 달이면 5주(35칸), 아니면 6주(42칸) — 6주 달의 월말이 잘리지 않게. */
+  const totalMonthDays = monthGridLength(mStart, today.slice(0, 7));
   const mDays = Array.from({ length: totalMonthDays }, (_, i) => addDaysISO(mStart, i));
   const monthGrid = mDays.map((day) => {
     const items: { title: string; category: string; done: boolean }[] = [];

@@ -121,7 +121,7 @@ function ReminderRow({
           <span className="flex-1" />
         )}
         {triggered ? (
-          <span className="rounded bg-amber-100 px-1 text-[11px] text-amber-700">울림</span>
+          <span className="rounded bg-amber-100 px-1 text-[calc(11px*var(--fs))] text-amber-700">울림</span>
         ) : null}
         <button
           type="button"

@@ -69,9 +69,7 @@ export function CalendarItemContextMenu({
         active: task.status === opt.status,
         tone: opt.tone,
         onClick: () => {
-          if (opt.status === "취소" && task.status !== "취소") {
-            if (!window.confirm(`‘${task.title}’ 할 일을 취소 처리할까요?`)) return;
-          }
+          /* A135(W-09): 브라우저 확인창(confirm) 제거 — 취소도 4초 되돌리기 토스트로 되돌릴 수 있습니다(A122). */
           void update("projects", task.id, {
             status: opt.status,
             doneAt: opt.status === "완료" ? doneDateFor(task) : "",
@@ -112,7 +110,7 @@ export function CalendarItemContextMenu({
           active: cur === "canceled",
           tone: "warn",
           onClick: () => {
-            if (cur !== "canceled" && !window.confirm(`‘${ev.title}’ 일정을 취소 처리할까요?`)) return;
+            /* A135(W-09): 브라우저 확인창(confirm) 제거 — 취소도 되돌리기 토스트로 되돌립니다. */
             void update("calendar", ev.id, { done: false, canceled: true });
           },
         },
@@ -186,7 +184,7 @@ export function CalendarItemContextMenu({
       tone: "danger",
       dividerBefore: true,
       onClick: () => {
-        if (!window.confirm(`‘${item.title}’ 항목을 휴지통으로 삭제할까요?`)) return;
+        /* A135(W-09): 브라우저 확인창(confirm) 제거 — 삭제 직후 4초 되돌리기 토스트로 되돌립니다. */
         void remove(state.kind === "task" ? "projects" : "calendar", item.id);
       },
     },

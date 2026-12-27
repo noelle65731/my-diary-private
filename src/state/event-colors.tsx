@@ -196,7 +196,8 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
 
   const setColor = useCallback(
     (id: string, key: EventColorKey, options?: { skipHistory?: boolean }) => {
-      const prev: EventColorKey = colorsRef.current[id] ?? fromNotion.get(id) ?? "default";
+      /* A135(W-10): 노션 `색` 이 기준 — 로컬 캐시는 노션에 색이 없을 때만 씁니다. */
+      const prev: EventColorKey = fromNotion.get(id) ?? colorsRef.current[id] ?? "default";
       if (prev === key) return;
       applyEventColor(id, key, false);
       if (!options?.skipHistory) {
@@ -210,14 +211,18 @@ export function EventColorProvider({ children }: { children: ReactNode }) {
     [applyEventColor, fromNotion, pushHistory],
   );
 
+  /**
+   * A135(W-10): 노션 `event.color` 가 있으면 **노션 우선**, 로컬 캐시는 노션에 색이 없을 때만 —
+   * 폰에서 바꾼 노션 색이 PC 의 옛 localStorage 값에 가려 기기마다 색이 달라지던 문제를 막습니다.
+   */
   const colorOf = useCallback(
-    (id: string) => colors[id] ?? fromNotion.get(id) ?? null,
+    (id: string) => fromNotion.get(id) ?? colors[id] ?? null,
     [colors, fromNotion],
   );
 
   const toneFor = useCallback(
     (event: Pick<CalendarEvent, "id" | "category"> & { color?: string | null }) =>
-      eventColorTone(colors[event.id] ?? eventColorKeyOf(event.color)) ??
+      eventColorTone(eventColorKeyOf(event.color) ?? colors[event.id]) ??
       categoryColors.toneOf(event.category, categoryTone(event.category)),
     [categoryColors, colors],
   );

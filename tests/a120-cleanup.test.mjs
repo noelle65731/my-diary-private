@@ -85,8 +85,9 @@ test("A121: 바인더 일간 좌우 칸은 border-[3px], 노트 카드는 border
   assert.match(binder, /flex cursor-pointer flex-col rounded-2xl border-2 px-3\.5 py-3 text-left transition hover:border-ink-400/);
   assert.match(binder, /rounded-2xl border-2 border-paper-400 px-4 py-3/);
   const month = read("src/components/calendar/MonthView.tsx");
-  assert.match(month, /rounded-2xl border border-\[#cbd5e1\] p-2"/, "루틴 미니 달력 테두리는 1px 그대로여야 합니다");
-  assert.equal(month.includes("border-2 border-[#cbd5e1]"), false);
+  /* A135(W-06): 하드코딩 #cbd5e1 → 테마 토큰 border-line (1px 유지) */
+  assert.match(month, /rounded-2xl border border-line p-2"/, "루틴 미니 달력 테두리는 1px 그대로여야 합니다");
+  assert.equal(month.includes("border-2 border-line"), false);
   assert.match(month, /h-\[1\.35rem\] xl:h-\[1\.2rem\]/);
   assert.match(month, /h-\[1\.35rem\] items-center justify-center rounded-md text-\[calc\(12px\*var\(--fs\)\)\] tabular-nums transition xl:h-\[1\.2rem\] xl:text-\[calc\(11px\*var\(--fs\)\)\]/);
   const side = read("src/components/calendar/MonthSidePanel.tsx");

@@ -41,9 +41,13 @@ export function writeRoutineNow(id: string, hidden: boolean) {
   write({ ...current, [id]: hidden });
 }
 
-/** 노션에서 읽은 목록 위에 이 브라우저의 값을 덮어씁니다. */
+/**
+ * 노션에서 읽은 목록 위에 이 브라우저의 값을 덮어씁니다.
+ * A135(W-11): 노션 `NOW 숨김`이 켜져 있는(`hidden === true`) 항목은 노션 값이 우선 —
+ * 예전에는 로컬 값이 늘 이겨서 다른 기기에서 바꾼 숨김 상태가 반영되지 않았습니다.
+ */
 export function applyRoutineNow<T extends { id: string; hidden: boolean }>(items: T[]): T[] {
   const overrides = read();
   if (Object.keys(overrides).length === 0) return items;
-  return items.map((item) => (item.id in overrides ? { ...item, hidden: overrides[item.id]! } : item));
+  return items.map((item) => (item.id in overrides && !item.hidden ? { ...item, hidden: overrides[item.id]! } : item));
 }

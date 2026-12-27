@@ -101,23 +101,37 @@ export function ddayTone(delta: number): DdayBadgeTone {
 }
 
 /**
- * A129: 할 일 배지 — `할 일` 종류가 **마감일 칸**(`dayRoleOf === "due"`)에 놓일 때만.
+ * A129/A135: 할 일 배지 — `할 일` 종류가 **마감일 칸**(`dayRoleOf === "due"`, 또는 날짜 === 마감일인 하루짜리 `only`)에
+ * 놓일 때만.
  *  - 미완료·미취소: D-N · D-day · D+N
  *  - 완료·취소: 기존처럼 고정 `마감` (긴급 색 없음)
- *  - 프로젝트(`kind === "프로젝트"`)·시작일 칸·하루짜리(`only`) 칸: 배지 없음
+ *  - A135(#2 · W-02): 마감일 없이 `dday:1`만 켠 할 일은 `taskDdayTarget` 과 같은 기준으로 시작일 칸에도 배지
+ *  - 프로젝트(`kind === "프로젝트"`)·시작일 칸(마감일이 따로 있을 때)·`dday:0`(수동 끔): 배지 없음
  */
 export function taskDdayBadge(
-  task: { kind?: string | null; date?: string | null; due?: string | null; status?: string | null },
+  task: { kind?: string | null; date?: string | null; due?: string | null; status?: string | null; memo?: string | null },
   day: string,
   today: string,
   options: DdayLabelOptions = {},
 ): DdayBadge | null {
   if (task.kind !== "할 일") return null;
-  if (dayRoleOf(task, day) !== "due") return null;
-  if (task.status === "완료" || task.status === "취소") return { text: "마감", tone: "done" };
+  /* A135(#2): 수동으로 끈 `dday:0` 은 마감일 칸이라도 배지를 붙이지 않습니다. */
+  if (hasDdayOffFlag(task.memo)) return null;
   const due = (task.due ?? "").slice(0, 10);
-  if (!due) return null;
-  const delta = diffDays(due, today);
+  const start = (task.date ?? "").slice(0, 10);
+  const dayKey = (day ?? "").slice(0, 10);
+  const role = dayRoleOf(task, day);
+  /* A135(#2): 날짜 === 마감일(`only`)도 마감일 칸과 같은 배지를 붙입니다 — 예: 최순옥 1/1·감칠 1/3. */
+  const isDueCell = role === "due" || (role === "only" && !!due && start === due);
+  /* A135(#2): 마감일 없이 `dday:1`만 켠 할 일은 시작일 칸에 배지(taskDdayTarget 과 같은 기준). */
+  const isStartDdayCell = !due && !hasDdayOffFlag(task.memo) && hasDdayFlag(task.memo) && role === "only" && start === dayKey;
+  if (!isDueCell && !isStartDdayCell) return null;
+  if (task.status === "완료" || task.status === "취소") {
+    return isDueCell ? { text: "마감", tone: "done" } : null;
+  }
+  const target = isDueCell ? due : start;
+  if (!target) return null;
+  const delta = diffDays(target, today);
   return { text: ddayLabel(delta, "task", options), tone: ddayTone(delta) };
 }
 

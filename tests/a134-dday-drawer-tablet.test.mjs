@@ -107,35 +107,41 @@ const weekBoard = read("src/components/calendar/WeekBoard.tsx");
 const monthView = read("src/components/calendar/MonthView.tsx");
 const calendarTab = read("src/components/calendar/CalendarTab.tsx");
 
-test("MonthSidePanel: 다가오는(daysLeft>=0)은 위, 지난(daysLeft<0)은 아래 — 정렬 방향", () => {
-  ok(sidePanel.includes("(daysLeft >= 0 ? upcoming : past).push("), "daysLeft 부호로 두 묶음 분리");
-  ok(/upcoming\.sort\(\(a, b\) => a\.daysLeft - b\.daysLeft/.test(sidePanel), "다가오는 것: D-day → D-1 → D-2 오름차순");
-  ok(/past\.sort\(\(a, b\) => b\.daysLeft - a\.daysLeft/.test(sidePanel), "지난 것: D+1 → D+2 (최근 지난 순)");
-  ok(sidePanel.includes("all: [...upcoming, ...past]"), "표시 순서 = 다가오는 것 먼저");
+test("MonthSidePanel: 다가오는(daysLeft>=0)은 위, 지난(daysLeft<0)은 아래 — 정렬 방향 (A135: 공용 buildDdayDrawer)", () => {
+  const drawer = read("src/lib/dday-drawer.ts");
+  ok(drawer.includes("(entry.daysLeft >= 0 ? upcoming : past).push("), "daysLeft 부호로 두 묶음 분리");
+  ok(/return a\.daysLeft - b\.daysLeft/.test(drawer), "다가오는 것: D-day → D-1 → D-2 오름차순");
+  ok(/return b\.daysLeft - a\.daysLeft/.test(drawer), "지난 것: D+1 → D+2 (최근 지난 순)");
+  ok(drawer.includes("all: [...upcoming, ...past, ...completed]"), "표시 순서 = 다가오는 것 먼저, 완료는 맨 아래");
+  ok(sidePanel.includes("buildDdayDrawer(tasks, events"), "MonthSidePanel 이 공용 기준 사용");
   ok(sidePanel.indexOf("shownUpcoming.map") < sidePanel.indexOf("shownPast.map"), "다가오는 것이 지난 것보다 위");
+  ok(sidePanel.indexOf("shownPast.map") < sidePanel.indexOf("shownCompleted.map"), "완료 항목은 지난 것보다 아래");
 });
 
-test("MonthSidePanel: 지난 디데이 구분선 + 흐린 색(배지·제목·날짜·체크박스)", () => {
+test("MonthSidePanel: 지난 디데이 구분선 + 흐린 색(배지·제목·날짜·체크박스) — A135 완료(체크·취소선·배지 완료) 포함", () => {
   ok(sidePanel.includes("data-dday-past-divider=\"true\""), "구분선 요소");
   ok(sidePanel.includes("지난 디데이 · {ddayItems.past.length}"), "구분 라벨");
   ok(sidePanel.includes("bg-ink-900/[0.05] text-ink-400"), "지난 배지 = 회색 중립 저대비");
-  ok(sidePanel.includes('isPast ? "text-ink-400" : "text-ink-700"'), "지난 제목 흐림");
-  ok(sidePanel.includes('isPast ? "text-ink-300" : "text-ink-400"'), "지난 날짜 흐림");
-  ok(sidePanel.includes('isPast && "opacity-60"'), "지난 체크박스 흐림");
-  ok(sidePanel.includes('data-dday-state={isPast ? "past" : "upcoming"}'), "행 상태 속성");
-  ok(sidePanel.includes('isPast ? "bg-ink-900/[0.05] text-ink-400" : DDAY_BADGE_CLASS[tone]'), "다가오는 배지는 기존 색 톤 유지");
+  ok(sidePanel.includes('isPast ? "text-ink-400" : isDone ? "text-ink-400 line-through" : "text-ink-700"'), "지난·완료 제목 흐림");
+  ok(sidePanel.includes('isPast || isDone ? "text-ink-300" : "text-ink-400"'), "지난·완료 날짜 흐림");
+  ok(sidePanel.includes('isPast\n                  ? "border-ink-300 opacity-60"'), "지난 체크박스 흐림");
+  ok(sidePanel.includes("data-dday-state={state}") && sidePanel.includes('data-dday-done={isDone ? "true" : undefined}'), "행 상태 속성(upcoming/past/completed)");
+  ok(sidePanel.includes('isDone ? DDAY_BADGE_CLASS.done : DDAY_BADGE_CLASS[tone]'), "다가오는 배지는 기존 색 톤, 완료는 done 톤");
+  ok(sidePanel.includes("DRAWER_DONE_BADGE.text") && sidePanel.includes("<CheckIcon size={9} />"), "완료: 체크 표시 + 배지 완료");
 });
 
-test("MonthSidePanel: 12건 제한은 다가오는 것 우선 · 전체 개수는 정확히 · dday:1 필터 유지", () => {
+test("MonthSidePanel: 12건 제한은 다가오는 것 우선 · 전체 개수는 정확히 · dday:1 필터 유지 (A135: 완료 포함·취소 제외)", () => {
+  const drawer = read("src/lib/dday-drawer.ts");
   ok(sidePanel.includes("const DDAY_DRAWER_LIMIT = 12;"), "12건 상수");
   ok(sidePanel.includes("ddayItems.upcoming.slice(0, DDAY_DRAWER_LIMIT)"), "다가오는 것 먼저 채움");
   ok(sidePanel.includes("ddayItems.past.slice(0, Math.max(0, DDAY_DRAWER_LIMIT - shownUpcoming.length))"), "남은 자리만 지난 것");
+  ok(sidePanel.includes("ddayItems.completed.slice(0, Math.max(0, DDAY_DRAWER_LIMIT - shownUpcoming.length - shownPast.length))"), "남은 자리만 완료 항목");
   ok(sidePanel.includes("const totalDdayCount = ddayItems.all.length;"), "전체 개수는 all");
   ok(sidePanel.includes("{totalDdayCount}건"), "헤더 개수 = 전체");
   ok(sidePanel.includes("totalDdayCount - shownCount"), "더 보기 개수 = 전체 − 표시");
-  ok(sidePanel.includes("const target = taskDdayTarget(task);") && sidePanel.includes("const target = eventDdayTarget(event);"), "dday:1·마감 대상 필터 유지");
-  ok(sidePanel.includes('if (task.status === "완료" || task.status === "취소") continue;'), "완료·취소 제외 유지");
-  ok(sidePanel.includes("if (event.trash || event.canceled || event.done) continue;"), "완료·취소·삭제 일정 제외 유지");
+  ok(drawer.includes("const target = taskDdayTarget(task);") && drawer.includes("const target = eventDdayTarget(event);"), "dday:1·마감 대상 필터 유지");
+  ok(drawer.includes('if (task.status === "취소") continue;') && drawer.includes('done: task.status === "완료"'), "A135: 취소 제외·완료 항목 포함(completed)");
+  ok(drawer.includes("if (event.trash || event.canceled || event.done) continue;"), "완료·취소·삭제 일정 제외 유지");
   ok(sidePanel.includes("ddayLabel(item.daysLeft, item.kind, { compact: true })"), "당일 글자도 공통 D-day");
   ok(sidePanel.includes("min-w-[2.85rem]") && sidePanel.includes("whitespace-nowrap"), "`D-day` 알약 최소 폭 · 줄바꿈 금지");
 });

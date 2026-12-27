@@ -1607,7 +1607,7 @@ export function ProjectsTab() {
                                 }}
                                 aria-label={`${cat} 열 왼쪽으로 이동`}
                                 title="왼쪽으로 이동"
-                                className="rounded px-1 py-0.5 text-[11px] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-700 disabled:opacity-25"
+                                className="rounded px-1 py-0.5 text-[calc(11px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-700 disabled:opacity-25"
                               >
                                 ←
                               </button>
@@ -1620,7 +1620,7 @@ export function ProjectsTab() {
                                 }}
                                 aria-label={`${cat} 열 오른쪽으로 이동`}
                                 title="오른쪽으로 이동"
-                                className="rounded px-1 py-0.5 text-[11px] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-700 disabled:opacity-25"
+                                className="rounded px-1 py-0.5 text-[calc(11px*var(--fs))] leading-none text-ink-400 transition hover:bg-paper-200 hover:text-ink-700 disabled:opacity-25"
                               >
                                 →
                               </button>
@@ -1656,7 +1656,7 @@ export function ProjectsTab() {
                                       }}
                                       aria-label={`${project.title} 위로 이동`}
                                       title="위로 이동"
-                                      className="rounded px-1 text-[10.5px] leading-none text-ink-500 hover:bg-paper-200 hover:text-ink-900 disabled:opacity-25"
+                                      className="rounded px-1 text-[calc(10.5px*var(--fs))] leading-none text-ink-500 hover:bg-paper-200 hover:text-ink-900 disabled:opacity-25"
                                     >
                                       ↑
                                     </button>
@@ -1669,7 +1669,7 @@ export function ProjectsTab() {
                                       }}
                                       aria-label={`${project.title} 아래로 이동`}
                                       title="아래로 이동"
-                                      className="rounded px-1 text-[10.5px] leading-none text-ink-500 hover:bg-paper-200 hover:text-ink-900 disabled:opacity-25"
+                                      className="rounded px-1 text-[calc(10.5px*var(--fs))] leading-none text-ink-500 hover:bg-paper-200 hover:text-ink-900 disabled:opacity-25"
                                     >
                                       ↓
                                     </button>

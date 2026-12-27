@@ -405,13 +405,19 @@ async function deleteBlock(blockId: string): Promise<void> {
   await request(`/blocks/${blockId}`, { method: "DELETE" });
 }
 
-async function appendBlocks(pageId: string, children: Record<string, unknown>[]): Promise<void> {
+/** A135(C-03): 새로 붙인 블록 id 를 돌려줍니다 — 뒤이은 옛 블록 삭제에서 "새로 붙인 것"을 지우지 않기 위해. */
+async function appendBlocks(pageId: string, children: Record<string, unknown>[]): Promise<string[]> {
+  const createdIds: string[] = [];
   for (let i = 0; i < children.length; i += 50) {
-    await request(`/blocks/${pageId}/children`, {
+    const result = await request<{ results?: { id?: string }[] }>(`/blocks/${pageId}/children`, {
       method: "PATCH",
       body: JSON.stringify({ children: children.slice(i, i + 50) }),
     });
+    for (const block of result?.results ?? []) {
+      if (block && typeof block.id === "string") createdIds.push(block.id);
+    }
   }
+  return createdIds;
 }
 
 export interface PageBody {
@@ -437,27 +443,43 @@ export async function readPageBody(pageId: string): Promise<PageBody> {
 /**
  * Replaces the editable paragraphs of a page body.
  *
- * Safe by design: existing paragraph blocks are deleted one by one and the new text
- * is appended as paragraphs; blocks of every other type are never touched, so a
- * toggle or list inside the page keeps its children and formatting. If the write
- * fails halfway, the already-added paragraphs remain, so the result is still readable.
+ * Safe by design: blocks of every other type are never touched, so a toggle or list inside the
+ * page keeps its children and formatting.
+ *
+ * A135(C-03): **새 문단을 먼저 붙이고 옛 문단을 나중에 지웁니다** — 예전에는 "문단 전부 삭제 → 추가"라
+ * 그 사이에 다른 쓰기가 끼거나 삭제가 중간에 끊기면 앞줄이 유실됐습니다. 이제 추가가 실패해도 옛 본문이
+ * 그대로 남고, 삭제 대상은 읽어 둔 옛 문단 id 뿐이라 새로 붙인 문단(또는 다른 쓰기가 붙인 문단)은 지우지
+ * 않습니다. 삭제는 8개씩 병렬로 합니다.
  */
 export async function replacePageBody(pageId: string, text: string): Promise<PageBody> {
   const before = await readPageBody(pageId);
-  /*
-   * A104: 설정 페이지([설정목록])에 옛 JSON 꼬리 문단 20개가 남아 있던 원인 점검 — 지우기가 중간에
-   * 끊기거나 같은 순간 다른 저장이 끼면 지운 줄 알았던 문단이 남을 수 있습니다. 문단이 더 이상
-   * 남지 않을 때까지(최대 3번) 다시 읽고 지워, 지우기가 끝난 뒤에만 새 문단을 붙입니다.
-   */
-  for (let pass = 0; pass < 3; pass += 1) {
-    const blocks = await listBlockChildren(pageId);
-    const left = blocks.filter((block) => block.type === "paragraph" && !block.archived);
-    if (left.length === 0) break;
-    for (const block of left) await deleteBlock(block.id);
-  }
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") lines.pop();
-  if (lines.length > 0) await appendBlocks(pageId, lines.map(paragraphBlock));
+
+  const existing = (await listBlockChildren(pageId)).filter((block) => block.type === "paragraph" && !block.archived);
+  const oldIds = new Set(existing.map((block) => block.id));
+
+  /* 1) 새 문단 먼저 추가 */
+  const newIds = lines.length > 0 ? await appendBlocks(pageId, lines.map(paragraphBlock)) : [];
+  const protect = new Set(newIds);
+
+  /* 2) 옛 문단 id 중 새로 붙인 것을 뺀 나머지만 삭제(8개씩 병렬) */
+  const toDelete = [...oldIds].filter((id) => !protect.has(id));
+  for (let i = 0; i < toDelete.length; i += 8) {
+    await Promise.all(toDelete.slice(i, i + 8).map((id) => deleteBlock(id)));
+  }
+
+  /* 3) 삭제가 일부 실패했거나 경합으로 남은 옛 문단만 다시 정리(새 id 는 건드리지 않음, 최대 2패스) */
+  for (let pass = 0; pass < 2 && toDelete.length > 0; pass += 1) {
+    const blocks = await listBlockChildren(pageId);
+    const left = blocks.filter(
+      (block) => block.type === "paragraph" && !block.archived && oldIds.has(block.id) && !protect.has(block.id),
+    );
+    if (left.length === 0) break;
+    for (let i = 0; i < left.length; i += 8) {
+      await Promise.all(left.slice(i, i + 8).map((block) => deleteBlock(block.id)));
+    }
+  }
   return { text: lines.join("\n"), preserved: before.preserved, paragraphCount: lines.length };
 }
 
@@ -527,10 +549,14 @@ export async function writeDocBlocks(pageId: string, doc: Doc): Promise<void> {
     if (!rebuild) return;
   }
 
-  for (let index = 0; index < parsed.length; index += 6) {
-    await Promise.all(parsed.slice(index, index + 6).map((item) => deleteBlock(item.raw.id)));
+  /* A135(C-03): 통째로 다시 만들 때도 "새 블록 먼저 추가 → 옛 블록 삭제(새 id 제외)" —
+     추가가 중간에 끊겨도 옛 본문이 남고, 옛 id 만 지워 다른 쓰기가 붙인 블록은 건드리지 않습니다. */
+  const oldIds = parsed.map((item) => item.raw.id);
+  const newIds = new Set(await appendBlocks(pageId, blocksFromDoc(doc)));
+  const toDelete = oldIds.filter((id) => !newIds.has(id));
+  for (let index = 0; index < toDelete.length; index += 8) {
+    await Promise.all(toDelete.slice(index, index + 8).map((id) => deleteBlock(id)));
   }
-  await appendBlocks(pageId, blocksFromDoc(doc));
 }
 
 /** 연결된 페이지 본문을 문서로 읽습니다(우리가 다루는 블록만). */

@@ -26,6 +26,7 @@ import {
 } from "@/lib/reminders";
 import { uid } from "@/lib/utils";
 import { todayISO } from "@/lib/date";
+import { findSystemPage } from "@/lib/system-pages";
 
 const STORAGE_KEY = "my-diary:reminders:v1";
 
@@ -161,10 +162,13 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     setPushSupported(supported);
   }, []);
 
-  /** Find existing hidden `[알림목록]` page in calendar DB. */
+  /**
+   * Find existing hidden `[알림목록]` page in calendar DB.
+   * A135(C-02 · S-01): 공용 resolver 로 정렬(최신 `updatedAt` 우선)하고 중복이면 경고를 남깁니다 —
+   * 예전 `.find()` 는 배열 순서의 첫 항목을 집어 앱/푸시 서버가 서로 다른 페이지를 볼 수 있었습니다.
+   */
   const remindersPageId = useMemo(() => {
-    const found = data.calendar.find((item) => !item.trash && item.title === REMINDERS_PAGE_TITLE);
-    return found?.id ?? null;
+    return findSystemPage(data.calendar, REMINDERS_PAGE_TITLE).page?.id ?? null;
   }, [data.calendar]);
 
   /** Notion `[알림목록]` 본문 → 로컬 목록에 합치기. */
