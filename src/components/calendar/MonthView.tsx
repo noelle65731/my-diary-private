@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventMode, type CalendarEvent, type ModeFilter, type ProjectTask, type Routine } from "@/lib/types";
-import { addDaysISO, dayRoleOf, daysInMonth, diffDays, formatClock, formatPeriod, formatShort, isSameISO, monthMatrix, todayISO, weekdayKo } from "@/lib/date";
+import { addDaysISO, daysInMonth, diffDays, formatClock, formatPeriod, formatShort, isSameISO, monthMatrix, todayISO, weekdayKo } from "@/lib/date";
+import { eventDdayBadge, taskDdayBadge } from "@/lib/dday";
+import { DdayPillIf } from "@/components/calendar/DdayPill";
 import { holidayName } from "@/lib/holidays";
 import { lunarShortLabel } from "@/lib/lunar";
 import { cn, matchesMode } from "@/lib/utils";
@@ -602,6 +604,8 @@ export function MonthView({
                   {lanes > 0
                     ? segments.map((segment) => {
                       const tone = toneFor(segment.event);
+                      /* A129: 막대의 끝날이 그 일정의 D-day 기준일(끝일)이면 배지 — dday:1 켠 일정만. */
+                      const segBadge = eventDdayBadge(segment.event, cells[segment.startIdx + segment.span - 1] ?? "", today, { compact: narrow });
                       const left = `calc(${(segment.startIdx * 100) / cells.length}% + 1px)`;
                       const width = `calc(${(segment.span * 100) / cells.length}% - 2px)`;
                       return (
@@ -647,6 +651,11 @@ export function MonthView({
                               {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
                               {segment.event.title}
                             </span>
+                            <DdayPillIf
+                              badge={segBadge}
+                              kind="event"
+                              className="px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[16px] md:text-[calc(10.5px*var(--fs))]"
+                            />
                             <ReminderBell resource="calendar" targetId={segment.event.id} size={11} compact />
                           </span>
                           {segment.cutEnd ? <span className="flex-none opacity-70">›</span> : null}
@@ -695,6 +704,8 @@ export function MonthView({
                             if (item.type === "event") {
                               const tone = toneFor(item.event);
                               const vivid = toneVividColor(tone);
+                              /* A129: D-day로 표시(dday:1)를 켜고 기준 날짜가 이 날인 일정에만 디데이 배지. */
+                              const eventBadge = eventDdayBadge(item.event, day, today, { compact: narrow });
                               const evTitle = item.event.startTime
                                 ? `${formatClock(item.event.startTime)} ${item.event.title}`
                                 : item.event.title;
@@ -744,6 +755,11 @@ export function MonthView({
                                     </span>
                                   ) : null}
                                   <span className="min-w-0 line-clamp-2 text-ink-900 md:line-clamp-1">{item.event.title}</span>
+                                  <DdayPillIf
+                                    badge={eventBadge}
+                                    kind="event"
+                                    className="mt-[1px] px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[1.4] md:mt-0 md:text-[calc(10.5px*var(--fs))]"
+                                  />
                                   <ReminderBell resource="calendar" targetId={item.event.id} size={11} compact className="mt-[2px]" />
                                 </button>
                               );
@@ -852,17 +868,21 @@ export function MonthView({
                                   </span>
                                   <ReminderBell resource="projects" targetId={item.task.id} size={11} compact />
                                 </button>
-                                {/* A63(B7): 마감일 칸에만 작은 `마감` 배지 — 시작일 칸과 구분됩니다.
+                                {/* A129: 마감일 칸에만 디데이 배지 — 할 일 D-N/오늘 마감/D+N, 완료·취소는 고정 `마감`.
+                                    아주 좁은 월간 칸(<=1023px)에서는 `오늘 마감` 대신 `오늘`(compact).
                                     프로젝트 행은 기간이 길어 좁은 칸에서 제목을 밀어내므로 할 일에만 붙입니다. */}
-                                {item.task.kind === "할 일" && dayRoleOf(item.task, day) === "due" ? (
-                                  <span
-                                    data-due-badge="true"
-                                    title={`${formatShort(item.task.date ?? day)}부터 이어진 할 일의 마감일`}
-                                    className="flex-none rounded bg-ink-900/[0.08] px-[3px] text-[calc(10.5px*var(--fs))] font-medium leading-[1.5] text-ink-500 md:text-[calc(11.5px*var(--fs))]"
-                                  >
-                                    마감
-                                  </span>
-                                ) : null}
+                                {(() => {
+                                  const taskBadge = taskDdayBadge(item.task, day, today, { compact: narrow });
+                                  if (!taskBadge) return null;
+                                  return (
+                                    <DdayPillIf
+                                      badge={taskBadge}
+                                      kind="task"
+                                      title={`${formatShort(item.task.date ?? day)}부터 이어진 할 일의 마감일`}
+                                      className="px-[3px] text-[calc(10.5px*var(--fs))] font-medium leading-[1.5] md:text-[calc(11.5px*var(--fs))]"
+                                    />
+                                  );
+                                })()}
                               </div>
                             );
                           })}

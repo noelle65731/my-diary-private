@@ -2,7 +2,10 @@
 
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
-import { dayRoleOf, formatClock, formatShort, timeRangeLabel, weekdayKo } from "@/lib/date";
+import { formatClock, formatShort, timeRangeLabel, weekdayKo } from "@/lib/date";
+import { eventDdayBadge, taskDdayBadge } from "@/lib/dday";
+import { DdayPillIf } from "@/components/calendar/DdayPill";
+import { useTodayISO } from "@/lib/use-today";
 import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 import { taskTone, toneVividColor } from "@/components/common/tone";
@@ -71,6 +74,7 @@ export function DayListPanel({
   const { toneFor, toneForTask, taskColorOf } = useEventColors();
   const { pastelOf } = useProjectColors();
   const categoryColor = useCategoryColors();
+  const today = useTodayISO();
   /**
    * A62: 하루 목록도 다른 창과 같은 겹으로 쌓입니다 — Esc·뒤로 가기로 이 목록만 닫히고,
    * 여기서 연 상세를 닫으면 다시 이 목록으로 돌아옵니다(들어간 역순).
@@ -229,6 +233,8 @@ export function DayListPanel({
               <ul className="space-y-1">
                 {allDay.map(({ event }) => {
                   const tone = toneFor(event);
+                  /* A129: D-day로 표시(dday:1)를 켜고 기준 날짜가 이 날인 일정에만 디데이 배지. */
+                  const eventBadge = eventDdayBadge(event, day, today);
                   return (
                     <li
                       key={event.id}
@@ -254,6 +260,11 @@ export function DayListPanel({
                         <span className="min-w-0 truncate">{event.title}</span>
                         <ReminderBell resource="calendar" targetId={event.id} size={12} compact />
                       </button>
+                      <DdayPillIf
+                        badge={eventBadge}
+                        kind="event"
+                        className="px-1 text-[calc(11px*var(--fs))] font-semibold leading-[1.4]"
+                      />
                       <OrderButtons item={{ type: "event", event }} />
                     </li>
                   );
@@ -271,6 +282,8 @@ export function DayListPanel({
                     const event = item.event;
                     const tone = toneFor(event);
                     const vivid = toneVividColor(tone);
+                    /* A129: D-day로 표시(dday:1)를 켜고 기준 날짜가 이 날인 일정에만 디데이 배지. */
+                    const eventBadge = eventDdayBadge(event, day, today);
                     return (
                       <li key={`e-${event.id}`} data-day-order-item={dayItemKey(item)} className="flex items-start gap-2">
                         <span
@@ -295,6 +308,11 @@ export function DayListPanel({
                           {event.title}
                           <ReminderBell resource="calendar" targetId={event.id} size={11} className="ml-1" />
                         </button>
+                        <DdayPillIf
+                          badge={eventBadge}
+                          kind="event"
+                          className="mt-[3px] px-1 text-[calc(11.5px*var(--fs))] font-semibold leading-[1.4]"
+                        />
                         <OrderButtons item={item} />
                       </li>
                     );
@@ -346,9 +364,11 @@ export function DayListPanel({
                         <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                       </button>
                       {waiting ? <span className="mt-[3px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
-                      {dayRoleOf(task, day) === "due" ? (
-                        <span data-due-badge="true" className="mt-[3px] flex-none rounded bg-ink-900/[0.08] px-1 text-[calc(12px*var(--fs))] font-medium text-ink-600">마감</span>
-                      ) : null}
+                      <DdayPillIf
+                        badge={taskDdayBadge(task, day, today)}
+                        kind="task"
+                        className="mt-[3px] px-1 text-[calc(12px*var(--fs))] font-medium"
+                      />
                       <OrderButtons item={item} />
                     </li>
                   );
@@ -410,9 +430,11 @@ export function DayListPanel({
                         <ReminderBell resource="projects" targetId={task.id} size={11} className="ml-1" />
                       </button>
                       {waiting ? <span className="mt-[1px] flex-none rounded bg-paper-200 px-1 text-[calc(12.5px*var(--fs))] text-ink-500">대기</span> : null}
-                      {dayRoleOf(task, day) === "due" ? (
-                        <span data-due-badge="true" className="mt-[1px] flex-none rounded bg-ink-900/[0.08] px-1 text-[calc(12px*var(--fs))] font-medium text-ink-600">마감</span>
-                      ) : null}
+                      <DdayPillIf
+                        badge={taskDdayBadge(task, day, today)}
+                        kind="task"
+                        className="mt-[1px] px-1 text-[calc(12px*var(--fs))] font-medium"
+                      />
                       <OrderButtons item={{ type: "task", task }} />
                     </li>
                   );

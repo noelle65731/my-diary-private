@@ -8,6 +8,8 @@
  *   숨김 메타 한 줄 `dday:1`로 저장되고 화면에는 보이지 않습니다.
  */
 
+import { dayRoleOf, diffDays } from "./date";
+
 export const DDAY_FLAG = "dday:1";
 export const DDAY_OFF_FLAG = "dday:0";
 
@@ -53,4 +55,95 @@ export function eventDdayTarget(event: { date?: string | null; endDate?: string 
   const end = (event.endDate ?? "").slice(0, 10);
   const start = (event.date ?? "").slice(0, 10);
   return end || start;
+}
+
+/* ───────────────────────── A129: 캘린더 디데이 배지 (주간·월간·일간 공통) ───────────────────────── */
+
+export type DdayBadgeTone = "today" | "overdue" | "soon" | "later" | "done";
+
+export interface DdayBadge {
+  text: string;
+  tone: DdayBadgeTone;
+}
+
+export interface DdayLabelOptions {
+  /** 아주 좁은 칸(390·768px 월간)에서는 `오늘 마감` 대신 `오늘`로 줄입니다. */
+  compact?: boolean;
+}
+
+/** D-3 이하(1~3일 남음)는 `soon` 톤 — 이번 주 안에 마감이라 눈에 띄게. */
+export const DDAY_SOON_DAYS = 3;
+
+/** A129: 디데이 배지 색 — 모든 캘린더 화면 공통. 다크 테마는 globals.css 의 rose/amber 변수를 따릅니다. */
+export const DDAY_BADGE_CLASS: Record<DdayBadgeTone, string> = {
+  today: "bg-rose-100 text-rose-700",
+  overdue: "bg-rose-100 text-rose-700",
+  soon: "bg-amber-100 text-amber-800",
+  later: "bg-ink-900/[0.08] text-ink-600",
+  done: "bg-ink-900/[0.08] text-ink-500",
+};
+
+/** A129: 남은 일수(delta = 기준일 − 오늘) → 배지 글자. 할 일은 `오늘 마감`, 일정은 `오늘`. */
+export function ddayLabel(delta: number, kind: "task" | "event", options: DdayLabelOptions = {}): string {
+  if (delta === 0) {
+    if (kind === "task") return options.compact ? "오늘" : "오늘 마감";
+    return "오늘";
+  }
+  return delta > 0 ? `D-${delta}` : `D+${Math.abs(delta)}`;
+}
+
+/** A129: 남은 일수 → 배지 색 톤. 지났거나 오늘이면 빨강, 3일 이내 노랑, 여유 있으면 중립. */
+export function ddayTone(delta: number): DdayBadgeTone {
+  if (delta === 0) return "today";
+  if (delta < 0) return "overdue";
+  return delta <= DDAY_SOON_DAYS ? "soon" : "later";
+}
+
+/**
+ * A129: 할 일 배지 — `할 일` 종류가 **마감일 칸**(`dayRoleOf === "due"`)에 놓일 때만.
+ *  - 미완료·미취소: D-N · 오늘 마감 · D+N
+ *  - 완료·취소: 기존처럼 고정 `마감` (긴급 색 없음)
+ *  - 프로젝트(`kind === "프로젝트"`)·시작일 칸·하루짜리(`only`) 칸: 배지 없음
+ */
+export function taskDdayBadge(
+  task: { kind?: string | null; date?: string | null; due?: string | null; status?: string | null },
+  day: string,
+  today: string,
+  options: DdayLabelOptions = {},
+): DdayBadge | null {
+  if (task.kind !== "할 일") return null;
+  if (dayRoleOf(task, day) !== "due") return null;
+  if (task.status === "완료" || task.status === "취소") return { text: "마감", tone: "done" };
+  const due = (task.due ?? "").slice(0, 10);
+  if (!due) return null;
+  const delta = diffDays(due, today);
+  return { text: ddayLabel(delta, "task", options), tone: ddayTone(delta) };
+}
+
+/**
+ * A129: 일정 배지 — `dday:1`(D-day로 표시)을 **직접 켠** 일정만, 기준 날짜(기간 일정이면 마지막 날) 칸에.
+ *  - `dday:1`이 없는 일반 일정(요가 등)에는 절대 붙이지 않습니다(A112 규칙).
+ *  - 취소·삭제·완료된 일정은 배지 없음(DdayView·MonthSidePanel·MiniWindow 와 같은 기준).
+ *  - 표기: D-N · 오늘 · D+N
+ */
+export function eventDdayBadge(
+  event: {
+    kind?: string | null;
+    date?: string | null;
+    endDate?: string | null;
+    memo?: string | null;
+    done?: boolean;
+    canceled?: boolean;
+    trash?: boolean;
+  },
+  day: string,
+  today: string,
+  options: DdayLabelOptions = {},
+): DdayBadge | null {
+  if (event.kind !== "일정") return null;
+  if (event.trash || event.canceled || event.done) return null;
+  const target = eventDdayTarget(event);
+  if (!target || target !== (day ?? "").slice(0, 10)) return null;
+  const delta = diffDays(target, today);
+  return { text: ddayLabel(delta, "event", options), tone: ddayTone(delta) };
 }

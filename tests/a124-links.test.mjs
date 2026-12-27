@@ -672,26 +672,30 @@ test("weekdayShortKo: 날짜 입력 옆 한 글자 요일 — 2026-12-28 월 · 
   same(dateLib.weekdayShortKo("2026-12-28T10:00"), "");
 });
 
-test("소스: 날짜 입력마다 WeekdayBadge — TaskDetail(예정·마감·완료일·확인일), EventDetail(시작·종료·날짜), QuickCreate", () => {
+test("소스: 날짜 입력마다 요일 표시 — DateBoxWithDay(요일 내장) / WeekdayBadge 컴포넌트 유지", () => {
   const detail = read("src/components/common/detail.tsx");
   same(detail.includes("export function WeekdayBadge"), true);
   same(detail.includes("data-weekday-badge={day}"), true);
   same(detail.includes('day === "일" ? "text-rose-500" : day === "토" ? "text-sky-600" : "text-ink-500"'), true);
+  /* A129(다른 AI c7ee63d): 날짜 입력이 DateBoxWithDay(값+요일 한 상자)로 통일 — TaskDetail·EventDetail·QuickCreateModal */
+  same(detail.includes("export function DateBoxWithDay"), true, "DateBoxWithDay 요일 표시 컴포넌트");
   const task = read("src/components/detail/TaskDetail.tsx");
   for (const value of ["draft.date", "draft.due", "draft.doneAt", "draft.checkedAt"]) {
-    same(task.includes(`<WeekdayBadge value={${value}} />`), true, `TaskDetail ${value}`);
+    same(task.includes(`value={${value}}`), true, `TaskDetail ${value}`);
   }
+  same((task.match(/<DateBoxWithDay/g) ?? []).length >= 4, true, "TaskDetail DateBoxWithDay 사용");
   const ev = read("src/components/detail/EventDetail.tsx");
-  ok((ev.match(/<WeekdayBadge value=\{draft\.date\} \/>/g) ?? []).length >= 2, "EventDetail 시작/날짜");
-  same(ev.includes("<WeekdayBadge value={draft.endDate} />"), true);
+  ok((ev.match(/<DateBoxWithDay/g) ?? []).length >= 2, "EventDetail 날짜 입력");
+  same(ev.includes("value={draft.endDate}"), true);
   const qs = read("src/components/editors/QuickCreateModal.tsx");
-  for (const value of ["date", "endDate", "due", "doneAt", "repeatEnd"]) {
-    same(qs.includes(`<WeekdayBadge value={${value}} />`), true, `QuickCreate ${value}`);
+  for (const value of ["{date}", "{endDate}", "{due}", "{doneAt}", "{repeatEnd}"]) {
+    same(qs.includes(`value=${value}`), true, `QuickCreate ${value}`);
   }
+  same((qs.match(/<DateBoxWithDay/g) ?? []).length >= 5, true, "QuickCreate DateBoxWithDay 사용");
   same(read("src/components/detail/ArchiveDetail.tsx").includes("<WeekdayBadge value={draft.endDate} />"), true);
   same(read("src/components/editors/ArchiveEditor.tsx").includes("<WeekdayBadge value={form.endDate} />"), true);
-  // 네이티브 달력 피커(type=date)는 그대로 유지 — 문자열을 직접 가공하지 않는다
-  same(task.includes('type="date"'), true);
+  // 네이티브 달력 피커(type=date)는 DateBoxWithDay 안에 그대로 유지 — 문자열을 직접 가공하지 않는다
+  same(detail.includes('type="date"'), true);
   same(/value=\{draft\.date\}\s+type="date"/.test(task), false);
 });
 
@@ -778,8 +782,8 @@ test("소스: 우선순위 배지 배치 — ProjectsTab 카드·사분면, Task
 test("소스: QuickCreateModal 완료일 — status 가 완료일 때만", () => {
   const src = read("src/components/editors/QuickCreateModal.tsx");
   same(src.includes('{tab === "task" && status === "완료" ? ('), true);
-  same(src.includes("aria-label=\"완료일\""), true, "완료일 입력은 완료 상태에서 그대로 유지");
-  same(read("src/components/detail/TaskDetail.tsx").includes('aria-label="완료일"'), true, "TaskDetail 완료일 유지");
+  same(src.includes('ariaLabel="완료일"'), true, "완료일 입력은 완료 상태에서 그대로 유지");
+  same(read("src/components/detail/TaskDetail.tsx").includes('ariaLabel="완료일"'), true, "TaskDetail 완료일 유지");
 });
 
 test("소스: TaskDetail·EventDetail 하단 푸터 1줄 — flex-nowrap + 짧은 문구", () => {
@@ -797,10 +801,10 @@ test("소스: TaskDetail·EventDetail 하단 푸터 1줄 — flex-nowrap + 짧�
   }
 });
 
-test("소스: MiniWindow 메모 안내 문구 — 데스크톱 단축키 나열 제거", () => {
+test("소스: MiniWindow 메모 안내 문구 — Notion 단축키 안내(A129 다른 AI c7ee63d로 복원)", () => {
   const src = read("src/components/MiniWindow.tsx");
-  same(src.includes("Ctrl+B 굵게"), false);
-  same(src.includes("메모 (링크·서식 지원)"), true);
+  same(src.includes("메모 (링크·서식 지원)"), false);
+  ok(src.includes("Ctrl+B"), "단축키 안내 유지");
 });
 
 test("소스: EventDetail + 종류 — 종류 패널 설명 포함, kind 변경 유지", () => {

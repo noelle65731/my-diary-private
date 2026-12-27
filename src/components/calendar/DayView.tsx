@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { timeRangeLabel, todayISO } from "@/lib/date";
-import { stripDdayFlag } from "@/lib/dday";
+import { eventDdayBadge, stripDdayFlag, taskDdayBadge } from "@/lib/dday";
+import { DdayPillIf } from "@/components/calendar/DdayPill";
 import { lunarLabel } from "@/lib/lunar";
 import { useSettings } from "@/state/settings";
 import { cn } from "@/lib/utils";
@@ -125,6 +126,8 @@ export function DayView({
             <span className="text-[calc(13.5px*var(--fs))] text-ink-400">종일</span>
             {allDay.map((event) => {
               const tone = toneFor(event);
+              /* A129: D-day로 표시(dday:1)를 켜고 기준 날짜가 이 날인 일정에만 디데이 배지. */
+              const eventBadge = eventDdayBadge(event, day, today);
               return (
                 <button
                   key={event.id}
@@ -166,6 +169,11 @@ export function DayView({
                   )}
                 >
                   <span>{event.title}</span>
+                  <DdayPillIf
+                    badge={eventBadge}
+                    kind="event"
+                    className="px-[3px] text-[calc(11px*var(--fs))] font-semibold leading-[1.4]"
+                  />
                   <ReminderBell resource="calendar" targetId={event.id} size={12} compact />
                 </button>
               );
@@ -232,6 +240,8 @@ export function DayView({
                 {items.map((task) => {
                   const done = task.status === "완료";
                   const inProgress = task.status === "진행 중";
+                  /* A129: 마감일 칸(오늘)이면 할 일 디데이 배지 — D-N/오늘 마감/D+N, 완료·취소는 고정 `마감`. */
+                  const dueBadge = taskDdayBadge(task, day, today);
                   return (
                     <li key={task.id} className={cn("flex items-start gap-1.5", task.status === "취소" && "opacity-45")}>
                       <button
@@ -262,6 +272,11 @@ export function DayView({
                         </span>
                         {stripDdayFlag(task.memo) ? <span className="mt-0.5 block text-[calc(14px*var(--fs))] leading-snug text-ink-400">{stripDdayFlag(task.memo)}</span> : null}
                       </button>
+                      <DdayPillIf
+                        badge={dueBadge}
+                        kind="task"
+                        className="mt-[3px] px-1 text-[calc(11.5px*var(--fs))] font-semibold"
+                      />
                     </li>
                   );
                 })}

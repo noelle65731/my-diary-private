@@ -420,8 +420,10 @@ export function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-white/95 pb-safe backdrop-blur print:hidden">
-        {/* A128(B1): 390px — 배지 `프로젝트 5` 포함 5개 탭이 플로팅 클러스터(실측 약 121px)와 겹치지 않도록 예약 폭을 8.2rem으로 맞추고, 모바일 탭 여백·글자·간격을 미세 조정했습니다. */}
-        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[8.2rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
+        {/* A128(B1): 390px — 배지 `프로젝트 5` 포함 5개 탭이 플로팅 클러스터와 겹치지 않도록 예약 폭을 맞췄습니다.
+            A129: 모바일 글씨가 너무 작다는 지적(IMG_5947)으로 왼쪽 5탭을 13.5px·배지 11.5px 로 키우고,
+            오른쪽 플로팅 버튼 3개(집중 타이머·알림·+)를 모바일 h-8 w-8(32px) 로 모아 그만큼 예약 폭을 7.5rem 으로 줄였습니다. */}
+        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[7.5rem] max-[389px]:pr-[7.15rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
           <div className="relative flex min-w-0 flex-1 items-center md:flex-none">
             <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
               {TABS.map((item) => {
@@ -433,13 +435,13 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-1 py-1.5 text-[calc(12px*var(--fs))] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-[3px] py-1.5 text-[calc(13.5px*var(--fs))] max-[389px]:px-[2px] sm:px-3 sm:text-[calc(14.5px*var(--fs))] md:px-3 md:py-1.5",
                       active && "nav-pill-active",
                     )}
                   >
                     {item.label}
                     {item.key === "projects" && openProjectCount > 0 ? (
-                      <span className={cn("text-[calc(11px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
+                      <span className={cn("text-[calc(11.5px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
                         {openProjectCount}
                       </span>
                     ) : null}
@@ -449,8 +451,8 @@ export function AppShell() {
             </div>
           </div>
 
-          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 md:right-6 md:gap-1.5">
-            {/* A104(RowDay P2-1): 집중 타이머 — 하단바 타이머 버튼 */}
+          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 max-[389px]:gap-0.5 md:right-6 md:gap-1.5">
+            {/* A104(RowDay P2-1): 집중 타이머 — 하단바 타이머 버튼. A129: 모바일 h-8 w-8(32px) 로 조여 왼쪽 탭 자리를 확보 */}
             <button
               type="button"
               data-focus-timer-open="true"
@@ -458,7 +460,7 @@ export function AppShell() {
               aria-label={focusTimer.timer ? `집중 타이머 실행 중, 남은 시간 ${formatRemaining(focusTimer.remainingMs)}` : "집중 타이머"}
               title={focusTimer.timer ? `집중 중 · ${focusTimer.timer.task}` : "집중 타이머"}
               className={cn(
-                "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[calc(14px*var(--fs))] font-semibold shadow-soft transition active:scale-95 md:px-3.5",
+                "inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-[calc(14px*var(--fs))] font-semibold shadow-soft transition active:scale-95 md:h-9 md:w-auto md:px-3.5",
                 focusTimer.timer
                   ? "border-ink-900 bg-ink-900 text-white"
                   : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900",
@@ -481,7 +483,7 @@ export function AppShell() {
                     ? `예정된 알림 ${pendingCount}개`
                     : "알림함 열기"
               }
-              className="relative inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-paper-300 bg-white text-ink-700 shadow-soft transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900 active:scale-95 md:w-auto md:px-3.5"
+              className="relative inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-paper-300 bg-white text-ink-700 shadow-soft transition hover:border-ink-400 hover:bg-paper-100 hover:text-ink-900 active:scale-95 md:h-9 md:w-auto md:px-3.5"
             >
               <BellIcon size={18} />
               <span className="hidden text-[calc(14px*var(--fs))] font-semibold md:inline">알림</span>

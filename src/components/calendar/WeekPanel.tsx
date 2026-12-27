@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { addDaysISO, diffDays, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { useTodayISO } from "@/lib/use-today";
-import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
+import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { isClosedTask } from "@/lib/order";
@@ -845,15 +845,19 @@ export function WeekPanel({
           >
             {favorites.map(({ kind, item }) => {
               const done = kind === "event" ? (item as CalendarEvent).done : (item as ProjectTask).status === "완료";
+              /* A129: 완료된 일정은 D-day 배지를 숨깁니다(DdayView·MonthSidePanel 과 같은 기준). */
               const ddayTarget =
                 kind === "event"
-                  ? eventDdayTarget(item as CalendarEvent)
+                  ? done
+                    ? ""
+                    : eventDdayTarget(item as CalendarEvent)
                   : !isClosedTask(item as ProjectTask)
                     ? taskDdayTarget(item as ProjectTask)
                     : "";
               const ddayDelta = ddayTarget ? diffDays(ddayTarget, today) : null;
-              const ddayLabel =
-                ddayDelta === null ? null : ddayDelta === 0 ? "오늘" : ddayDelta > 0 ? `D-${ddayDelta}` : `D+${Math.abs(ddayDelta)}`;
+              /* A129: 캘린더 디데이 배지와 같은 글자·색 톤(좁은 알약이라 오늘은 `오늘`). */
+              const ddayLabelText = ddayDelta === null ? null : ddayLabel(ddayDelta, kind, { compact: true });
+              const ddayToneKey = ddayDelta === null ? null : ddayTone(ddayDelta);
               /* A112: 괄호 없이 "12/26 토" 형식 */
               const period =
                 kind === "event"
@@ -866,14 +870,15 @@ export function WeekPanel({
                   : taskPeriodLabel(item as ProjectTask, { weekday: true });
               return (
                 <li key={`${kind}-${item.id}`} className="flex items-center gap-1.5 py-[4px]">
-                  {ddayLabel ? (
+                  {ddayLabelText && ddayToneKey ? (
                     <span
+                      data-dday-tone={ddayToneKey}
                       className={cn(
                         "flex-none rounded-full px-1.5 py-[1px] text-[10.5px] font-semibold tabular-nums",
-                        ddayDelta !== null && ddayDelta <= 1 ? "bg-rose-100 text-rose-700" : "bg-paper-200 text-ink-600",
+                        DDAY_BADGE_CLASS[ddayToneKey],
                       )}
                     >
-                      {ddayLabel}
+                      {ddayLabelText}
                     </span>
                   ) : null}
                   <button

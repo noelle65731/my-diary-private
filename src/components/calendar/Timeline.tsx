@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { useEventColors } from "@/state/event-colors";
 import { useDnd, type DropTarget } from "@/components/common/dnd";
 import { ReminderBell } from "@/components/common/ReminderBell";
+import { eventDdayBadge } from "@/lib/dday";
+import { DdayPillIf } from "@/components/calendar/DdayPill";
 import {
   eventCoversDay,
   eventDayBounds,
@@ -397,6 +399,11 @@ export function Timeline({
                   ? `${toTime(shownStart)}${event.endTime || live ? `–${toTime(shownEnd)}` : ""}`
                   : eventTimeLabelForDay(event, day);
                 const compactCard = height < 34;
+                /* A129: D-day로 표시(dday:1)를 켜고 기준 날짜가 이 날인 일정에만 디데이 배지. */
+                const eventBadge = eventDdayBadge(event, day, today);
+                /* A129: 좁은 주간 칸의 2줄 카드에서 시간·배지·제목이 모두 보이도록, 하루 일정은 시작 시각만 짧게 씁니다. */
+                const compactBadgeTime =
+                  event.startTime && !(event.endDate && event.date && event.endDate > event.date) ? formatClock(event.startTime) : timeLabel;
                 return (
                   <button
                     key={`${event.id}-${day}`}
@@ -489,25 +496,59 @@ export function Timeline({
                     title={onResizeEvent ? "가운데를 누르면 그 날 정리, 위/아래 가장자리를 끌면 시간이 늘어납니다" : undefined}
                   >
                     {timeLabel ? (
-                      <span
-                        className={cn(
-                          "flex items-center gap-1 tabular-nums opacity-85",
-                          compactCard ? "text-[calc(12px*var(--fs))] leading-[1.1]" : "text-[calc(12.5px*var(--fs))] leading-[1.15]",
-                          tone.solidText,
-                        )}
-                      >
-                        <span className={cn("flex-none", compactCard && "font-semibold")}>{timeLabel}</span>
-                        {compactCard ? (
-                          <span className={cn("line-clamp-2 min-w-0 break-words text-[calc(12px*var(--fs))] font-medium leading-[1.1]", (event.canceled || event.done) && "line-through")}>
+                      eventBadge && compactCard ? (
+                        <>
+                          <span
+                            className={cn(
+                              "flex min-w-0 items-center gap-1 tabular-nums opacity-85 text-[calc(12px*var(--fs))] leading-[1.1]",
+                              tone.solidText,
+                            )}
+                          >
+                            <span className="flex-none font-semibold">{compactBadgeTime}</span>
+                            <DdayPillIf
+                              badge={eventBadge}
+                              kind="event"
+                              className="px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[1.3]"
+                            />
+                          </span>
+                          <span
+                            className={cn(
+                              "block min-w-0 truncate text-[calc(12px*var(--fs))] font-medium leading-[1.1]",
+                              tone.solidText,
+                              (event.canceled || event.done) && "line-through",
+                            )}
+                          >
                             {event.title}
                           </span>
-                        ) : null}
-                        <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="ml-0.5 flex-none" />
-                      </span>
+                        </>
+                      ) : (
+                        <span
+                          className={cn(
+                            "flex flex-wrap items-center gap-x-1 tabular-nums opacity-85",
+                            compactCard ? "text-[calc(12px*var(--fs))] leading-[1.1]" : "text-[calc(12.5px*var(--fs))] leading-[1.15]",
+                            tone.solidText,
+                          )}
+                        >
+                          <span className={cn("flex-none", compactCard && "font-semibold")}>{timeLabel}</span>
+                          {compactCard ? null : (
+                            <DdayPillIf
+                              badge={eventBadge}
+                              kind="event"
+                              className="px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[1.3]"
+                            />
+                          )}
+                          <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="ml-0.5 flex-none" />
+                        </span>
+                      )
                     ) : null}
                     {compactCard && !timeLabel ? (
                       <span className={cn("flex min-w-0 items-center gap-1 text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.solidText, (event.canceled || event.done) && "line-through")}>
                         <span className="min-w-0 truncate">{event.title}</span>
+                        <DdayPillIf
+                          badge={eventBadge}
+                          kind="event"
+                          className="px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[1.3]"
+                        />
                         <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
                       </span>
                     ) : null}
@@ -520,6 +561,11 @@ export function Timeline({
                         )}
                       >
                         <span className="line-clamp-2 min-w-0 whitespace-normal break-words">{event.title}</span>
+                        <DdayPillIf
+                          badge={eventBadge}
+                          kind="event"
+                          className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[1.3]"
+                        />
                         {!timeLabel ? (
                           <ReminderBell resource="calendar" targetId={event.id} size={11} compact className="mt-[2px]" />
                         ) : null}

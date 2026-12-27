@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import type { BinderEntry, CalendarEvent, ModeFilter, ProjectTask, Routine } from "@/lib/types";
 import { lunarLabel } from "@/lib/lunar";
 import { RoutineMemoModal, createLongPressTracker } from "@/components/calendar/RoutineMemoModal";
-import { dayRoleOf, diffDays, formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
-import { stripDdayFlag } from "@/lib/dday";
+import { formatClock, isSameISO, timeRangeLabel, todayISO, weekdayKo } from "@/lib/date";
+import { eventDdayBadge, stripDdayFlag, taskDdayBadge } from "@/lib/dday";
+import { DdayPill, DdayPillIf } from "@/components/calendar/DdayPill";
 import { useTodayISO } from "@/lib/use-today";
 import { eventTimeLabelForDay, routineCountForDay } from "@/components/calendar/calendar-utils";
 import { holidayName } from "@/lib/holidays";
@@ -719,6 +720,8 @@ export function WeekBoard({
   /** A42/A103: 하루 일정 목록 한 줄 — 왼쪽에 얇은 색 선, [시간] [일정명…] 1줄 정렬. */
   const renderDayEvent = (event: CalendarEvent, day: string) => {
     const tone = toneFor(event);
+    /* A129: D-day로 표시(dday:1)를 켠 일정만 기준 날짜 칸에 디데이 배지. */
+    const eventBadge = eventDdayBadge(event, day, today);
     /* A63(A7): 그 날의 몫만 — 시작일 `14:00~`, 중간 날 `이어짐`, 마지막 날 `~18:00`. */
     const timeText = event.allDay || !event.startTime ? "" : eventTimeLabelForDay(event, day);
     return (
@@ -768,6 +771,11 @@ export function WeekBoard({
         >
           {event.title}
         </span>
+        <DdayPillIf
+          badge={eventBadge}
+          kind="event"
+          className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[1.35]"
+        />
         <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
       </button>
     );
@@ -1058,10 +1066,14 @@ export function WeekBoard({
             <div className="relative border-b border-paper-200 bg-paper-50/40" style={{ height: barsHeight + 4, marginLeft: gutter }} data-span-bars="true">
               {spanBars.map(({ event, startIdx, span, lane, cutStart, cutEnd }) => {
                 const tone = toneFor(event);
+                /* A129: 막대의 끝날이 그 일정의 D-day 기준일(끝일)이면 배지. */
+                const barBadge = eventDdayBadge(event, days[startIdx + span - 1] ?? "", today);
                 return (
                   <button
                     key={event.id}
                     type="button"
+                    data-week-span={event.id}
+                    data-week-span-end={days[startIdx + span - 1] ?? ""}
                     onClick={(clickEvent) => {
                       clickEvent.stopPropagation();
                       onOpenEvent(event.id);
@@ -1088,6 +1100,11 @@ export function WeekBoard({
                     }}
                   >
                     <span className="min-w-0 truncate">{event.title}</span>
+                    <DdayPillIf
+                      badge={barBadge}
+                      kind="event"
+                      className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[16px]"
+                    />
                     <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
                   </button>
                 );
@@ -1205,6 +1222,8 @@ export function WeekBoard({
               {spanBars.map(({ event, startIdx, span, lane, cutStart, cutEnd }) => {
                 const tone = toneFor(event);
                 const timeText = event.allDay || !event.startTime ? "" : timeRangeLabel(event.startTime, event.endTime);
+                /* A129: 막대의 끝날이 그 일정의 D-day 기준일(끝일)이면 배지. */
+                const barBadge = eventDdayBadge(event, days[startIdx + span - 1] ?? "", today);
                 return (
                   <button
                     key={event.id}
@@ -1266,6 +1285,11 @@ export function WeekBoard({
                       />
                     ) : null}
                     <span className={cn("min-w-0 truncate", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
+                    <DdayPillIf
+                      badge={barBadge}
+                      kind="event"
+                      className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[16px]"
+                    />
                     <ReminderBell
                       resource="calendar"
                       targetId={event.id}
@@ -1500,8 +1524,8 @@ export function WeekBoard({
                         const waiting = task.status === "대기 중";
                         const canceled = task.status === "취소";
                         const priority = priorityOf(task);
-                        /* A63(B7): 이 칸이 마감일일 때만 작은 `마감` 배지 — 바인더와 같은 표시입니다. */
-                        const isDueDay = dayRoleOf(task, day) === "due";
+                        /* A129: 이 칸이 마감일일 때만 디데이 배지 — 할 일 D-N/오늘 마감/D+N, 완료·취소는 고정 `마감`. */
+                        const dueBadge = taskDdayBadge(task, day, today);
                         const customTaskColor = taskColorOf(task.id);
                         const taskColor = toneForTask(task);
                         /* A124: 숨김 dday 표시는 줄 메모로 새지 않게 걷어 냅니다. */
@@ -1665,33 +1689,24 @@ export function WeekBoard({
                                 {!narrow && waiting ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
                                 ) : null}
-                                {!narrow && task.due && !done && !canceled ? (() => {
-                                  const dLeft = diffDays(task.due.slice(0, 10), today);
-                                  const isTodayDue = dLeft === 0;
-                                  const isOverdueDue = dLeft < 0;
-                                  const label = isTodayDue ? "오늘 마감" : isOverdueDue ? `D+${Math.abs(dLeft)}` : `D-${dLeft}`;
-                                  return (
-                                    <span
-                                      data-due-badge="true"
-                                      className={cn(
-                                        "flex-none whitespace-nowrap rounded px-1 text-[calc(11px*var(--fs))] font-semibold leading-[1.4]",
-                                        isTodayDue || isOverdueDue
-                                          ? "bg-rose-100 text-rose-700"
-                                          : dLeft <= 3
-                                            ? "bg-amber-100 text-amber-800"
-                                            : "bg-ink-900/[0.08] text-ink-600",
-                                      )}
-                                    >
-                                      {label}
-                                    </span>
-                                  );
-                                })() : null}
+                                {!narrow && dueBadge ? (
+                                  <DdayPill
+                                    badge={dueBadge}
+                                    kind="task"
+                                    className="px-1 text-[calc(11px*var(--fs))] font-semibold leading-[1.4]"
+                                  />
+                                ) : null}
                               </span>
-                              {narrow && (priority !== "기타" || waiting || isDueDay || !!task.startTime || !!task.dueTime) ? (
+                              {narrow && (priority !== "기타" || waiting || !!dueBadge || !!task.startTime || !!task.dueTime) ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1">
                                   {task.startTime ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(8.8px*var(--fs))] tabular-nums leading-[1.35] text-ink-500">
                                       {timeRangeLabel(task.startTime, task.endTime)}
+                                    </span>
+                                  ) : null}
+                                  {!task.startTime && task.dueTime && task.due && task.due.slice(0, 10) === day ? (
+                                    <span className="rounded bg-paper-200 px-[3px] text-[calc(8.8px*var(--fs))] tabular-nums leading-[1.35] text-ink-500">
+                                      {formatClock(task.dueTime)}
                                     </span>
                                   ) : null}
                                   {priority !== "기타" ? (
@@ -1700,10 +1715,12 @@ export function WeekBoard({
                                   {waiting ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">대기</span>
                                   ) : null}
-                                  {isDueDay ? (
-                                    <span data-due-badge="true" className="rounded bg-ink-900/[0.08] px-[3px] text-[calc(11px*var(--fs))] font-medium leading-[1.35] text-ink-600">
-                                      마감{!task.startTime && task.dueTime ? ` ${formatClock(task.dueTime)}` : ""}
-                                    </span>
+                                  {dueBadge ? (
+                                    <DdayPill
+                                      badge={dueBadge}
+                                      kind="task"
+                                      className="px-[3px] text-[calc(11px*var(--fs))] font-medium leading-[1.35]"
+                                    />
                                   ) : null}
                                 </span>
                               ) : null}

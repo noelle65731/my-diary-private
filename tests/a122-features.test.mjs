@@ -241,7 +241,9 @@ test("소스: 마감 시간이 표시되는 화면(할 일 줄·D-day·바인더
   const taskRow = read("src/components/projects/TaskRow.tsx");
   assert.match(taskRow, /taskPeriodLabel\(task\)/);
   const board = read("src/components/calendar/WeekBoard.tsx");
-  assert.match(board, /task\.dueTime \? ` \$\{formatClock\(task\.dueTime\)\}` : ""/);
+  /* A129: 디데이 배지와 함께 마감 시간은 별도 작은 알약으로 표시(PC·모바일 주간 모두) */
+  assert.match(board, /!task\.startTime && task\.dueTime && task\.due && task\.due\.slice\(0, 10\) === day \? \([\s\S]{0,260}formatClock\(task\.dueTime\)/);
+  assert.ok((board.match(/formatClock\(task\.dueTime\)/g) ?? []).length >= 2, "PC·모바일 주간 양쪽에 마감 시간 표시");
   const dday = read("src/components/projects/DdayView.tsx");
   assert.match(dday, /entry\.taskRef\?\.dueTime \? ` \$\{formatClock\(entry\.taskRef\.dueTime\)\}`/);
   const binder = read("src/components/binder/BinderTab.tsx");

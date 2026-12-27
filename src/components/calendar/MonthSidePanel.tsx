@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { CalendarEvent, ProjectTask, Routine } from "@/lib/types";
 import { daysInMonth, diffDays, formatShort, todayISO, weekdayKo } from "@/lib/date";
 import { useTodayISO } from "@/lib/use-today";
-import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
+import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { routineCountForDay } from "@/components/calendar/calendar-utils";
 import { cn } from "@/lib/utils";
 import { routineTone } from "@/components/common/tone";
@@ -117,19 +117,16 @@ export function MonthSidePanel({
         ) : (
           <ul className="mt-2 divide-y divide-paper-200/70">
             {ddayItems.slice(0, 12).map((item) => {
-              const badge =
-                item.daysLeft === 0
-                  ? "오늘"
-                  : item.daysLeft > 0
-                    ? `D-${item.daysLeft}`
-                    : `D+${Math.abs(item.daysLeft)}`;
-              const urgent = item.daysLeft <= 1;
+              /* A129: 좁은 알약이라 오늘은 `오늘`(compact) — 글자·색 톤은 캘린더 디데이 배지와 같은 규칙. */
+              const badge = ddayLabel(item.daysLeft, item.kind, { compact: true });
+              const tone = ddayTone(item.daysLeft);
               return (
                 <li key={`${item.kind}-${item.id}`} className="flex items-center gap-1.5 py-1.5">
                   <span
+                    data-dday-tone={tone}
                     className={cn(
                       "w-[2.4rem] flex-none rounded-full px-1 py-[1px] text-center text-[10.5px] font-semibold tabular-nums",
-                      urgent ? "bg-rose-100 text-rose-700" : "bg-paper-200 text-ink-600",
+                      DDAY_BADGE_CLASS[tone],
                     )}
                   >
                     {badge}
