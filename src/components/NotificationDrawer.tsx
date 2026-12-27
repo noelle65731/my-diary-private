@@ -37,14 +37,15 @@ export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: 
   const [tab, setTab] = useState<FilterTab>("pending");
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  /* A138(C-06): 삭제 톰스톤(deletedAt)은 목록에서 숨깁니다 — 다른 기기로 삭제를 전파하려고 남겨 둘 뿐입니다. */
   const triggered = reminders
-    .filter((r) => r.status === "triggered")
+    .filter((r) => r.status === "triggered" && !r.deletedAt)
     .sort((a, b) => b.remindAt.localeCompare(a.remindAt));
   const pending = reminders
-    .filter((r) => r.status === "pending")
+    .filter((r) => r.status === "pending" && !r.deletedAt)
     .sort((a, b) => a.remindAt.localeCompare(b.remindAt));
   const dismissed = reminders
-    .filter((r) => r.status === "dismissed")
+    .filter((r) => r.status === "dismissed" && !r.deletedAt)
     .sort((a, b) => b.remindAt.localeCompare(a.remindAt));
 
   useEffect(() => {

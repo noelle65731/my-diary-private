@@ -2492,6 +2492,8 @@ function TaskLine({
             isToday={!done && !canceled && taskPeriodIncludesDay(task)}
             showDday={!done && !canceled && Boolean(taskDdayTarget(task))}
             urgentImportant={Boolean(task.urgent && task.important)}
+            badgeMode="dday"
+            closed={done || canceled}
           />
         </span>
       ) : null}
@@ -3011,6 +3013,8 @@ function PriorityView({
                     iso={task.due ?? task.date}
                     isToday={taskPeriodIncludesDay(task)}
                     showDday={task.status !== "완료" && task.status !== "취소" && Boolean(task.due)}
+                    badgeMode="dday"
+                    closed={task.status === "완료" || task.status === "취소"}
                   />
                 </span>
               </li>

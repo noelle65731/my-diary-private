@@ -409,7 +409,9 @@ export function AppShell() {
       ) : null}
 
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-2 pb-[calc(3.4rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-3 lg:px-3">
+      {/* A138(#2): 모바일 상단 메뉴 손잡이(h-4 = 16px, safe-area 아래)가 <main> 첫 줄 위에 겹치지 않도록
+          모바일 상단 여백을 1.25rem(20px)으로 늘립니다(손잡이 bottom 16px → 4px 간격). md 이상은 기존 0.5rem 유지. */}
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-2 pb-[calc(3.4rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] md:px-3 md:pt-[calc(0.5rem+env(safe-area-inset-top))] lg:px-3">
         <div className="mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col">
           {tab === "calendar" ? <CalendarTab /> : null}
           {tab === "projects" ? <ProjectsTab /> : null}
@@ -427,8 +429,12 @@ export function AppShell() {
             15.5px 까지 키우고 탭 간격(gap-0.5)을 둡니다. 오른쪽 예약 폭은 그대로 두어 클러스터와 겹침 0을 유지합니다.
             A136(#1): 390px·375px 에서 다섯째 탭 `회고` 끝이 잘리던 문제 — 오른쪽 클러스터를 모바일에서는 절대 위치가 아니라
             보통 flex 칸으로 두어 탭 스크롤러가 남은 폭을 그대로 받게 하고, 탭 글씨는 그 폭(100cqw) 안에 5탭이 모두 들어가는
-            최대 크기로 clamp 합니다(최대 15.5px, 최소 11px). px·간격도 고정 px 로 조정해 글자 크기 9단계에서도 넘치지 않습니다. */}
-        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
+            최대 크기로 clamp 합니다(최대 15.5px, 최소 11px). px·간격도 고정 px 로 조정해 글자 크기 9단계에서도 넘치지 않습니다.
+            A138(#1 · 안 B): 선택된 탭만 좌우 11px·위아래 6px 로 넉넉한 알약, 비선택 탭은 좌우 4px·위아래 6px.
+            바깥 줄은 px-2 pr-2 대칭. 글씨 clamp 는 (100cqw − 68px)/16.7 — 5탭 글자 16.6em + `프로젝트 5` 배지 +
+            활성 px 22px·비활성 px 4px×4 = 38px + border 2px + gap 0.5×4 + rem 스케일 여유를 실측한 식이며, 어느 탭이 active 여도 넘침 0.
+            최소 10.5px · 최대 14.5px. md 이상은 기존(px-3 · 15px·var(--fs)) 그대로. */}
+        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-2 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
           <div className="relative flex min-w-0 flex-1 items-center [container-type:inline-size] md:flex-none md:[container-type:normal]">
             <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-0 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
               {TABS.map((item) => {
@@ -440,8 +446,8 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
-                      active && "nav-pill-active",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap py-[6px] text-[clamp(10.5px,calc((100cqw_-_68px)/16.7),14.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
+                      active ? "px-[11px] nav-pill-active" : "px-[4px]",
                     )}
                   >
                     {item.label}

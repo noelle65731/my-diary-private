@@ -16,11 +16,13 @@ import {
   REMINDERS_PAGE_TITLE,
   addMinutesKST,
   formatRemindAt,
+  isDeletedReminder,
   mergeForWrite,
   mergeFromServer,
   nowKST,
   parseReminderState,
   serializeStateBody,
+  tombstoneReminder,
   type ReminderItem,
   type ReminderTargetResource,
 } from "@/lib/reminders";
@@ -121,7 +123,7 @@ interface ReminderContextValue {
 const ReminderContext = createContext<ReminderContextValue | null>(null);
 
 export function ReminderProvider({ children }: { children: ReactNode }) {
-  const { data, create, fetchBody, saveBody, demo, status } = useData();
+  const { data, create, fetchBody, saveBody, demo, status, onTempIdResolved } = useData();
   const { notify, openItem } = useUi();
 
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
@@ -261,6 +263,19 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     },
     [authenticated, create, fetchBody, remindersPageId, saveBody],
   );
+
+  /**
+   * A138(C-08): 오프라인에서 만든 항목(임시 id `new-…`)에 알림을 바로 달면 그 id 로 저장됩니다.
+   * 항목이 실제 노션 id 를 받으면(flushQueue 성공) 알림의 targetId 도 그 id 로 이어받습니다.
+   */
+  useEffect(() => {
+    return onTempIdResolved(({ tempId, realId }) => {
+      const current = remindersRef.current;
+      if (!current.some((item) => item.targetId === tempId)) return;
+      const next = current.map((item) => (item.targetId === tempId ? { ...item, targetId: realId } : item));
+      persistReminders(next);
+    });
+  }, [onTempIdResolved, persistReminders]);
 
   /** Register Service Worker + inspect server push config & existing subscription. */
   useEffect(() => {
@@ -419,7 +434,10 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   const removeReminder = useCallback(
     (id: string) => {
-      const next = remindersRef.current.filter((item) => item.id !== id);
+      /* A138(C-06): 목록에서 바로 빼던 것을 삭제 톰스톤(deletedAt)으로 남깁니다 —
+         다른 기기의 mergeFromServer 가 삭제된 알림을 다시 살리지 않게. 30일 뒤 자동 정리됩니다. */
+      const nowIso = new Date().toISOString();
+      const next = remindersRef.current.map((item) => (item.id === id ? tombstoneReminder(item, nowIso) : item));
       persistReminders(next);
       setActivePopup((cur) => (cur?.id === id ? null : cur));
       notify("알림을 삭제했습니다");
@@ -463,7 +481,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     if (toDismiss.length === 0) return;
     const ids = new Set(toDismiss.map((i) => i.id));
     const next = current.map((item) =>
-      ids.has(item.id) ? { ...item, status: "dismissed" as const } : item,
+      ids.has(item.id) ? { ...item, status: "dismissed" as const, dismissedAt: new Date().toISOString() } : item,
     );
     persistReminders(next);
     setActivePopup((cur) => (cur && ids.has(cur.id) ? null : cur));
@@ -471,8 +489,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   const dismissReminder = useCallback(
     (id: string) => {
+      const nowIso = new Date().toISOString();
       const next = remindersRef.current.map((item) =>
-        item.id === id ? { ...item, status: "dismissed" as const } : item,
+        item.id === id ? { ...item, status: "dismissed" as const, dismissedAt: nowIso } : item,
       );
       persistReminders(next);
       setActivePopup((cur) => (cur?.id === id ? (popupQueueRef.current.shift() ?? null) : cur));
@@ -483,8 +502,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   const dismissAllTriggered = useCallback(() => {
     const current = remindersRef.current;
     if (!current.some((item) => item.status === "triggered")) return;
+    const nowIso = new Date().toISOString();
     const next = current.map((item) =>
-      item.status === "triggered" ? { ...item, status: "dismissed" as const } : item,
+      item.status === "triggered" ? { ...item, status: "dismissed" as const, dismissedAt: nowIso } : item,
     );
     persistReminders(next);
     setActivePopup((cur) => (cur?.status === "triggered" ? null : cur));
@@ -508,7 +528,12 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   );
 
   const clearDismissed = useCallback(() => {
-    const next = remindersRef.current.filter((item) => item.status !== "dismissed");
+    /* A138(C-06): 합집합 병합에서는 로컬에서 빼기만 하면 원격의 dismissed 가 되돌아옵니다.
+       비우기는 삭제 톰스톤으로 남겨 이 기기·다른 기기 모두에서 지워지고, 30일 뒤 정리됩니다. */
+    const nowIso = new Date().toISOString();
+    const next = remindersRef.current.map((item) =>
+      item.status === "dismissed" && !isDeletedReminder(item) ? tombstoneReminder(item, item.deletedAt ?? nowIso) : item,
+    );
     persistReminders(next);
     notify("지난 알림 기록을 비웠습니다");
   }, [notify, persistReminders]);

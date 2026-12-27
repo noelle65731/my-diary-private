@@ -212,9 +212,10 @@ test("YearView: 연간 보기는 점 표시만 — D-day 글자 배지 없음(�
 });
 
 /* ───────────────────────── A129 추가: 모바일 하단 5탭 글씨 확대 ───────────────────────── */
-test("AppShell 하단 탭: A136 clamp 글자·px-[2px]·가변폭 스크롤러, 데스크톱(sm/md) 유지", () => {
-  ok(shell.includes("px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일 예약 폭 제거(flex 클러스터) · 데스크톱 유지");
-  ok(shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"), "탭 글씨 clamp(최대 15.5px) · px-[2px] · py-2");
+test("AppShell 하단 탭: A138 안 B clamp 글자·px 11/4·py 6px·px-2 pr-2 대칭, 데스크톱(sm/md) 유지", () => {
+  ok(shell.includes("px-2 pr-2 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일 예약 폭 제거(flex 클러스터) · 데스크톱 유지");
+  ok(shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap py-[6px] text-[clamp(10.5px,calc((100cqw_-_68px)/16.7),14.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"), "탭 글씨 clamp(10.5~14.5px) · py 6px");
+  ok(shell.includes('active ? "px-[11px] nav-pill-active" : "px-[4px]"'), "A138 안 B: 선택 px 11px · 비선택 px 4px");
   ok(shell.includes("text-[0.8em] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]"), "프로젝트 수 배지");
   ok(shell.includes("items-center gap-1 max-[389px]:gap-0.5 md:absolute md:right-6 md:top-1/2 md:-translate-y-1/2 md:gap-1.5"), "오른쪽 클러스터: 모바일 보통 flex · md 절대 위치");
 });

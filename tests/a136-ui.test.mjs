@@ -61,12 +61,13 @@ const drawerLib = read("src/lib/dday-drawer.ts");
 const ddayLib = read("src/lib/dday.ts");
 
 /* ───────────────────────── #1 하단 5탭 ───────────────────────── */
-test("#1 AppShell: 모바일은 클러스터가 보통 flex 칸 · 탭 스크롤러가 남은 폭 전부를 받아 5탭이 잘리지 않음", () => {
-  ok(shell.includes("px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일 예약 폭 0 · md 예약 폭 유지");
+test("#1 AppShell: 모바일은 클러스터가 보통 flex 칸 · 탭 스크롤러가 남은 폭 전부를 받아 5탭이 잘리지 않음 (A138 안 B)", () => {
+  ok(shell.includes("px-2 pr-2 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "A138 안 B: px-2 pr-2 대칭 · 모바일 예약 폭 0 · md 예약 폭 유지");
   ok(!shell.includes("pr-[7.5rem]") && !shell.includes("pr-[7.15rem]") && !shell.includes("sm:pr-[10.2rem]"), "모바일 하드코딩 예약 폭 제거");
   ok(shell.includes("relative flex flex-none items-center gap-1 max-[389px]:gap-0.5 md:absolute md:right-6 md:top-1/2 md:-translate-y-1/2 md:gap-1.5"), "클러스터 모바일 flex · md 절대 위치");
   ok(shell.includes("[container-type:inline-size] md:flex-none md:[container-type:normal]"), "탭 래퍼 inline-size 컨테이너");
-  ok(shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"), "탭 글씨 clamp(폭 비례 · 최대 15.5px)");
+  ok(shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap py-[6px] text-[clamp(10.5px,calc((100cqw_-_68px)/16.7),14.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"), "A138 안 B: 탭 글씨 clamp(10.5~14.5px · 폭 비례) · py 6px");
+  ok(shell.includes('active ? "px-[11px] nav-pill-active" : "px-[4px]"'), "A138 안 B: 선택 탭 px 11px · 비선택 탭 px 4px");
   ok(shell.includes("gap-0.5 overflow-x-auto pr-0 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0"), "스크롤러 pr-0");
   ok(shell.includes("text-[0.8em] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]"), "프로젝트 수 배지는 탭 글씨(em) 비례");
   ok(shell.includes('data-focus-timer-open="true"') && shell.includes('data-quick-add="true"'), "오른쪽 클러스터 요소 유지");

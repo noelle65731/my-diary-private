@@ -490,7 +490,7 @@ test("소스: 완료·루틴 +1에 hapticTick, 체크 팝 애니메이션 클래
   const store = read("src/state/store.tsx");
   assert.match(store, /hapticTick\(10\)/);
   assert.match(store, /patch\["status"\] === "완료"/);
-  assert.match(store, /if \(target > \(check\.execCount \?\? 0\)\) hapticTick\(10\)/);
+  assert.match(store, /if \(target > \(check\??\.execCount \?\? 0\)\) hapticTick\(10\)/);
   const css = read("src/app/globals.css");
   assert.match(css, /\.chk\[data-on="true"\]/);
   assert.match(css, /@keyframes chk-pop/);

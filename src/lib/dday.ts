@@ -106,6 +106,47 @@ export function ddayTone(delta: number): DdayBadgeTone {
   return delta <= DDAY_SOON_DAYS ? "soon" : "later";
 }
 
+export interface DateStampBadge {
+  label: string;
+  className: string;
+}
+
+/**
+ * A138(#3): `DateStampText` 배지 규칙 — A136 배지 통일.
+ *  - mode `dday`(프로젝트 할 일): 미완료는 `D-N` · `D-day`(오늘도 `오늘` 대신 `D-day`) · `D+N` 모두 붉은 톤
+ *    (`DDAY_BADGE_CLASS`). 완료·취소(`closed`)는 회색 `done` 톤(호출처가 `showDday` 로 배지를 켠 경우에만).
+ *  - mode `today`(기존 · 프로젝트 일정 카드 등): `isToday` 면 검정 `오늘` 배지, 아니면 기존 `D±N` 배지
+ *    (지난 날·긴급·중요만 rose).
+ * `delta` = 기준일 − 오늘 (날짜를 읽을 수 없거나 글자에 이미 `D±N` 이 있으면 null).
+ */
+export function dateStampBadge(options: {
+  mode?: "today" | "dday";
+  isToday?: boolean;
+  showDday?: boolean;
+  closed?: boolean;
+  urgentImportant?: boolean;
+  delta: number | null;
+}): DateStampBadge | null {
+  const { mode = "today", isToday = false, showDday = true, closed = false, urgentImportant = false, delta } = options;
+  if (mode === "dday") {
+    if (closed) {
+      if (!showDday || delta === null) return null;
+      return { label: ddayLabel(delta, "task"), className: DDAY_BADGE_CLASS.done };
+    }
+    if (isToday) return { label: ddayLabel(0, "task"), className: DDAY_BADGE_CLASS.today };
+    if (!showDday || delta === null) return null;
+    return { label: ddayLabel(delta, "task"), className: DDAY_BADGE_CLASS[ddayTone(delta)] };
+  }
+  if (isToday) return { label: "오늘", className: "bg-ink-900 text-white" };
+  if (!showDday || delta === null || delta === 0) return null;
+  const label = delta > 0 ? `D-${delta}` : `D+${Math.abs(delta)}`;
+  const className =
+    urgentImportant || delta < 0
+      ? "bg-rose-100 font-bold text-rose-700"
+      : "bg-ink-900/[0.12] font-semibold text-ink-800";
+  return { label, className };
+}
+
 /**
  * A129/A135/A136: 할 일 배지 — `할 일` 종류가 **마감일 칸**(`dayRoleOf === "due"`, 또는 날짜 === 마감일인 하루짜리 `only`)에
  * 놓일 때만.

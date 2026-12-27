@@ -85,15 +85,16 @@ test("#1 WeekPanel(A136 B·C): 알약 탭 이번 주 꼭|밀림|완료 · 완료
 
 /* ───────────────────────── #3 모바일 하단 5탭 확대 ───────────────────────── */
 const shell = read("src/components/AppShell.tsx");
-test("#3 AppShell 하단 5탭(A136 #1): clamp 글자 · px-[2px] · py-2 터치 높이 · 가변폭 스크롤러 · md 예약 폭 유지", () => {
+test("#3 AppShell 하단 5탭(A138 안 B): clamp 글자 · px 11/4 · py 6px 터치 높이 · 가변폭 스크롤러 · md 예약 폭 유지", () => {
   ok(
     shell.includes(
-      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
+      "nav-pill tap-highlight-none flex-none whitespace-nowrap py-[6px] text-[clamp(10.5px,calc((100cqw_-_68px)/16.7),14.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
     ),
     "탭 클래스",
   );
+  ok(shell.includes('active ? "px-[11px] nav-pill-active" : "px-[4px]"'), "A138 안 B: 선택 px 11px · 비선택 px 4px");
   ok(shell.includes("gap-0.5 overflow-x-auto pr-0 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0"), "탭 간격 gap-0.5 · 스크롤러 pr-0");
-  ok(shell.includes("px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일은 남은 폭 전부 · md 예약 폭 유지");
+  ok(shell.includes("px-2 pr-2 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일은 남은 폭 전부 · md 예약 폭 유지");
   ok(shell.includes("[container-type:inline-size] md:flex-none md:[container-type:normal]"), "탭 스크롤러 폭을 100cqw로 참조");
   ok(shell.includes("relative flex flex-none items-center gap-1 max-[389px]:gap-0.5 md:absolute md:right-6 md:top-1/2 md:-translate-y-1/2 md:gap-1.5"), "오른쪽 클러스터: 모바일 flex · md 절대");
   ok(shell.includes("inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-[calc(14px*var(--fs))]"), "타이머 버튼 30px 유지");

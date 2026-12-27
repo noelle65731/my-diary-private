@@ -12,12 +12,16 @@ import {
 export {
   extractJsonFence,
   formatRemindAt,
+  isDeletedReminder,
   mergeForWrite,
   mergeFromServer,
   nowKST,
   parseReminderState,
   planDueReminders,
+  pruneReminderItems,
+  REMINDER_RETENTION_DAYS,
   serializeReminderState,
+  tombstoneReminder,
 } from "./push-schedule";
 export type {
   PushMeta,

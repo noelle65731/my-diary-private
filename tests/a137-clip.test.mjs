@@ -161,7 +161,7 @@ test("상세 본문(MonthSidePanel·WeekPanel·DdayView)은 임의로 잘라지�
 /* ───────────────────────── 6. 회귀 가드 ───────────────────────── */
 test("회귀 가드: A136 기능(하단 5탭 cqw · 알약 탭 · 프로젝트 7개) 무회귀 · 고정 text-[Npx] 0건", () => {
   const shell = read("src/components/AppShell.tsx");
-  ok(shell.includes("text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)]"), "하단 5탭 cqw clamp 유지");
+  ok(shell.includes("text-[clamp(10.5px,calc((100cqw_-_68px)/16.7),14.5px)]"), "하단 5탭 cqw clamp 유지(A138 안 B)");
   ok(sidePanel.includes('data-month-drawer-tabs="true"') && weekPanel.includes('data-week-tabs="true"'), "서랍 B안 알약 탭 유지");
   ok(read("src/components/projects/ProjectsTab.tsx").includes("const CARD_OPEN_PREVIEW = 7;"), "프로젝트 기본 7개 설정 유지");
   for (const [name, src] of [["MonthView", monthView], ["WeekBoard", weekBoard], ["Timeline", timeline]]) {

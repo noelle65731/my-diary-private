@@ -910,7 +910,7 @@ export function WeekBoard({
       ) : null}
       {/* week day header — frozen at the top while the projects and routines scroll (mobile) */}
       <div
-        className="sticky top-0 z-30 grid flex-none items-end border-x-[2.5px] border-b border-x-transparent border-b-paper-300 bg-white pb-1"
+        className="sticky top-0 z-30 grid flex-none items-end border-x-2 border-b border-x-transparent border-b-paper-300 bg-white pb-1"
         style={grid}
         data-week-header="true"
       >

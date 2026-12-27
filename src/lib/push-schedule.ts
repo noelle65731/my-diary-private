@@ -23,6 +23,10 @@ export interface ReminderItem {
   /** ISO timestamp when Web Push was dispatched (prevents duplicate pushes) */
   pushedAt?: string | null;
   createdAt: string;
+  /** A138(C-06): 삭제 톰스톤 — 값이 있으면 지운 알림이며 다른 기기가 다시 살리지 않습니다(구 데이터에는 없는 선택 필드). */
+  deletedAt?: string | null;
+  /** A138(C-06): 확인(dismissed) 처리된 시각 — 오래된 기록 정리 기준(구 데이터에는 없음). */
+  dismissedAt?: string | null;
 }
 
 export interface StoredPushSubscription {
@@ -266,37 +270,139 @@ export function planDueReminders(
 }
 
 /**
+ * A138(C-06): 알림 기록 보존 기간.
+ *  - 삭제 톰스톤(deletedAt)과 확인(dismissed) 기록은 이 기간이 지날 때까지 남겨 다른 기기가 북원하지 못하게 한 뒤 정리한다.
+ */
+export const REMINDER_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function reminderTimeMs(value: string | null | undefined): number {
+  if (!value) return NaN;
+  const text = value.trim();
+  // KST 로컬 "YYYY-MM-DDTHH:MM" (시각 없이 날짜만 오면 자정 KST)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return Date.parse(`${text}T00:00:00+09:00`);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return Date.parse(`${text}:00+09:00`);
+  return Date.parse(text);
+}
+
+/** A138(C-06): 삭제된 알림(톰스톤)인가. */
+export function isDeletedReminder(item: ReminderItem | null | undefined): boolean {
+  return Boolean(item && item.deletedAt);
+}
+
+/** A138(C-06): 삭제를 톰스톤으로 바꾼다 — 목록에서 숨기고 다른 기기에 삭제를 전파한다. */
+export function tombstoneReminder(item: ReminderItem, deletedAt: string): ReminderItem {
+  return { ...item, status: "dismissed", deletedAt, dismissedAt: item.dismissedAt ?? deletedAt };
+}
+
+/**
+ * A138(C-06): 오래된 삭제 톰스톤·확인(dismissed) 기록을 정리한다 — JSON 무한 확장 방지(기본 30일).
+ *  - deletedAt 이 있으면 그 시각, dismissed 는 dismissedAt(없으면 remindAt·createdAt) 기준.
+ *  - 시각을 읽을 수 없으면 보존한다(구 데이터도 안전하게).
+ */
+export function pruneReminderItems(
+  items: ReminderItem[],
+  nowMs: number = Date.now(),
+  retentionDays: number = REMINDER_RETENTION_DAYS,
+): ReminderItem[] {
+  const cutoff = nowMs - retentionDays * DAY_MS;
+  return (Array.isArray(items) ? items : []).filter((item) => {
+    if (!item) return false;
+    if (item.deletedAt) {
+      const at = reminderTimeMs(item.deletedAt);
+      return Number.isNaN(at) || at > cutoff;
+    }
+    if (item.status === "dismissed") {
+      const at = reminderTimeMs(item.dismissedAt) || reminderTimeMs(item.remindAt) || reminderTimeMs(item.createdAt);
+      return Number.isNaN(at) || at > cutoff;
+    }
+    return true;
+  });
+}
+
+/** 어느 한쪽에 삭제 톰스톤이 있으면 삭제가 이긴다. */
+function mergeDeletedReminder(local: ReminderItem, remote: ReminderItem): ReminderItem {
+  const deletedAt = local.deletedAt ?? remote.deletedAt ?? "";
+  const base = local.deletedAt ? local : remote;
+  return { ...base, status: "dismissed", deletedAt, dismissedAt: base.dismissedAt ?? deletedAt };
+}
+
+/** 머지 결과를 remindAt 순으로 정렬(동률이면 id 순). */
+function sortReminders(items: ReminderItem[]): ReminderItem[] {
+  return items.sort((a, b) => (a.remindAt ?? "").localeCompare(b.remindAt ?? "") || String(a.id).localeCompare(String(b.id)));
+}
+
+/**
  * 클라이언트가 노션에 알림 목록을 쓸 때, 서버가 찍어 둔 발송 기록(pushedAt)을 지우지 않게 한다.
  * (이걸 지워서 이미 보낸 알림이 다시 발송되던 것이 '2번 울림'의 원인이었다.)
+ *
+ * A138(C-06): `local.map` 만 반환하던 것을 **합집합 병합**으로 바꿉니다 — 로컬에 없던 원격 전용 항목(다른 기기에서 추가한 알림)을
+ * 덮어써 사라지지 않게 유지하고, 삭제는 deletedAt 톰스톤으로 남깁니다. 오래된 톰스톤·dismissed 는 정리합니다.
  */
-export function mergeForWrite(local: ReminderItem[], remote: ReminderItem[]): ReminderItem[] {
-  const byId = new Map(remote.map((item) => [item.id, item]));
-  return local.map((item) => {
+export function mergeForWrite(
+  local: ReminderItem[],
+  remote: ReminderItem[],
+  options: { nowMs?: number; retentionDays?: number } = {},
+): ReminderItem[] {
+  const byId = new Map<string, ReminderItem>();
+  for (const r of Array.isArray(remote) ? remote : []) if (r?.id) byId.set(r.id, r);
+  for (const item of Array.isArray(local) ? local : []) {
+    if (!item?.id) continue;
     const r = byId.get(item.id);
-    if (!r) return item;
+    if (!r) {
+      // 로컬에만 있는 항목(예: 오프라인에서 추가)은 살립니다.
+      byId.set(item.id, item);
+      continue;
+    }
+    if (r.deletedAt || item.deletedAt) {
+      byId.set(item.id, mergeDeletedReminder(item, r));
+      continue;
+    }
     // 스누즈/시각 변경은 사용자의 최신 의도 → 로컬 우선
-    if (r.remindAt !== item.remindAt) return item;
+    if (r.remindAt !== item.remindAt) {
+      byId.set(item.id, item);
+      continue;
+    }
     if (item.status === "dismissed" || r.status === "dismissed") {
-      return { ...item, status: "dismissed" as const };
+      const dismissedAt = item.dismissedAt ?? r.dismissedAt;
+      byId.set(item.id, {
+        ...item,
+        status: "dismissed",
+        ...(dismissedAt ? { dismissedAt } : {}),
+      });
+      continue;
     }
     if (r.pushedAt && !item.pushedAt) {
-      return { ...item, status: "triggered" as const, pushedAt: r.pushedAt };
+      byId.set(item.id, { ...item, status: "triggered", pushedAt: r.pushedAt });
+      continue;
     }
-    return item;
-  });
+    byId.set(item.id, item);
+  }
+  // 원격 전용 항목은 byId 에 그대로 남아 합집합이 됩니다.
+  return sortReminders(pruneReminderItems([...byId.values()], options.nowMs, options.retentionDays));
 }
 
 /**
  * 서버에서 읽은 목록을 로컬 목록에 합친다.
  * 서버가 발송 기록의 주인이고, 로컬은 스누즈처럼 아직 저장 전인 변경만 유지한다.
+ * A138(C-06): 삭제 톰스톤(deletedAt)은 어느 쪽에 있든 삭제가 이겨 다른 기기에서 지운 알림을 되살리지 않습니다.
  */
-export function mergeFromServer(local: ReminderItem[], remote: ReminderItem[]): ReminderItem[] {
+export function mergeFromServer(
+  local: ReminderItem[],
+  remote: ReminderItem[],
+  options: { nowMs?: number; retentionDays?: number } = {},
+): ReminderItem[] {
   const merged = new Map<string, ReminderItem>();
-  for (const item of local) merged.set(item.id, item);
-  for (const r of remote) {
+  for (const item of Array.isArray(local) ? local : []) if (item?.id) merged.set(item.id, item);
+  for (const r of Array.isArray(remote) ? remote : []) {
+    if (!r?.id) continue;
     const l = merged.get(r.id);
     if (!l) {
       merged.set(r.id, r);
+      continue;
+    }
+    if (r.deletedAt || l.deletedAt) {
+      merged.set(r.id, mergeDeletedReminder(l, r));
       continue;
     }
     if (l.remindAt !== r.remindAt) {
@@ -312,9 +418,17 @@ export function mergeFromServer(local: ReminderItem[], remote: ReminderItem[]): 
         : r.pushedAt
           ? "triggered"
           : l.status;
-    merged.set(r.id, { ...l, ...r, status, pushedAt: r.pushedAt ?? l.pushedAt ?? null });
+    const dismissedAt = r.dismissedAt ?? l.dismissedAt;
+    const nextItem: ReminderItem = {
+      ...l,
+      ...r,
+      status,
+      pushedAt: r.pushedAt ?? l.pushedAt ?? null,
+      ...(dismissedAt ? { dismissedAt } : {}),
+    };
+    merged.set(r.id, nextItem);
   }
-  return [...merged.values()].sort((a, b) => a.remindAt.localeCompare(b.remindAt));
+  return sortReminders(pruneReminderItems([...merged.values()], options.nowMs, options.retentionDays));
 }
 
 /**

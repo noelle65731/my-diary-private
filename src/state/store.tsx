@@ -33,6 +33,7 @@ import { differingKeys } from "@/lib/diff";
 import { applyRoutineNow } from "@/lib/routine-now";
 import { isTaskCategoryOverridden, setTaskCategoryOverridden } from "@/lib/task-category-override";
 import { isTaskInProgressLocal, markTaskInProgressLocal } from "@/lib/in-progress";
+import { isTempId, rollbackFailedPatch, stablePatchKey } from "@/lib/store-guards";
 
 type Patch = Record<string, unknown>;
 
@@ -86,8 +87,16 @@ interface DataContextValue {
   redoLabel: string | null;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
+  /** A138(C-08): 오프라인 생성의 임시 id(new-…)가 실제 노션 id 로 바뀌면 알립니다(해지 함수 반환). */
+  onTempIdResolved: (listener: (event: TempIdResolvedEvent) => void) => () => void;
   pushHistory: (entry: HistoryEntry) => void;
   runBatch: (label: string, work: () => Promise<void>) => Promise<void>;
+}
+
+export interface TempIdResolvedEvent {
+  tempId: string;
+  realId: string;
+  resource: Resource;
 }
 
 export interface ConflictState {
@@ -100,11 +109,13 @@ export interface ConflictState {
 }
 
 interface QueuedWrite {
-  kind: "create" | "update";
+  kind: "create" | "update" | "body";
   resource: Resource;
   id?: string;
   tempId?: string;
   patch: Patch;
+  /** A138(C-08): 오프라인 생성 직후 saveBody 로 보낸 본문 — 생성이 실제 id 를 받으면 그 id 로 저장합니다. */
+  body?: { text: string; doc: Doc | null };
   at: number;
 }
 
@@ -246,6 +257,8 @@ function replaceIn<T extends AnyItem>(items: T[], item: T): T[] {
   copy[index] = item;
   return copy;
 }
+
+/* A138(C-08 · C-10): isTempId · stablePatchKey · rollbackFailedPatch 는 `@/lib/store-guards` 의 순수 함수(단위 테스트 대상)입니다. */
 
 /**
  * A record must never fall out of both the list and the trash because a flag came
@@ -390,6 +403,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [offlinePending, setOfflinePending] = useState(0);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushing = useRef(false);
+  /** A138(C-08): 진행 중인 create 요청 키(resource + patch) → 약속 — 같은 생성의 중복 호출을 막습니다. */
+  const pendingCreateRef = useRef<Map<string, Promise<AnyItem | null>>>(new Map());
+  /** A138(C-08): 오프라인 생성 임시 id(new-…) → 실제 노션 id 매핑과 구독자. */
+  const tempIdMapRef = useRef<Map<string, string>>(new Map());
+  const tempIdListenersRef = useRef<Set<(event: TempIdResolvedEvent) => void>>(new Set());
+  /** A138(C-09): 같은 (날짜, 루틴) 체크 생성을 직렬화하는 진행 중 체인과 이 브라우저가 만든 체크 행 id. */
+  const inFlightRoutineRef = useRef<Map<string, Promise<void>>>(new Map());
+  const routineCheckIdsRef = useRef<Map<string, string>>(new Map());
   /** Demo mode keeps page bodies in memory; a connected Notion is read and written for real. */
   const bodyCache = useRef<Record<string, string>>({});
   /** A45: 같은 방식으로 서식 문서도 기억해 둘니다(미리보기 모드). */
@@ -530,6 +551,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [notify],
   );
+
+  /** A138(C-08): 오프라인 생성 임시 id → 실제 노션 id 매핑 구독. 해지 함수를 돌려줍니다. */
+  const onTempIdResolved = useCallback<DataContextValue["onTempIdResolved"]>((listener) => {
+    tempIdListenersRef.current.add(listener);
+    return () => {
+      tempIdListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const resolveTempId = useCallback((tempId: string, realId: string, resource: Resource) => {
+    tempIdMapRef.current.set(tempId, realId);
+    for (const listener of [...tempIdListenersRef.current]) {
+      try {
+        listener({ tempId, realId, resource });
+      } catch {
+        /* 구독자 오류는 무시 */
+      }
+    }
+  }, []);
 
   /**
    * A database whose ID is missing is not writable — the server would answer
@@ -718,7 +758,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     flushing.current = true;
     const rest: QueuedWrite[] = [];
     /** A92: 오프라인에서 새로 만든 항목을 그 전에 고쳐 두면 그 변경의 id 가 임시 id 입니다.
-     *  생성이 끝나면 서버가 준 진짜 id 로 바꾸어 보내야 저장이 됩니다. */
+     *  생성이 끝나면 서버가 준 진짜 id 로 바꾸어 보내야 저장이 됩니다.
+     *  A138(C-08): 생성 직후의 본문(body)·색(update)이 임시 id 로 대기해도 여기서 실제 id 로 이어받습니다.
+     *  생성이 실패해 아직 임시 id 면 잘못된 대상(400)으로 보내지 않고 다시 대기시킵니다. */
     const resolvedIds = new Map<string, string>();
     for (const entry of entries) {
       try {
@@ -727,7 +769,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
             method: "POST",
             body: JSON.stringify(entry.patch),
           });
-          if (entry.tempId) resolvedIds.set(entry.tempId, result.data.id);
+          if (entry.tempId) {
+            resolvedIds.set(entry.tempId, result.data.id);
+            resolveTempId(entry.tempId, result.data.id, entry.resource);
+          }
           setData((current) => ({
             ...current,
             [entry.resource]: (current[entry.resource] as AnyItem[]).map((item) =>
@@ -735,11 +780,40 @@ export function DataProvider({ children }: { children: ReactNode }) {
             ),
           }) as AllData);
         } else if (entry.id) {
-          const targetId = resolvedIds.get(entry.id) ?? entry.id;
-          await requestJson(`/api/notion/${entry.resource}/${targetId}`, {
-            method: "PATCH",
-            body: JSON.stringify(entry.patch),
-          });
+          const targetId = resolvedIds.get(entry.id) ?? tempIdMapRef.current.get(entry.id) ?? entry.id;
+          if (isTempId(targetId)) {
+            rest.push(entry);
+            continue;
+          }
+          if (entry.kind === "body") {
+            /* A138(C-08): 오프라인 생성 직후 대기한 본문 — 실제 id 의 /blocks 로 PUT 합니다. */
+            const bodyPayload = entry.body ?? { text: "", doc: null };
+            const result = await requestJson<{ data?: { updatedAt?: string } }>(
+              `/api/notion/${entry.resource}/${targetId}/blocks`,
+              {
+                method: "PUT",
+                body: JSON.stringify(
+                  bodyPayload.doc ? { doc: bodyPayload.doc, text: bodyPayload.text } : { text: bodyPayload.text },
+                ),
+              },
+            );
+            const updatedAt = result?.data?.updatedAt ?? "";
+            bodyCache.current[`${entry.resource}:${targetId}`] = bodyPayload.text;
+            if (bodyPayload.doc) docCache.current[`${entry.resource}:${targetId}`] = bodyPayload.doc;
+            if (updatedAt) {
+              setData((current) => {
+                const list = current[entry.resource] as AnyItem[];
+                const found = list.find((item) => item.id === targetId);
+                if (!found || found.updatedAt === updatedAt) return current;
+                return { ...current, [entry.resource]: replaceIn(list, { ...found, updatedAt }) } as AllData;
+              });
+            }
+          } else {
+            await requestJson(`/api/notion/${entry.resource}/${targetId}`, {
+              method: "PATCH",
+              body: JSON.stringify(entry.patch),
+            });
+          }
         }
       } catch {
         rest.push(entry);
@@ -753,7 +827,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } else {
       reportError(`${rest.length}개 항목이 아직 네트워크에 저장되지 않았습니다.`);
     }
-  }, [demo, load, reportError]);
+  }, [demo, load, reportError, resolveTempId]);
 
   useEffect(() => {
     setOfflinePending(readQueue().length);
@@ -786,7 +860,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const updateRef = useRef<DataContextValue["update"] | null>(null);
 
-  const create = useCallback<DataContextValue["create"]>(
+  const createCore = useCallback<DataContextValue["create"]>(
     async (resource, patch, options = {}) => {
       const blocked = blockReason(resource);
       if (blocked) {
@@ -864,6 +938,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [blockReason, demo, notify, pushHistory, reportError],
   );
 
+  /**
+   * A138(C-08): create 중복 가드 — 같은 내용(resource + patch)의 생성이 아직 진행 중이면
+   * 새로 보내지 않고 그 약속을 돌려줍니다. 더블탭·재시도로 노션에 같은 페이지가 2개 생기는 일을 막습니다.
+   */
+  const create = useCallback<DataContextValue["create"]>(
+    (resource, patch, options = {}) => {
+      const key = `${resource}:${stablePatchKey(patch)}`;
+      const pending = pendingCreateRef.current.get(key);
+      if (pending) return pending;
+      const promise = createCore(resource, patch, options);
+      pendingCreateRef.current.set(key, promise);
+      const clear = () => {
+        if (pendingCreateRef.current.get(key) === promise) pendingCreateRef.current.delete(key);
+      };
+      void promise.then(clear, clear);
+      return promise;
+    },
+    [createCore],
+  );
+
   const updateCore = useCallback(
     async (
       resource: Resource,
@@ -879,7 +973,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       const list = dataRef.current[resource] as AnyItem[];
       const previous = list.find((item) => item.id === id);
-      if (!previous) return false;
+      if (!previous) {
+        /* A138(C-08): 오프라인에서 방금 만든 임시 id(new-…)에 대한 후속 변경(색 등)이 렌더 반영 전에 들어오면
+           잘못된 대상(400)을 보내지 않고 큐에 담아 둡니다 — 생성이 실제 id 를 받으면 이어서 보냅니다. */
+        if (isTempId(id)) {
+          enqueue({ kind: "update", resource, id, patch, at: Date.now() });
+          return true;
+        }
+        return false;
+      }
+      /** A138(C-08): 임시 id 가 이미 실제 노션 id 로 이어졌으면 그 id 로 보냅니다. */
+      const resolvedId = tempIdMapRef.current.get(id) ?? id;
+      const pendingTemp = isTempId(resolvedId);
 
       // Capture only changed keys for Undo / Redo.
       const prevPatch: Patch = {};
@@ -967,8 +1072,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return true;
       }
 
-      if (!navigator.onLine) {
-        enqueue({ kind: "update", resource, id, patch, at: Date.now() });
+      if (!navigator.onLine || pendingTemp) {
+        enqueue({ kind: "update", resource, id: resolvedId, patch, at: Date.now() });
         setLastSavedAt(Date.now());
         recordUpdateHistory();
         return true;
@@ -976,7 +1081,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       setSavingCount((n) => n + 1);
       try {
-        const result = await requestJson<{ data: AnyItem }>(`/api/notion/${resource}/${id}`, {
+        const result = await requestJson<{ data: AnyItem }>(`/api/notion/${resource}/${resolvedId}`, {
           method: "PATCH",
           body: JSON.stringify({ ...patch, expectedUpdatedAt: previous.updatedAt }),
         });
@@ -1013,14 +1118,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
         const offline = error instanceof TypeError || !navigator.onLine;
         if (offline) {
-          enqueue({ kind: "update", resource, id, patch, at: Date.now() });
+          enqueue({ kind: "update", resource, id: resolvedId, patch, at: Date.now() });
           setLastSavedAt(Date.now());
           recordUpdateHistory();
           return true;
         }
+        /* A138(C-10): 통째 덮어쓰기 대신 키 단위 롤백 — 내가 보낸 키가 아직 내 낙관적 값과 같을 때만 이전 값으로
+           되돌려, 그 사이 성공한 다른 변경을 지우지 않습니다. */
         setData((current) => ({
           ...current,
-          [resource]: replaceIn(current[resource] as AnyItem[], previous),
+          [resource]: (current[resource] as AnyItem[]).map((item) =>
+            item.id === id ? rollbackFailedPatch(item, prevPatch, nextPatch) : item,
+          ),
         }) as AllData);
         reportError(error instanceof Error ? error.message : "저장하지 못했습니다.");
         return false;
@@ -1080,7 +1189,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!keepMine) {
         setData((current) => ({
           ...current,
-          [open.resource]: replaceIn(current[open.resource] as AnyItem[], open.current),
+          [open.resource]: replaceIn(current[open.resource] as AnyItem[], normalize(open.current)),
         }) as AllData);
         return true;
       }
@@ -1097,6 +1206,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setLastSavedAt(Date.now());
         return true;
       } catch (error) {
+        /* A138(C-10): `내 값으로 저장` 이 다시 실패해도 화면을 낙관적 mine 에 두지 않습니다 —
+           최신 서버 값(409 면 그 값)으로 되돌리고, 또 충돌이면 충돌 창을 복원한 뒤 오류를 알립니다. */
+        const conflicted = error instanceof RequestError && error.code === "conflict";
+        const latestRaw = conflicted ? (error.payload["current"] as AnyItem | undefined) : undefined;
+        const latest = normalize(latestRaw ?? open.current);
+        setData((current) => ({
+          ...current,
+          [open.resource]: replaceIn(current[open.resource] as AnyItem[], latest),
+        }) as AllData);
+        if (conflicted) {
+          setConflict({
+            resource: open.resource,
+            id: open.id,
+            patch: open.patch,
+            local: normalize(open.local),
+            current: latest,
+            serverUpdatedAt: String(error.payload["serverUpdatedAt"] ?? latest.updatedAt ?? ""),
+          });
+        }
         reportError(error instanceof Error ? error.message : "저장하지 못했습니다.");
         return false;
       } finally {
@@ -1143,35 +1271,54 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const setRoutineCount = useCallback<DataContextValue["setRoutineCount"]>(
     async (routine, date, count) => {
+      /* A138(C-09): 렌더 스냅샷(data.routines) 대신 dataRef.current 를 쓰고, 같은 (날짜, 루틴) 탭을
+         직렬화합니다 — 빠른 날짜/더블탭으로 같은 날짜 체크 행이 2개 생기지 않게. */
       const template =
         routine.kind === "루틴"
           ? routine
-          : (data.routines.find((item) => item.id === routine.routineIds[0]) ?? routine);
+          : (dataRef.current.routines.find((item) => item.id === routine.routineIds[0]) ?? routine);
       const target = Math.max(0, Math.min(template.targetCount ?? 1, Math.round(count)));
-      const check = data.routines.find(
-        (item) => item.kind === "날짜별 체크" && item.date === date && item.routineIds.includes(template.id),
-      );
+      const key = `${date}:${template.id}`;
+      const previousRun = inFlightRoutineRef.current.get(key) ?? Promise.resolve();
+      const run = previousRun
+        .catch(() => undefined)
+        .then(async () => {
+          const knownCheckId = routineCheckIdsRef.current.get(key);
+          const check =
+            dataRef.current.routines.find(
+              (item) => item.kind === "날짜별 체크" && item.date === date && item.routineIds.includes(template.id),
+            ) ?? (knownCheckId ? dataRef.current.routines.find((item) => item.id === knownCheckId) : undefined);
 
-      if (check) {
-        if (target > (check.execCount ?? 0)) hapticTick(10);
-        await update("routines", check.id, { execCount: target });
-        return;
+          if (check || knownCheckId) {
+            const checkId = check?.id ?? knownCheckId!;
+            routineCheckIdsRef.current.set(key, checkId);
+            if (target > (check?.execCount ?? 0)) hapticTick(10);
+            await update("routines", checkId, { execCount: target });
+            return;
+          }
+          if (target <= 0) return;
+          hapticTick(10);
+          const created = await create("routines", {
+            title: template.title,
+            kind: "날짜별 체크",
+            category: template.category,
+            date,
+            targetCount: template.targetCount ?? 1,
+            execCount: target,
+            amount: template.amount,
+            unit: template.unit,
+            routineIds: [template.id],
+          });
+          if (created?.id) routineCheckIdsRef.current.set(key, created.id);
+        });
+      inFlightRoutineRef.current.set(key, run);
+      try {
+        await run;
+      } finally {
+        if (inFlightRoutineRef.current.get(key) === run) inFlightRoutineRef.current.delete(key);
       }
-      if (target <= 0) return;
-      hapticTick(10);
-      await create("routines", {
-        title: template.title,
-        kind: "날짜별 체크",
-        category: template.category,
-        date,
-        targetCount: template.targetCount ?? 1,
-        execCount: target,
-        amount: template.amount,
-        unit: template.unit,
-        routineIds: [template.id],
-      });
     },
-    [create, data.routines, update],
+    [create, update],
   );
 
   const findItem = useCallback<DataContextValue["findItem"]>(
@@ -1231,28 +1378,41 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const saveBody = useCallback<DataContextValue["saveBody"]>(
     (resource, id, payload, options = {}) => {
-      const key = `${resource}:${id}`;
       const asDoc = typeof payload === "string" ? null : trimDoc(cloneDoc(payload));
       const text = asDoc ? docToMarkdown(asDoc) : (payload as string);
       if (demo) {
-        bodyCache.current[key] = text;
-        if (asDoc) docCache.current[key] = asDoc;
-        else docCache.current[key] = docFromMarkdown(text);
+        const demoKey = `${resource}:${id}`;
+        bodyCache.current[demoKey] = text;
+        if (asDoc) docCache.current[demoKey] = asDoc;
+        else docCache.current[demoKey] = docFromMarkdown(text);
         if (!options.silent) notify("내용을 저장했습니다");
         setLastSavedAt(Date.now());
         return Promise.resolve(true);
       }
+      /* A138(C-08): 오프라인에서 만든 항목의 임시 id(new-…)에 PUT 하면 400(bad_target) 입니다 —
+         본문을 큐에 담아 두고 생성이 실제 노션 id 를 받으면 그 id 로 저장합니다. 이미 이어진 id 면 그대로 씁니다. */
+      const targetId = tempIdMapRef.current.get(id) ?? id;
+      if (isTempId(targetId)) {
+        const tempKey = `${resource}:${targetId}`;
+        bodyCache.current[tempKey] = text;
+        if (asDoc) docCache.current[tempKey] = asDoc;
+        else docCache.current[tempKey] = docFromMarkdown(text);
+        enqueue({ kind: "body", resource, id: targetId, patch: {}, body: { text, doc: asDoc }, at: Date.now() });
+        setLastSavedAt(Date.now());
+        return Promise.resolve(true);
+      }
+      const key = `${resource}:${targetId}`;
       const previous = saveBodyChainRef.current.get(key) ?? Promise.resolve(true);
       const run = previous
         .catch(() => false)
         .then(async (): Promise<boolean> => {
           setSavingCount((n) => n + 1);
           try {
-            const currentItem = (dataRef.current[resource] as AnyItem[] | undefined)?.find((item) => item.id === id);
+            const currentItem = (dataRef.current[resource] as AnyItem[] | undefined)?.find((item) => item.id === targetId);
             /* A135(C-04): 직전 본문 저장이 돌려준 `updatedAt` 을 우선 사용 — 속성 저장(409)과 어긋나지 않게. */
             const expectedUpdatedAt = bodyUpdatedAtRef.current.get(key) ?? currentItem?.updatedAt ?? "";
             const send = (withExpected: boolean) =>
-              requestJson<{ data?: { updatedAt?: string } }>(`/api/notion/${resource}/${id}/blocks`, {
+              requestJson<{ data?: { updatedAt?: string } }>(`/api/notion/${resource}/${targetId}/blocks`, {
                 method: "PUT",
                 body: JSON.stringify({
                   ...(asDoc ? { doc: asDoc, text } : { text }),
@@ -1274,7 +1434,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
                  다음 속성 저장이 409 충돌 창을 띄우지 않게 합니다. */
               setData((current) => {
                 const list = current[resource] as AnyItem[];
-                const found = list.find((item) => item.id === id);
+                const found = list.find((item) => item.id === targetId);
                 if (!found || found.updatedAt === updatedAt) return current;
                 return { ...current, [resource]: replaceIn(list, { ...found, updatedAt }) } as AllData;
               });
@@ -1327,6 +1487,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       fetchSchema,
       fetchBody,
       saveBody,
+      onTempIdResolved,
       canUndo: historyMeta.canUndo,
       canRedo: historyMeta.canRedo,
       undoLabel: historyMeta.undoLabel,
@@ -1362,6 +1523,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       fetchSchema,
       fetchBody,
       saveBody,
+      onTempIdResolved,
       historyMeta,
       undo,
       redo,

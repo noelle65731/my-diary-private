@@ -50,16 +50,17 @@ const shell = read("src/components/AppShell.tsx");
 
 test("B1 소스(A129 개선 계약): 하단 탭 예약 폭 7.5rem(389px 이하 7.15rem) · 데스크톱 예약 폭 유지", () => {
   /* A136(#1): 모바일은 오른쪽 클러스터를 보통 flex 칸으로 두어 예약 폭 없이 남은 폭을 탭 스크롤러에 그대로 줍니다. */
-  ok(shell.includes("px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일 탭 스크롤러가 남은 폭을 받음 · 데스크톱 예약 폭 유지");
+  ok(shell.includes("px-2 pr-2 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일 탭 스크롤러가 남은 폭을 받음 · 데스크톱 예약 폭 유지 (A138 안 B: px-2 pr-2 대칭)");
   ok(shell.includes("md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "768·1440 데스크톱 레이아웃 유지");
 });
 
 test("B1 소스(A129 개선 계약): 모바일 탭 글자 13.5px·배지 11.5px·px 3px, 오른쪽 버튼 모바일 h-8 w-8", () => {
   /* A135(#3): 모바일 탭 14px·py-2·410px+ 15.5px 로 확대(예약 폭 7.5rem 은 그대로) */
   ok(
-    shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"),
-    "모바일 탭 clamp 글자·py-2, sm/md 유지",
+    shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap py-[6px] text-[clamp(10.5px,calc((100cqw_-_68px)/16.7),14.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"),
+    "모바일 탭 clamp 글자·py-6px, sm/md 유지 (A138 안 B)",
   );
+  ok(shell.includes('active ? "px-[11px] nav-pill-active" : "px-[4px]"'), "A138 안 B: 선택 탭 px 11px · 비선택 px 4px");
   ok(shell.includes("items-center justify-start gap-0.5 overflow-x-auto pr-0 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0"), "모바일 탭 간격 gap-0.5, sm/md 유지");
   ok(shell.includes("text-[0.8em] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]"), "프로젝트 수 배지(탭 글씨에 비례)");
   ok(shell.includes('inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-[calc(14px*var(--fs))] font-semibold shadow-soft transition active:scale-95 md:h-9 md:w-auto md:px-3.5'), "집중 타이머 모바일 30px(h-8 w-8)");
