@@ -67,7 +67,7 @@ export interface DdayBadge {
 }
 
 export interface DdayLabelOptions {
-  /** 아주 좁은 칸(390·768px 월간)에서는 `오늘 마감` 대신 `오늘`로 줄입니다. */
+  /** A134: 당일 표기가 `D-day` 하나로 통일되어 더 이상 글자를 줄이지 않습니다. 호출부 호환용으로만 남겨 둡니다. */
   compact?: boolean;
 }
 
@@ -83,12 +83,13 @@ export const DDAY_BADGE_CLASS: Record<DdayBadgeTone, string> = {
   done: "bg-ink-900/[0.08] text-ink-500",
 };
 
-/** A129: 남은 일수(delta = 기준일 − 오늘) → 배지 글자. 할 일은 `오늘 마감`, 일정은 `오늘`. */
-export function ddayLabel(delta: number, kind: "task" | "event", options: DdayLabelOptions = {}): string {
-  if (delta === 0) {
-    if (kind === "task") return options.compact ? "오늘" : "오늘 마감";
-    return "오늘";
-  }
+/**
+ * A134: 남은 일수(delta = 기준일 − 오늘) → 배지 글자.
+ *  - 당일(delta === 0): 할 일·일정·좁은 칸(compact) 모두 **`D-day`** 하나로 통일합니다.
+ *  - 남은 날: `D-N` · 지난 날: `D+N`
+ */
+export function ddayLabel(delta: number, _kind: "task" | "event", _options: DdayLabelOptions = {}): string {
+  if (delta === 0) return "D-day";
   return delta > 0 ? `D-${delta}` : `D+${Math.abs(delta)}`;
 }
 
@@ -101,7 +102,7 @@ export function ddayTone(delta: number): DdayBadgeTone {
 
 /**
  * A129: 할 일 배지 — `할 일` 종류가 **마감일 칸**(`dayRoleOf === "due"`)에 놓일 때만.
- *  - 미완료·미취소: D-N · 오늘 마감 · D+N
+ *  - 미완료·미취소: D-N · D-day · D+N
  *  - 완료·취소: 기존처럼 고정 `마감` (긴급 색 없음)
  *  - 프로젝트(`kind === "프로젝트"`)·시작일 칸·하루짜리(`only`) 칸: 배지 없음
  */
@@ -124,7 +125,7 @@ export function taskDdayBadge(
  * A129: 일정 배지 — `dday:1`(D-day로 표시)을 **직접 켠** 일정만, 기준 날짜(기간 일정이면 마지막 날) 칸에.
  *  - `dday:1`이 없는 일반 일정(요가 등)에는 절대 붙이지 않습니다(A112 규칙).
  *  - 취소·삭제·완료된 일정은 배지 없음(DdayView·MonthSidePanel·MiniWindow 와 같은 기준).
- *  - 표기: D-N · 오늘 · D+N
+ *  - 표기: D-N · D-day · D+N
  */
 export function eventDdayBadge(
   event: {

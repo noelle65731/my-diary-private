@@ -4,7 +4,7 @@
  * A104/A112: 미니 다이어리
  * - 기본: 독립 팝업 창(`/mini`) — Windows Snap Layouts·다른 창 뒤로 숨기 가능
  * - 선택: Chrome/Edge `documentPictureInPicture` 항상 위(PiP) 핀 전환
- * - 모바일·PC 공통 `MiniContent` 재사용 (오늘 일정·카테고리·오늘 마감·소속 프로젝트·
+ * - 모바일·PC 공통 `MiniContent` 재사용 (오늘 일정·카테고리·D-day·소속 프로젝트·
  *   인라인 서식 메모 토글·우클릭 상세·3단계 체크박스·오늘 루틴 기본 접힘·주간 메모 연동)
  */
 
@@ -29,7 +29,7 @@ import {
   weekKeyOf,
   weekdayKo,
 } from "@/lib/date";
-import { eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
+import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, hasDdayFlag, stripDdayFlag, taskDdayTarget, withDdayFlag } from "@/lib/dday";
 import { plainOfSpans, spansFromMarkdown, editableMemo, normalizeSpans } from "@/lib/richtext";
 import { RichText } from "@/components/common/rich";
 import { QuickCreateModal } from "@/components/editors/QuickCreateModal";
@@ -699,7 +699,7 @@ export function MiniContent({
                 onClick={() => setShowUrgentDday((v) => !v)}
                 className="flex w-full items-center gap-1.5 text-left"
               >
-                <span className="font-bold">{urgentDday.daysLeft === 0 ? "D-day" : `D-${urgentDday.daysLeft}`}</span>
+                <span className="font-bold">{ddayLabel(urgentDday.daysLeft, "task")}</span>
                 <span className="min-w-0 flex-1 truncate">{showUrgentDday ? urgentDday.title : "임박 D-day"}</span>
                 <span className="flex-none text-[10px] opacity-70">{showUrgentDday ? "접기" : "펼치기"}</span>
               </button>
@@ -816,8 +816,16 @@ export function MiniContent({
                         {task.title}
                       </button>
                       {task.due === today && !done ? (
-                        <span className="flex-none rounded bg-rose-100 px-1.5 py-[1px] text-[10px] font-semibold text-rose-700">
-                          오늘 마감
+                        /* A134: 당일 배지는 캘린더와 같은 `D-day` · 공통 색 톤. */
+                        <span
+                          data-dday-text={ddayLabel(0, "task")}
+                          data-dday-tone={ddayTone(0)}
+                          className={cn(
+                            "flex-none rounded px-1.5 py-[1px] text-[10px] font-semibold",
+                            DDAY_BADGE_CLASS[ddayTone(0)],
+                          )}
+                        >
+                          {ddayLabel(0, "task")}
                         </span>
                       ) : null}
                       {owner ? (

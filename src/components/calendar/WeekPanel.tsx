@@ -873,8 +873,10 @@ export function WeekPanel({
                   {ddayLabelText && ddayToneKey ? (
                     <span
                       data-dday-tone={ddayToneKey}
+                      data-dday-text={ddayLabelText}
                       className={cn(
-                        "flex-none rounded-full px-1.5 py-[1px] text-[10.5px] font-semibold tabular-nums",
+                        /* A134: `D-day`가 줄바꿈·잘림 없이 알약 안에 균일하게 들어가도록 최소 폭 확보. */
+                        "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[10.5px] font-semibold tabular-nums",
                         DDAY_BADGE_CLASS[ddayToneKey],
                       )}
                     >

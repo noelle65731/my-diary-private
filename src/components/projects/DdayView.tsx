@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { diffDays, formatClock, formatShort, todayISO, weekdayKo } from "@/lib/date";
-import { eventDdayTarget, taskDdayTarget } from "@/lib/dday";
+import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, taskDdayTarget } from "@/lib/dday";
 import { useProjectColors } from "@/state/project-colors";
 import { cn } from "@/lib/utils";
 import { CheckIcon, PlayTriIcon } from "@/components/icons";
@@ -101,11 +101,10 @@ export function DdayView({
     ];
   }, [events, items, pastelOf, projectById, today]);
 
+  /* A134: 캘린더 디데이 배지와 같은 규칙 — 당일은 `D-day`, 색 톤도 DDAY_BADGE_CLASS 하나로 통일. */
   const badgeOf = (daysLeft: number) => {
-    if (daysLeft < 0) return { text: `D+${Math.abs(daysLeft)}`, cls: "bg-rose-100 text-rose-700" };
-    if (daysLeft === 0) return { text: "오늘 마감", cls: "bg-rose-100 text-rose-700" };
-    if (daysLeft <= 3) return { text: `D-${daysLeft}`, cls: "bg-rose-50 text-rose-600" };
-    return { text: `D-${daysLeft}`, cls: "bg-paper-200/80 text-ink-700" };
+    const tone = ddayTone(daysLeft);
+    return { text: ddayLabel(daysLeft, "task"), cls: DDAY_BADGE_CLASS[tone], tone };
   };
 
   return (
@@ -136,8 +135,10 @@ export function DdayView({
                   return (
                     <li key={`${entry.kind}-${entry.id}`} className="flex items-center gap-2 py-2.5">
                       <span
+                        data-dday-tone={badge.tone}
+                        data-dday-text={badge.text}
                         className={cn(
-                          "flex min-w-[3.2rem] flex-none items-center justify-center rounded-full px-2 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold tabular-nums",
+                          "flex min-w-[3.4rem] flex-none items-center justify-center whitespace-nowrap rounded-full px-2 py-0.5 text-[calc(11.5px*var(--fs))] font-semibold tabular-nums",
                           badge.cls,
                         )}
                       >

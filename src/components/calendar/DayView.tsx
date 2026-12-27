@@ -240,7 +240,7 @@ export function DayView({
                 {items.map((task) => {
                   const done = task.status === "완료";
                   const inProgress = task.status === "진행 중";
-                  /* A129: 마감일 칸(오늘)이면 할 일 디데이 배지 — D-N/오늘 마감/D+N, 완료·취소는 고정 `마감`. */
+                  /* A129: 마감일 칸(오늘)이면 할 일 디데이 배지 — D-N/D-day/D+N, 완료·취소는 고정 `마감`. */
                   const dueBadge = taskDdayBadge(task, day, today);
                   return (
                     <li key={task.id} className={cn("flex items-start gap-1.5", task.status === "취소" && "opacity-45")}>

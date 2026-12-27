@@ -316,6 +316,8 @@ export function WeekBoard({
     );
   };
   const [narrow, setNarrow] = useState(false);
+  /* A134: 칸이 좁을 때(768·1024 태블릿, 패널을 여는 등으로 좁아질 때)는 디데이 배지를 제목 아래 줄로 내립니다. */
+  const [stackBadge, setStackBadge] = useState(false);
   /** A14: the 일정 area folds away like 프로젝트 and 루틴 do. */
   const [scheduleCollapsed, setScheduleCollapsed] = useState(false);
   useEffect(() => {
@@ -383,6 +385,25 @@ export function WeekBoard({
   const gutterRef = useRef(gutterRem);
   gutterRef.current = gutterRem;
   const gutter = narrow ? "7rem" : `${gutterRem}rem`;
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const sync = () => {
+      const rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 15;
+      const gutterPx = narrow ? 0 : rem * gutterRem;
+      const colW = (el.clientWidth - gutterPx) / Math.max(1, days.length);
+      /* A134: 실제 칸 폭이 150px 미만이면 제목 옆에 배지를 두지 않고 아래 줄로 — 제목이 1글자씩 세로로 뭊개지는 것을 막습니다. */
+      setStackBadge(narrow || colW < 150);
+    };
+    sync();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", sync);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, [narrow, gutterRem, days.length]);
   const grid = useMemo(
     () => ({ gridTemplateColumns: `${gutter} repeat(${days.length}, minmax(0, 1fr))` }),
     [days.length, gutter],
@@ -747,7 +768,9 @@ export function WeekBoard({
         }}
         title={`${event.title}${timeText ? ` · ${timeText}` : ""} · 끌어서 순서·날짜 바꾸기`}
         className={cn(
-          "relative flex w-full min-w-0 items-center gap-1 rounded-[4px] py-[2px] pl-[7px] pr-1 text-left transition hover:bg-paper-200/70",
+          "relative flex w-full min-w-0 rounded-[4px] py-[2px] pl-[7px] pr-1 text-left transition hover:bg-paper-200/70",
+          /* A134: 좁은 칸(모바일·태블릿)에서는 `D-day` 배지를 제목 아래 줄로 내어 제목이 밀리지 않게 합니다. */
+          narrow || stackBadge ? "flex-col items-stretch gap-0.5" : "items-center gap-1",
           (event.canceled || event.done) && "opacity-60",
         )}
       >
@@ -755,28 +778,41 @@ export function WeekBoard({
           aria-hidden="true"
           className={cn("pointer-events-none absolute bottom-[2px] left-0 top-[2px] w-[3px] rounded-full", tone.solid)}
         />
-        {timeText ? (
+        <span className={cn("flex min-w-0 items-center gap-1", !(narrow || stackBadge) && "flex-1")}>
+          {timeText ? (
+            <span
+              className="flex-none whitespace-nowrap text-[calc(11px*var(--fs))] font-bold leading-none tabular-nums"
+              style={toneVividColor(tone) ? { color: toneVividColor(tone) } : undefined}
+            >
+              {timeText}
+            </span>
+          ) : null}
           <span
-            className="flex-none whitespace-nowrap text-[calc(11px*var(--fs))] font-bold leading-none tabular-nums"
-            style={toneVividColor(tone) ? { color: toneVividColor(tone) } : undefined}
+            className={cn(
+              "min-w-0 flex-1 truncate text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900",
+              (event.canceled || event.done) && "line-through opacity-60",
+            )}
           >
-            {timeText}
+            {event.title}
+          </span>
+          {!(narrow || stackBadge) ? (
+            <DdayPillIf
+              badge={eventBadge}
+              kind="event"
+              className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[1.35]"
+            />
+          ) : null}
+          <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
+        </span>
+        {(narrow || stackBadge) && eventBadge ? (
+          <span className="flex min-w-0" data-week-event-badge-meta="true">
+            <DdayPillIf
+              badge={eventBadge}
+              kind="event"
+              className="px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[1.35]"
+            />
           </span>
         ) : null}
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900",
-            (event.canceled || event.done) && "line-through opacity-60",
-          )}
-        >
-          {event.title}
-        </span>
-        <DdayPillIf
-          badge={eventBadge}
-          kind="event"
-          className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[1.35]"
-        />
-        <ReminderBell resource="calendar" targetId={event.id} size={11} compact />
       </button>
     );
   };
@@ -1084,7 +1120,8 @@ export function WeekBoard({
                       setCtxMenu({ kind: "event", item: event, x: ctxEvent.clientX, y: ctxEvent.clientY });
                     }}
                     className={cn(
-                      "pointer-events-auto absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12px*var(--fs))] font-medium leading-[17px]",
+                      /* A134: 막대 오른쪽 끝 배지가 둥근 모서리에 붙지 않도록 pr-2. */
+                      "pointer-events-auto absolute flex items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12px*var(--fs))] font-medium leading-[17px]",
                       cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
                       cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                       tone.bg,
@@ -1246,7 +1283,8 @@ export function WeekBoard({
                     }}
                     title={`${event.title}${timeText ? ` · ${timeText}` : ""} · 끌어서 기간·순서 바꾸기`}
                     className={cn(
-                      "pointer-events-auto absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[17px]",
+                      /* A134: 막대 오른쪽 끝 배지가 둥근 모서리에 붙지 않도록 pr-2. */
+                      "pointer-events-auto absolute flex items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[17px]",
                       cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
                       cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                       tone.bg,
@@ -1524,7 +1562,7 @@ export function WeekBoard({
                         const waiting = task.status === "대기 중";
                         const canceled = task.status === "취소";
                         const priority = priorityOf(task);
-                        /* A129: 이 칸이 마감일일 때만 디데이 배지 — 할 일 D-N/오늘 마감/D+N, 완료·취소는 고정 `마감`. */
+                        /* A129: 이 칸이 마감일일 때만 디데이 배지 — 할 일 D-N/D-day/D+N, 완료·취소는 고정 `마감`. */
                         const dueBadge = taskDdayBadge(task, day, today);
                         const customTaskColor = taskColorOf(task.id);
                         const taskColor = toneForTask(task);
@@ -1679,17 +1717,18 @@ export function WeekBoard({
                                   {task.title}
                                 </span>
                                 <ReminderBell resource="projects" targetId={task.id} size={11} compact className="mt-[2px]" />
-                                {canceled ? (
+                                {/* A134: 칸이 좀으면(narrow·stackBadge) `취소`·`대기` 배지도 제목 옆이 아니라 아래 줄로 내려 제목을 지킵니다. */}
+                                {canceled && !narrow && !stackBadge ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(11px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
                                 ) : null}
                                 {!narrow && priority !== "기타" ? (
                                   /* A124: 색 점을 누르면 팝오버로 우선순위를 바로 바꿉니다(상위 버튼 안이라 span role=button). */
                                   <PriorityBadgePicker task={task} variant="dot" />
                                 ) : null}
-                                {!narrow && waiting ? (
+                                {!narrow && !stackBadge && waiting ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
                                 ) : null}
-                                {!narrow && dueBadge ? (
+                                {!narrow && !stackBadge && dueBadge ? (
                                   <DdayPill
                                     badge={dueBadge}
                                     kind="task"
@@ -1697,7 +1736,7 @@ export function WeekBoard({
                                   />
                                 ) : null}
                               </span>
-                              {narrow && (priority !== "기타" || waiting || !!dueBadge || !!task.startTime || !!task.dueTime) ? (
+                              {narrow && (priority !== "기타" || waiting || canceled || !!dueBadge || !!task.startTime || !!task.dueTime) ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1">
                                   {task.startTime ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(8.8px*var(--fs))] tabular-nums leading-[1.35] text-ink-500">
@@ -1712,6 +1751,9 @@ export function WeekBoard({
                                   {priority !== "기타" ? (
                                     <PriorityBadgePicker task={task} variant="dot" />
                                   ) : null}
+                                  {canceled ? (
+                                    <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">취소</span>
+                                  ) : null}
                                   {waiting ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">대기</span>
                                   ) : null}
@@ -1720,6 +1762,23 @@ export function WeekBoard({
                                       badge={dueBadge}
                                       kind="task"
                                       className="px-[3px] text-[calc(11px*var(--fs))] font-medium leading-[1.35]"
+                                    />
+                                  ) : null}
+                                </span>
+                              ) : null}
+                              {!narrow && stackBadge && (canceled || waiting || !!dueBadge) ? (
+                                <span data-week-badge-meta="true" className="mt-0.5 flex flex-wrap items-center gap-1">
+                                  {canceled ? (
+                                    <span className="rounded bg-paper-200 px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
+                                  ) : null}
+                                  {waiting ? (
+                                    <span className="rounded bg-paper-200 px-1 text-[calc(12px*var(--fs))] font-medium leading-[1.4] text-ink-500">대기</span>
+                                  ) : null}
+                                  {dueBadge ? (
+                                    <DdayPill
+                                      badge={dueBadge}
+                                      kind="task"
+                                      className="px-[3px] text-[calc(10.5px*var(--fs))] font-semibold leading-[1.35]"
                                     />
                                   ) : null}
                                 </span>

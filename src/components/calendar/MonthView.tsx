@@ -625,7 +625,8 @@ export function MonthView({
                           }}
                           title={`${segment.event.title} · ${formatPeriod(segment.event.date, segment.event.endDate, segment.event.allDay ? null : segment.event.startTime, segment.event.allDay ? null : segment.event.endTime, { weekday: false })}`}
                           className={cn(
-                            "absolute z-[5] flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
+                            /* A134: 오른쪽 끝 배지(D+1 등)가 막대 둥근 모서리에 붙지 않도록 오른쪽 여백을 px-1.5 → pr-2 로. */
+                            "absolute z-[5] flex items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
                             segment.cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
                             segment.cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                             tone.bg,
@@ -651,11 +652,11 @@ export function MonthView({
                               {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
                               {segment.event.title}
                             </span>
-                            {/* A129: 막대 배지는 막대 오른쪽 끝(기준 날짜 = 끝일 칸)에 붙입니다. */}
+                            {/* A129: 막대 배지는 막대 오른쪽 끝(기준 날짜 = 끝일 칸)에 붙입니다. A134: 모바일 `D-day` 폭 미세 조정. */}
                             <DdayPillIf
                               badge={segBadge}
                               kind="event"
-                              className="px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[16px] md:text-[calc(10.5px*var(--fs))]"
+                              className="px-[2px] text-[calc(9.5px*var(--fs))] font-semibold leading-[16px] tracking-[-0.02em] md:px-[3px] md:text-[calc(10.5px*var(--fs))] md:tracking-normal"
                             />
                             <ReminderBell resource="calendar" targetId={segment.event.id} size={11} compact />
                           </span>
@@ -759,7 +760,8 @@ export function MonthView({
                                   <DdayPillIf
                                     badge={eventBadge}
                                     kind="event"
-                                    className="mt-[1px] px-[3px] text-[calc(10px*var(--fs))] font-semibold leading-[1.4] md:mt-0 md:text-[calc(10.5px*var(--fs))]"
+                                    /* A134: 390px 월간 좁은 칸에서 `D-day` 가 넘치지 않도록 모바일 글자·여백 미세 조정. */
+                                    className="mt-[1px] px-[2px] text-[calc(9.5px*var(--fs))] font-semibold leading-[1.4] tracking-[-0.02em] md:mt-0 md:px-[3px] md:text-[calc(10.5px*var(--fs))] md:tracking-normal"
                                   />
                                   <ReminderBell resource="calendar" targetId={item.event.id} size={11} compact className="mt-[2px]" />
                                 </button>
@@ -783,7 +785,7 @@ export function MonthView({
                                 data-drop-group={dayItemGroup(item)}
                                 data-drop-day={day}
                                 onPointerDown={(pointerEvent) => startItemDrag(pointerEvent, item, day)}
-                                className="flex min-h-[1rem] w-full items-center gap-0.5 px-0.5 py-[1px] md:min-h-[1.05rem] md:gap-1 md:px-1"
+                                className="flex min-h-[1rem] w-full items-center gap-[1px] px-0.5 py-[1px] md:min-h-[1.05rem] md:gap-1 md:px-1"
                               >
                                 <button
                                   type="button"
@@ -869,8 +871,8 @@ export function MonthView({
                                   </span>
                                   <ReminderBell resource="projects" targetId={item.task.id} size={11} compact />
                                 </button>
-                                {/* A129: 마감일 칸에만 디데이 배지 — 할 일 D-N/오늘 마감/D+N, 완료·취소는 고정 `마감`.
-                                    아주 좁은 월간 칸(<=1023px)에서는 `오늘 마감` 대신 `오늘`(compact).
+                                {/* A129: 마감일 칸에만 디데이 배지 — 할 일 D-N/D-day/D+N, 완료·취소는 고정 `마감`.
+                                    A134: 당일 표기는 좁은 칸에서도 `D-day` 하나로 통일.
                                     프로젝트 행은 기간이 길어 좁은 칸에서 제목을 밀어내므로 할 일에만 붙입니다. */}
                                 {(() => {
                                   const taskBadge = taskDdayBadge(item.task, day, today, { compact: narrow });
@@ -880,7 +882,8 @@ export function MonthView({
                                       badge={taskBadge}
                                       kind="task"
                                       title={`${formatShort(item.task.date ?? day)}부터 이어진 할 일의 마감일`}
-                                      className="px-[3px] text-[calc(10.5px*var(--fs))] font-medium leading-[1.5] md:text-[calc(11.5px*var(--fs))]"
+                                      /* A134: 390px 월간(53.6px 칸)에서도 `D-day` 알약이 칸을 넘지 않도록 모바일만 글자·좌우 여백을 미세 조정(overflowCell 0). */
+                                      className="px-[2px] text-[calc(9.5px*var(--fs))] font-medium leading-[1.5] tracking-[-0.02em] md:px-[3px] md:text-[calc(11.5px*var(--fs))] md:tracking-normal"
                                     />
                                   );
                                 })()}

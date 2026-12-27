@@ -1,12 +1,13 @@
 /**
- * A129: 캘린더 디데이 배지 통일 — 할 일 D-N / 오늘 마감 / D+N / 마감, 일정(dday:1) D-N / 오늘 / D+N
+ * A129: 캘린더 디데이 배지 통일 — 할 일 D-N / D-day / D+N / 마감, 일정(dday:1) D-N / D-day / D+N
  *       + 모바일 하단 5탭 글씨 확대(13.5px)·오른쪽 버튼 축소·겹침 0 — 단위 테스트
  *
  *  - lib/dday.ts: ddayLabel · ddayTone · taskDdayBadge · eventDdayBadge 공통 규칙
- *      할 일  : `할 일` 종류 + 마감일 칸(dayRoleOf === "due") 에서만. 미완료/미취소 → D-N·오늘 마감·D+N,
+ *      할 일  : `할 일` 종류 + 마감일 칸(dayRoleOf === "due") 에서만. 미완료/미취소 → D-N·D-day·D+N,
  *               완료·취소 → 고정 `마감`(긴급 색 없음). 시작일 칸·하루짜리(only)·프로젝트는 배지 없음.
  *      일정  : `dday:1`(D-day로 표시)을 직접 켠 일정만, 기준 날짜(기간이면 endDate) 칸에만.
  *               dday:1 없는 일반 일정(요가 등)·완료·취소·삭제 일정은 배지 없음(A112 규칙 보존).
+ *      (A134: 당일 표기는 할 일·일정·좁은 칸 구분 없이 `D-day` 하나로 통일)
  *  - 화면 연결: WeekBoard(PC·모바일 narrow·시간표 Timeline·연결 막대) · MonthView(월간 칸·일정 칩·막대)
  *               · DayListPanel(종일·시간·할 일) · DayView(종일·할 일·Timeline) · DdayPill
  *               · MonthSidePanel/WeekPanel 공통 글자·색 톤(A112 dday:1 필터 유지) · YearView 는 점만(변경 없음)
@@ -48,14 +49,14 @@ const ok = (v, msg) => assert.equal(Boolean(v), true, msg);
 const TODAY = "2026-12-27";
 
 /* ───────────────────────── 공통 규칙: 글자·색 톤 ───────────────────────── */
-test("ddayLabel: 할 일은 오늘 마감, 일정은 오늘 — D-N / D+N 공통", () => {
+test("ddayLabel: 당일은 할 일·일정·좁은 칸 모두 D-day 하나로 통일 — D-N / D+N 공통", () => {
   same(dday.ddayLabel(3, "task"), "D-3");
-  same(dday.ddayLabel(0, "task"), "오늘 마감");
-  same(dday.ddayLabel(0, "task", { compact: true }), "오늘");
+  same(dday.ddayLabel(0, "task"), "D-day");
+  same(dday.ddayLabel(0, "task", { compact: true }), "D-day");
   same(dday.ddayLabel(-2, "task"), "D+2");
   same(dday.ddayLabel(3, "event"), "D-3");
-  same(dday.ddayLabel(0, "event"), "오늘");
-  same(dday.ddayLabel(0, "event", { compact: true }), "오늘");
+  same(dday.ddayLabel(0, "event"), "D-day");
+  same(dday.ddayLabel(0, "event", { compact: true }), "D-day");
   same(dday.ddayLabel(-5, "event"), "D+5");
 });
 
@@ -75,9 +76,9 @@ test("ddayTone: 오늘·지남 = 빨강, 3일 이내 = 노랑, 여유 = 중립, 
 /* ───────────────────────── 할 일 배지 ───────────────────────── */
 const taskBase = { kind: "할 일", status: "미완료", date: "2026-12-24", due: "2026-12-30" };
 
-test("taskDdayBadge: 마감일 칸의 미완료 할 일 — D-3(노랑) / 오늘 마감(빨강) / D+2(빨강)", () => {
+test("taskDdayBadge: 마감일 칸의 미완료 할 일 — D-3(노랑) / D-day(빨강) / D+2(빨강)", () => {
   same(dday.taskDdayBadge(taskBase, "2026-12-30", TODAY), { text: "D-3", tone: "soon" });
-  same(dday.taskDdayBadge({ ...taskBase, date: "2026-12-20", due: "2026-12-27" }, "2026-12-27", TODAY), { text: "오늘 마감", tone: "today" });
+  same(dday.taskDdayBadge({ ...taskBase, date: "2026-12-20", due: "2026-12-27" }, "2026-12-27", TODAY), { text: "D-day", tone: "today" });
   same(dday.taskDdayBadge({ ...taskBase, date: "2026-12-20", due: "2026-12-25" }, "2026-12-25", TODAY), { text: "D+2", tone: "overdue" });
   same(dday.taskDdayBadge({ ...taskBase, date: "2026-12-20", due: "2027-01-10" }, "2027-01-10", TODAY), { text: "D-14", tone: "later" });
   /* 진행 중·대기 중도 미완료라 배지 표시 */
@@ -98,9 +99,9 @@ test("taskDdayBadge: 완료·취소는 기존처럼 고정 `마감`(긴급 색 �
   same(dday.taskDdayBadge({ ...taskBase, kind: "프로젝트" }, "2026-12-30", TODAY), null);
 });
 
-test("taskDdayBadge: 좁은 칸(compact)은 `오늘` — 오늘 마감 외 글자는 그대로", () => {
+test("taskDdayBadge: 좁은 칸(compact)도 `D-day` — 오늘 외 글자는 그대로", () => {
   const todayTask = { ...taskBase, date: "2026-12-20", due: "2026-12-27" };
-  same(dday.taskDdayBadge(todayTask, "2026-12-27", TODAY, { compact: true }).text, "오늘");
+  same(dday.taskDdayBadge(todayTask, "2026-12-27", TODAY, { compact: true }).text, "D-day");
   same(dday.taskDdayBadge(taskBase, "2026-12-30", TODAY, { compact: true }).text, "D-3");
   same(dday.taskDdayBadge({ ...taskBase, status: "완료" }, "2026-12-30", TODAY, { compact: true }).text, "마감");
 });
@@ -108,9 +109,9 @@ test("taskDdayBadge: 좁은 칸(compact)은 `오늘` — 오늘 마감 외 글�
 /* ───────────────────────── 일정 배지 ───────────────────────── */
 const evBase = { kind: "일정", date: "2026-12-29", endDate: null, memo: "메모\ndday:1", done: false, canceled: false, trash: false };
 
-test("eventDdayBadge: dday:1 을 켠 일정 — 기준 날짜 칸에만 D-2 / 오늘 / D+N", () => {
+test("eventDdayBadge: dday:1 을 켠 일정 — 기준 날짜 칸에만 D-2 / D-day / D+N", () => {
   same(dday.eventDdayBadge(evBase, "2026-12-29", TODAY), { text: "D-2", tone: "soon" });
-  same(dday.eventDdayBadge({ ...evBase, date: "2026-12-27" }, "2026-12-27", TODAY), { text: "오늘", tone: "today" });
+  same(dday.eventDdayBadge({ ...evBase, date: "2026-12-27" }, "2026-12-27", TODAY), { text: "D-day", tone: "today" });
   same(dday.eventDdayBadge({ ...evBase, date: "2026-12-25" }, "2026-12-25", TODAY), { text: "D+2", tone: "overdue" });
   same(dday.eventDdayBadge(evBase, "2026-12-28", TODAY), null, "기준 날짜가 아닌 칸");
   same(dday.eventDdayBadge({ ...evBase, date: "2027-01-20" }, "2027-01-20", TODAY), { text: "D-24", tone: "later" });
@@ -158,8 +159,8 @@ test("WeekBoard: PC·모바일 narrow 모두 taskDdayBadge/eventDdayBadge 공통
   ok(!weekBoard.includes("dayRoleOf"), "dayRoleOf 직접 호출 제거(공통 헬퍼로)");
   const taskBlock = weekBoard.slice(weekBoard.indexOf("const dueBadge = taskDdayBadge(task, day, today)"), weekBoard.indexOf("data-week-task={task.id}"));
   ok(taskBlock.length > 0, "할 일 배지 — 칸마다 taskDdayBadge(task, day, today)");
-  ok(weekBoard.includes("!narrow && dueBadge ? ("), "PC 넓은 화면 배지");
-  ok(weekBoard.includes("!narrow && dueBadge ? (") && /narrow && \(priority !== "기타" \|\| waiting \|\| !!dueBadge/.test(weekBoard), "모바일 narrow 메타 줄 배지 조건");
+  ok(weekBoard.includes("!narrow && !stackBadge && dueBadge ? ("), "PC 넓은 화면 배지");
+  ok(weekBoard.includes("!narrow && !stackBadge && dueBadge ? (") && /narrow && \(priority !== "기타" \|\| waiting \|\| canceled \|\| !!dueBadge/.test(weekBoard), "모바일 narrow 메타 줄 배지 조건");
   ok(/renderDayEvent[\s\S]{0,400}eventDdayBadge\(event, day, today\)/.test(weekBoard), "일정 목록 줄 배지");
   ok((weekBoard.match(/const barBadge = eventDdayBadge\(event, days\[startIdx \+ span - 1\] \?\? "", today\)/g) ?? []).length === 2, "연결 막대(시간표·목록 모드) 끝날 기준 배지");
 });

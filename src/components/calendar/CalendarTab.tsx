@@ -775,7 +775,8 @@ export function CalendarTab() {
        뷰 전환 스위치가 같은 자리에 있습니다. */
     <div className="flex min-h-0 flex-1 flex-col" ref={rootRef} data-calendar-root="true" {...swipeHandlers}>
       {/* A92: RowDay 스타일 1줄 압축 툴바 — 중복 도구(검색·일괄 관리·휴지통)는 상단 바 사용 */}
-      <div data-calendar-header="true" className="flex flex-none flex-wrap items-center gap-1.5 pb-1 sm:flex-nowrap sm:overflow-visible">
+      {/* A134: 1024px 미만(태블릿 768)에서는 버튼이 넘치면 다음 줄로 자연스럽게 접히게 flex-wrap — lg부터 1줄 고정. */}
+      <div data-calendar-header="true" className="flex flex-none flex-wrap items-center gap-1 pb-1 lg:flex-nowrap lg:gap-1.5 lg:overflow-visible">
         <CalendarModeMenu
           mode={mode}
           onChange={setMode}
@@ -797,7 +798,7 @@ export function CalendarTab() {
                 aria-label={item.label}
                 title={item.label}
                 className={cn(
-                  "shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2.5 sm:text-[calc(13.5px*var(--fs))]",
+                  "shrink-0 whitespace-nowrap rounded-full px-1 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2 sm:text-[calc(13.5px*var(--fs))] lg:px-2.5",
                   active ? "bg-white text-ink-900 shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-ink-600 hover:text-ink-900",
                 )}
               >
@@ -813,12 +814,12 @@ export function CalendarTab() {
             aria-label="루틴"
             title="루틴"
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2.5 sm:text-[calc(13.5px*var(--fs))]",
+              "shrink-0 whitespace-nowrap rounded-full px-1 py-1 text-[calc(13px*var(--fs))] font-medium leading-none transition sm:px-2 sm:text-[calc(13.5px*var(--fs))] lg:px-2.5",
               view === "habit" ? "bg-white text-ink-900 shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-ink-600 hover:text-ink-900",
             )}
           >
-            <span className="sm:hidden">루</span>
-            <span className="hidden sm:inline">루틴</span>
+            {/* A134: 모바일에서 `루` 한 글자가 잘려 보이지 않게 `루틴`으로 그대로 보여 줍니다(좁아진 좌우 여백으로 한 줄 유지). */}
+            <span>루틴</span>
           </button>
         </div>
 
@@ -848,7 +849,7 @@ export function CalendarTab() {
           </div>
         ) : null}
 
-        <div className="ml-auto flex flex-none items-center gap-1.5">
+        <div className="ml-auto flex flex-none items-center gap-1 lg:gap-1.5">
           {/* A98: 보기에 따라 바뀌는 버튼(중요·메모 / 이번 달)은 왼쪽, 고정 버튼은 오른쪽 끝에 둡니다. */}
           {view === "week" || view === "three" ? (
             <button
@@ -885,7 +886,7 @@ export function CalendarTab() {
                 onClick={() => setMonthRoutineDrawerOpen((open) => !open)}
                 aria-pressed={monthRoutineDrawerOpen}
                 className={cn(
-                  "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition xl:hidden",
+                  "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2 text-[calc(13px*var(--fs))] font-medium transition xl:hidden",
                   monthRoutineDrawerOpen
                     ? "border-ink-900 bg-ink-900 text-white"
                     : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
@@ -900,7 +901,7 @@ export function CalendarTab() {
                 onClick={toggleMonthPanel}
                 aria-pressed={monthPanelOpen}
                 className={cn(
-                  "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[calc(13px*var(--fs))] font-medium transition",
+                  "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full border px-2 text-[calc(13px*var(--fs))] font-medium transition xl:px-2.5",
                   monthPanelOpen
                     ? "border-ink-900 bg-ink-900 text-white"
                     : "border-paper-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-paper-100",
@@ -920,7 +921,7 @@ export function CalendarTab() {
             aria-label={showTasks ? "할 일 숨기기" : "할 일 보기"}
             title={showTasks ? "캘린더에서 할 일·프로젝트를 감춥니다" : "캘린더에 할 일·프로젝트도 보여 줍니다"}
             className={cn(
-              "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 text-[calc(13px*var(--fs))] font-medium transition sm:px-2.5",
+              "inline-flex h-7 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 text-[calc(13px*var(--fs))] font-medium transition xl:px-2.5",
               showTasks ? "bg-ink-900 text-white" : "bg-paper-200 text-ink-500 hover:bg-paper-300/70 hover:text-ink-800",
             )}
           >
