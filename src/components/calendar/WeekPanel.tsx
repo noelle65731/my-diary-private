@@ -5,7 +5,7 @@ import type { CalendarEvent, ProjectTask } from "@/lib/types";
 import { addDaysISO, diffDays, eventPeriodIncludesDay, formatPeriod, formatShort, taskPeriodIncludesDay, taskPeriodLabel, toISO, todayISO, weekKeyOf, weekdayKo } from "@/lib/date";
 import { useTodayISO } from "@/lib/use-today";
 import { DDAY_BADGE_CLASS, ddayLabel, ddayTone, eventDdayTarget, taskDdayTarget } from "@/lib/dday";
-import { buildDdayDrawer, DRAWER_DONE_BADGE } from "@/lib/dday-drawer";
+import { buildDdayDrawer, drawerDoneBadge } from "@/lib/dday-drawer";
 import { cn } from "@/lib/utils";
 import { useAutoHideScrollbar } from "@/lib/use-auto-hide-scroll";
 import { isClosedTask } from "@/lib/order";
@@ -40,6 +40,8 @@ interface WeekPanelProps {
   onUpdateEvent: (id: string, patch: Record<string, unknown>) => void;
   onPickDay: (day: string) => void;
   onMonth: (direction: number) => void;
+  /** A136(C): 완료 탭 하단 `전체는 프로젝트 탭에서 보기 ›` — 프로젝트 탭으로 이동합니다. */
+  onViewAllProjects?: () => void;
 }
 
 /** The week a memo belongs to: its `주간 키` / 작성 기준일, else the date it sits on. */
@@ -256,6 +258,7 @@ export function WeekPanel({
   onUpdateEvent,
   onPickDay,
   onMonth,
+  onViewAllProjects,
 }: WeekPanelProps) {
   const { settings } = useSettings();
   const weekEnd = addDaysISO(weekStart, 6);
@@ -323,7 +326,8 @@ export function WeekPanel({
   const [goalDraft, setGoalDraft] = useState("");
   const [savingMemo, setSavingMemo] = useState(false);
   const [goalBusy, setGoalBusy] = useState(false);
-  const [focusTab, setFocusTab] = useState<"must" | "overdue">("must");
+  /* A136(C · B안): 알약 탭 3개 — 이번 주 꼭 | 밀림 | 완료 */
+  const [focusTab, setFocusTab] = useState<"must" | "overdue" | "done">("must");
   const [selectMode, setSelectMode] = useState(false);
   const [selectedOverdue, setSelectedOverdue] = useState<string[]>([]);
   const [overdueExpanded, setOverdueExpanded] = useState(false);
@@ -345,7 +349,10 @@ export function WeekPanel({
     () => buildDdayDrawer(tasks, events, { from: weekStart, to: weekEnd }, today),
     [events, tasks, today, weekEnd, weekStart],
   );
-  const completedThisWeek = weekDrawer.completed;
+  /** A136(C · B안): `완료` 탭은 완료·취소 중 최근 4건만. */
+  const doneThisWeek = weekDrawer.completed;
+  const DONE_PREVIEW_LIMIT = 4;
+  const shownDoneThisWeek = doneThisWeek.slice(0, DONE_PREVIEW_LIMIT);
 
   useEffect(() => {
     try {
@@ -520,32 +527,53 @@ export function WeekPanel({
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <section className="border-t border-paper-300 pt-2.5">
-        <header className="flex min-h-[1.6rem] items-center gap-x-2">
-          <button
-            type="button"
-            onClick={() => setFocusTab("must")}
-            className={cn(
-              "whitespace-nowrap text-[calc(14.5px*var(--fs))] font-semibold transition",
-              focusTab === "must" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
-            )}
+        {/* A136(C · B안): 알약 탭 3개 — 이번 주 꼭 | 밀림 | 완료 (건수 작게, 밀림에 밀린 할 일 있으면 빨간 점).
+            A135 안내 문구와 `완료 · N` 구분선은 제거했습니다. */}
+        <header className="flex min-h-[1.6rem] items-center">
+          <div
+            role="tablist"
+            aria-label="이번 주 보기"
+            data-week-tabs="true"
+            className="inline-flex max-w-full flex-none items-center gap-0.5 rounded-full bg-paper-200 p-0.5"
           >
-            이번 주 꼭
-          </button>
-          <span className="h-3 w-px bg-paper-300" aria-hidden="true" />
-          <button
-            type="button"
-            data-week-overdue-tab="true"
-            onClick={() => setFocusTab("overdue")}
-            className={cn(
-              "relative inline-flex items-center gap-0.5 whitespace-nowrap text-[calc(14.5px*var(--fs))] font-semibold transition",
-              focusTab === "overdue" ? "text-ink-900" : "text-ink-400 hover:text-ink-700",
-            )}
-          >
-            밀린 할 일
-            {overdueTasks.length > 0 ? (
-              <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
-            ) : null}
-          </button>
+            {([
+              { key: "must", label: "이번 주 꼭", count: favorites.length },
+              { key: "overdue", label: "밀림", count: overdueTasks.length },
+              { key: "done", label: "완료", count: doneThisWeek.length },
+            ] as const).map((tabItem) => {
+              const active = focusTab === tabItem.key;
+              return (
+                <button
+                  key={tabItem.key}
+                  type="button"
+                  data-week-must-tab={tabItem.key === "must" ? "true" : undefined}
+                  data-week-overdue-tab={tabItem.key === "overdue" ? "true" : undefined}
+                  data-week-done-tab={tabItem.key === "done" ? "true" : undefined}
+                  data-week-focus-tab={tabItem.key}
+                  aria-pressed={active}
+                  onClick={() => setFocusTab(tabItem.key)}
+                  className={cn(
+                    "relative inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-[2px] text-[calc(12.5px*var(--fs))] font-semibold leading-[1.5] transition",
+                    active ? "bg-ink-900 text-white shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-ink-500 hover:text-ink-900",
+                  )}
+                >
+                  {tabItem.label}
+                  <span
+                    data-week-tab-count={tabItem.key}
+                    className={cn(
+                      "text-[calc(10.5px*var(--fs))] font-medium tabular-nums",
+                      active ? "text-white/80" : "text-ink-400",
+                    )}
+                  >
+                    {tabItem.count}
+                  </span>
+                  {tabItem.key === "overdue" && overdueTasks.length > 0 ? (
+                    <span className="ml-[1px] h-1.5 w-1.5 flex-none rounded-full bg-rose-500" aria-hidden="true" />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
         </header>
 
         {focusTab === "overdue" && overdueTasks.length > 0 && onMoveTask ? (
@@ -837,13 +865,90 @@ export function WeekPanel({
               </>
             )}
           </div>
+        ) : focusTab === "done" ? (
+          <div className="mt-1 flex max-h-[196px] flex-col" data-week-done-list="true">
+            {doneThisWeek.length === 0 ? (
+              <p className="py-2 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">이번 주에 완료한 마감이 없습니다.</p>
+            ) : (
+              <ul className="min-h-0 flex-1 divide-y divide-paper-300/60 overflow-y-auto overscroll-contain">
+                {shownDoneThisWeek.map((entry) => {
+                  const task = tasks.find((candidate) => candidate.id === entry.id);
+                  if (!task) return null;
+                  /* A136(B): 완료 = 회색 `D+N`/`D-day`/`D-N`, 취소 = 회색 `취소`. */
+                  const badge = drawerDoneBadge(entry);
+                  const period = taskPeriodLabel(task, { weekday: true });
+                  return (
+                    <li
+                      key={`done-${entry.kind}-${entry.id}`}
+                      data-week-favorite-done={task.id}
+                      data-dday-state={entry.canceled ? "canceled" : "completed"}
+                      data-dday-done="true"
+                      className="flex items-center gap-1.5 py-[4px]"
+                    >
+                      <span
+                        data-dday-tone={badge.tone}
+                        data-dday-text={badge.text}
+                        className={cn(
+                          "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[calc(10.5px*var(--fs))] font-semibold tabular-nums",
+                          DDAY_BADGE_CLASS[badge.tone],
+                        )}
+                      >
+                        {badge.text}
+                      </span>
+                      {entry.canceled ? (
+                        <span
+                          aria-label="취소한 항목"
+                          className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-300 bg-ink-900/[0.12] text-[calc(9px*var(--fs))] font-bold leading-none text-ink-500"
+                        >
+                          ×
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onToggleTask(task)}
+                          aria-label="완료 해제"
+                          aria-pressed={true}
+                          className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-900 bg-ink-900 text-white transition"
+                        >
+                          <CheckIcon size={9} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onOpenTask(entry.id)}
+                        className="min-w-0 flex-1 truncate text-left text-[calc(14.5px*var(--fs))] leading-[1.3] text-ink-400 line-through transition hover:text-ink-600"
+                      >
+                        {entry.title}
+                      </button>
+                      {period ? (
+                        <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-300">
+                          <DateStampText
+                            text={period}
+                            iso={task.due ?? task.date}
+                            showDday={false}
+                            isToday={false}
+                          />
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {onViewAllProjects ? (
+              <button
+                type="button"
+                data-week-view-all-projects="true"
+                onClick={onViewAllProjects}
+                className="mt-1 inline-flex items-center gap-0.5 self-start text-[calc(12px*var(--fs))] text-ink-500 transition hover:text-ink-900"
+              >
+                전체는 프로젝트 탭에서 보기 ›
+              </button>
+            ) : null}
+          </div>
         ) : (
           <div className="mt-1 flex max-h-[196px] flex-col">
-        <p className="text-[calc(12.5px*var(--fs))] leading-snug text-ink-400">
-          ‘긴급·중요’ 할 일과 이번 주 마감이 모여요.
-        </p>
-
-        {favorites.length === 0 && completedThisWeek.length === 0 ? (
+        {favorites.length === 0 ? (
           <p className="mt-1 text-[calc(13.5px*var(--fs))] leading-snug text-ink-300">아직 없습니다.</p>
         ) : (
           <ul
@@ -938,70 +1043,6 @@ export function WeekPanel({
                 </li>
               );
             })}
-            {completedThisWeek.length > 0 ? (
-              <>
-                <li
-                  aria-hidden="true"
-                  data-week-done-divider="true"
-                  className="flex items-center gap-2 py-1"
-                >
-                  <span className="h-px flex-1 bg-paper-300/70" />
-                  <span className="flex-none text-[calc(11.5px*var(--fs))] font-medium text-ink-400">완료 · {completedThisWeek.length}</span>
-                  <span className="h-px flex-1 bg-paper-300/70" />
-                </li>
-                {completedThisWeek.map((entry) => {
-                  const task = tasks.find((candidate) => candidate.id === entry.id);
-                  if (!task) return null;
-                  const period = taskPeriodLabel(task, { weekday: true });
-                  return (
-                    <li
-                      key={`done-${entry.kind}-${entry.id}`}
-                      data-week-favorite-done={task.id}
-                      data-dday-state="completed"
-                      data-dday-done="true"
-                      className="flex items-center gap-1.5 py-[4px]"
-                    >
-                      <span
-                        data-dday-tone={DRAWER_DONE_BADGE.tone}
-                        data-dday-text={DRAWER_DONE_BADGE.text}
-                        className={cn(
-                          "min-w-[2.85rem] flex-none whitespace-nowrap rounded-full px-1.5 py-[1px] text-center text-[calc(10.5px*var(--fs))] font-semibold tabular-nums",
-                          DDAY_BADGE_CLASS[DRAWER_DONE_BADGE.tone],
-                        )}
-                      >
-                        {DRAWER_DONE_BADGE.text}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onToggleTask(task)}
-                        aria-label="완료 해제"
-                        aria-pressed={true}
-                        className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4px] border border-ink-900 bg-ink-900 text-white transition"
-                      >
-                        <CheckIcon size={9} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenTask(entry.id)}
-                        className="min-w-0 flex-1 truncate text-left text-[calc(14.5px*var(--fs))] leading-[1.3] text-ink-400 transition hover:text-ink-600"
-                      >
-                        {entry.title}
-                      </button>
-                      {period ? (
-                        <span className="flex-none whitespace-nowrap text-[calc(12.5px*var(--fs))] tabular-nums text-ink-300">
-                          <DateStampText
-                            text={period}
-                            iso={task.due ?? task.date}
-                            showDday={false}
-                            isToday={false}
-                          />
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </>
-            ) : null}
           </ul>
         )}
 

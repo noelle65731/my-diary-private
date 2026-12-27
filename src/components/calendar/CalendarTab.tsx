@@ -726,8 +726,15 @@ export function CalendarTab() {
         if (view !== "week" && view !== "three") setView("week");
       }}
       onMonth={(direction) => setCursor((current) => addMonthsISO(current, direction))}
+      onViewAllProjects={goProjectsTab}
     />
   );
+
+  /** A136(C · B안): 서랍의 `전체는 프로젝트 탭에서 보기 ›` — 프로젝트 탭으로 이동합니다. */
+  const goProjectsTab = () => {
+    setMonthPanelOpen(false);
+    setTab("projects");
+  };
 
   const routineTemplates = routines.filter((routine) => routine.kind === "루틴" && !routine.history);
 
@@ -1041,6 +1048,17 @@ export function CalendarTab() {
                 }}
                 onToggleTask={toggleTask}
                 onToggleEventDone={toggleEventDone}
+                onViewAllDday={() => {
+                  try {
+                    window.localStorage.setItem("my-diary:projects-initial-view", "dday");
+                  } catch {
+                    /* ignore */
+                  }
+                  setMonthPanelOpen(false);
+                  setTab("projects");
+                  setTabView("projects", "dday");
+                }}
+                onViewAllProjects={goProjectsTab}
               />
             </div>
           </div>
@@ -1366,6 +1384,16 @@ export function CalendarTab() {
             onOpenRoutine={(id) => setRoutineId(id)}
             onToggleTask={toggleTask}
             onToggleEventDone={toggleEventDone}
+            onViewAllDday={() => {
+              try {
+                window.localStorage.setItem("my-diary:projects-initial-view", "dday");
+              } catch {
+                /* ignore */
+              }
+              setTab("projects");
+              setTabView("projects", "dday");
+            }}
+            onViewAllProjects={goProjectsTab}
           />
         </div>
       ) : null}
@@ -1432,6 +1460,7 @@ export function CalendarTab() {
                   setTab("projects");
                   setTabView("projects", "dday");
                 }}
+                onViewAllProjects={goProjectsTab}
               />
             </div>
             <div className="flex items-center justify-between">

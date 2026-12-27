@@ -67,10 +67,11 @@ test("ddayTone: 오늘·지남 = 빨강, 3일 이내 = 노랑, 여유 = 중립, 
   same(dday.ddayTone(3), "soon");
   same(dday.ddayTone(4), "later");
   ok(dday.DDAY_BADGE_CLASS.today.includes("bg-rose-100") && dday.DDAY_BADGE_CLASS.today.includes("text-rose-700"), "오늘 = rose-100/rose-700");
-  ok(dday.DDAY_BADGE_CLASS.overdue.includes("bg-rose-100"), "지남 = rose");
-  ok(dday.DDAY_BADGE_CLASS.soon.includes("bg-amber-100") && dday.DDAY_BADGE_CLASS.soon.includes("text-amber-800"), "D-3 이내 = amber-100/amber-800");
-  ok(dday.DDAY_BADGE_CLASS.later.includes("bg-ink-900/[0.08]"), "여유 = 중립");
-  ok(dday.DDAY_BADGE_CLASS.done.includes("bg-ink-900/[0.08]") && dday.DDAY_BADGE_CLASS.done.includes("text-ink-500"), "완료·취소 마감 = 회색");
+  ok(dday.DDAY_BADGE_CLASS.overdue.includes("bg-rose-100") && dday.DDAY_BADGE_CLASS.overdue.includes("text-rose-700"), "지남 = rose");
+  /* A136(B): 미완료는 D-3 이내든 여유 있든 전부 같은 붉은 톤 */
+  ok(dday.DDAY_BADGE_CLASS.soon.includes("bg-rose-100") && dday.DDAY_BADGE_CLASS.soon.includes("text-rose-700"), "D-3 이내 = rose-100/rose-700");
+  ok(dday.DDAY_BADGE_CLASS.later.includes("bg-rose-100") && dday.DDAY_BADGE_CLASS.later.includes("text-rose-700"), "여유 = rose-100/rose-700");
+  ok(dday.DDAY_BADGE_CLASS.done.includes("bg-ink-900/[0.08]") && dday.DDAY_BADGE_CLASS.done.includes("text-ink-500"), "완료·취소 = 회색");
 });
 
 /* ───────────────────────── 할 일 배지 ───────────────────────── */
@@ -94,9 +95,9 @@ test("taskDdayBadge: 시작일 칸·마감일 없는 할 일은 배지 없음 �
   same(dday.taskDdayBadge({ kind: "할 일", status: "미완료", date: "2026-12-27", due: null }, "2026-12-27", TODAY), null, "due 없음(플래그 없음)");
 });
 
-test("taskDdayBadge: 완료·취소는 기존처럼 고정 `마감`(긴급 색 없음), 프로젝트는 배지 없음", () => {
-  same(dday.taskDdayBadge({ ...taskBase, date: "2026-12-18", status: "완료", due: "2026-12-20" }, "2026-12-20", TODAY), { text: "마감", tone: "done" });
-  same(dday.taskDdayBadge({ ...taskBase, status: "취소", due: "2026-12-30" }, "2026-12-30", TODAY), { text: "마감", tone: "done" });
+test("taskDdayBadge: 완료는 기준일 대비 D+N 회색 · 취소는 `취소` 회색(A136 B), 프로젝트는 배지 없음", () => {
+  same(dday.taskDdayBadge({ ...taskBase, date: "2026-12-18", status: "완료", due: "2026-12-20" }, "2026-12-20", TODAY), { text: "D+7", tone: "done" });
+  same(dday.taskDdayBadge({ ...taskBase, status: "취소", due: "2026-12-30" }, "2026-12-30", TODAY), { text: "취소", tone: "done" });
   same(dday.taskDdayBadge({ ...taskBase, kind: "프로젝트" }, "2026-12-30", TODAY), null);
 });
 
@@ -104,7 +105,7 @@ test("taskDdayBadge: 좁은 칸(compact)도 `D-day` — 오늘 외 글자는 그
   const todayTask = { ...taskBase, date: "2026-12-20", due: "2026-12-27" };
   same(dday.taskDdayBadge(todayTask, "2026-12-27", TODAY, { compact: true }).text, "D-day");
   same(dday.taskDdayBadge(taskBase, "2026-12-30", TODAY, { compact: true }).text, "D-3");
-  same(dday.taskDdayBadge({ ...taskBase, status: "완료" }, "2026-12-30", TODAY, { compact: true }).text, "마감");
+  same(dday.taskDdayBadge({ ...taskBase, status: "완료" }, "2026-12-30", TODAY, { compact: true }).text, "D-3");
 });
 
 /* ───────────────────────── 일정 배지 ───────────────────────── */
@@ -199,7 +200,8 @@ test("MonthSidePanel·WeekPanel: 공통 ddayLabel/ddayTone/DDAY_BADGE_CLASS 로 
   const drawerLib = read("src/lib/dday-drawer.ts");
   ok(sidePanel.includes("buildDdayDrawer(tasks, events"), "MonthSidePanel 이 공용 buildDdayDrawer 사용");
   ok(drawerLib.includes("const target = taskDdayTarget(task);") && drawerLib.includes("const target = eventDdayTarget(event);"), "dday:1/마감 대상 필터 유지");
-  ok(drawerLib.includes('if (task.status === "취소") continue;') && drawerLib.includes("if (event.trash || event.canceled || event.done) continue;"), "취소·완료 일정 제외 유지(완료 할 일은 completed 로 분리)");
+  ok(drawerLib.includes('const canceled = task.status === "취소";') && drawerLib.includes('if (done || canceled) {'), "A136(B): 취소·완료는 completed 로 분리(진행 목록에 안 섞임)");
+  ok(drawerLib.includes("if (event.trash || event.canceled || event.done) continue;"), "완료·취소·삭제 일정 제외 유지");
   ok(weekPanel.includes("ddayLabel(ddayDelta, kind, { compact: true })") && weekPanel.includes("DDAY_BADGE_CLASS[ddayToneKey]"), "주간 패널 글자·색 톤");
   ok(/kind === "event"\s*\?\s*done\s*\?\s*""\s*:\s*eventDdayTarget/.test(weekPanel), "완료된 일정은 주간 패널 D-day 배지 숨김");
 });
@@ -210,12 +212,11 @@ test("YearView: 연간 보기는 점 표시만 — D-day 글자 배지 없음(�
 });
 
 /* ───────────────────────── A129 추가: 모바일 하단 5탭 글씨 확대 ───────────────────────── */
-test("AppShell 하단 탭: 모바일 13.5px·배지 11.5px·px 3px·예약 폭 7.5rem, 데스크톱(sm/md) 유지", () => {
-  ok(shell.includes("px-2 pr-[7.5rem] max-[389px]:pr-[7.15rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "예약 폭 7.5rem · 389px 이하 7.15rem · 데스크톱 유지");
-  /* A135(#3): 모바일 14px·py-2, 410px+ 15.5px (A129 13.5px 에서 확대) */
-  ok(shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-1 py-2 text-[calc(14px*var(--fs))] max-[389px]:px-[3px] min-[410px]:text-[calc(15.5px*var(--fs))] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"), "탭 글자 14px · 410px+ 15.5px · py-2");
-  ok(shell.includes("text-[calc(11.5px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]"), "프로젝트 수 배지 11.5px");
-  ok(shell.includes("items-center gap-1 max-[389px]:gap-0.5 md:right-6 md:gap-1.5"), "오른쪽 클러스터 gap 1 · 389px 이하 0.5");
+test("AppShell 하단 탭: A136 clamp 글자·px-[2px]·가변폭 스크롤러, 데스크톱(sm/md) 유지", () => {
+  ok(shell.includes("px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일 예약 폭 제거(flex 클러스터) · 데스크톱 유지");
+  ok(shell.includes("nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2"), "탭 글씨 clamp(최대 15.5px) · px-[2px] · py-2");
+  ok(shell.includes("text-[0.8em] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]"), "프로젝트 수 배지");
+  ok(shell.includes("items-center gap-1 max-[389px]:gap-0.5 md:absolute md:right-6 md:top-1/2 md:-translate-y-1/2 md:gap-1.5"), "오른쪽 클러스터: 모바일 보통 flex · md 절대 위치");
 });
 
 test("AppShell 하단 탭: 오른쪽 플로팅 버튼 모바일 h-8 w-8(30px) · md 복원", () => {

@@ -21,6 +21,9 @@ interface DdayEntry {
   taskRef?: ProjectTask;
 }
 
+/** A136(D): `지난 날` 컬럼 기본 접힘 기준 — 프로젝트 카드 기본 노출 7개와 같습니다. */
+const DDAY_PAST_PREVIEW = 7;
+
 /**
  * RowDay-style 4-column D-day board:
  *   지난 날 (< 0) | 7일 안 (0..7) | 30일 안 (8..30) | 나중에 (> 30)
@@ -48,6 +51,8 @@ export function DdayView({
   const today = useTodayISO();
   const { pastelOf } = useProjectColors();
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  /** A136(D): `지난 날` 컬럼은 7개까지 펼쳐 두고 나머지는 `더 보기` — 프로젝트 카드 기본 노출(7)과 맞춤. */
+  const pastExpandedLimit = DDAY_PAST_PREVIEW;
   const [pastExpanded, setPastExpanded] = useState(false);
 
   const columns = useMemo(() => {
@@ -126,7 +131,7 @@ export function DdayView({
           ) : (
             <>
               <ul className="divide-y divide-paper-200">
-                {(col.key === "past" && !pastExpanded ? col.rows.slice(0, 5) : col.rows).map((entry) => {
+                {(col.key === "past" && !pastExpanded ? col.rows.slice(0, pastExpandedLimit) : col.rows).map((entry) => {
                   const badge = badgeOf(entry.daysLeft);
                   const inProgress = entry.status === "진행 중";
                   const dateStamp = `${formatShort(entry.target)}(${weekdayKo(entry.target)})${
@@ -187,13 +192,13 @@ export function DdayView({
                   );
                 })}
               </ul>
-              {col.key === "past" && col.rows.length > 5 ? (
+              {col.key === "past" && col.rows.length > pastExpandedLimit ? (
                 <button
                   type="button"
                   onClick={() => setPastExpanded((cur) => !cur)}
                   className="mt-1 w-full rounded py-1 text-center text-[calc(12.5px*var(--fs))] text-ink-500 transition hover:bg-paper-100 hover:text-ink-800"
                 >
-                  {pastExpanded ? "접기" : `▸ ${col.rows.length - 5}개 더 보기`}
+                  {pastExpanded ? "접기" : `▸ ${col.rows.length - pastExpandedLimit}개 더 보기`}
                 </button>
               ) : null}
             </>

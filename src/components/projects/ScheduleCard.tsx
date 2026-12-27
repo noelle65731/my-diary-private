@@ -14,8 +14,8 @@ import { taskTone } from "@/components/common/tone";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
 
-/** A39: 일정 카드가 보여 주는 개수 — 프로젝트 카드와 같은 규격(5개)입니다. */
-export const SCHEDULE_PREVIEW = 5;
+/** A39: 일정 카드가 보여 주는 개수 — 프로젝트 카드와 같은 규격입니다. A136(D): 기본 7개(예전 5개). */
+export const SCHEDULE_PREVIEW = 7;
 /** A39: 카드 아래 '최근 기록'은 최근에 끝낸 두 개까지. */
 export const SCHEDULE_RECENT = 2;
 

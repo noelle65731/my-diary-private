@@ -1567,6 +1567,9 @@ export function WeekBoard({
                         const priority = priorityOf(task);
                         /* A129: 이 칸이 마감일일 때만 디데이 배지 — 할 일 D-N/D-day/D+N, 완료·취소는 고정 `마감`. */
                         const dueBadge = taskDdayBadge(task, day, today);
+                        /* A136(B): 취소 항목은 마감일 칸에서 배지가 `취소`(회색)로 붎어, 옆의 상태 칩 `취소`와
+                           `취소 취소`로 두 번 보이지 않게 배지가 `취소`일 때는 상태 칩을 생략합니다. */
+                        const showCancelChip = canceled && dueBadge?.text !== "취소";
                         const customTaskColor = taskColorOf(task.id);
                         const taskColor = toneForTask(task);
                         /* A124: 숨김 dday 표시는 줄 메모로 새지 않게 걷어 냅니다. */
@@ -1712,8 +1715,8 @@ export function WeekBoard({
                                 <span
                                   className={cn(
                                     "min-w-0 text-ink-800",
-                                    /* 두 줄까지는 그대로 보여 주고, 그 뒤에야 …으로 줄입니다. */
-                                    "line-clamp-2 break-all text-[calc(14px*var(--fs))] leading-[1.2]",
+                                    /* A136(#2): 주간 프로젝트 칸 카드의 `…` 말줄임(line-clamp)을 없애고 글자를 끝까지 보여 줍니다. */
+                                    "break-all text-[calc(14px*var(--fs))] leading-[1.2]",
                                     (done || canceled) && "text-ink-400 line-through",
                                   )}
                                 >
@@ -1721,7 +1724,7 @@ export function WeekBoard({
                                 </span>
                                 {narrow ? null : <ReminderBell resource="projects" targetId={task.id} size={11} compact className="mt-[2px]" />}
                                 {/* A134: 칸이 좀으면(narrow·stackBadge) `취소`·`대기` 배지도 제목 옆이 아니라 아래 줄로 내려 제목을 지킵니다. */}
-                                {canceled && !narrow && !stackBadge ? (
+                                {showCancelChip && !narrow && !stackBadge ? (
                                   <span className="flex-none rounded bg-paper-200 px-1 text-[calc(11px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
                                 ) : null}
                                 {!narrow && priority !== "기타" ? (
@@ -1755,7 +1758,7 @@ export function WeekBoard({
                                   {priority !== "기타" ? (
                                     <PriorityBadgePicker task={task} variant="dot" />
                                   ) : null}
-                                  {canceled ? (
+                                  {showCancelChip ? (
                                     <span className="rounded bg-paper-200 px-[3px] text-[calc(11.5px*var(--fs))] font-medium leading-[1.35] text-ink-500">취소</span>
                                   ) : null}
                                   {waiting ? (
@@ -1772,7 +1775,7 @@ export function WeekBoard({
                               ) : null}
                               {!narrow && stackBadge && (canceled || waiting || !!dueBadge) ? (
                                 <span data-week-badge-meta="true" className="mt-0.5 flex flex-wrap items-center gap-1">
-                                  {canceled ? (
+                                  {showCancelChip ? (
                                     <span className="rounded bg-paper-200 px-1 text-[calc(11.5px*var(--fs))] font-medium leading-[1.4] text-ink-500">취소</span>
                                   ) : null}
                                   {waiting ? (

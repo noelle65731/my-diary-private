@@ -89,6 +89,10 @@ const BAR_HEIGHT = 18;
 const BAR_GAP = 2;
 /** A106: 막대 한 줄이 차지하는 높이(막대 18 + 간격 2) — 날짜 칸은 지나가는 막대 수 × 이 값만큼 내려서 시작합니다. */
 const LANE_PITCH = BAR_HEIGHT + BAR_GAP;
+/** A136(#3): 좁은 화면 다일 막대는 두 줄까지 자연스럽게 늘어나도록 고정 높이를 두지 않고 최소 높이만 둡니다. */
+const BAR_FULL_HEIGHT = 18;
+/** A136(#3): 좁은 화면에서 막대 두 줄(12.5px×leading-tight ×2 + 여백 + 간격)이 들어갈 수 있도록 잡는 행 높이 예약. */
+const BAR_TALL_PITCH = 36;
 
 export function MonthView({
   cursor,
@@ -298,7 +302,10 @@ export function MonthView({
   const cellItemsForDay = (day: string): CellItem[] =>
     itemsForDay(day)
       .filter((item) => showTasks || item.type === "event")
-      .filter((item) => !(item.type === "event" && (item.event.allDay || isSpanned(item.event))));
+      /* A136(#3): 좁은 화면(narrow)에서는 하루짜리 종일 일정을 막대로 그리지 않고 날짜 칸 항목으로 보여 줍니다.
+         한 칸(약 52px)짜리 막대에는 제목·D-day 배지·종이 가로로 들어가지 않아 글자가 한 자씩 세로로 늘어서거나
+         잘렸습니다. 여러 날 일정(막대)은 그대로 막대로 둡니다. */
+      .filter((item) => !(item.type === "event" && ((item.event.allDay && !narrow) || isSpanned(item.event))));
 
   /** A49: 한 묶음(같은 층·같은 시각) 안에서 한 칸 위/아래로 옮깁니다. */
   const reorderItem = (day: string, item: DayOrderItem, direction: -1 | 1) => {
@@ -488,12 +495,15 @@ export function MonthView({
             const weekStartDay = row[0] ?? cells[0] ?? cursor;
             const columnStyle = { gridTemplateColumns: `repeat(${cells.length}, minmax(0,1fr))` } as React.CSSProperties;
             /** A41: 이 줄에서 이어지는 여러 날 일정 — 날짜 칸 위에 긴 막대로 놓입니다.
-             *  A44: 하루짜리 종일 일정도 같은 막대(형광펜 바)로 놓습니다. */
-            const segments = spanSegments(activeEvents, cells, { includeAllDaySingles: true });
+             *  A44: 하루짜리 종일 일정도 같은 막대(형광펜 바)로 놓습니다. A136(#3): 좁은 화면에서는 하루짜리 종일 일정을
+             *  칸 항목으로 보여 주고(막대는 글자가 세로로 쪼개져서), 여러 날 일정만 막대로 둡니다. */
+            const segments = spanSegments(activeEvents, cells, { includeAllDaySingles: !narrow });
             const lanes = segments.reduce((max, segment) => Math.max(max, segment.lane + 1), 0);
             /** A106(안 2): 날짜 칸마다 그 칸을 지나가는 막대 수 — 막대가 없는 날은 0이라 날짜 숫자 바로 밑부터 항목이 올라옵니다. */
             const dayLanes = spanDayLanes(segments, cells.length);
             const barsHeight = lanes * LANE_PITCH;
+            /* A136(#3): 좁은 화면은 막대가 두 줄로 늘어날 수 있어 행 최소 높이를 그만큼 더 예약합니다(한 줄 막대는 그대로 빈 공간). */
+            const barsFloor = narrow ? lanes * BAR_TALL_PITCH : barsHeight;
             return (
               <div
                 key={rowIndex}
@@ -509,7 +519,7 @@ export function MonthView({
                   onSelectWeek(weekStartDay);
                 }}
                 className="group/row relative flex min-h-0 flex-1 flex-col border-b border-line transition-colors last:border-b-0"
-                style={{ minHeight: cellMinHeight + barsHeight }}
+                style={{ minHeight: cellMinHeight + barsFloor }}
               >
                 {/* 오늘 날짜 칸 강조 테두리 박스 — 날짜 숫자부터 항목 끝까지 한 번에 감쌉니다. */}
                 {(() => {
@@ -598,16 +608,24 @@ export function MonthView({
                   })}
                 </div>
 
-                {/* A106(안 2): 종일·기간 막대는 날짜 칸 영역 위에 겹쳐 놓고(absolute), 각 칸은 자기 위를 지나는
-                    막대 높이만큼만 padding-top 으로 비웁니다. 그래서 막대가 없는 요일은 빈 줄 없이 위로 딱 붙습니다. */}
-                <div className="relative grid min-h-0 flex-1" style={columnStyle} data-month-body={weekStartDay}>
+                {/* A106(안 2): 종일·기간 막대는 날짜 칸과 같은 CSS grid 위에 놓고(grid-column: 시작 칸 / span 폭,
+                    grid-row: lane + 1), 날짜 칸은 그 칸을 지나가는 막대 수(dayLanes)만큼 아래 행에서 시작합니다.
+                    A136(#3): 막대 행 높이를 `auto` 로 두어 390px 좁은 칸에서 두 줄이 된 막대도 글자 위아래가 잘리지 않고
+                    늘어나게 합니다(예전에는 BAR_HEIGHT 18px 고정 + overflow-hidden 으로 두 번째 줄이 반쯤 잘렸습니다).
+                    한 줄 막대는 최소 높이 18px 그대로입니다. */}
+                <div
+                  className="relative grid min-h-0 flex-1"
+                  style={{
+                    ...columnStyle,
+                    gridTemplateRows: lanes > 0 ? `repeat(${lanes}, auto) minmax(0, 1fr)` : "minmax(0, 1fr)",
+                  }}
+                  data-month-body={weekStartDay}
+                >
                   {lanes > 0
                     ? segments.map((segment) => {
                       const tone = toneFor(segment.event);
                       /* A129: 막대의 끝날이 그 일정의 D-day 기준일(끝일)이면 배지 — dday:1 켠 일정만. */
                       const segBadge = eventDdayBadge(segment.event, cells[segment.startIdx + segment.span - 1] ?? "", today, { compact: narrow });
-                      const left = `calc(${(segment.startIdx * 100) / cells.length}% + 1px)`;
-                      const width = `calc(${(segment.span * 100) / cells.length}% - 2px)`;
                       return (
                         <button
                           key={`${segment.event.id}-${segment.startIdx}`}
@@ -625,8 +643,9 @@ export function MonthView({
                           }}
                           title={`${segment.event.title} · ${formatPeriod(segment.event.date, segment.event.endDate, segment.event.allDay ? null : segment.event.startTime, segment.event.allDay ? null : segment.event.endTime, { weekday: false })}`}
                           className={cn(
-                            /* A134: 오른쪽 끝 배지(D+1 등)가 막대 둥근 모서리에 붙지 않도록 오른쪽 여백을 px-1.5 → pr-2 로. */
-                            "absolute z-[5] flex items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
+                            /* A134: 오른쪽 끝 배지(D+1 등)가 막대 둥근 모서리에 붙지 않도록 오른쪽 여백을 px-1.5 → pr-2 로.
+                               A136(#3): 고정 높이·overflow-hidden 대신 최소 높이 + 자동 높이(leading-tight) — 좁은 칸 2줄 수용. */
+                            "relative z-[5] flex min-h-[18px] items-center gap-1 border py-[1px] pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-tight transition",
                             segment.cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
                             segment.cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                             tone.bg,
@@ -635,7 +654,14 @@ export function MonthView({
                             segment.event.canceled && "line-through opacity-50",
                             segment.event.done && "line-through opacity-60",
                           )}
-                          style={{ left, width, top: segment.lane * LANE_PITCH, height: BAR_HEIGHT }}
+                          style={{
+                            gridColumn: `${segment.startIdx + 1} / span ${segment.span}`,
+                            gridRow: `${segment.lane + 1}`,
+                            marginLeft: 1,
+                            marginRight: 1,
+                            marginBottom: BAR_GAP,
+                            minHeight: BAR_FULL_HEIGHT,
+                          }}
                         >
                           {onResizeSpan ? (
                             <span
@@ -694,7 +720,10 @@ export function MonthView({
                         data-drop-day={day}
                         data-month-cell-lanes={dayLanes[dayIndex] ?? 0}
                         onClick={() => openCell(day)}
-                        style={{ paddingTop: (dayLanes[dayIndex] ?? 0) * LANE_PITCH }}
+                        style={{
+                          gridColumn: `${dayIndex + 1}`,
+                          gridRow: `${(dayLanes[dayIndex] ?? 0) + 1} / ${lanes + 2}`,
+                        }}
                         className={cn(
                           "group relative min-h-0 overflow-hidden border-r border-line px-0.5 pb-1 last:border-r-0 md:px-2 md:pb-1",
                           !inMonth && "bg-paper-200/25",

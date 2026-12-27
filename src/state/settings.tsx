@@ -46,7 +46,7 @@ export interface Settings {
   weekDayItems: 3 | 4 | 5 | 6 | 7;
   calendarDefaultView: CalendarViewKey;
   calendarShowHidden: boolean;
-  /** A19: 카드 한 장에 보여 줄 남은 할 일 수 (3~8). */
+  /** A19: 카드 한 장에 보여 줄 남은 할 일 수 (3~8). A136(D): 기본 7개. */
   projectTaskPreview: number;
   /** A24: 우선순위 탭 사분면마다 기본으로 보여 줄 할 일 수 (3~10). */
   priorityTaskPreview: number;
@@ -115,7 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekDayItems: 5,
   calendarDefaultView: "week",
   calendarShowHidden: false,
-  projectTaskPreview: 6,
+  projectTaskPreview: 7,
   priorityTaskPreview: 5,
   projectTaskOrder: "near",
   customCategories: [],

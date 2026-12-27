@@ -424,10 +424,13 @@ export function AppShell() {
             A129: 모바일 글씨가 너무 작다는 지적(IMG_5947)으로 왼쪽 5탭을 13.5px·배지 11.5px 로 키우고,
             오른쪽 플로팅 버튼 3개(집중 타이머·알림·+)를 모바일 h-8 w-8(32px) 로 모아 그만큼 예약 폭을 7.5rem 으로 줄였습니다.
             A135(#3 · IMG_5948): 390px 에서도 읽고 누르기 편하게 모바일 14px·py-2 터치 높이, 410px+(아이폰 프로/플러스)는
-            15.5px 까지 키우고 탭 간격(gap-0.5)을 둡니다. 오른쪽 예약 폭은 그대로 두어 클러스터와 겹침 0을 유지합니다. */}
-        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-[7.5rem] max-[389px]:pr-[7.15rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
-          <div className="relative flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-1 sm:gap-1 sm:pr-4 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
+            15.5px 까지 키우고 탭 간격(gap-0.5)을 둡니다. 오른쪽 예약 폭은 그대로 두어 클러스터와 겹침 0을 유지합니다.
+            A136(#1): 390px·375px 에서 다섯째 탭 `회고` 끝이 잘리던 문제 — 오른쪽 클러스터를 모바일에서는 절대 위치가 아니라
+            보통 flex 칸으로 두어 탭 스크롤러가 남은 폭을 그대로 받게 하고, 탭 글씨는 그 폭(100cqw) 안에 5탭이 모두 들어가는
+            최대 크기로 clamp 합니다(최대 15.5px, 최소 11px). px·간격도 고정 px 로 조정해 글자 크기 9단계에서도 넘치지 않습니다. */}
+        <div className="relative mx-auto flex h-[3.6rem] w-full max-w-[1680px] items-center gap-1 px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8">
+          <div className="relative flex min-w-0 flex-1 items-center [container-type:inline-size] md:flex-none md:[container-type:normal]">
+            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto pr-0 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0">
               {TABS.map((item) => {
                 const active = tab === item.key;
                 return (
@@ -437,13 +440,13 @@ export function AppShell() {
                     data-tab={item.key}
                     onClick={() => handleTabPress(item.key)}
                     className={cn(
-                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-1 py-2 text-[calc(14px*var(--fs))] max-[389px]:px-[3px] min-[410px]:text-[calc(15.5px*var(--fs))] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
+                      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
                       active && "nav-pill-active",
                     )}
                   >
                     {item.label}
                     {item.key === "projects" && openProjectCount > 0 ? (
-                      <span className={cn("text-[calc(11.5px*var(--fs))] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
+                      <span className={cn("text-[0.8em] font-semibold sm:text-[calc(12.5px*var(--fs))] md:text-[calc(14.5px*var(--fs))]", active ? "text-blue-500" : "text-blue-500/80")}>
                         {openProjectCount}
                       </span>
                     ) : null}
@@ -453,7 +456,7 @@ export function AppShell() {
             </div>
           </div>
 
-          <div ref={quickRef} className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 max-[389px]:gap-0.5 md:right-6 md:gap-1.5">
+          <div ref={quickRef} className="relative flex flex-none items-center gap-1 max-[389px]:gap-0.5 md:absolute md:right-6 md:top-1/2 md:-translate-y-1/2 md:gap-1.5">
             {/* A104(RowDay P2-1): 집중 타이머 — 하단바 타이머 버튼. A129: 모바일 h-8 w-8(32px) 로 조여 왼쪽 탭 자리를 확보 */}
             <button
               type="button"

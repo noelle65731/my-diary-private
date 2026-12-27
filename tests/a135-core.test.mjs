@@ -108,7 +108,7 @@ test("#2 taskDdayBadge: 날짜 === 마감일(only) 하루짜리 할 일도 D-day
   same(dday.taskDdayBadge(only("2027-01-04"), "2027-01-04", TODAY), { text: "D-8", tone: "later" }, "구의농원 1/4");
   same(dday.taskDdayBadge(only("2027-01-12"), "2027-01-12", TODAY), { text: "D-16", tone: "later" }, "중화홀릭 1/12");
   same(dday.taskDdayBadge(only(TODAY), TODAY, TODAY), { text: "D-day", tone: "today" }, "오늘 하루짜리");
-  same(dday.taskDdayBadge({ ...only("2026-12-29"), status: "완료" }, "2026-12-29", TODAY), { text: "마감", tone: "done" }, "완료는 고정 마감");
+  same(dday.taskDdayBadge({ ...only("2026-12-29"), status: "완료" }, "2026-12-29", TODAY), { text: "D-2", tone: "done" }, "A136: 완료는 D-2 회색");
   same(dday.taskDdayBadge(only("2026-12-29"), "2026-12-28", TODAY), null, "다른 날 칸은 없음");
 });
 
@@ -148,16 +148,23 @@ test("#1 buildDdayDrawer: 완료 할 일 포함(취소 제외) · 완료 일정 
   const out = drawer.buildDdayDrawer(tasks, events, { from: "2026-12-01", to: "2026-12-31" }, TODAY);
   same(out.upcoming.map((e) => e.id), ["tSoon", "eOpen"], "다가오는(오늘 이후, D-day→먼 순)");
   same(out.past.map((e) => e.id), ["tPast"], "지난 디데이 미완료");
-  same(out.completed.map((e) => e.id), ["tDone"], "완료 항목(취소 제외)");
-  same(out.completed[0].done, true);
-  same(out.all.map((e) => e.id), ["tSoon", "eOpen", "tPast", "tDone"], "전체 순서 = 다가오는 → 지난 → 완료");
-  ok(!out.all.some((e) => e.id === "tCancel" || e.id === "tNext" || e.id === "tProj"), "취소·범위 밖·프로젝트 제외");
+  same(out.completed.map((e) => e.id), ["tCancel", "tDone"], "완료 탭 항목 = 취소·완료(최근 기준일 순) — A136(B)");
+  same(out.completed.map((e) => e.canceled), [true, false], "취소 여부 구분");
+  same(out.completed[1].done, true);
+  same(out.all.map((e) => e.id), ["tSoon", "eOpen", "tPast", "tCancel", "tDone"], "전체 순서 = 다가오는 → 지난 → 완료(취소 포함)");
+  ok(!out.all.some((e) => e.id === "tNext" || e.id === "tProj"), "범위 밖·프로젝트 제외");
+  ok(!out.upcoming.some((e) => e.canceled) && !out.past.some((e) => e.canceled), "A136(B): 진행 목록(upcoming·past)에 취소 항목 절대 없음");
   ok(!out.all.some((e) => e.id === "eDone" || e.id === "eCancel" || e.id === "ePlain"), "완료·취소·일반 일정 제외");
   /* 같은 기준으로 주간 범위(12/28~01/03) */
   const week = drawer.buildDdayDrawer(tasks, events, { from: "2026-12-28", to: "2027-01-03" }, TODAY);
   same(week.upcoming.map((e) => e.id), ["tSoon", "eOpen"], "주간 범위 다가오는");
   same(week.completed, [], "주간 범위에 완료 항목 없음");
-  same(drawer.DRAWER_DONE_BADGE, { text: "완료", tone: "done" }, "완료 배지 글자");
+  /* A136(B): 완료 탭 배지 — 완료는 기준일 대비 D+N/D-day/D-N 회색, 취소는 `취소` 회색 */
+  same(drawer.drawerDoneBadge({ daysLeft: -2, canceled: false }), { text: "D+2", tone: "done" }, "완료 = D+2 회색");
+  same(drawer.drawerDoneBadge({ daysLeft: 0, canceled: false }), { text: "D-day", tone: "done" }, "완료 = D-day 회색");
+  same(drawer.drawerDoneBadge({ daysLeft: 3, canceled: false }), { text: "D-3", tone: "done" }, "완료 = D-3 회색");
+  same(drawer.drawerDoneBadge({ daysLeft: -1, canceled: true }), { text: "취소", tone: "done" }, "취소 = 취소 회색");
+  ok(!("DRAWER_DONE_BADGE" in drawer), "A136: 고정 `완료` 배지 상수 제거");
 });
 
 /* ───────────────────────── W-01: 6주 달 그리드 ───────────────────────── */

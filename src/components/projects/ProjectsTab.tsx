@@ -46,8 +46,8 @@ import { nextRetapView } from "@/lib/tab-rules";
 
 /** A52/A92: 진행 · 우선순위 · D-day · 기록 네 탭입니다. */
 type ProjectView = "tracks" | "priority" | "dday" | "history";
-/** A card keeps five open tasks in view — fewer than four hid the work that was left. */
-const CARD_OPEN_PREVIEW = 5;
+/** A card keeps seven open tasks in view — A136(D): 기본 노출 7개(예전 5개). */
+const CARD_OPEN_PREVIEW = 7;
 /** A19: 기본 보기의 '최근 기록'은 최근 완료·취소한 할 일 두 개까지. */
 const RECENT_LOG_MAX = 2;
 /**

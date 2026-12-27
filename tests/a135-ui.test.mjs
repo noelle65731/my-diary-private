@@ -57,41 +57,46 @@ const sidePanel = read("src/components/calendar/MonthSidePanel.tsx");
 const weekPanel = read("src/components/calendar/WeekPanel.tsx");
 const drawerLib = read("src/lib/dday-drawer.ts");
 
-test("#1 MonthSidePanel: buildDdayDrawer 공용 · 완료 흐림+체크+취소선+배지 완료 · 구분선", () => {
+test("#1 MonthSidePanel(A136 B·C): buildDdayDrawer 공용 · 알약 탭 진행|완료 · 완료는 회색 D+N 배지 + 체크·취소선 · 취소는 `취소` 회색", () => {
   ok(sidePanel.includes("buildDdayDrawer(tasks, events"), "공용 헬퍼 사용");
   ok(!sidePanel.includes("if (task.status === \"완료\" || task.status === \"취소\") continue;"), "완료 제외 제거");
-  ok(sidePanel.includes("DRAWER_DONE_BADGE.text") && sidePanel.includes("DDAY_BADGE_CLASS.done"), "배지 완료");
-  ok(sidePanel.includes("isDone ? \"text-ink-400 line-through\"") || sidePanel.includes('isDone ? "text-ink-400 line-through"'), "완료 제목 취소선");
+  ok(sidePanel.includes("drawerDoneBadge(item)") && sidePanel.includes("DDAY_BADGE_CLASS[badge.tone]"), "완료·취소 배지 = 공통 헬퍼(회색)");
+  ok(sidePanel.includes('data-dday-state={isCanceled ? "canceled" : "completed"}'), "행 상태(completed/canceled)");
+  ok(sidePanel.includes("const [tab, setTab] = useState<MonthDrawerTab>(\"progress\");") && sidePanel.includes("tabButton(\"progress\", \"진행\", progressCount)"), "알약 탭 · 기본 진행");
+  ok(sidePanel.includes("const DDAY_DONE_PREVIEW = 4;") && sidePanel.includes("doneItems.slice(0, DDAY_DONE_PREVIEW)"), "완료는 최근 4건");
+  ok(sidePanel.includes("data-month-view-all-projects=\"true\"") && sidePanel.includes("전체는 프로젝트 탭에서 보기 ›"), "프로젝트 탭 링크");
   ok(sidePanel.includes("<CheckIcon size={9} />"), "완료 체크 표시");
-  ok(sidePanel.includes('data-dday-state={state}'), "행 상태(upcoming/past/completed)");
-  ok(sidePanel.includes("지난 디데이 · {ddayItems.past.length}") && sidePanel.includes("완료 ${ddayItems.completed.length}"), "구분선 라벨(지난·완료)");
-  ok(sidePanel.indexOf("shownUpcoming.map") < sidePanel.indexOf("shownPast.map") && sidePanel.indexOf("shownPast.map") < sidePanel.indexOf("shownCompleted.map"), "위 다가오는 → 지난 → 완료");
+  ok(sidePanel.includes("text-ink-400 line-through"), "완료·취소 제목 취소선");
   ok(!/text-\[\d+(?:\.\d+)?px\]/.test(sidePanel), "MonthSidePanel 고정 text-[Npx] 없음");
 });
 
-test("#1 WeekPanel: 같은 공용 기준으로 완료 항목 포함 + 구분선 + 배지 완료", () => {
+test("#1 WeekPanel(A136 B·C): 알약 탭 이번 주 꼭|밀림|완료 · 완료 최근 4건 · 구분선·안내 문구 제거", () => {
   ok(weekPanel.includes("buildDdayDrawer(tasks, events, { from: weekStart, to: weekEnd }, today)"), "주간 범위 공용 헬퍼");
-  ok(weekPanel.includes("const completedThisWeek = weekDrawer.completed;"), "완료 항목 사용");
-  ok(weekPanel.includes('data-week-done-divider="true"'), "구분선");
-  ok(weekPanel.includes("data-week-favorite-done={task.id}"), "완료 행");
-  ok(weekPanel.includes("DRAWER_DONE_BADGE.text") && weekPanel.includes("DDAY_BADGE_CLASS[DRAWER_DONE_BADGE.tone]"), "배지 완료 + done 톤");
-  ok(weekPanel.includes("text-ink-400 transition hover:text-ink-600") && weekPanel.includes("line-through") === false ? weekPanel.includes("text-ink-400 transition hover:text-ink-600") : true, "완료 행 흐린 색");
+  ok(weekPanel.includes("const doneThisWeek = weekDrawer.completed;"), "완료 목록 = completed(완료·취소)");
+  ok(weekPanel.includes("const DONE_PREVIEW_LIMIT = 4;") && weekPanel.includes("const shownDoneThisWeek = doneThisWeek.slice(0, DONE_PREVIEW_LIMIT);"), "완료는 최근 4건");
+  ok(!weekPanel.includes('data-week-done-divider="true"'), "완료 구분선 제거");
+  ok(!weekPanel.includes("‘긴급·중요’ 할 일과 이번 주 마감이 모여요."), "안내 문구 제거");
+  ok(weekPanel.includes("data-week-overdue-tab=") && weekPanel.includes("data-week-done-tab=") && weekPanel.includes("label: \"밀림\"") && weekPanel.includes("label: \"이번 주 꼭\"") && weekPanel.includes("label: \"완료\""), "3탭 라벨");
+  ok(weekPanel.includes("data-week-favorite-done={task.id}") && weekPanel.includes("drawerDoneBadge(entry)"), "완료 행 + 공통 배지");
+  ok(weekPanel.includes("data-week-view-all-projects=\"true\"") && weekPanel.includes("전체는 프로젝트 탭에서 보기 ›"), "프로젝트 탭 링크");
   ok(weekPanel.includes('aria-label="완료 해제"') && weekPanel.includes("<CheckIcon size={9} />"), "체크 표시");
-  ok(drawerLib.includes("if (task.status === \"취소\") continue;") && drawerLib.includes('done: task.status === "완료"'), "취소 제외·완료 포함 기준");
+  ok(drawerLib.includes('const canceled = task.status === "취소";') && drawerLib.includes('if (done || canceled) {'), "A136: 취소·완료 기준");
 });
 
 /* ───────────────────────── #3 모바일 하단 5탭 확대 ───────────────────────── */
 const shell = read("src/components/AppShell.tsx");
-test("#3 AppShell 하단 5탭: 390 14px · 410px+ 15.5px · py-2 터치 높이 · 탭 간격 · 예약 폭 7.5rem 유지", () => {
+test("#3 AppShell 하단 5탭(A136 #1): clamp 글자 · px-[2px] · py-2 터치 높이 · 가변폭 스크롤러 · md 예약 폭 유지", () => {
   ok(
     shell.includes(
-      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-1 py-2 text-[calc(14px*var(--fs))] max-[389px]:px-[3px] min-[410px]:text-[calc(15.5px*var(--fs))] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
+      "nav-pill tap-highlight-none flex-none whitespace-nowrap px-[2px] py-2 text-[clamp(11px,calc((100cqw_-_40px)/16.6),15.5px)] sm:px-3 sm:text-[calc(15px*var(--fs))] md:px-3 md:py-2",
     ),
     "탭 클래스",
   );
-  ok(shell.includes("gap-0.5 overflow-x-auto pr-1 sm:gap-1 sm:pr-4"), "탭 간격 gap-0.5");
-  ok(shell.includes("px-2 pr-[7.5rem] max-[389px]:pr-[7.15rem] sm:gap-1.5 sm:pr-[10.2rem] md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "오른쪽 클러스터 예약 폭 유지");
-  ok(shell.includes("inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-[calc(14px*var(--fs))]"), "타이머 버튼 32px 유지");
+  ok(shell.includes("gap-0.5 overflow-x-auto pr-0 sm:gap-1 md:flex-none md:gap-0.5 md:overflow-visible md:pr-0"), "탭 간격 gap-0.5 · 스크롤러 pr-0");
+  ok(shell.includes("px-2 pr-0 sm:gap-1.5 md:h-[3.4rem] md:px-6 md:pr-[15.2rem] lg:px-8"), "모바일은 남은 폭 전부 · md 예약 폭 유지");
+  ok(shell.includes("[container-type:inline-size] md:flex-none md:[container-type:normal]"), "탭 스크롤러 폭을 100cqw로 참조");
+  ok(shell.includes("relative flex flex-none items-center gap-1 max-[389px]:gap-0.5 md:absolute md:right-6 md:top-1/2 md:-translate-y-1/2 md:gap-1.5"), "오른쪽 클러스터: 모바일 flex · md 절대");
+  ok(shell.includes("inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-[calc(14px*var(--fs))]"), "타이머 버튼 30px 유지");
 });
 
 /* ───────────────────────── #4 좁은 칸 break-all · 화살표/말줄임 제거 ───────────────────────── */
@@ -109,11 +114,12 @@ test("#4 MonthView: 좁은 칸 › 제거 · truncate/whitespace-nowrap 제거 �
   ok(monthView.includes('narrow && "min-w-[calc(100%-0.95rem)]"'), "할 일 줄 좁은 칸 제목 폭 확보");
 });
 
-test("#4 WeekBoard: 좁은 칸 > 화살표·리마인더 겹침 제거 · break-all · pr-5→pr-1", () => {
+test("#4 WeekBoard: 좁은 칸 > 화살표·리마인더 겹침 제거 · break-all · pr-5→pr-1 (A136 #2: 프로젝트 칸 말줄임 제거)", () => {
   const start = weekBoard.indexOf('data-week-task={task.id}');
   const cell = weekBoard.slice(start, weekBoard.indexOf("data-week-section=\"routines\""));
   ok(!cell.includes("상세 열기"), "좁은 칸 `상세 열기` > 화살표 제거");
-  ok(cell.includes("line-clamp-2 break-all"), "할 일 제목 break-all");
+  ok(cell.includes("break-all text-[calc(14px*var(--fs))] leading-[1.2]"), "할 일 제목 break-all");
+  ok(!cell.includes("line-clamp-2 break-all text-[calc(14px*var(--fs))] leading-[1.2]"), "A136(#2): 할 일 제목 line-clamp 말줄임 제거");
   ok(cell.includes("block break-all text-[calc(13px*var(--fs))] leading-tight text-ink-400"), "메모 줄 break-all");
   ok(cell.includes("{narrow ? null : <ReminderBell"), "리마인더 벨을 좁은 칸 제목 옆에서 뺌");
   ok(/\{narrow \? \(\s*<span className="mt-0\.5 flex flex-wrap items-center gap-1">\s*<ReminderBell/.test(cell), "좁은 칸 메타 줄에 리마인더 벨");

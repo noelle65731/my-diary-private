@@ -58,12 +58,12 @@ test("ddayLabel: delta 0 은 할 일·일정·compact 구분 없이 `D-day`", ()
   same(dday.ddayLabel(-7, "event"), "D+7");
 });
 
-test("taskDdayBadge·eventDdayBadge: 당일은 `D-day` + today 톤, 완료·취소는 고정 `마감` 유지", () => {
+test("taskDdayBadge·eventDdayBadge: 당일은 `D-day` + today 톤, 완료는 D-day 회색·취소는 취소 회색(A136 B)", () => {
   const dueToday = { kind: "할 일", status: "미완료", date: "2026-12-20", due: TODAY };
   same(dday.taskDdayBadge(dueToday, TODAY, TODAY), { text: "D-day", tone: "today" });
   same(dday.taskDdayBadge(dueToday, TODAY, TODAY, { compact: true }), { text: "D-day", tone: "today" });
-  same(dday.taskDdayBadge({ ...dueToday, status: "완료" }, TODAY, TODAY), { text: "마감", tone: "done" });
-  same(dday.taskDdayBadge({ ...dueToday, status: "취소" }, TODAY, TODAY), { text: "마감", tone: "done" });
+  same(dday.taskDdayBadge({ ...dueToday, status: "완료" }, TODAY, TODAY), { text: "D-day", tone: "done" });
+  same(dday.taskDdayBadge({ ...dueToday, status: "취소" }, TODAY, TODAY), { text: "취소", tone: "done" });
   const evToday = { kind: "일정", date: TODAY, endDate: null, memo: "dday:1", done: false, canceled: false, trash: false };
   same(dday.eventDdayBadge(evToday, TODAY, TODAY), { text: "D-day", tone: "today" });
   same(dday.eventDdayBadge(evToday, TODAY, TODAY, { compact: true }), { text: "D-day", tone: "today" });
@@ -114,33 +114,32 @@ test("MonthSidePanel: 다가오는(daysLeft>=0)은 위, 지난(daysLeft<0)은 �
   ok(/return b\.daysLeft - a\.daysLeft/.test(drawer), "지난 것: D+1 → D+2 (최근 지난 순)");
   ok(drawer.includes("all: [...upcoming, ...past, ...completed]"), "표시 순서 = 다가오는 것 먼저, 완료는 맨 아래");
   ok(sidePanel.includes("buildDdayDrawer(tasks, events"), "MonthSidePanel 이 공용 기준 사용");
-  ok(sidePanel.indexOf("shownUpcoming.map") < sidePanel.indexOf("shownPast.map"), "다가오는 것이 지난 것보다 위");
-  ok(sidePanel.indexOf("shownPast.map") < sidePanel.indexOf("shownCompleted.map"), "완료 항목은 지난 것보다 아래");
+  ok(sidePanel.includes("const progressItems = [...ddayItems.upcoming, ...ddayItems.past];"), "진행 = 다가오는 것 → 지난 것");
+  ok(sidePanel.includes("const doneItems = ddayItems.completed;"), "완료 탭 = completed(완료·취소)");
+  ok(sidePanel.includes("const shownProgress = progressItems.slice(0, DDAY_DRAWER_LIMIT);"), "진행 목록 12건 제한");
 });
 
-test("MonthSidePanel: 지난 디데이 구분선 + 흐린 색(배지·제목·날짜·체크박스) — A135 완료(체크·취소선·배지 완료) 포함", () => {
-  ok(sidePanel.includes("data-dday-past-divider=\"true\""), "구분선 요소");
-  ok(sidePanel.includes("지난 디데이 · {ddayItems.past.length}"), "구분 라벨");
-  ok(sidePanel.includes("bg-ink-900/[0.05] text-ink-400"), "지난 배지 = 회색 중립 저대비");
-  ok(sidePanel.includes('isPast ? "text-ink-400" : isDone ? "text-ink-400 line-through" : "text-ink-700"'), "지난·완료 제목 흐림");
-  ok(sidePanel.includes('isPast || isDone ? "text-ink-300" : "text-ink-400"'), "지난·완료 날짜 흐림");
-  ok(sidePanel.includes('isPast\n                  ? "border-ink-300 opacity-60"'), "지난 체크박스 흐림");
-  ok(sidePanel.includes("data-dday-state={state}") && sidePanel.includes('data-dday-done={isDone ? "true" : undefined}'), "행 상태 속성(upcoming/past/completed)");
-  ok(sidePanel.includes('isDone ? DDAY_BADGE_CLASS.done : DDAY_BADGE_CLASS[tone]'), "다가오는 배지는 기존 색 톤, 완료는 done 톤");
-  ok(sidePanel.includes("DRAWER_DONE_BADGE.text") && sidePanel.includes("<CheckIcon size={9} />"), "완료: 체크 표시 + 배지 완료");
+test("MonthSidePanel(A136 C · B안): 알약 탭 진행|완료 · 완료는 최근 4건 · 전체는 프로젝트 탭 링크", () => {
+  ok(sidePanel.includes("data-month-drawer-tabs=\"true\""), "알약 탭 그룹");
+  ok(sidePanel.includes("tabButton(\"progress\", \"진행\", progressCount)") && sidePanel.includes("tabButton(\"done\", \"완료\", doneCount)"), "진행 N | 완료 M");
+  ok(sidePanel.includes("const [tab, setTab] = useState<MonthDrawerTab>(\"progress\");"), "기본 선택 = 진행");
+  ok(sidePanel.includes("const DDAY_DONE_PREVIEW = 4;") && sidePanel.includes("doneItems.slice(0, DDAY_DONE_PREVIEW)"), "완료는 최근 4건만");
+  ok(sidePanel.includes("data-month-view-all-projects=\"true\"") && sidePanel.includes("전체는 프로젝트 탭에서 보기 ›"), "프로젝트 탭 링크");
+  ok(sidePanel.includes("drawerDoneBadge(item)") && sidePanel.includes("DDAY_BADGE_CLASS[badge.tone]"), "완료·취소 배지 = 공통 헬퍼(회색)");
+  ok(sidePanel.includes("<CheckIcon size={9} />"), "완료 체크 표시");
+  ok(sidePanel.includes('data-dday-state={isCanceled ? "canceled" : "completed"}'), "행 상태 속성(completed/canceled)");
+  ok(!/text-\[\d+(?:\.\d+)?px\]/.test(sidePanel), "MonthSidePanel 고정 text-[Npx] 없음");
 });
 
-test("MonthSidePanel: 12건 제한은 다가오는 것 우선 · 전체 개수는 정확히 · dday:1 필터 유지 (A135: 완료 포함·취소 제외)", () => {
+test("MonthSidePanel: 12건 제한은 진행(다가오는 것 우선) · 전체 개수는 정확히 · dday:1 필터 유지 (A136: 완료·취소는 완료 탭)", () => {
   const drawer = read("src/lib/dday-drawer.ts");
   ok(sidePanel.includes("const DDAY_DRAWER_LIMIT = 12;"), "12건 상수");
-  ok(sidePanel.includes("ddayItems.upcoming.slice(0, DDAY_DRAWER_LIMIT)"), "다가오는 것 먼저 채움");
-  ok(sidePanel.includes("ddayItems.past.slice(0, Math.max(0, DDAY_DRAWER_LIMIT - shownUpcoming.length))"), "남은 자리만 지난 것");
-  ok(sidePanel.includes("ddayItems.completed.slice(0, Math.max(0, DDAY_DRAWER_LIMIT - shownUpcoming.length - shownPast.length))"), "남은 자리만 완료 항목");
-  ok(sidePanel.includes("const totalDdayCount = ddayItems.all.length;"), "전체 개수는 all");
-  ok(sidePanel.includes("{totalDdayCount}건"), "헤더 개수 = 전체");
-  ok(sidePanel.includes("totalDdayCount - shownCount"), "더 보기 개수 = 전체 − 표시");
+  ok(sidePanel.includes("const shownProgress = progressItems.slice(0, DDAY_DRAWER_LIMIT);"), "진행 목록 12건 제한");
+  ok(sidePanel.includes("const hiddenProgress = Math.max(0, progressCount - shownProgress.length);"), "외 N건 더 보기 개수");
+  ok(sidePanel.includes("{hiddenProgress}건 더 보기"), "더 보기 링크");
+  ok(sidePanel.includes("progressCount") && sidePanel.includes("doneCount"), "헤더 개수 = 진행 · 완료");
   ok(drawer.includes("const target = taskDdayTarget(task);") && drawer.includes("const target = eventDdayTarget(event);"), "dday:1·마감 대상 필터 유지");
-  ok(drawer.includes('if (task.status === "취소") continue;') && drawer.includes('done: task.status === "완료"'), "A135: 취소 제외·완료 항목 포함(completed)");
+  ok(drawer.includes('const canceled = task.status === "취소";') && drawer.includes("if (done || canceled) {"), "A136(B): 완료·취소는 completed 로, 진행 목록에 취소 안 섞임");
   ok(drawer.includes("if (event.trash || event.canceled || event.done) continue;"), "완료·취소·삭제 일정 제외 유지");
   ok(sidePanel.includes("ddayLabel(item.daysLeft, item.kind, { compact: true })"), "당일 글자도 공통 D-day");
   ok(sidePanel.includes("min-w-[2.85rem]") && sidePanel.includes("whitespace-nowrap"), "`D-day` 알약 최소 폭 · 줄바꿈 금지");
@@ -178,8 +177,9 @@ test("CalendarTab 상단 바: 1024px 미만 flex-wrap + 태블릿 간격 조정"
 });
 
 /* ───────────────────────── 기간 막대 끝 배지 여백 ───────────────────────── */
-test("기간 막대(월간·주간) 오른쪽 끝 여백 pr-2 — D-day/D+N 배지가 둥근 모서리에 붙지 않게", () => {
-  ok(monthView.includes('"absolute z-[5] flex items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left'), "월간 기간 막대");
+test("기간 막대(월간·주간) 오른쪽 끝 여백 pr-2 — D-day/D+N 배지가 둥근 모서리에 붙지 않게 (A136 #3: 고정 높이·overflow-hidden 제거)", () => {
+  ok(monthView.includes('relative z-[5] flex min-h-[18px] items-center gap-1 border py-[1px] pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-tight transition'), "월간 기간 막대");
+  ok(!monthView.includes('overflow-hidden border pl-1.5 pr-2 text-left'), "월간 막대 overflow-hidden 제거");
   const weekBars = weekBoard.match(/overflow-hidden border pl-1\.5 pr-2 text-left/g) ?? [];
   same(weekBars.length, 2, "주간 연결 막대(시간표·목록 모드) 2곳");
 });
