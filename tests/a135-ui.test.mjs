@@ -105,8 +105,8 @@ const weekBoard = read("src/components/calendar/WeekBoard.tsx");
 test("#4 MonthView: 좁은 칸 › 제거 · truncate/whitespace-nowrap 제거 · break-all 채우기", () => {
   ok(!monthView.includes("›"), "월간 화살표 › 0건");
   ok(!monthView.includes('opacity-70">›</span>'), "기간 막대 잘림 화살표 제거");
-  ok(monthView.includes('cn("min-w-0 break-all text-ink-900", narrow ? "flex-1 basis-[calc(100%-0.9rem)]" : "line-clamp-2")'), "일정 칩 break-all(좁은 칸은 제목이 한 줄 폭을 다 씀)");
-  ok(monthView.includes('cn("min-w-0 break-all px-0.5", !narrow && "line-clamp-2")'), "할 일 제목 break-all");
+  ok(monthView.includes('cn("min-w-0 text-ink-900", CELL_TITLE_CLIP, narrow && "flex-1 basis-[calc(100%-0.9rem)]")'), "A137: 일정 칩 제목 2줄 고정 clip(block max-h-[2.4em] leading-[1.2] overflow-hidden break-all) + 좁은 칸은 한 줄 폭");
+  ok(monthView.includes('cn("min-w-0 px-0.5", CELL_TITLE_CLIP)'), "A137: 할 일 제목 2줄 고정 clip · break-all");
   ok(monthView.includes('narrow && "flex-wrap"'), "좁은 칸에서 배지·종을 아래 줄로");
   ok(monthView.includes("block w-full break-all px-0.5 text-left"), "할 일 N개 break-all");
   ok(!monthView.includes("truncate whitespace-nowrap"), "truncate+nowrap 조합 제거");
@@ -120,13 +120,13 @@ test("#4 WeekBoard: 좁은 칸 > 화살표·리마인더 겹침 제거 · break-
   ok(!cell.includes("상세 열기"), "좁은 칸 `상세 열기` > 화살표 제거");
   ok(cell.includes("break-all text-[calc(14px*var(--fs))] leading-[1.2]"), "할 일 제목 break-all");
   ok(!cell.includes("line-clamp-2 break-all text-[calc(14px*var(--fs))] leading-[1.2]"), "A136(#2): 할 일 제목 line-clamp 말줄임 제거");
-  ok(cell.includes("block break-all text-[calc(13px*var(--fs))] leading-tight text-ink-400"), "메모 줄 break-all");
+  ok(cell.includes("mt-0.5 block max-h-[1.25em] overflow-hidden break-all text-[calc(13px*var(--fs))] leading-tight text-ink-400"), "A137: 메모 한 줄 clip · break-all");
   ok(cell.includes("{narrow ? null : <ReminderBell"), "리마인더 벨을 좁은 칸 제목 옆에서 뺌");
   ok(/\{narrow \? \(\s*<span className="mt-0\.5 flex flex-wrap items-center gap-1">\s*<ReminderBell/.test(cell), "좁은 칸 메타 줄에 리마인더 벨");
   ok(weekBoard.includes('narrow ? "px-[3px] pr-1" : "px-1 pr-6"'), "좁은 칸 오른쪽 여백 축소");
   ok(!weekBoard.includes("›"), "주간 › 화살표 0건");
-  ok(weekBoard.includes('"min-w-0 flex-1 break-all text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900"'), "일정 목록 제목 break-all");
-  ok(weekBoard.includes("min-w-0 flex-1 break-all text-left text-[calc(14px*var(--fs))] font-semibold leading-tight text-ink-900 hover:text-ink-900 line-clamp-2"), "프로젝트 이름 break-all");
+  ok(weekBoard.includes('"min-w-0 flex-1 max-h-[2.6em] overflow-hidden break-all text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900"'), "A137: 일정 목록 제목 2줄 고정 clip · break-all");
+  ok(weekBoard.includes("min-w-0 flex-1 break-all text-left text-[calc(14px*var(--fs))] font-semibold leading-[1.2] text-ink-900 hover:text-ink-900 max-h-[2.4em] overflow-hidden"), "A137: 프로젝트 이름 2줄 고정 clip · break-all(line-clamp 제거)");
 });
 
 /* ───────────────────────── #5 SYNCED_KV_KEYS 등록표 + 회귀 가드 ───────────────────────── */

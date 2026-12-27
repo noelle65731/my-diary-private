@@ -177,9 +177,8 @@ test("CalendarTab 상단 바: 1024px 미만 flex-wrap + 태블릿 간격 조정"
 });
 
 /* ───────────────────────── 기간 막대 끝 배지 여백 ───────────────────────── */
-test("기간 막대(월간·주간) 오른쪽 끝 여백 pr-2 — D-day/D+N 배지가 둥근 모서리에 붙지 않게 (A136 #3: 고정 높이·overflow-hidden 제거)", () => {
-  ok(monthView.includes('relative z-[5] flex min-h-[18px] items-center gap-1 border py-[1px] pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-tight transition'), "월간 기간 막대");
-  ok(!monthView.includes('overflow-hidden border pl-1.5 pr-2 text-left'), "월간 막대 overflow-hidden 제거");
+test("기간 막대(월간·주간) 오른쪽 끝 여백 pr-2 — D-day/D+N 배지가 둥근 모서리에 붙지 않게 (A137: 월간 1줄 고정 clip · 주간 overflow-hidden)", () => {
+  ok(monthView.includes('relative z-[5] flex h-[18px] items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition'), "월간 기간 막대 1줄 고정(18px) · pr-2");
   const weekBars = weekBoard.match(/overflow-hidden border pl-1\.5 pr-2 text-left/g) ?? [];
   same(weekBars.length, 2, "주간 연결 막대(시간표·목록 모드) 2곳");
 });

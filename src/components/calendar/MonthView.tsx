@@ -89,10 +89,10 @@ const BAR_HEIGHT = 18;
 const BAR_GAP = 2;
 /** A106: 막대 한 줄이 차지하는 높이(막대 18 + 간격 2) — 날짜 칸은 지나가는 막대 수 × 이 값만큼 내려서 시작합니다. */
 const LANE_PITCH = BAR_HEIGHT + BAR_GAP;
-/** A136(#3): 좁은 화면 다일 막대는 두 줄까지 자연스럽게 늘어나도록 고정 높이를 두지 않고 최소 높이만 둡니다. */
-const BAR_FULL_HEIGHT = 18;
-/** A136(#3): 좁은 화면에서 막대 두 줄(12.5px×leading-tight ×2 + 여백 + 간격)이 들어갈 수 있도록 잡는 행 높이 예약. */
-const BAR_TALL_PITCH = 36;
+/** A137(#3): 다일 막대는 어느 화면 폭에서도 1줄 고정(18px) — 안쪽 제목은 whitespace-nowrap + overflow-hidden(clip, `…` 없음). */
+const BAR_FULL_HEIGHT = BAR_HEIGHT;
+/** A137: 날짜 칸 글자(일정·할 일 제목)는 기존 칸 크기 그대로 두고 2줄(max-h 2.4em · leading 1.2)만 채운 뒤 넘치는 부분은 clip. */
+const CELL_TITLE_CLIP = "block max-h-[2.4em] leading-[1.2] overflow-hidden break-all";
 
 export function MonthView({
   cursor,
@@ -501,9 +501,8 @@ export function MonthView({
             const lanes = segments.reduce((max, segment) => Math.max(max, segment.lane + 1), 0);
             /** A106(안 2): 날짜 칸마다 그 칸을 지나가는 막대 수 — 막대가 없는 날은 0이라 날짜 숫자 바로 밑부터 항목이 올라옵니다. */
             const dayLanes = spanDayLanes(segments, cells.length);
+            /* A137(#3): 막대가 다시 1줄 고정으로 슬림해져, 좁은 화면에서도 예약 높이를 원래(LANE_PITCH 20px/lane)대로 되돌립니다. */
             const barsHeight = lanes * LANE_PITCH;
-            /* A136(#3): 좁은 화면은 막대가 두 줄로 늘어날 수 있어 행 최소 높이를 그만큼 더 예약합니다(한 줄 막대는 그대로 빈 공간). */
-            const barsFloor = narrow ? lanes * BAR_TALL_PITCH : barsHeight;
             return (
               <div
                 key={rowIndex}
@@ -519,7 +518,7 @@ export function MonthView({
                   onSelectWeek(weekStartDay);
                 }}
                 className="group/row relative flex min-h-0 flex-1 flex-col border-b border-line transition-colors last:border-b-0"
-                style={{ minHeight: cellMinHeight + barsFloor }}
+                style={{ minHeight: cellMinHeight + barsHeight }}
               >
                 {/* 오늘 날짜 칸 강조 테두리 박스 — 날짜 숫자부터 항목 끝까지 한 번에 감쌉니다. */}
                 {(() => {
@@ -610,14 +609,13 @@ export function MonthView({
 
                 {/* A106(안 2): 종일·기간 막대는 날짜 칸과 같은 CSS grid 위에 놓고(grid-column: 시작 칸 / span 폭,
                     grid-row: lane + 1), 날짜 칸은 그 칸을 지나가는 막대 수(dayLanes)만큼 아래 행에서 시작합니다.
-                    A136(#3): 막대 행 높이를 `auto` 로 두어 390px 좁은 칸에서 두 줄이 된 막대도 글자 위아래가 잘리지 않고
-                    늘어나게 합니다(예전에는 BAR_HEIGHT 18px 고정 + overflow-hidden 으로 두 번째 줄이 반쯤 잘렸습니다).
-                    한 줄 막대는 최소 높이 18px 그대로입니다. */}
+                    A137(#3): 막대 행은 LANE_PITCH(18+2=20px) 고정 — 막대는 늘 한 줄(18px)이라 390px 좁은 칸에서도
+                    행 높이가 부풀지 않고, 아래 날짜 칸이 원래대로 넓게 남습니다. */}
                 <div
                   className="relative grid min-h-0 flex-1"
                   style={{
                     ...columnStyle,
-                    gridTemplateRows: lanes > 0 ? `repeat(${lanes}, auto) minmax(0, 1fr)` : "minmax(0, 1fr)",
+                    gridTemplateRows: lanes > 0 ? `repeat(${lanes}, ${LANE_PITCH}px) minmax(0, 1fr)` : "minmax(0, 1fr)",
                   }}
                   data-month-body={weekStartDay}
                 >
@@ -644,8 +642,8 @@ export function MonthView({
                           title={`${segment.event.title} · ${formatPeriod(segment.event.date, segment.event.endDate, segment.event.allDay ? null : segment.event.startTime, segment.event.allDay ? null : segment.event.endTime, { weekday: false })}`}
                           className={cn(
                             /* A134: 오른쪽 끝 배지(D+1 등)가 막대 둥근 모서리에 붙지 않도록 오른쪽 여백을 px-1.5 → pr-2 로.
-                               A136(#3): 고정 높이·overflow-hidden 대신 최소 높이 + 자동 높이(leading-tight) — 좁은 칸 2줄 수용. */
-                            "relative z-[5] flex min-h-[18px] items-center gap-1 border py-[1px] pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-tight transition",
+                               A137(#3·안 A): 원래대로 1줄 고정(18px) + overflow-hidden(clip) — `…`·`>` 없이 한 줄 끝까지 채웁니다. */
+                            "relative z-[5] flex h-[18px] items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition",
                             segment.cutStart ? "rounded-l-none border-l-0" : "rounded-l-md",
                             segment.cutEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
                             tone.bg,
@@ -659,8 +657,8 @@ export function MonthView({
                             gridRow: `${segment.lane + 1}`,
                             marginLeft: 1,
                             marginRight: 1,
-                            marginBottom: BAR_GAP,
-                            minHeight: BAR_FULL_HEIGHT,
+                            height: BAR_FULL_HEIGHT,
+                            alignSelf: "start",
                           }}
                         >
                           {onResizeSpan ? (
@@ -674,7 +672,8 @@ export function MonthView({
                             />
                           ) : null}
                           <span className={cn("flex min-w-0 flex-1 items-center gap-1", onResizeSpan && "pl-1.5")}>
-                            <span className="min-w-0 flex-1 break-all">
+                            {/* A137(안 A): 1줄 고정 막대의 제목 — 줄바꿈 없이 한 줄로 채우고 넘치는 부분만 clip(`…` 없음). */}
+                            <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
                               {segment.event.startTime ? <span className="mr-1 hidden tabular-nums opacity-80 md:inline">{formatClock(segment.event.startTime)}</span> : null}
                               {segment.event.title}
                             </span>
@@ -786,7 +785,7 @@ export function MonthView({
                                       {formatClock(item.event.startTime)}
                                     </span>
                                   ) : null}
-                                  <span className={cn("min-w-0 break-all text-ink-900", narrow ? "flex-1 basis-[calc(100%-0.9rem)]" : "line-clamp-2")}>
+                                  <span className={cn("min-w-0 text-ink-900", CELL_TITLE_CLIP, narrow && "flex-1 basis-[calc(100%-0.9rem)]")}>
                                     {item.event.title}
                                   </span>
                                   <DdayPillIf
@@ -894,7 +893,7 @@ export function MonthView({
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
                                   <span
-                                    className={cn("min-w-0 break-all px-0.5", !narrow && "line-clamp-2")}
+                                    className={cn("min-w-0 px-0.5", CELL_TITLE_CLIP)}
                                     style={{
                                       background: `linear-gradient(transparent 62%, color-mix(in srgb, ${underline} ${taskDone ? 22 : 52}%, transparent) 62%)`,
                                     }}
@@ -1096,7 +1095,8 @@ export function RoutineHeat({
       <header className="flex items-start justify-between gap-1.5">
         <div className="flex min-w-0 items-center gap-1">
           <span className={cn("flex h-4 w-4 flex-none items-center justify-center rounded text-[calc(11px*var(--fs))]", tone.soft, tone.text)}>루</span>
-          <span className="truncate text-[calc(13px*var(--fs))] font-semibold text-ink-900">{routine.title}</span>
+          {/* A137: 루틴 미니 달력 머리글도 `…` 말줄임 대신 2줄 고정 clip. */}
+          <span className="min-w-0 break-all max-h-[2.4em] leading-[1.2] overflow-hidden text-[calc(13px*var(--fs))] font-semibold text-ink-900">{routine.title}</span>
         </div>
         <span className="flex-none text-[calc(13px*var(--fs))] font-semibold tabular-nums text-ink-900">
           {doneCount}

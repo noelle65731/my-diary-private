@@ -513,7 +513,7 @@ export function Timeline({
                           </span>
                           <span
                             className={cn(
-                              "block min-w-0 truncate text-[calc(12px*var(--fs))] font-medium leading-[1.1]",
+                              "block min-w-0 overflow-hidden whitespace-nowrap text-[calc(12px*var(--fs))] font-medium leading-[1.1]",
                               tone.solidText,
                               (event.canceled || event.done) && "line-through",
                             )}
@@ -543,7 +543,7 @@ export function Timeline({
                     ) : null}
                     {compactCard && !timeLabel ? (
                       <span className={cn("flex min-w-0 items-center gap-1 text-[calc(12px*var(--fs))] font-medium leading-[1.1]", tone.solidText, (event.canceled || event.done) && "line-through")}>
-                        <span className="min-w-0 truncate">{event.title}</span>
+                        <span className="min-w-0 overflow-hidden whitespace-nowrap">{event.title}</span>
                         <DdayPillIf
                           badge={eventBadge}
                           kind="event"
@@ -560,7 +560,7 @@ export function Timeline({
                           (event.canceled || event.done) && "line-through",
                         )}
                       >
-                        <span className="line-clamp-2 min-w-0 whitespace-normal break-words">{event.title}</span>
+                        <span className="min-w-0 break-all max-h-[2.4em] leading-[1.2] overflow-hidden">{event.title}</span>
                         <DdayPillIf
                           badge={eventBadge}
                           kind="event"

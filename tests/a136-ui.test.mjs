@@ -2,8 +2,8 @@
  * A136: UI 계약 · 회귀 가드
  *
  *  - #1 AppShell 하단 5탭: 모바일 클러스터 보통 flex · 탭 스크롤러 100cqw clamp 글자 · px-[2px] · 예약 폭 7.5rem 제거(md 유지)
- *  - #2 WeekBoard: 프로젝트 행 할 일 카드 제목 line-clamp/말줄임 제거 · break-all 유지 · 배지 메타 줄 유지
- *  - #3 MonthView: 다일 막대 고정 높이(18px)·overflow-hidden 제거 → grid 행 auto + min-h 18 + leading-tight · 날짜 칸은 dayLanes+1 행부터
+ *  - #2 WeekBoard: 프로젝트 행 할 일 카드 제목 line-clamp/말줄임 제거 · break-all 유지 · 배지 메타 줄 유지 (A137: max-h 2줄 고정 clip)
+ *  - #3 MonthView: 다일 막대 1줄 고정 18px · overflow-hidden(clip) · grid 행 LANE_PITCH 고정 · 날짜 칸은 dayLanes+1 행부터 (A137에서 A136 2줄 auto 되돌림)
  *  - B: 배지 소비처(DdayPill·DdayView·WeekBoard·MonthView·WeekPanel·MonthSidePanel)가 공통 DDAY_BADGE_CLASS/drawerDoneBadge 만 사용 · `마감`/`완료` 글자 배지 0
  *  - C: 월간 알약 탭 진행|완료(기본 진행) · 완료 최근 4건 · 프로젝트 탭 링크 · 주간 알약 탭 이번 주 꼭|밀림|완료 · 안내 문구/구분선 제거
  *  - 회귀 가드: 비-MiniWindow 고정 text-[Npx] 0 · SYNCED_KV_KEYS 25 · 3px/2px 테두리 규칙
@@ -80,6 +80,7 @@ test("#2 WeekBoard: 프로젝트 행 할 일 제목 말줄임(line-clamp·trunca
   const start = weekBoard.indexOf("data-week-task={task.id}");
   const cell = weekBoard.slice(start, weekBoard.indexOf('data-week-section="routines"'));
   ok(cell.includes('"break-all text-[calc(14px*var(--fs))] leading-[1.2]"'), "제목 break-all · leading-[1.2]");
+  ok(cell.includes('"min-w-0 max-h-[2.4em] overflow-hidden text-ink-800"'), "A137: 제목 2줄 고정 높이(max-h 2.4em · overflow-hidden · clip)");
   ok(!/line-clamp-2 break-all/.test(cell), "제목 line-clamp-2 제거");
   ok(!meaningful(cell).includes("line-clamp"), "프로젝트 행 할 일 칸에 line-clamp 없음");
   ok(!meaningful(cell).includes("text-ellipsis") && !meaningful(cell).includes("truncate"), "truncate/ellipsis 없음");
@@ -92,17 +93,18 @@ function meaningful(s) {
 }
 
 /* ───────────────────────── #3 월간 다일 막대 ───────────────────────── */
-test("#3 MonthView: 다일 막대 고정 높이·overflow-hidden 제거 — grid auto 행 + min-h 18 + leading-tight", () => {
-  ok(!monthView.includes("overflow-hidden border pl-1.5 pr-2 text-left"), "막대 overflow-hidden 제거");
-  ok(!monthView.includes("style={{ left, width, top: segment.lane * LANE_PITCH, height: BAR_HEIGHT }}"), "고정 height 스타일 제거");
-  ok(monthView.includes('"relative z-[5] flex min-h-[18px] items-center gap-1 border py-[1px] pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-tight transition"'), "막대 클래스(최소 높이·자동 높이·leading-tight)");
-  ok(monthView.includes("gridTemplateRows: lanes > 0 ? `repeat(${lanes}, auto) minmax(0, 1fr)` : \"minmax(0, 1fr)\""), "grid 행: 막대 lane auto + 날짜 칸 1fr");
+test("#3 MonthView: 다일 막대 1줄 고정(18px)·overflow-hidden(clip) — grid 행 20px 고정 + 날짜 칸 dayLanes+1 (A137)", () => {
+  ok(monthView.includes('"relative z-[5] flex h-[18px] items-center gap-1 overflow-hidden border pl-1.5 pr-2 text-left text-[calc(12.5px*var(--fs))] font-medium leading-[16px] transition"'), "A137(안 A): 막대 1줄 고정 18px + overflow-hidden + leading-[16px]");
+  ok(monthView.includes("const BAR_FULL_HEIGHT = BAR_HEIGHT;"), "막대 높이 = BAR_HEIGHT(18)");
+  ok(monthView.includes("height: BAR_FULL_HEIGHT") && monthView.includes('alignSelf: "start"'), "막대 style height 18px · 행 위쪽 정렬");
+  ok(monthView.includes("gridTemplateRows: lanes > 0 ? `repeat(${lanes}, ${LANE_PITCH}px) minmax(0, 1fr)` : \"minmax(0, 1fr)\""), "grid 행: 막대 lane 20px 고정 + 날짜 칸 1fr");
   ok(monthView.includes("gridColumn: `${segment.startIdx + 1} / span ${segment.span}`") && monthView.includes("gridRow: `${segment.lane + 1}`"), "막대는 grid-column span · grid-row lane+1");
   ok(monthView.includes("gridRow: `${(dayLanes[dayIndex] ?? 0) + 1} / ${lanes + 2}`"), "날짜 칸은 지나가는 막대 수 아래 행에서 시작");
   ok(!monthView.includes("paddingTop: (dayLanes[dayIndex] ?? 0) * LANE_PITCH"), "예전 paddingTop 방식 제거");
-  ok(monthView.includes("const BAR_TALL_PITCH = 36;") && monthView.includes("const barsFloor = narrow ? lanes * BAR_TALL_PITCH : barsHeight;"), "좁은 화면 행 최소 높이 예약(2줄 수용)");
-  ok(monthView.includes("style={{ minHeight: cellMinHeight + barsFloor }}"), "행 최소 높이 = 셀 + 막대(floor)");
-  ok(monthView.includes("minHeight: BAR_FULL_HEIGHT"), "막대 최소 높이 18px");
+  ok(!monthView.includes("BAR_TALL_PITCH") && !monthView.includes("barsFloor"), "A136 2줄 막대 높이 예약(36px/lane) 제거");
+  ok(monthView.includes("style={{ minHeight: cellMinHeight + barsHeight }}"), "행 최소 높이 = 셀 + 막대(lane×20)");
+  ok(monthView.includes('<span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">'), "막대 제목 1줄 nowrap + overflow-hidden(clip)");
+  ok(!meaningful(monthView).includes("line-clamp"), "MonthView line-clamp 0건");
   ok(monthView.includes("spanSegments(activeEvents, cells, { includeAllDaySingles: !narrow })"), "좁은 화면에서는 하루짜리 종일 일정을 막대로 그리지 않음");
   ok(monthView.includes("(item.event.allDay && !narrow) || isSpanned(item.event)"), "좁은 화면 하루짜리 종일 일정은 날짜 칸 항목으로");
 });

@@ -793,7 +793,7 @@ export function WeekBoard({
           ) : null}
           <span
             className={cn(
-              "min-w-0 flex-1 break-all text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900",
+              "min-w-0 flex-1 max-h-[2.6em] overflow-hidden break-all text-[calc(12.5px*var(--fs))] leading-[1.3] text-ink-900",
               (event.canceled || event.done) && "line-through opacity-60",
             )}
           >
@@ -1005,7 +1005,7 @@ export function WeekBoard({
                   {weekdayKo(day)}
                 </span>
                 {holiday ? (
-                  <span className="truncate text-[calc(10.5px*var(--fs))] font-medium leading-none text-red-500">
+                  <span className="overflow-hidden whitespace-nowrap text-[calc(10.5px*var(--fs))] font-medium leading-none text-red-500">
                     {holiday}
                   </span>
                 ) : null}
@@ -1052,7 +1052,7 @@ export function WeekBoard({
       >
       <section data-week-section="schedule" className="flex-none overflow-clip border-b-2 border-ink-500">
       <div className="flex flex-none items-center justify-between gap-2 border-b border-paper-200 py-[2px] pl-2 pr-1.5">
-        <span className="truncate text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
+        <span className="overflow-hidden whitespace-nowrap text-[calc(13.5px*var(--fs))] font-medium text-ink-500">
           일정{weekEventCount > 0 ? ` · ${weekEventCount}개` : ""}
         </span>
         <div className="flex flex-none items-center gap-1.5">
@@ -1140,7 +1140,7 @@ export function WeekBoard({
                       height: barLane - 2,
                     }}
                   >
-                    <span className="min-w-0 flex-1 break-all">{event.title}</span>
+                    <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{event.title}</span>
                     <DdayPillIf
                       badge={barBadge}
                       kind="event"
@@ -1326,7 +1326,7 @@ export function WeekBoard({
                         className="absolute inset-y-0 left-0 w-[8px] cursor-ew-resize bg-black/[0.06] opacity-60 transition hover:opacity-100"
                       />
                     ) : null}
-                    <span className={cn("min-w-0 flex-1 break-all", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
+                    <span className={cn("min-w-0 flex-1 overflow-hidden whitespace-nowrap", onResizeSpan && "pl-1.5", !cutEnd && onResizeSpan && "pr-1.5")}>{event.title}</span>
                     <DdayPillIf
                       badge={barBadge}
                       kind="event"
@@ -1468,7 +1468,7 @@ export function WeekBoard({
                     onClick={() =>
                       onOpenProject ? onOpenProject(key) : project ? onOpenTask(project.id) : onCreateTaskForProject("")
                     }
-                    className="min-w-0 flex-1 break-all text-left text-[calc(14px*var(--fs))] font-semibold leading-tight text-ink-900 hover:text-ink-900 line-clamp-2"
+                    className="min-w-0 flex-1 break-all text-left text-[calc(14px*var(--fs))] font-semibold leading-[1.2] text-ink-900 hover:text-ink-900 max-h-[2.4em] overflow-hidden"
                     title={project?.title ?? "index"}
                     aria-label={project?.title ?? "index"}
                   >
@@ -1557,7 +1557,7 @@ export function WeekBoard({
                           className="flex w-full items-center gap-1 rounded-md bg-paper-100 px-1 py-[1px] text-left text-[calc(12.5px*var(--fs))] leading-tight text-ink-600 ring-1 ring-inset ring-paper-300 transition hover:bg-paper-200 hover:text-ink-900"
                         >
                           <BookIcon size={10} className="flex-none text-ink-400" />
-                          <span className="min-w-0 break-all">{rec.title || "기록"}</span>
+                          <span className="min-w-0 break-all max-h-[2.5em] leading-[1.25] overflow-hidden">{rec.title || "기록"}</span>
                         </button>
                       ))}
                       {cell.map((task) => {
@@ -1714,8 +1714,9 @@ export function WeekBoard({
                                 ) : null}
                                 <span
                                   className={cn(
-                                    "min-w-0 text-ink-800",
-                                    /* A136(#2): 주간 프로젝트 칸 카드의 `…` 말줄임(line-clamp)을 없애고 글자를 끝까지 보여 줍니다. */
+                                    "min-w-0 max-h-[2.4em] overflow-hidden text-ink-800",
+                                    /* A136(#2): 주간 프로젝트 칸 카드의 `…` 말줄임(line-clamp)을 없앴습니다.
+                                       A137(#1): 기존 칸 크기 그대로 2줄(max-h 2.4em · leading 1.2)만 채우고 넘치는 부분은 clip(`…` 없음). */
                                     "break-all text-[calc(14px*var(--fs))] leading-[1.2]",
                                     (done || canceled) && "text-ink-400 line-through",
                                   )}
@@ -1790,8 +1791,9 @@ export function WeekBoard({
                                   ) : null}
                                 </span>
                               ) : null}
+                              {/* A137: 메모 한 줄 — `…` 없이 한 줄 높이(1.25em)로 자르기. */}
                               {memoLine ? (
-                                <span className="mt-0.5 block break-all text-[calc(13px*var(--fs))] leading-tight text-ink-400">{memoLine}</span>
+                                <span className="mt-0.5 block max-h-[1.25em] overflow-hidden break-all text-[calc(13px*var(--fs))] leading-tight text-ink-400">{memoLine}</span>
                               ) : null}
                             </button>
                           </div>
@@ -1889,7 +1891,7 @@ export function WeekBoard({
                           ⠿
                         </span>
                         <span className={cn("h-1.5 w-1.5 flex-none rounded-full", tone.dot)} aria-hidden="true" />
-                        <span className="min-w-0 break-all text-[calc(14px*var(--fs))] text-ink-800">{routine.title}</span>
+                        <span className="min-w-0 break-all max-h-[2.5em] leading-tight text-[calc(14px*var(--fs))] text-ink-800 overflow-hidden">{routine.title}</span>
                       </button>
                       {days.map((day) => {
                         const scheduled = routine.repeatDays.length === 0 || routine.repeatDays.includes(weekdayKo(day));
