@@ -745,6 +745,9 @@ export function WeekBoard({
     const eventBadge = eventDdayBadge(event, day, today);
     /* A63(A7): 그 날의 몫만 — 시작일 `14:00~`, 중간 날 `이어짐`, 마지막 날 `~18:00`. */
     const timeText = event.allDay || !event.startTime ? "" : eventTimeLabelForDay(event, day);
+    /* A134: 좁은 칸(모바일·태블릿)에서는 배지를 아래 줄로 내리고 시각도 시작 시각만 있어 제목 자리를 지킵니다. */
+    const stackedEventRow = narrow || stackBadge;
+    const shownTime = stackedEventRow && timeText.includes("~") ? timeText.split("~")[0] : timeText;
     return (
       <button
         key={event.id}
@@ -779,12 +782,12 @@ export function WeekBoard({
           className={cn("pointer-events-none absolute bottom-[2px] left-0 top-[2px] w-[3px] rounded-full", tone.solid)}
         />
         <span className={cn("flex min-w-0 items-center gap-1", !(narrow || stackBadge) && "flex-1")}>
-          {timeText ? (
+          {shownTime ? (
             <span
               className="flex-none whitespace-nowrap text-[calc(11px*var(--fs))] font-bold leading-none tabular-nums"
               style={toneVividColor(tone) ? { color: toneVividColor(tone) } : undefined}
             >
-              {timeText}
+              {shownTime}
             </span>
           ) : null}
           <span
