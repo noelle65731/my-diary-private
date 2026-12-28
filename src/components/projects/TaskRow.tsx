@@ -63,9 +63,10 @@ export function TaskRow({
   const overdue = task.due && task.due < today && !done && task.status !== "취소";
   /* A63/A114: D-day 배지가 이미 붙으면 중복 `마감 12/26 토` 문구는 생략합니다. */
   const ranged = Boolean(task.date && task.due && task.due > task.date);
+  const sameDayDue = Boolean(task.date && task.due && task.due.slice(0, 10) === task.date.slice(0, 10));
   const hasDday = !done && task.status !== "취소" && Boolean(taskDdayTarget(task));
   const period = taskPeriodLabel(task);
-  const badge = ranged || hasDday ? "" : dueBadge(task);
+  const badge = ranged || hasDday || sameDayDue ? "" : dueBadge(task);
   /** A92: 기간(`date`~`due`)이 오늘을 품으면 강조 — 완료·취소는 지난 기록이라 제외합니다. */
   const todayFlag = !done && task.status !== "취소" && taskPeriodIncludesDay(task);
   return (
