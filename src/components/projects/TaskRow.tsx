@@ -162,9 +162,9 @@ export function TaskRow({
             {period ? (
               <DateStampText
                 text={period}
-                iso={task.date ?? task.due}
+                iso={hasDday ? (taskDdayTarget(task) ?? task.date ?? task.due) : (task.date ?? task.due)}
                 isToday={todayFlag}
-                showDday={false}
+                showDday={hasDday}
                 badgeMode="dday"
                 closed={done || task.status === "취소"}
               />

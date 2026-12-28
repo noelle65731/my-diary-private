@@ -200,7 +200,12 @@ export function DayListPanel({
       data-day-list={day}
       data-sheet-dragging={dragging ? "true" : undefined}
     >
-      <button type="button" aria-label="닫기" onClick={onClose} className="absolute inset-0 bg-ink-900/10 lg:hidden" />
+      <button
+        type="button"
+        aria-label="닫기"
+        onClick={onClose}
+        className="pointer-events-auto absolute inset-0 bg-ink-900/10 lg:bg-transparent"
+      />
       <div
         role="dialog"
         aria-modal="true"
@@ -356,7 +361,7 @@ export function DayListPanel({
                         <span
                           className="px-0.5"
                           style={{
-                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "rgb(var(--c-ink-300))"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
+                            background: `linear-gradient(transparent 72%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "rgb(var(--c-ink-300))"} ${task.status === "완료" ? 18 : 28}%, transparent) 72%)`,
                           }}
                         >
                           {task.title}
@@ -422,7 +427,7 @@ export function DayListPanel({
                         <span
                           className="px-0.5"
                           style={{
-                            background: `linear-gradient(transparent 62%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "rgb(var(--c-ink-300))"} ${task.status === "완료" ? 22 : 52}%, transparent) 62%)`,
+                            background: `linear-gradient(transparent 72%, color-mix(in srgb, ${task.projectIds[0] ? pastelOf(task.projectIds[0]).line : "rgb(var(--c-ink-300))"} ${task.status === "완료" ? 18 : 28}%, transparent) 72%)`,
                           }}
                         >
                           {task.title}
