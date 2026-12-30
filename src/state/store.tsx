@@ -1081,9 +1081,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       setSavingCount((n) => n + 1);
       try {
+        /* A141: 단순 토글/상태/분류/숨김 변경은 서버 retrievePage 왕복을 생략해 저장 속도를 2배 이상 단축.
+           본문/제목/메모/링크 같은 텍스트 편집은 기존 충돌 검사(expectedUpdatedAt)를 그대로 유지합니다. */
+        const TEXT_FIELDS = new Set(["title", "memo", "memoRich", "body", "link", "cancelReason"]);
+        const touchesText = Object.keys(patch).some((key) => TEXT_FIELDS.has(key));
+        const bodyPayload = touchesText ? { ...patch, expectedUpdatedAt: previous.updatedAt } : { ...patch };
         const result = await requestJson<{ data: AnyItem }>(`/api/notion/${resource}/${resolvedId}`, {
           method: "PATCH",
-          body: JSON.stringify({ ...patch, expectedUpdatedAt: previous.updatedAt }),
+          body: JSON.stringify(bodyPayload),
         });
         setData((current) => ({
           ...current,
@@ -1161,8 +1166,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
             await runBatch(`프로젝트 분류 변경 (${oldCategory} → ${nextCategory})`, async () => {
               projectOk = await updateCore("projects", id, patch, { ...options, silent: true });
               if (!projectOk) return;
-              for (const child of toSync) {
-                await updateCore("projects", child.id, { category: nextCategory }, { silent: true });
+              /* A141: 직렬 루프 대신 동시 3개 제한 병렬 청크로 실행 (노션 초당 약 3회 제한 안에서 최대 3배 가속). */
+              for (let i = 0; i < toSync.length; i += 3) {
+                await Promise.all(
+                  toSync.slice(i, i + 3).map((child) =>
+                    updateCore("projects", child.id, { category: nextCategory }, { silent: true }),
+                  ),
+                );
               }
             });
             if (projectOk && !options.silent) {
