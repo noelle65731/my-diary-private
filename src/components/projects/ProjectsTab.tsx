@@ -692,7 +692,7 @@ export function ProjectsTab() {
   /** 카드 안의 버튼·체크박스·할 일 줄은 각자 할 일을 하도록 카드 끌기에서 뺍니다. */
   const startCardDrag = (key: string) => (event: React.PointerEvent<HTMLElement>) => {
     const target = event.target as HTMLElement | null;
-    if (target?.closest("input, textarea, select, label, form, a, [data-task-id], [data-schedule-event], [data-routine-day], [data-routine-now], [data-nodrag]")) return;
+    if (target?.closest("input, textarea, select, label, form, a, [data-task-id], [data-schedule-event], [data-routine-row], [data-routine-day], [data-routine-now], [data-nodrag]")) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     /** 끌고 있는 카드가 놓일 칸 — 빈 칸이면 그 칸, 카드 위면 그 카드의 칸입니다. */
     const slotOfTarget = (dropTarget: { zone: string; data: Record<string, string> }): number | null => {
@@ -721,6 +721,7 @@ export function ProjectsTab() {
         moveCard(key, targetSlot);
       },
       {
+        skipZones: ["routine-row"],
         onStart: () => setCardDragging(key),
         onEnd: () => setCardDragging(null),
         getHint: (dropTarget) => {
@@ -941,6 +942,32 @@ export function ProjectsTab() {
     });
   };
 
+  /** A142: 개별 루틴 줄을 마우스·손가락 모두 같은 dnd 포인터 시스템으로 끌어 순서를 바꿉니다. */
+  const startRoutinePointerDrag = (event: React.PointerEvent<HTMLElement>, routine: Routine) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, label, form, a, [data-routine-day], [data-routine-now], [data-routine-edit], [data-nodrag]")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    dnd.start(
+      event,
+      { kind: "routine", id: routine.id, label: routine.title },
+      (dropTarget) => {
+        if (!dropTarget || dropTarget.zone !== "routine-row") return;
+        const targetId = dropTarget.data.routine;
+        if (!targetId || targetId === routine.id) return;
+        reorderRoutines(routine.id, targetId);
+      },
+      {
+        skipZones: ["routine-card", "card-slot", "project-card", "schedule-card"],
+        getHint: (dropTarget) => {
+          if (dropTarget.zone !== "routine-row") return null;
+          const targetId = dropTarget.data.routine;
+          if (!targetId || targetId === routine.id) return null;
+          return "여기 위치로 루틴 순서 바꾸기";
+        },
+      },
+    );
+  };
+
   const addQuick = async () => {
     if (!quickTitle.trim() || busy) return;
     setBusy(true);
@@ -1034,9 +1061,9 @@ export function ProjectsTab() {
                     routines={data.routines}
                     weekStartsOn={settings.weekStartsOn}
                     onCardPointerDown={startCardDrag(key)}
+                    onRoutinePointerDragStart={startRoutinePointerDrag}
                     onOpenRoutine={setRoutineId}
                     onCount={(routine, date, count) => void setRoutineCount(routine, date, count)}
-                    onReorderRoutine={reorderRoutines}
                     onToggleNow={(routine) => {
                       writeRoutineNow(routine.id, !routine.hidden);
                       void update("routines", routine.id, { hidden: !routine.hidden });
@@ -1756,6 +1783,8 @@ export function ProjectsTab() {
                     <div
                       key={key}
                       data-card-slot={slotIndex}
+                      data-drop-zone="card-slot"
+                      data-drop-slot={slotIndex}
                       className="mb-3 min-w-0 max-w-full break-inside-avoid"
                     >
                       {renderCard(key)}
@@ -2649,9 +2678,9 @@ function RoutineCard({
   routines,
   weekStartsOn,
   onCardPointerDown,
+  onRoutinePointerDragStart,
   onOpenRoutine,
   onCount,
-  onReorderRoutine,
   onToggleNow,
   onCreate,
 }: {
@@ -2664,21 +2693,23 @@ function RoutineCard({
   routines: Routine[];
   weekStartsOn: 0 | 1;
   onCardPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
+  onRoutinePointerDragStart: (event: React.PointerEvent<HTMLElement>, routine: Routine) => void;
   onOpenRoutine: (id: string) => void;
   onCount: (routine: Routine, date: string, count: number) => void;
-  onReorderRoutine: (dragId: string, targetId: string) => void;
   onToggleNow: (routine: Routine) => void;
   onCreate: () => void;
 }) {
   return (
     <article
       data-routine-card={chunkIndex}
+      data-drop-card={`r:${chunkIndex}`}
       data-drop-zone="routine-card"
+      data-drop-routine-card={chunkIndex}
       data-routine-card-index={chunkIndex}
       onPointerDown={onCardPointerDown}
       className="rounded-2xl border-[3px] border-ink-300/65 bg-white px-3 py-3 shadow-soft"
     >
-      <header className="flex items-start gap-2">
+      <header className="flex cursor-grab items-start gap-2 active:cursor-grabbing">
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-[calc(15px*var(--fs))]">
           <RepeatIcon size={14} className="text-ink-500" />
         </span>
@@ -2699,21 +2730,10 @@ function RoutineCard({
           <div
             key={routine.id}
             data-routine-row={routine.id}
-            draggable
-            onDragStart={(event) => {
-              event.dataTransfer.setData("text/diary-routine", routine.id);
-              event.dataTransfer.effectAllowed = "move";
-            }}
-            onDragOver={(event) => {
-              if (event.dataTransfer.types.includes("text/diary-routine")) event.preventDefault();
-            }}
-            onDrop={(event) => {
-              const id = event.dataTransfer.getData("text/diary-routine");
-              if (!id || id === routine.id) return;
-              event.preventDefault();
-              // A27: 카드가 갈라져 있어도 전체 루틴 목록 기준으로 순서를 다시 적습니다.
-              onReorderRoutine(id, routine.id);
-            }}
+            data-drop-zone="routine-row"
+            data-drop-routine={routine.id}
+            onPointerDown={(event) => onRoutinePointerDragStart(event, routine)}
+            className="touch-manipulation rounded-lg transition hover:bg-paper-100/70"
           >
             <RoutineWeekRow
               routine={routine}
