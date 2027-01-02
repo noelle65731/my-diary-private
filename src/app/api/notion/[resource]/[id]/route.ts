@@ -77,7 +77,7 @@ export async function PATCH(
     let currentPage: NotionPage | null = null;
     // A drag move sends only `date`; the page is read as well so the clock the row
     // already had is written back instead of being dropped from `날짜`.
-    const touchesDate = ["date", "startTime", "endTime", "endDate"].some((key) =>
+    const touchesDate = ["date", "startTime", "endTime", "endDate", "due", "dueTime"].some((key) =>
       Object.prototype.hasOwnProperty.call(patch, key),
     );
     /* A105: 아카이브 태그/상태는 숨김 메타(`status:…`)를 보존하려면 지금 태그가 필요합니다. */

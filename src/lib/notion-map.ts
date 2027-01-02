@@ -155,6 +155,16 @@ export function splitNotionDate(value: string | undefined | null): DateValue {
   return { date, time: match ? `${match[1]}:${match[2]}` : null, endDate: null, endTime: null };
 }
 
+function readCheckboxCompat(props: Props, primary: string, fallback: string): boolean {
+  if (primary in props) return readCheckbox(props, primary);
+  return readCheckbox(props, fallback);
+}
+
+function readDateCompat(props: Props, primary: string, fallback: string): DateValue {
+  if (primary in props) return readDate(props, primary);
+  return readDate(props, fallback);
+}
+
 function readDate(props: Props, name: string): DateValue {
   const value = (prop(props, name) as { date?: { start?: string; end?: string | null } | null } | undefined)?.date;
   if (!value?.start) return { date: null, time: null, endDate: null, endTime: null };
@@ -167,7 +177,7 @@ function readDate(props: Props, name: string): DateValue {
 
 const KNOWN: Record<string, string[]> = {
   calendar: ["제목", "유형", "분류", "날짜", "완료", "취소", "취소 사유", "취소 시각", "기타", "NOW 숨김", "즐겨찾기", "휴지통", "주간 키", "작성 기준일", "연결 프로젝트", "정렬", "색"],
-  projects: ["제목", "유형", "분류", "상태", "날짜", "마감일", "완료일", "확인일", "긴급", "중요", "NOW 숨김", "History", "휴지통", "기타", "대기 대상", "대기 내용", "취소 사유", "취소 시각", "반복 묶음 ID", "연결 프로젝트", "정렬"],
+  projects: ["제목", "유형", "분류", "상태", "예정일", "날짜", "마감일", "완료일", "확인일", "긴급", "중요", "숨김", "NOW 숨김", "History", "휴지통", "기타", "대기 대상", "대기 내용", "취소 사유", "취소 시각", "반복 묶음 ID", "연결 프로젝트", "정렬"],
   routines: ["제목", "유형", "분류", "날짜", "반복 요일", "목표 횟수", "실행 횟수", "한 번의 양", "단위", "NOW 숨김", "History", "휴지통", "연결 루틴", "정렬"],
   binder: ["제목", "유형", "날짜", "태그", "즐겨찾기", "아카이브 표시", "휴지통", "기록 데이터", "사진"],
   archive: ["제목", "유형", "날짜", "작성 기준일", "별점", "링크", "태그", "즐겨찾기", "휴지통", "기록 데이터", "사진"],
@@ -478,7 +488,7 @@ function baseOf(page: NotionPage, props: Props, resource: keyof typeof KNOWN) {
     url: page.url ?? page.id.replace(/-/g, ""),
     title: readTitle(props),
     icon: readIcon(page),
-    hidden: readCheckbox(props, "NOW 숨김"),
+    hidden: readCheckboxCompat(props, "숨김", "NOW 숨김"),
     trash: readCheckbox(props, "휴지통"),
     favorite: readCheckbox(props, "즐겨찾기"),
     memo: readRichText(props, "기타"),
@@ -516,7 +526,7 @@ export function mapCalendar(page: NotionPage): CalendarEvent {
 
 export function mapTask(page: NotionPage): ProjectTask {
   const props = page.properties;
-  const when = readDate(props, "날짜");
+  const when = readDateCompat(props, "예정일", "날짜");
   const due = readDate(props, "마감일");
   const urgent = readCheckbox(props, "긴급");
   const important = readCheckbox(props, "중요");
@@ -633,12 +643,13 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
     if (has(patch, "category")) out["분류"] = select(str(patch, "category", "개인"));
     if (has(patch, "date") || has(patch, "startTime") || has(patch, "endDate") || has(patch, "endTime")) {
       const next = mergedDate(patch, current);
+      const endDay = next.endDate || (next.startTime && next.endTime ? next.date : null);
       out["날짜"] = next.date
         ? {
             date: {
               start: withTime(next.date, next.startTime),
-              ...(next.endDate && (next.endDate !== next.date || next.endTime)
-                ? { end: withTime(next.endDate, next.endTime) }
+              ...(endDay && (endDay !== next.date || next.endTime)
+                ? { end: withTime(endDay, next.endTime) }
                 : {}),
             },
           }
@@ -662,22 +673,37 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
     if (has(patch, "kind")) out["유형"] = select(str(patch, "kind", "할 일"));
     if (has(patch, "category")) out["분류"] = select(str(patch, "category", "개인"));
     if (has(patch, "status")) out["상태"] = status(str(patch, "status", "미완료"));
-    if (has(patch, "date") || has(patch, "startTime") || has(patch, "endTime")) {
+    if (has(patch, "date") || has(patch, "startTime") || has(patch, "endTime") || has(patch, "due")) {
       // 시간 지정: `2026-11-21T14:00:00.000+09:00` (end `15:30:00.000+09:00`) — the same
       // KST ISO shape the calendar writes. Without a start time the day is saved alone.
       // A date-only move (drag) keeps the clock the row already had.
-      const next = mergedDate(patch, current);
-      const day = next.date;
-      out["날짜"] = day
-        ? {
-            date: {
-              start: withTime(day, next.startTime),
-              ...(next.startTime && next.endTime && next.endTime > next.startTime
-                ? { end: withTime(day, next.endTime) }
-                : {}),
-            },
-          }
-        : { date: null };
+      // A143(B안): 마감일(due)만 있고 예정일(date)이 비어 있으면 예정일에도 마감일을 자동 복사합니다.
+      const beforeDate = current ? readDateCompat(current.properties as Props, "예정일", "날짜") : null;
+      const explicitDate = has(patch, "date") ? (typeof patch["date"] === "string" ? (patch["date"] as string).trim() : "") : null;
+      const next = mergedDate(
+        beforeDate?.date && !has(patch, "date") ? { ...patch, date: beforeDate.date, startTime: has(patch, "startTime") ? patch["startTime"] : beforeDate.time, endTime: has(patch, "endTime") ? patch["endTime"] : beforeDate.endTime } : patch,
+        current,
+      );
+      const nextDuePreview = has(patch, "due") || has(patch, "dueTime") ? mergedDue(patch, current) : null;
+      const autoFillFromDue =
+        Boolean(nextDuePreview?.date) &&
+        !next.date &&
+        !(has(patch, "date") && explicitDate === "" && current);
+      const day = autoFillFromDue ? nextDuePreview!.date! : next.date;
+      if (has(patch, "date") || has(patch, "startTime") || has(patch, "endTime") || autoFillFromDue) {
+        const datePayload = day
+          ? {
+              date: {
+                start: withTime(day, autoFillFromDue ? null : next.startTime),
+                ...(!autoFillFromDue && next.startTime && next.endTime && next.endTime > next.startTime
+                  ? { end: withTime(day, next.endTime) }
+                  : {}),
+              },
+            }
+          : { date: null };
+        out["예정일"] = datePayload;
+        out["날짜"] = datePayload;
+      }
     }
     if (has(patch, "due") || has(patch, "dueTime")) {
       const nextDue = mergedDue(patch, current);
@@ -809,7 +835,11 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
   };
   for (const key of supports[resource] ?? []) {    const propertyName = shared[key];
     if (!propertyName || !has(patch, key)) continue;
-    if (key === "hidden" || key === "trash" || key === "favorite") {
+    if (key === "hidden") {
+      // A143: 노션 열 이름(`NOW 숨김` → `숨김`) 무중단 호환 — prunedProperties 가 존재하는 열만 보냅니다.
+      out["숨김"] = checkbox(bool(patch, key));
+      out["NOW 숨김"] = checkbox(bool(patch, key));
+    } else if (key === "trash" || key === "favorite") {
       out[propertyName] = checkbox(bool(patch, key));
     } else if (key === "memo") {
       out[propertyName] = memoValue(patch);

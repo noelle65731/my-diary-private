@@ -398,7 +398,7 @@ export function ArchiveTab() {
 
   return (
     <div
-      className="pb-28"
+      className="pb-40"
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();

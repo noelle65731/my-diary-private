@@ -175,6 +175,16 @@ export const DENSITY_OPTIONS: { value: DensityKey; label: string }[] = [
  * 작업의 일부입니다. 슬라이더처럼 계속 움직이는 값(글자 크기·미리보기 줄 수)은
  * 소리 없이 저장해 토스트가 쏟아지지 않게 합니다.
  */
+/** A143: 한국어 조사 `로 / 으로` 자동 판별 (받침 없거나 ㄹ 받침이면 `로`). */
+function roParticle(word: string): "로" | "으로" {
+  const last = word.trim().slice(-1);
+  if (!last) return "으로";
+  const code = last.charCodeAt(0);
+  if (code < 0xac00 || code > 0xd7a3) return "로";
+  const jong = (code - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? "로" : "으로";
+}
+
 function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): string | null {
   switch (key) {
     case "showScheduleCard":
@@ -223,10 +233,14 @@ function settingsToast(key: keyof Settings, value: Settings[keyof Settings]): st
       return value ? "미룬 횟수를 함께 보여 줍니다" : "미룬 횟수를 숨겼습니다";
     case "doneDateBasis":
       return value === "scheduled" ? "완료일을 할 일 날짜로 적습니다" : "완료일을 체크한 날로 적습니다";
-    case "theme":
-      return `색감을 ${THEME_OPTIONS.find((option) => option.value === value)?.label ?? ""}으로 바꿨습니다`;
-    case "font":
-      return `글꼴을 ${FONT_OPTIONS.find((option) => option.value === value)?.label ?? ""}으로 바꿨습니다`;
+    case "theme": {
+      const label = THEME_OPTIONS.find((option) => option.value === value)?.label ?? "";
+      return `색감을 ${label}${roParticle(label)} 바꿨습니다`;
+    }
+    case "font": {
+      const label = FONT_OPTIONS.find((option) => option.value === value)?.label ?? "";
+      return `글꼴을 ${label}${roParticle(label)} 바꿨습니다`;
+    }
     case "density":
       return value === "compact" ? "화면을 촘촘히 배치했습니다" : "화면을 여유롭게 배치했습니다";
     case "timeFormat":

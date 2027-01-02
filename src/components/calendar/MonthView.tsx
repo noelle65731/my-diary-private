@@ -892,18 +892,23 @@ export function MonthView({
                                   }
                                   data-project-underline={owner ? owner.id : "none"}
                                 >
-                                  <span
-                                    className={cn("min-w-0 px-0.5", CELL_TITLE_CLIP)}
-                                    style={{
-                                      background: `linear-gradient(transparent 72%, color-mix(in srgb, ${underline} ${taskDone ? 18 : 28}%, transparent) 72%)`,
-                                    }}
-                                  >
-                                    {item.task.startTime ? (
-                                      <span className="mr-1 hidden font-semibold tabular-nums text-ink-900 md:inline">
-                                        {formatClock(item.task.startTime)}
-                                      </span>
-                                    ) : null}
-                                    {item.task.title}
+                                  <span className={cn("min-w-0", CELL_TITLE_CLIP)}>
+                                    {/* A143(2안): inline + box-decoration-break: clone 으로 1줄·2줄 모두 정확히 같은 5px 형광펜 두께 */}
+                                    <span
+                                      className="inline px-0.5"
+                                      style={{
+                                        background: `linear-gradient(to bottom, transparent 68%, color-mix(in srgb, ${underline} ${taskDone ? 20 : 28}%, transparent) 68%, color-mix(in srgb, ${underline} ${taskDone ? 20 : 28}%, transparent) 98%, transparent 98%)`,
+                                        WebkitBoxDecorationBreak: "clone",
+                                        boxDecorationBreak: "clone",
+                                      }}
+                                    >
+                                      {item.task.startTime ? (
+                                        <span className="mr-1 hidden font-semibold tabular-nums text-ink-900 md:inline">
+                                          {formatClock(item.task.startTime)}
+                                        </span>
+                                      ) : null}
+                                      {item.task.title}
+                                    </span>
                                   </span>
                                   <ReminderBell resource="projects" targetId={item.task.id} size={11} compact />
                                 </button>

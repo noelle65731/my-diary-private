@@ -93,18 +93,28 @@ export function isClosedTask(task: ProjectTask): boolean {
   return task.status === "완료" || task.status === "취소";
 }
 
+/** A143: 완료·취소 항목의 정렬 기준 시각 — 완료일(doneAt) → 취소일(cancelAt) → 수정일(updatedAt). 빈 문자열("")은 건너뜁니다. */
+export function taskFinishedKey(task: ProjectTask): string {
+  return task.doneAt || task.cancelAt || task.updatedAt || "";
+}
+
 /**
- * A10 → A126: the one order every project task list uses (card, drawer, detail list).
- * Open → closed, so 남은 할 일 is always above 최근 기록; inside both the open and the
- * closed group the date runs the way the user picked in settings (`near` 가까운 날짜순 /
- * `far` 먼 날짜순). The manual `sort` only reorders items that sit on the same date,
- * so a drag can never break the date order.
+ * A10 → A143: the one order every project task list uses (card, drawer, detail list).
+ * Open → closed, so 남은 할 일 is always above 최근 기록.
+ * - Open group: follows `settings.projectTaskOrder` (`near` 가까운 날짜순 / `far` 먼 날짜순).
+ * - Closed group (완료·취소): ALWAYS newest finished date (`doneAt → cancelAt → updatedAt`) first,
+ *   matching project cards (`최근 기록`) 100%.
  */
 export function sortProjectTaskList(tasks: ProjectTask[], order: TaskDateOrder = "near"): ProjectTask[] {
   return [...tasks].sort((a, b) => {
     const closedA = isClosedTask(a);
     const closedB = isClosedTask(b);
     if (closedA !== closedB) return closedA ? 1 : -1;
+    if (closedA) {
+      const byFinished = taskFinishedKey(b).localeCompare(taskFinishedKey(a));
+      if (byFinished !== 0) return byFinished;
+      return compareTasksByDate(a, b, "far");
+    }
     return compareTasksByDate(a, b, order);
   });
 }

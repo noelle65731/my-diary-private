@@ -312,7 +312,7 @@ export function Timeline({
               className="absolute z-30 flex -translate-y-1/2 items-center whitespace-nowrap rounded-full border border-red-300 bg-white px-1.5 py-0.5 text-[calc(12px*var(--fs))] font-medium text-red-500 shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
               style={{
                 top: Math.min(totalHeight - 10, Math.max(10, ((nowMinutes - bounds.start) / 60) * hourHeight)),
-                left: `calc(${gutterWidth} + 6px)`,
+                left: `calc(${gutterWidth} + 10px)`,
               }}
             >
               <span className="mr-0.5 inline-block h-1.5 w-1.5 flex-none rounded-full bg-red-500" />
@@ -530,7 +530,11 @@ export function Timeline({
                           )}
                         >
                           <span className={cn("flex-none", compactCard && "font-semibold")}>{timeLabel}</span>
-                          {compactCard ? null : (
+                          {compactCard ? (
+                            <span className={cn("min-w-0 flex-1 truncate font-medium", (event.canceled || event.done) && "line-through")}>
+                              {event.title}
+                            </span>
+                          ) : (
                             <DdayPillIf
                               badge={eventBadge}
                               kind="event"

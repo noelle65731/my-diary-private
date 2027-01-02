@@ -112,6 +112,7 @@ export function ProjectDrawer({
   const indexTasks = data.projects.filter(
     (task) =>
       task.kind === "할 일" &&
+      !task.trash &&
       !task.history &&
       task.projectIds.length === 0 &&
       matchesMode(mode, task, task.category) &&
@@ -910,7 +911,8 @@ export function ProjectDrawer({
         onSetStatus={(task, status) => {
           void update("projects", task.id, {
             status,
-            doneAt: status === "완료" ? doneDateFor(task) : "",
+            doneAt: status === "완료" ? doneDateFor(task) : null,
+            cancelAt: status === "취소" ? todayISO() : null,
           });
         }}
         onMoveDate={(task, date) => void update("projects", task.id, { date })}

@@ -643,7 +643,7 @@ export function AppShell() {
         </div>
       ) : null}
 
-      <div className="pointer-events-none fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[min(92vw,26rem)] -translate-x-1/2 flex-col gap-2 md:inset-x-8 md:bottom-6 md:left-auto md:translate-x-0">
+      <div className="pointer-events-none fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[min(92vw,26rem)] -translate-x-1/2 flex-col gap-2 md:inset-x-8 md:bottom-[4.75rem] md:left-auto md:translate-x-0">
         {toasts.map((toast, index) => (
           <div
             key={toast.id}

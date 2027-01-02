@@ -69,10 +69,11 @@ export function CalendarItemContextMenu({
         active: task.status === opt.status,
         tone: opt.tone,
         onClick: () => {
-          /* A135(W-09): 브라우저 확인창(confirm) 제거 — 취소도 4초 되돌리기 토스트로 되돌릴 수 있습니다(A122). */
+          /* A135(W-09)/A143: 브라우저 확인창 제거 + doneAt 빈 문자열 대신 null, 취소 시 cancelAt 기록. */
           void update("projects", task.id, {
             status: opt.status,
-            doneAt: opt.status === "완료" ? doneDateFor(task) : "",
+            doneAt: opt.status === "완료" ? doneDateFor(task) : null,
+            cancelAt: opt.status === "취소" ? today : null,
           });
         },
       })),

@@ -66,7 +66,8 @@ export function TaskRow({
   const sameDayDue = Boolean(task.date && task.due && task.due.slice(0, 10) === task.date.slice(0, 10));
   const hasDday = !done && task.status !== "취소" && Boolean(taskDdayTarget(task));
   const period = taskPeriodLabel(task);
-  const badge = ranged || hasDday || sameDayDue ? "" : dueBadge(task);
+  const dueOnly = !task.date && Boolean(task.due);
+  const badge = ranged || hasDday || sameDayDue || (dueOnly && Boolean(period)) ? "" : dueBadge(task);
   /** A92: 기간(`date`~`due`)이 오늘을 품으면 강조 — 완료·취소는 지난 기록이라 제외합니다. */
   const todayFlag = !done && task.status !== "취소" && taskPeriodIncludesDay(task);
   return (

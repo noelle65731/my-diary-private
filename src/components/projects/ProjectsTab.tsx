@@ -168,9 +168,9 @@ function taskDateLabel(task: ProjectTask): string {
   return taskPeriod(task);
 }
 
-/** A40: 카드의 '기록' 순서 — 완료한 날, 취소한 날, 마지막으로 고친 때 순. */
+/** A40/A143: 카드의 '기록' 순서 — 완료한 날, 취소한 날, 마지막으로 고친 때 순(빈 문자열 ""은 건너뜀). */
 function finishedAt(task: ProjectTask): string | null {
-  return task.doneAt ?? task.cancelAt ?? task.updatedAt ?? null;
+  return task.doneAt || task.cancelAt || task.updatedAt || null;
 }
 
 /** A52: 긴급·중요 조합의 사분면 이름 — 끌어 옮길 때 안내에 씁니다. */
@@ -1151,7 +1151,7 @@ export function ProjectsTab() {
           type="button"
           onClick={() => setProjectId(INDEX_DRAWER_ID)}
           className="flex min-w-0 flex-1 items-start gap-2 text-left"
-          aria-label="index 열기"
+          aria-label="Inbox 열기"
         >
           <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-paper-200 text-ink-500">
             <InboxIcon size={14} />
@@ -1172,7 +1172,7 @@ export function ProjectsTab() {
           type="button"
           onClick={() => setProjectId(INDEX_DRAWER_ID)}
           className="flex-none text-ink-300 transition hover:text-ink-600"
-          aria-label="index 상세 열기"
+          aria-label="Inbox 상세 열기"
         >
           <ChevronRightIcon size={15} />
         </button>
@@ -1235,7 +1235,7 @@ export function ProjectsTab() {
   );
 
   return (
-    <div className="min-w-0 max-w-full overflow-x-clip pb-24">
+    <div className="min-w-0 max-w-full overflow-x-clip pb-32">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="order-1 min-w-0">
           <p className="text-[calc(13.5px*var(--fs))] text-ink-400">
@@ -1500,12 +1500,12 @@ export function ProjectsTab() {
 
       {view === "tracks" && groupMode === "category" ? (
         <div className="mt-4 overflow-x-auto pb-2" data-projects-category-board="true">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-3">
+          <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:gap-3 xl:flex-nowrap">
             {/* index + 일정 컬럼 */}
             <div className="flex min-w-0 flex-col gap-3 lg:w-[17rem] lg:flex-none">
               <div className="flex items-center gap-1.5 px-1">
                 <span className="h-2 w-2 rounded-full bg-ink-400" aria-hidden="true" />
-                <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">index</span>
+                <span className="text-[calc(14px*var(--fs))] font-semibold text-ink-700">Inbox</span>
               </div>
               {indexCardNode}
               {settings.showScheduleCard ? renderCard("schedule") : null}
@@ -1797,7 +1797,7 @@ export function ProjectsTab() {
 
           <div className="flex flex-wrap items-center justify-end gap-2" data-card-rows="true">
             <span className="text-[calc(13px*var(--fs))] tabular-nums text-ink-400">
-              {cols}칸 · 자동 밀착 정렬 · 카드 {Math.max(0, slots.filter(Boolean).length - 1)}장
+              {cols}칸 · 자동 밀착 정렬 · 카드 {slots.filter(Boolean).length}장
             </span>
           </div>
         </div>
@@ -1944,7 +1944,8 @@ export function ProjectsTab() {
         onSetStatus={(task, status) => {
           void update("projects", task.id, {
             status,
-            doneAt: status === "완료" ? doneDateFor(task) : "",
+            doneAt: status === "완료" ? doneDateFor(task) : null,
+            cancelAt: status === "취소" ? todayISO() : null,
           });
         }}
         onMoveDate={(task, date) => void update("projects", task.id, { date })}
