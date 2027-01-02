@@ -675,18 +675,19 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
     if (has(patch, "kind")) out["유형"] = select(str(patch, "kind", "할 일"));
     if (has(patch, "category")) out["분류"] = select(str(patch, "category", "개인"));
     if (has(patch, "status")) out["상태"] = status(str(patch, "status", "미완료"));
-    if (has(patch, "date") || has(patch, "startTime") || has(patch, "endTime") || has(patch, "due")) {
+    if (has(patch, "date") || has(patch, "startTime") || has(patch, "endTime") || has(patch, "due") || current) {
       // 시간 지정: `2026-11-21T14:00:00.000+09:00` (end `15:30:00.000+09:00`) — the same
       // KST ISO shape the calendar writes. Without a start time the day is saved alone.
       // A date-only move (drag) keeps the clock the row already had.
-      // A143(B안): 마감일(due)만 있고 예정일(date)이 비어 있으면 예정일에도 마감일을 자동 복사합니다.
+      // A143/A147(B안): 마감일(due)만 있고 예정일(date)이 비어 있으면 예정일에도 마감일을 자동 복사합니다.
       const beforeDate = current ? readDateCompat(current.properties as Props, "예정일", "날짜") : null;
+      const beforeDue = current ? readDate(current.properties as Props, "마감일") : null;
       const explicitDate = has(patch, "date") ? (typeof patch["date"] === "string" ? (patch["date"] as string).trim() : "") : null;
       const next = mergedDate(
         beforeDate?.date && !has(patch, "date") ? { ...patch, date: beforeDate.date, startTime: has(patch, "startTime") ? patch["startTime"] : beforeDate.time, endTime: has(patch, "endTime") ? patch["endTime"] : beforeDate.endTime } : patch,
         current,
       );
-      const nextDuePreview = has(patch, "due") || has(patch, "dueTime") ? mergedDue(patch, current) : null;
+      const nextDuePreview = has(patch, "due") || has(patch, "dueTime") ? mergedDue(patch, current) : beforeDue;
       const autoFillFromDue =
         Boolean(nextDuePreview?.date) &&
         !next.date &&

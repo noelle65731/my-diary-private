@@ -858,6 +858,29 @@ export function ProjectDrawer({
             </div>
           </div>
 
+          {/* A147: 마감일은 있고 예정일이 비어 있는 기존 할 일을 한 번에 채우기 */}
+          {(() => {
+            const missingDate = tasks.filter((t) => !t.date && Boolean(t.due));
+            if (missingDate.length === 0) return null;
+            return (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[calc(12.5px*var(--fs))] text-amber-800">
+                <span>예정일 빈 할 일 {missingDate.length}건(마감일만 있음)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    missingDate.forEach((t) => {
+                      if (t.due) void update("projects", t.id, { date: t.due }, { silent: true });
+                    });
+                    notify(`예정일 빈 할 일 ${missingDate.length}건을 마감일로 채웠습니다`, "success");
+                  }}
+                  className="rounded-md bg-amber-600 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-white transition hover:bg-amber-700"
+                >
+                  마감일로 채우기
+                </button>
+              </div>
+            );
+          })()}
+
           {listBlock}
 
           {addForm}
@@ -885,6 +908,29 @@ export function ProjectDrawer({
           {progressBlock}
 
           {filterBlock}
+
+          {/* A147: 마감일은 있고 예정일이 비어 있는 기존 할 일을 한 번에 채우기 */}
+          {(() => {
+            const missingDate = tasks.filter((t) => !t.date && Boolean(t.due));
+            if (missingDate.length === 0) return null;
+            return (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[calc(12.5px*var(--fs))] text-amber-800">
+                <span>예정일 빈 할 일 {missingDate.length}건(마감일만 있음)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    missingDate.forEach((t) => {
+                      if (t.due) void update("projects", t.id, { date: t.due }, { silent: true });
+                    });
+                    notify(`예정일 빈 할 일 ${missingDate.length}건을 마감일로 채웠습니다`, "success");
+                  }}
+                  className="rounded-md bg-amber-600 px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-white transition hover:bg-amber-700"
+                >
+                  마감일로 채우기
+                </button>
+              </div>
+            );
+          })()}
 
           {listBlock}
 

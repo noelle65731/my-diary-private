@@ -64,7 +64,7 @@ export function TaskRow({
   /* A63/A114: D-day 배지가 이미 붙으면 중복 `마감 12/26 토` 문구는 생략합니다. */
   const ranged = Boolean(task.date && task.due && task.due > task.date);
   const sameDayDue = Boolean(task.date && task.due && task.due.slice(0, 10) === task.date.slice(0, 10));
-  const hasDday = !done && task.status !== "취소" && Boolean(taskDdayTarget(task));
+  const hasDday = Boolean(taskDdayTarget(task));
   const period = taskPeriodLabel(task);
   const dueOnly = !task.date && Boolean(task.due);
   const badge = ranged || hasDday || sameDayDue || (dueOnly && Boolean(period)) ? "" : dueBadge(task);
