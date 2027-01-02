@@ -13,9 +13,16 @@ import { useProjectColors } from "@/state/project-colors";
 import { CheckIcon, InboxIcon, MoveIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { HiddenToggle } from "@/components/common/HiddenToggle";
 import { cn, matchesMode } from "@/lib/utils";
-import { doneDateFor, formatPeriod, todayISO } from "@/lib/date";
-import { nextTaskStatus, taskStatusLabel, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft } from "@/lib/types";
+import { doneDateFor, formatPeriod, todayISO, addDaysISO } from "@/lib/date";
+import { nextTaskStatus, taskStatusLabel, type ModeFilter, type ProjectTask, type TaskCategory, type TaskDraft, type TaskStatus } from "@/lib/types";
 import { TaskRow } from "@/components/projects/TaskRow";
+import {
+  DrawerBulkActionBar,
+  DrawerFilterChip,
+  DrawerSearchToolbar,
+  DrawerSelectCheckbox,
+  useDrawerSelection,
+} from "@/components/projects/DrawerBulkBar";
 import { ProjectIcon, ProjectIconPicker } from "@/components/common/ProjectIcon";
 import { RichText } from "@/components/common/rich";
 import { reorderSameDate, sortProjectTaskList, taskSortDate } from "@/lib/order";
@@ -58,7 +65,7 @@ export function ProjectDrawer({
   /** A45: 서랍 안에서 끌기가 시작되면 서랍·어두운 배경을 감춥니다(바깥 배경도 같이). */
   onDragHiddenChange?: (hidden: boolean) => void;
 }) {
-  const { data, create, update, remove, fetchBody, saveBody } = useData();
+  const { data, create, update, remove, runBatch, fetchBody, saveBody } = useData();
   const { settings, addCategory } = useSettings();
   const { notify, openQuickCreate } = useUi();
   const { pastelOf, chosenOf, setColor } = useProjectColors();
@@ -68,6 +75,23 @@ export function ProjectDrawer({
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [iconOpen, setIconOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
+  /** A148: 서랍 검색·세부 필터·다중 선택 일괄 작업 */
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
+  const [statusChip, setStatusChip] = useState<"all" | TaskStatus>("all");
+  const [prioChip, setPrioChip] = useState<"all" | "ui" | "i" | "u" | "none">("all");
+  const [dateChip, setDateChip] = useState<"all" | "today" | "overdue" | "nodate" | "dueonly">("all");
+  const [lockChip, setLockChip] = useState<"all" | "locked" | "unlocked">("all");
+  const [bulkDateInput, setBulkDateInput] = useState("");
+  const [bulkDueInput, setBulkDueInput] = useState("");
+  useEffect(() => {
+    setSearchQuery("");
+    setStatusChip("all");
+    setPrioChip("all");
+    setDateChip("all");
+    setLockChip("all");
+    setFilterPanelOpen(false);
+  }, [projectId]);
   /** A113 (B안 확장): 기본은 목록 서랍, '캘린더로 보기' 클릭 시 중앙(58%)까지 확장. */
   const [drawerView, setDrawerView] = useState<"list" | "week" | "month">("list");
   useEffect(() => {
@@ -139,11 +163,69 @@ export function ProjectDrawer({
   const done = completed + tasks.filter((task) => task.status === "취소").length;
   const openCount = tasks.filter((task) => task.status !== "완료" && task.status !== "취소").length;
   const progress = tasks.length > 0 ? Math.round((completed / tasks.length) * 100) : 0;
+  const today = todayISO();
+  const q = searchQuery.trim().toLowerCase();
   const filtered = tasks.filter((task) => {
-    if (filter === "ing") return task.status !== "완료" && task.status !== "취소";
-    if (filter === "done") return task.status === "완료" || task.status === "취소";
+    if (filter === "ing" && (task.status === "완료" || task.status === "취소")) return false;
+    if (filter === "done" && task.status !== "완료" && task.status !== "취소") return false;
+    if (statusChip !== "all" && task.status !== statusChip) return false;
+    if (prioChip === "ui" && !(task.urgent && task.important)) return false;
+    if (prioChip === "i" && !(!task.urgent && task.important)) return false;
+    if (prioChip === "u" && !(task.urgent && !task.important)) return false;
+    if (prioChip === "none" && (task.urgent || task.important)) return false;
+    if (dateChip === "today") {
+      const hit = task.date?.slice(0, 10) === today || task.due?.slice(0, 10) === today;
+      if (!hit) return false;
+    } else if (dateChip === "overdue") {
+      const closed = task.status === "완료" || task.status === "취소";
+      const due = (task.due ?? task.date ?? "").slice(0, 10);
+      if (closed || !due || due >= today) return false;
+    } else if (dateChip === "nodate" && task.date) return false;
+    else if (dateChip === "dueonly" && !(task.due && !task.date)) return false;
+    if (lockChip === "locked" && !task.hidden) return false;
+    if (lockChip === "unlocked" && task.hidden) return false;
+    if (q) {
+      const hay = `${task.title} ${task.memo ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
+  const activeFilterCount =
+    (statusChip !== "all" ? 1 : 0) +
+    (prioChip !== "all" ? 1 : 0) +
+    (dateChip !== "all" ? 1 : 0) +
+    (lockChip !== "all" ? 1 : 0);
+  const filteredIds = filtered.map((t) => t.id);
+  const sel = useDrawerSelection(filteredIds);
+  const selectedTasks = filtered.filter((t) => sel.selected.has(t.id));
+  const resetDrawerFilters = () => {
+    setSearchQuery("");
+    setStatusChip("all");
+    setPrioChip("all");
+    setDateChip("all");
+    setLockChip("all");
+  };
+  const filteredOpenCount = filtered.filter((t) => t.status !== "완료" && t.status !== "취소").length;
+  const filteredDoneCount = filtered.length - filteredOpenCount;
+  const copySelectedTitles = () => {
+    if (selectedTasks.length === 0) return;
+    const text = selectedTasks.map((t) => t.title).join("\n");
+    void navigator.clipboard?.writeText(text).then(
+      () => notify(`${selectedTasks.length}건 제목을 복사했습니다`, "success"),
+      () => notify("클립보드에 복사하지 못했습니다", "error"),
+    );
+  };
+  const runBulkTaskUpdate = (label: string, buildPatch: (task: ProjectTask) => Record<string, unknown>) => {
+    if (selectedTasks.length === 0) return;
+    const targets = [...selectedTasks];
+    void runBatch(`${label} (${targets.length}건)`, async () => {
+      for (const t of targets) {
+        await update("projects", t.id, buildPatch(t), { silent: true });
+      }
+    }).then(() => {
+      notify(`${targets.length}건 · ${label}`, "success");
+    });
+  };
 
   /** A10: a drag may reorder only items that share a date, so the date order never breaks. */
   const moveWithinDate = (movedId: string, targetId: string) => {
@@ -424,61 +506,373 @@ export function ProjectDrawer({
     </div>
   );
 
-  const listBlock =
-    filtered.length === 0 ? (
-      <EmptyState
-        title="아직 할 일이 없습니다"
-        description={
-          isIndex
-            ? "아래 칸에 적고 Enter를 누르면 index 에 바로 담깁니다."
-            : "아래 칸에 적고 Enter를 누르면 이 프로젝트에 바로 담깁니다."
-        }
-        icon={<PlusIcon size={20} />}
-      />
-    ) : (
-      <ul className="divide-y divide-paper-300/40">
-        {filtered.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            /* A105: 프로젝트 서랍에서는 프로젝트와 같은 분류 배지를 숨깁니다(다를 때만 표시). index 서랍은 그대로. */
-            hideCategory={!isIndex && !!project && task.category === project.category}
-            className={moveFor === task.id ? "z-20 bg-white" : undefined}
-            dropAttrs={{ "data-drop-zone": "drawer-task", "data-drop-task": task.id }}
-            onPointerDragStart={(event) => startTaskDrag(event, task)}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              setMoveFor(null);
-              setCtxMenu({ task, x: event.clientX, y: event.clientY });
-            }}
-            onOpen={() => onOpenTask(task.id)}
-            onToggle={() => toggle(task)}
-            onMoveDate={(date) => {
-              /* A122: 밀린 할 일 원탭 미루기 — 날짜가 있으면 그 날짜를, 마감일이 있으면 마감일을 옮깁니다. */
-              const patch: Record<string, unknown> = {};
-              if (task.date) patch.date = date;
-              if (task.due) patch.due = date;
-              if (!task.date && !task.due) patch.date = date;
-              void update("projects", task.id, patch);
-            }}
-            trailing={
+  const searchToolbar = (
+    <DrawerSearchToolbar
+      query={searchQuery}
+      onQuery={setSearchQuery}
+      filterOpen={filterPanelOpen}
+      onToggleFilter={() => setFilterPanelOpen((cur) => !cur)}
+      activeFilterCount={activeFilterCount}
+      onResetFilters={resetDrawerFilters}
+      summaryText={`결과 ${filtered.length}건 · 진행 ${filteredOpenCount} · 완료·취소 ${filteredDoneCount}`}
+      selecting={sel.selecting}
+      onToggleSelecting={() => (sel.selecting ? sel.exit() : sel.setSelecting(true))}
+      selectedCount={sel.selectedIds.length}
+      onSelectAll={sel.selectAll}
+      onInvert={sel.invert}
+      onClearSelection={sel.clear}
+      filterPanel={
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 w-10 flex-none text-ink-400">상태</span>
+            {(["all", "미완료", "진행 중", "대기 중", "완료", "취소"] as const).map((st) => (
+              <DrawerFilterChip
+                key={st}
+                active={statusChip === st}
+                label={st === "all" ? "전체" : taskStatusLabel(st)}
+                onClick={() => setStatusChip(st)}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 w-10 flex-none text-ink-400">긴급도</span>
+            {([
+              ["all", "전체"],
+              ["ui", "긴급·중요"],
+              ["i", "중요"],
+              ["u", "긴급"],
+              ["none", "기타"],
+            ] as const).map(([val, label]) => (
+              <DrawerFilterChip key={val} active={prioChip === val} label={label} onClick={() => setPrioChip(val)} />
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 w-10 flex-none text-ink-400">날짜</span>
+            {([
+              ["all", "전체"],
+              ["today", "오늘"],
+              ["overdue", "지남"],
+              ["nodate", "예정 없음"],
+              ["dueonly", "마감만 있음"],
+            ] as const).map(([val, label]) => (
+              <DrawerFilterChip key={val} active={dateChip === val} label={label} onClick={() => setDateChip(val)} />
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 w-10 flex-none text-ink-400">잠금</span>
+            {([
+              ["all", "전체"],
+              ["locked", "잠금만"],
+              ["unlocked", "잠금 제외"],
+            ] as const).map(([val, label]) => (
+              <DrawerFilterChip key={val} active={lockChip === val} label={label} onClick={() => setLockChip(val)} />
+            ))}
+          </div>
+        </div>
+      }
+    />
+  );
+
+  const bulkActionBar = sel.selecting ? (
+    <DrawerBulkActionBar
+      count={selectedTasks.length}
+      onCopyTitles={copySelectedTitles}
+      onDelete={() => {
+        const targets = [...selectedTasks];
+        void runBatch(`일괄 삭제 (${targets.length}건)`, async () => {
+          for (const t of targets) await remove("projects", t.id);
+        }).then(() => {
+          notify(`${targets.length}건을 휴지통으로 옮겼습니다`, "success");
+          sel.exit();
+        });
+      }}
+      onCancel={sel.exit}
+      tabs={[
+        {
+          id: "status",
+          label: "상태",
+          panel: (
+            <div className="flex flex-wrap gap-1">
+              {(["미완료", "진행 중", "완료", "취소", "대기 중"] as TaskStatus[]).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() =>
+                    runBulkTaskUpdate(`상태 → ${taskStatusLabel(st)}`, (t) => ({
+                      status: st,
+                      doneAt: st === "완료" ? doneDateFor(t) : null,
+                      cancelAt: st === "취소" ? today : null,
+                    }))
+                  }
+                  className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                >
+                  {taskStatusLabel(st)}
+                </button>
+              ))}
+            </div>
+          ),
+        },
+        {
+          id: "prio",
+          label: "긴급도",
+          panel: (
+            <div className="flex flex-wrap gap-1">
+              {([
+                ["긴급·중요", true, true],
+                ["중요", false, true],
+                ["긴급", true, false],
+                ["기타(해제)", false, false],
+              ] as const).map(([label, urgent, important]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => runBulkTaskUpdate(`긴급도 → ${label}`, () => ({ urgent, important }))}
+                  className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ),
+        },
+        {
+          id: "lock",
+          label: "잠금",
+          panel: (
+            <div className="flex flex-wrap gap-1">
               <button
                 type="button"
-                data-task-move={task.id}
-                aria-label={`${task.title} 이동`}
-                title="다른 프로젝트·index 로 옮기기"
-                onClick={() => setMoveFor((current) => (current === task.id ? null : task.id))}
-                className={cn(
-                  "flex h-6 flex-none items-center gap-0.5 rounded-full px-1.5 text-[calc(12.5px*var(--fs))] transition",
-                  moveFor === task.id ? "bg-ink-900 text-white" : "text-ink-400 hover:bg-paper-200 hover:text-ink-800",
-                )}
+                onClick={() => runBulkTaskUpdate("잠금 켜기", () => ({ hidden: true }))}
+                className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
               >
-                <MoveIcon size={11} /> 이동
+                잠금 켜기
               </button>
-            }
-          />
-        ))}
-      </ul>
+              <button
+                type="button"
+                onClick={() => runBulkTaskUpdate("잠금 해제", () => ({ hidden: false }))}
+                className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+              >
+                잠금 해제
+              </button>
+            </div>
+          ),
+        },
+        {
+          id: "date",
+          label: "일시",
+          panel: (
+            <div className="space-y-1.5 text-[calc(12px*var(--fs))]">
+              <div className="flex flex-wrap gap-1">
+                {([
+                  ["오늘", today],
+                  ["내일", addDaysISO(today, 1)],
+                  ["+3일", addDaysISO(today, 3)],
+                  ["다음 주", addDaysISO(today, 7)],
+                ] as const).map(([label, day]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => runBulkTaskUpdate(`예정일 → ${label}`, () => ({ date: day }))}
+                    className="rounded-md bg-white px-2 py-0.5 font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => runBulkTaskUpdate("날짜 비우기", () => ({ date: null, due: null, startTime: null, endTime: null }))}
+                  className="rounded-md bg-white px-2 py-0.5 text-ink-500 ring-1 ring-paper-300 hover:bg-paper-200"
+                >
+                  날짜 비우기
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="date"
+                  value={bulkDateInput}
+                  onChange={(e) => setBulkDateInput(e.target.value)}
+                  className="input h-7 w-[8.6rem] py-0 text-[calc(12px*var(--fs))]"
+                  aria-label="일괄 예정일"
+                />
+                <button
+                  type="button"
+                  disabled={!bulkDateInput}
+                  onClick={() => runBulkTaskUpdate(`예정일 → ${bulkDateInput}`, () => ({ date: bulkDateInput }))}
+                  className="rounded-md bg-ink-900 px-2 py-1 font-medium text-white disabled:opacity-40"
+                >
+                  예정일 적용
+                </button>
+                <input
+                  type="date"
+                  value={bulkDueInput}
+                  onChange={(e) => setBulkDueInput(e.target.value)}
+                  className="input h-7 w-[8.6rem] py-0 text-[calc(12px*var(--fs))]"
+                  aria-label="일괄 마감일"
+                />
+                <button
+                  type="button"
+                  disabled={!bulkDueInput}
+                  onClick={() => runBulkTaskUpdate(`마감일 → ${bulkDueInput}`, () => ({ due: bulkDueInput }))}
+                  className="rounded-md bg-ink-900 px-2 py-1 font-medium text-white disabled:opacity-40"
+                >
+                  마감일 적용
+                </button>
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: "move",
+          label: "이동",
+          panel: (
+            <div className="space-y-1.5 text-[calc(12px*var(--fs))]">
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  onClick={() => runBulkTaskUpdate("Inbox로 이동", () => ({ projectIds: [] }))}
+                  className="rounded-md bg-white px-2 py-0.5 font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                >
+                  Inbox
+                </button>
+                {data.projects
+                  .filter((p) => p.kind === "프로젝트" && !p.trash && !p.history && p.id !== project?.id)
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => runBulkTaskUpdate(`${p.title}로 이동`, () => ({ projectIds: [p.id], category: p.category }))}
+                      className="rounded-md bg-white px-2 py-0.5 font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      {p.title}
+                    </button>
+                  ))}
+              </div>
+              <div className="flex flex-wrap gap-1 border-t border-paper-200 pt-1.5">
+                <span className="mr-1 text-ink-400">분류:</span>
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => runBulkTaskUpdate(`분류 → ${cat}`, () => ({ category: cat }))}
+                    className="rounded-md bg-white px-2 py-0.5 text-ink-600 ring-1 ring-paper-300 hover:bg-paper-200"
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: "clone",
+          label: "복제",
+          panel: (
+            <button
+              type="button"
+              onClick={() => {
+                const targets = [...selectedTasks];
+                void runBatch(`일정으로 복제 (${targets.length}건)`, async () => {
+                  for (const t of targets) {
+                    await create("calendar", {
+                      title: t.title,
+                      kind: "일정",
+                      category: t.category,
+                      date: t.date || t.due || today,
+                      startTime: t.startTime || null,
+                      endTime: t.endTime || null,
+                      allDay: !t.startTime,
+                      memo: t.memo,
+                      memoRich: t.memoRich,
+                      projectIds: t.projectIds,
+                    });
+                  }
+                }).then(() => notify(`${targets.length}건을 일정으로 복제했습니다`, "success"));
+              }}
+              className="rounded-md bg-white px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+            >
+              선택 항목을 일정으로 복제
+            </button>
+          ),
+        },
+      ]}
+    />
+  ) : null;
+
+  const listBlock =
+    filtered.length === 0 ? (
+      <div className="space-y-2">
+        {searchToolbar}
+        <EmptyState
+          title={searchQuery || activeFilterCount > 0 ? "조건에 맞는 할 일이 없습니다" : "아직 할 일이 없습니다"}
+          description={
+            searchQuery || activeFilterCount > 0
+              ? "검색어나 필터 조건을 지워 보세요."
+              : isIndex
+                ? "아래 칸에 적고 Enter를 누르면 Inbox에 바로 담깁니다."
+                : "아래 칸에 적고 Enter를 누르면 이 프로젝트에 바로 담깁니다."
+          }
+          icon={<PlusIcon size={20} />}
+        />
+      </div>
+    ) : (
+      <div className="space-y-2">
+        {searchToolbar}
+        <ul className="divide-y divide-paper-300/40">
+          {filtered.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              /* A105: 프로젝트 서랍에서는 프로젝트와 같은 분류 배지를 숨깁니다(다를 때만 표시). index 서랍은 그대로. */
+              hideCategory={!isIndex && !!project && task.category === project.category}
+              className={cn(moveFor === task.id && "z-20 bg-white", sel.selecting && sel.selected.has(task.id) && "bg-paper-100/80")}
+              selectSlot={
+                sel.selecting ? (
+                  <DrawerSelectCheckbox
+                    checked={sel.selected.has(task.id)}
+                    label={task.title}
+                    onClick={(shiftKey) => sel.toggle(task.id, shiftKey)}
+                  />
+                ) : undefined
+              }
+              dropAttrs={{ "data-drop-zone": "drawer-task", "data-drop-task": task.id }}
+              onPointerDragStart={sel.selecting ? undefined : (event) => startTaskDrag(event, task)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMoveFor(null);
+                setCtxMenu({ task, x: event.clientX, y: event.clientY });
+              }}
+              onOpen={() => (sel.selecting ? sel.toggle(task.id) : onOpenTask(task.id))}
+              onToggle={() => toggle(task)}
+              onMoveDate={(date) => {
+                /* A122: 밀린 할 일 원탭 미루기 — 날짜가 있으면 그 날짜를, 마감일이 있으면 마감일을 옮깁니다. */
+                const patch: Record<string, unknown> = {};
+                if (task.date) patch.date = date;
+                if (task.due) patch.due = date;
+                if (!task.date && !task.due) patch.date = date;
+                void update("projects", task.id, patch);
+              }}
+              trailing={
+                sel.selecting ? undefined : (
+                  <button
+                    type="button"
+                    data-task-move={task.id}
+                    aria-label={`${task.title} 이동`}
+                    title="다른 프로젝트·Inbox 로 옮기기"
+                    onClick={() => setMoveFor((current) => (current === task.id ? null : task.id))}
+                    className={cn(
+                      "flex h-6 flex-none items-center gap-0.5 rounded-full px-1.5 text-[calc(12.5px*var(--fs))] transition",
+                      moveFor === task.id ? "bg-ink-900 text-white" : "text-ink-400 hover:bg-paper-200 hover:text-ink-800",
+                    )}
+                  >
+                    <MoveIcon size={11} /> 이동
+                  </button>
+                )
+              }
+            />
+          ))}
+        </ul>
+        {bulkActionBar}
+      </div>
     );
 
   /** A45: 연필 옆 `이동` 이 여는 프로젝트 목록 — 한 번 탭으로 확실하게 옮깁니다. */

@@ -4,15 +4,27 @@ import { useMemo, useState, type DragEvent as ReactDragEvent, type PointerEvent 
 import { Drawer, EmptyState, Segmented, Switch } from "@/components/common/primitives";
 import { CalendarIcon, CheckIcon, ChevronRightIcon, PencilIcon, PlusIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { eventPeriodIncludesDay, formatPeriod } from "@/lib/date";
+import { eventPeriodIncludesDay, formatPeriod, todayISO, addDaysISO, startOfWeekISO, endOfWeekISO } from "@/lib/date";
+import { hasDdayFlag, withDdayFlag } from "@/lib/dday";
 import { DateStampText } from "@/components/common/DateStampText";
 import type { CalendarEvent } from "@/lib/types";
 import { BASE_CATEGORIES } from "@/lib/types";
 import { useCategoryColors } from "@/state/category-colors";
 import { useSettings } from "@/state/settings";
+import { useData } from "@/state/store";
+import { useUi } from "@/state/ui";
+import { useEventColors } from "@/state/event-colors";
+import { EVENT_COLORS } from "@/components/common/event-colors";
 import { taskTone } from "@/components/common/tone";
 import { ReminderBell } from "@/components/common/ReminderBell";
 import { InlineSubtitle } from "@/components/projects/InlineSubtitle";
+import {
+  DrawerBulkActionBar,
+  DrawerFilterChip,
+  DrawerSearchToolbar,
+  DrawerSelectCheckbox,
+  useDrawerSelection,
+} from "@/components/projects/DrawerBulkBar";
 
 /** A39: 일정 카드가 보여 주는 개수 — 프로젝트 카드와 같은 규격입니다. A136(D): 기본 7개(예전 5개). */
 export const SCHEDULE_PREVIEW = 7;
@@ -360,9 +372,22 @@ export function ScheduleDrawer({
   onCreate: (title: string, category: string) => void;
 }) {
   const { settings, set: setSetting } = useSettings();
+  const { data, create, update, remove, runBatch } = useData();
+  const { notify } = useUi();
+  const { setColor: setEventColor } = useEventColors();
   const [filter, setFilter] = useState<DrawerFilter>("all");
   const [category, setCategory] = useState<string>("전체");
   const [draft, setDraft] = useState("");
+  /** A148: 일정 서랍 검색·세부 필터·다중 선택 일괄 작업 */
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
+  const [dateChip, setDateChip] = useState<"all" | "today" | "past" | "week" | "nodate">("all");
+  const [lockChip, setLockChip] = useState<"all" | "locked" | "unlocked">("all");
+  const [ddayChip, setDdayChip] = useState<"all" | "on" | "off">("all");
+  const [bulkDateInput, setBulkDateInput] = useState("");
+  const today = todayISO();
+  const weekStart = startOfWeekISO(today, settings.weekStartsOn);
+  const weekEnd = endOfWeekISO(weekStart, settings.weekStartsOn);
 
   const visible = useMemo(() => events.filter((event) => event.kind === "일정" && !event.trash), [events]);
   /**
@@ -391,11 +416,54 @@ export function ScheduleDrawer({
   const completedCount = categoryFiltered.filter((event) => event.done && !event.canceled).length;
   const doneCount = categoryFiltered.filter((event) => event.done || event.canceled).length;
   const openCount = categoryFiltered.filter(isOpenEvent).length;
+  const q = searchQuery.trim().toLowerCase();
   const filtered = categoryFiltered.filter((event) => {
-    if (filter === "ing") return isOpenEvent(event);
-    if (filter === "done") return event.done || event.canceled;
+    if (filter === "ing" && !isOpenEvent(event)) return false;
+    if (filter === "done" && !(event.done || event.canceled)) return false;
+    if (dateChip === "today" && !eventPeriodIncludesDay(event, today)) return false;
+    if (dateChip === "past" && (!event.date || event.date >= today)) return false;
+    if (dateChip === "week" && (!event.date || event.date < weekStart || event.date > weekEnd)) return false;
+    if (dateChip === "nodate" && event.date) return false;
+    if (lockChip === "locked" && !event.hidden) return false;
+    if (lockChip === "unlocked" && event.hidden) return false;
+    if (ddayChip === "on" && !hasDdayFlag(event.memo)) return false;
+    if (ddayChip === "off" && hasDdayFlag(event.memo)) return false;
+    if (q) {
+      const hay = `${event.title} ${event.memo ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
+  const activeFilterCount =
+    (dateChip !== "all" ? 1 : 0) +
+    (lockChip !== "all" ? 1 : 0) +
+    (ddayChip !== "all" ? 1 : 0);
+  const filteredIds = filtered.map((e) => e.id);
+  const sel = useDrawerSelection(filteredIds);
+  const selectedEvents = filtered.filter((e) => sel.selected.has(e.id));
+  const filteredOpenCount = filtered.filter(isOpenEvent).length;
+  const filteredDoneCount = filtered.length - filteredOpenCount;
+  const resetScheduleFilters = () => {
+    setSearchQuery("");
+    setDateChip("all");
+    setLockChip("all");
+    setDdayChip("all");
+  };
+  const copySelectedTitles = () => {
+    if (selectedEvents.length === 0) return;
+    const text = selectedEvents.map((e) => e.title).join("\n");
+    void navigator.clipboard?.writeText(text).then(
+      () => notify(`${selectedEvents.length}건 제목을 복사했습니다`, "success"),
+      () => notify("클립보드에 복사하지 못했습니다", "error"),
+    );
+  };
+  const runBulkEventUpdate = (label: string, buildPatch: (ev: CalendarEvent) => Record<string, unknown>) => {
+    if (selectedEvents.length === 0) return;
+    const targets = [...selectedEvents];
+    void runBatch(`${label} (${targets.length}건)`, async () => {
+      for (const ev of targets) await update("calendar", ev.id, buildPatch(ev), { silent: true });
+    }).then(() => notify(`${targets.length}건 · ${label}`, "success"));
+  };
   const total = categoryFiltered.length;
   const progress = total > 0 ? Math.round((completedCount / total) * 100) : 0;
 
@@ -487,10 +555,66 @@ export function ScheduleDrawer({
           ))}
         </div>
 
+        <DrawerSearchToolbar
+          query={searchQuery}
+          onQuery={setSearchQuery}
+          filterOpen={filterPanelOpen}
+          onToggleFilter={() => setFilterPanelOpen((cur) => !cur)}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={resetScheduleFilters}
+          summaryText={`결과 ${filtered.length}건 · 진행 ${filteredOpenCount} · 완료·취소 ${filteredDoneCount}`}
+          selecting={sel.selecting}
+          onToggleSelecting={() => (sel.selecting ? sel.exit() : sel.setSelecting(true))}
+          selectedCount={sel.selectedIds.length}
+          onSelectAll={sel.selectAll}
+          onInvert={sel.invert}
+          onClearSelection={sel.clear}
+          filterPanel={
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 w-10 flex-none text-ink-400">날짜</span>
+                {([
+                  ["all", "전체"],
+                  ["today", "오늘"],
+                  ["past", "지난 일정"],
+                  ["week", "이번 주"],
+                  ["nodate", "날짜 없음"],
+                ] as const).map(([val, label]) => (
+                  <DrawerFilterChip key={val} active={dateChip === val} label={label} onClick={() => setDateChip(val)} />
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 w-10 flex-none text-ink-400">잠금</span>
+                {([
+                  ["all", "전체"],
+                  ["locked", "잠금만"],
+                  ["unlocked", "잠금 제외"],
+                ] as const).map(([val, label]) => (
+                  <DrawerFilterChip key={val} active={lockChip === val} label={label} onClick={() => setLockChip(val)} />
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 w-10 flex-none text-ink-400">D-day</span>
+                {([
+                  ["all", "전체"],
+                  ["on", "켜짐만"],
+                  ["off", "꺼짐만"],
+                ] as const).map(([val, label]) => (
+                  <DrawerFilterChip key={val} active={ddayChip === val} label={label} onClick={() => setDdayChip(val)} />
+                ))}
+              </div>
+            </div>
+          }
+        />
+
         {filtered.length === 0 ? (
           <EmptyState
-            title="아직 일정이 없습니다"
-            description="아래 칸에 적고 Enter를 누르면 오늘 일정으로 담깁니다."
+            title={searchQuery || activeFilterCount > 0 ? "조건에 맞는 일정이 없습니다" : "아직 일정이 없습니다"}
+            description={
+              searchQuery || activeFilterCount > 0
+                ? "검색어나 필터 조건을 지워 보세요."
+                : "아래 칸에 적고 Enter를 누르면 오늘 일정으로 담깁니다."
+            }
             icon={<PlusIcon size={20} />}
           />
         ) : (
@@ -498,20 +622,36 @@ export function ScheduleDrawer({
             {filtered.map((event) => {
               const done = event.done;
               return (
-                <li key={event.id} className="flex items-start gap-2 py-1.5" data-schedule-drawer-event={event.id}>
+                <li
+                  key={event.id}
+                  className={cn("flex items-start gap-2 py-1.5", sel.selecting && sel.selected.has(event.id) && "bg-paper-100/80")}
+                  data-schedule-drawer-event={event.id}
+                >
+                  {sel.selecting ? (
+                    <DrawerSelectCheckbox
+                      checked={sel.selected.has(event.id)}
+                      label={event.title}
+                      onClick={(shiftKey) => sel.toggle(event.id, shiftKey)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onToggleDone(event)}
+                      aria-label={done ? `${event.title} 완료 해제` : `${event.title} 완료`}
+                      aria-pressed={done}
+                      className={cn(
+                        "mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
+                        done ? "border-sage-400 bg-sage-400 text-white" : "border-paper-400 hover:border-ink-500",
+                      )}
+                    >
+                      {done ? <CheckIcon size={9} /> : null}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => onToggleDone(event)}
-                    aria-label={done ? `${event.title} 완료 해제` : `${event.title} 완료`}
-                    aria-pressed={done}
-                    className={cn(
-                      "mt-[3px] flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[4px] border transition",
-                      done ? "border-sage-400 bg-sage-400 text-white" : "border-paper-400 hover:border-ink-500",
-                    )}
+                    onClick={() => (sel.selecting ? sel.toggle(event.id) : onOpenEvent(event.id))}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    {done ? <CheckIcon size={9} /> : null}
-                  </button>
-                  <button type="button" onClick={() => onOpenEvent(event.id)} className="min-w-0 flex-1 text-left">
                     <span className="flex min-w-0 items-center gap-1">
                       <CategoryBadge category={event.category} />
                       <span
@@ -536,6 +676,248 @@ export function ScheduleDrawer({
             })}
           </ul>
         )}
+
+        {sel.selecting ? (
+          <DrawerBulkActionBar
+            count={selectedEvents.length}
+            onCopyTitles={copySelectedTitles}
+            onDelete={() => {
+              const targets = [...selectedEvents];
+              void runBatch(`일정 일괄 삭제 (${targets.length}건)`, async () => {
+                for (const ev of targets) await remove("calendar", ev.id);
+              }).then(() => {
+                notify(`${targets.length}건을 휴지통으로 옮겼습니다`, "success");
+                sel.exit();
+              });
+            }}
+            onCancel={sel.exit}
+            tabs={[
+              {
+                id: "status",
+                label: "상태",
+                panel: (
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("상태 → 예정", () => ({ done: false, canceled: false, cancelAt: null }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      예정
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("상태 → 완료", () => ({ done: true, canceled: false, cancelAt: null }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      완료
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("상태 → 취소", () => ({ done: false, canceled: true, cancelAt: today }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      취소
+                    </button>
+                  </div>
+                ),
+              },
+              {
+                id: "category",
+                label: "분류",
+                panel: (
+                  <div className="flex flex-wrap gap-1">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => runBulkEventUpdate(`분류 → ${cat}`, () => ({ category: cat }))}
+                        className="rounded-md bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                id: "color",
+                label: "색상",
+                panel: (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {EVENT_COLORS.map((choice) => (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        onClick={() => {
+                          selectedEvents.forEach((ev) => setEventColor(ev.id, choice.key));
+                          notify(`${selectedEvents.length}건 색상 변경`, "success");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-black/10"
+                          style={{ backgroundColor: choice.swatch || "#e5e7eb" }}
+                        />
+                        {choice.label}
+                      </button>
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                id: "dday",
+                label: "D-day",
+                panel: (
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("D-day 켜기", (ev) => ({ memo: withDdayFlag(ev.memo ?? "", true) }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      켜기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("D-day 끄기", (ev) => ({ memo: withDdayFlag(ev.memo ?? "", false) }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      끄기
+                    </button>
+                  </div>
+                ),
+              },
+              {
+                id: "lock",
+                label: "잠금",
+                panel: (
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("잠금 켜기", () => ({ hidden: true }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      잠금 켜기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("잠금 해제", () => ({ hidden: false }))}
+                      className="rounded-md bg-white px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      잠금 해제
+                    </button>
+                  </div>
+                ),
+              },
+              {
+                id: "date",
+                label: "일시",
+                panel: (
+                  <div className="space-y-1.5 text-[calc(12px*var(--fs))]">
+                    <div className="flex flex-wrap gap-1">
+                      {([
+                        ["오늘", today],
+                        ["내일", addDaysISO(today, 1)],
+                        ["+3일", addDaysISO(today, 3)],
+                        ["다음 주", addDaysISO(today, 7)],
+                      ] as const).map(([label, day]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => runBulkEventUpdate(`날짜 → ${label}`, () => ({ date: day }))}
+                          className="rounded-md bg-white px-2 py-0.5 font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => runBulkEventUpdate("종일 일정 전환", () => ({ startTime: null, endTime: null, allDay: true }))}
+                        className="rounded-md bg-white px-2 py-0.5 font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                      >
+                        종일 전환
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="date"
+                        value={bulkDateInput}
+                        onChange={(e) => setBulkDateInput(e.target.value)}
+                        className="input h-7 w-[8.6rem] py-0 text-[calc(12px*var(--fs))]"
+                        aria-label="일괄 일정 날짜"
+                      />
+                      <button
+                        type="button"
+                        disabled={!bulkDateInput}
+                        onClick={() => runBulkEventUpdate(`날짜 → ${bulkDateInput}`, () => ({ date: bulkDateInput }))}
+                        className="rounded-md bg-ink-900 px-2 py-1 font-medium text-white disabled:opacity-40"
+                      >
+                        날짜 적용
+                      </button>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: "project",
+                label: "프로젝트",
+                panel: (
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => runBulkEventUpdate("프로젝트 연결 해제", () => ({ projectIds: [] }))}
+                      className="rounded-md bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] text-ink-600 ring-1 ring-paper-300 hover:bg-paper-200"
+                    >
+                      연결 해제
+                    </button>
+                    {data.projects
+                      .filter((p) => p.kind === "프로젝트" && !p.trash && !p.history)
+                      .map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => runBulkEventUpdate(`${p.title} 연결`, () => ({ projectIds: [p.id] }))}
+                          className="rounded-md bg-white px-2 py-0.5 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                        >
+                          {p.title}
+                        </button>
+                      ))}
+                  </div>
+                ),
+              },
+              {
+                id: "clone",
+                label: "복제",
+                panel: (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targets = [...selectedEvents];
+                      void runBatch(`할 일로 복제 (${targets.length}건)`, async () => {
+                        for (const ev of targets) {
+                          await create("projects", {
+                            title: ev.title,
+                            kind: "할 일",
+                            category: ev.category,
+                            status: ev.done ? "완료" : ev.canceled ? "취소" : "미완료",
+                            date: ev.date || today,
+                            startTime: ev.startTime || null,
+                            endTime: ev.endTime || null,
+                            memo: ev.memo,
+                            memoRich: ev.memoRich,
+                            projectIds: ev.projectIds,
+                          });
+                        }
+                      }).then(() => notify(`${targets.length}건을 할 일로 복제했습니다`, "success"));
+                    }}
+                    className="rounded-md bg-white px-2.5 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 ring-1 ring-paper-300 hover:bg-paper-200"
+                  >
+                    선택 항목을 할 일로 복제
+                  </button>
+                ),
+              },
+            ]}
+          />
+        ) : null}
 
         <form
           onSubmit={(event) => {

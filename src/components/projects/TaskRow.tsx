@@ -30,6 +30,7 @@ export function TaskRow({
   trailing,
   className,
   dropAttrs,
+  selectSlot,
 }: {
   task: ProjectTask;
   onOpen: () => void;
@@ -54,6 +55,8 @@ export function TaskRow({
   className?: string;
   /** A45: 드롭 자리 표시(`data-drop-*`)를 줄 자체에 붙입니다. */
   dropAttrs?: Record<string, string>;
+  /** A148: 다중 선택 모드일 때 좌측 체크박스 자리를 대체합니다. */
+  selectSlot?: React.ReactNode;
 }) {
   const categoryColor = useCategoryColors();
   /** A122: 자정이 지나면 마감·오늘 강조를 다시 그립니다. */
@@ -106,23 +109,25 @@ export function TaskRow({
       }
       title={draggable ? "같은 날짜 안에서 끌어 순서 바꾸기" : undefined}
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={done ? "완료 취소" : inProgress ? "진행 중 · 눌러서 완료" : "완료"}
-        data-on={done ? "true" : undefined}
-        data-in-progress={inProgress ? "true" : undefined}
-        className={cn(
-          "chk mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-[4px] border",
-          done
-            ? "border-sage-400 bg-sage-400 text-white"
-            : inProgress
-              ? "border-sky-500 bg-sky-50 text-sky-600"
-              : "border-paper-400 hover:border-ink-600",
-        )}
-      >
-        {done ? <CheckIcon size={10} /> : inProgress ? <PlayTriIcon size={9} /> : null}
-      </button>
+      {selectSlot ?? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={done ? "완료 취소" : inProgress ? "진행 중 · 눌러서 완료" : "완료"}
+          data-on={done ? "true" : undefined}
+          data-in-progress={inProgress ? "true" : undefined}
+          className={cn(
+            "chk mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-[4px] border",
+            done
+              ? "border-sage-400 bg-sage-400 text-white"
+              : inProgress
+                ? "border-sky-500 bg-sky-50 text-sky-600"
+                : "border-paper-400 hover:border-ink-600",
+          )}
+        >
+          {done ? <CheckIcon size={10} /> : inProgress ? <PlayTriIcon size={9} /> : null}
+        </button>
+      )}
       {/* A124: 메모의 링크도 목록에서 바로 열리도록 바깥 상자를 <button>이 아닌 <div>로 둡니다.
           링크·버튼이 아닌 곳을 누르면 상세가 열립니다. */}
       <div
