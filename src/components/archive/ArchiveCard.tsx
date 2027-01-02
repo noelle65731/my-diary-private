@@ -88,8 +88,17 @@ export function ArchiveCard({
       if (!target?.closest("[data-archive-menu]")) setMenuOpen(false);
       if (!target?.closest("[data-archive-status-menu]")) setStatusOpen(false);
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      setStatusOpen(false);
+    };
     window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [menuOpen, statusOpen]);
 
   const body = localBody ?? item.body;

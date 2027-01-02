@@ -1439,7 +1439,7 @@ export function WeekBoard({
                 data-week-project-row={key}
                 className={cn(
                   /* A104(RowDay): 진한 파스텔 바탕 칠 대신 순백 바탕 + 둥근 파스텔 아이콘 + 또렷한 이름. */
-                  "group/row relative sticky left-0 z-20 flex min-h-[1.85rem] items-center gap-1.5 border-r border-paper-200 bg-white px-2 py-[2px] text-left",
+                  "group/row sticky left-0 z-30 flex min-h-[1.85rem] items-center gap-1.5 border-r border-paper-200 bg-white px-2 py-[2px] text-left shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]",
                 )}
               >
                 {project ? (

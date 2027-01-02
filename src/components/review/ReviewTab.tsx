@@ -178,6 +178,19 @@ export function ReviewTab() {
     setLastQuadColor(first);
   }, []);
 
+  /* A145: 설정·칸 색깔·내보내기 팝오버 Escape 닫기 */
+  useEffect(() => {
+    if (!settingsOpen && !colorPickerFor && !exportOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSettingsOpen(false);
+      setColorPickerFor(null);
+      setExportOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [settingsOpen, colorPickerFor, exportOpen]);
+
   const setQuadColor = (key: QuadKey, color: PastelKey | null) => {
     setQuadColors((current) => {
       const next = { ...current };

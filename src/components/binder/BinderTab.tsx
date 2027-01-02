@@ -1220,7 +1220,14 @@ function agendaForDay(day: string, events: CalendarEvent[], tasks: ProjectTask[]
       dueNote: task.date !== day ? "마감" : task.due && task.due !== task.date ? `마감 ${formatShort(task.due)}${task.dueTime ? ` ${formatClock(task.dueTime)}` : ""}` : "",
     }));
 
-  return [...dayEvents, ...dayTasks];
+  /* A145: 일정·할 일을 시각순으로 합쳐 정렬(종일 상단 → 시각 빠른 순 → 시각 없음 하단). */
+  return [...dayEvents, ...dayTasks].sort((a, b) => {
+    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+    const at = a.allDay ? "00:00" : a.time || "99:99";
+    const bt = b.allDay ? "00:00" : b.time || "99:99";
+    if (at !== bt) return at.localeCompare(bt);
+    return a.kind === b.kind ? 0 : a.kind === "일정" ? -1 : 1;
+  });
 }
 
 /**
