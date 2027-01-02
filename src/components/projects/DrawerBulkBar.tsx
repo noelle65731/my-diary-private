@@ -415,7 +415,7 @@ export function DrawerBulkActionBar({
               setActiveTab((cur) => (cur === tab.id ? null : tab.id));
             }}
             className={cn(
-              "rounded-md px-2 py-1 text-[calc(12px*var(--fs))] font-medium transition disabled:opacity-40",
+              "rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium transition disabled:opacity-40",
               activeTab === tab.id
                 ? "bg-ink-900 text-white"
                 : "bg-paper-100 text-ink-700 hover:bg-paper-200",
@@ -428,7 +428,7 @@ export function DrawerBulkActionBar({
           type="button"
           disabled={count === 0}
           onClick={onCopyTitles}
-          className="rounded-md bg-paper-100 px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-200 disabled:opacity-40"
+          className="rounded-md bg-paper-100 px-1.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-ink-700 transition hover:bg-paper-200 disabled:opacity-40"
         >
           제목 복사
         </button>
@@ -440,14 +440,14 @@ export function DrawerBulkActionBar({
             setActiveTab(null);
             setConfirmDelete((cur) => !cur);
           }}
-          className="inline-flex items-center gap-0.5 rounded-md bg-rose-50 px-2 py-1 text-[calc(12px*var(--fs))] font-medium text-rose-600 transition hover:bg-rose-100 disabled:opacity-40"
+          className="inline-flex items-center gap-0.5 rounded-md bg-rose-50 px-1.5 py-0.5 text-[calc(11.5px*var(--fs))] font-medium text-rose-600 transition hover:bg-rose-100 disabled:opacity-40"
         >
           <TrashIcon size={11} /> 삭제
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="ml-auto rounded-md px-2 py-1 text-[calc(12px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-800"
+          className="ml-auto rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--fs))] text-ink-400 hover:bg-paper-200 hover:text-ink-800"
         >
           취소
         </button>
