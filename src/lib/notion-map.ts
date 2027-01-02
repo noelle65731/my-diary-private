@@ -155,9 +155,11 @@ export function splitNotionDate(value: string | undefined | null): DateValue {
   return { date, time: match ? `${match[1]}:${match[2]}` : null, endDate: null, endTime: null };
 }
 
-function readCheckboxCompat(props: Props, primary: string, fallback: string): boolean {
-  if (primary in props) return readCheckbox(props, primary);
-  return readCheckbox(props, fallback);
+function readCheckboxCompat(props: Props, ...names: string[]): boolean {
+  for (const name of names) {
+    if (name in props) return readCheckbox(props, name);
+  }
+  return false;
 }
 
 function readDateCompat(props: Props, primary: string, fallback: string): DateValue {
@@ -176,9 +178,9 @@ function readDate(props: Props, name: string): DateValue {
 /* ── B2: properties the app was not written against ── */
 
 const KNOWN: Record<string, string[]> = {
-  calendar: ["제목", "유형", "분류", "날짜", "완료", "취소", "취소 사유", "취소 시각", "기타", "NOW 숨김", "즐겨찾기", "휴지통", "주간 키", "작성 기준일", "연결 프로젝트", "정렬", "색"],
-  projects: ["제목", "유형", "분류", "상태", "예정일", "날짜", "마감일", "완료일", "확인일", "긴급", "중요", "숨김", "NOW 숨김", "History", "휴지통", "기타", "대기 대상", "대기 내용", "취소 사유", "취소 시각", "반복 묶음 ID", "연결 프로젝트", "정렬"],
-  routines: ["제목", "유형", "분류", "날짜", "반복 요일", "목표 횟수", "실행 횟수", "한 번의 양", "단위", "NOW 숨김", "History", "휴지통", "연결 루틴", "정렬"],
+  calendar: ["제목", "유형", "분류", "날짜", "완료", "취소", "취소 사유", "취소 시각", "기타", "잠금", "숨김", "NOW 숨김", "즐겨찾기", "휴지통", "주간 키", "작성 기준일", "연결 프로젝트", "정렬", "색"],
+  projects: ["제목", "유형", "분류", "상태", "예정일", "날짜", "마감일", "완료일", "확인일", "긴급", "중요", "잠금", "숨김", "NOW 숨김", "History", "휴지통", "기타", "대기 대상", "대기 내용", "취소 사유", "취소 시각", "반복 묶음 ID", "연결 프로젝트", "정렬"],
+  routines: ["제목", "유형", "분류", "날짜", "반복 요일", "목표 횟수", "실행 횟수", "한 번의 양", "단위", "잠금", "숨김", "NOW 숨김", "History", "휴지통", "연결 루틴", "정렬"],
   binder: ["제목", "유형", "날짜", "태그", "즐겨찾기", "아카이브 표시", "휴지통", "기록 데이터", "사진"],
   archive: ["제목", "유형", "날짜", "작성 기준일", "별점", "링크", "태그", "즐겨찾기", "휴지통", "기록 데이터", "사진"],
 };
@@ -488,7 +490,7 @@ function baseOf(page: NotionPage, props: Props, resource: keyof typeof KNOWN) {
     url: page.url ?? page.id.replace(/-/g, ""),
     title: readTitle(props),
     icon: readIcon(page),
-    hidden: readCheckboxCompat(props, "숨김", "NOW 숨김"),
+    hidden: readCheckboxCompat(props, "잠금", "숨김", "NOW 숨김"),
     trash: readCheckbox(props, "휴지통"),
     favorite: readCheckbox(props, "즐겨찾기"),
     memo: readRichText(props, "기타"),
@@ -836,7 +838,8 @@ export function buildProperties(resource: keyof typeof mappers, patch: Patch, cu
   for (const key of supports[resource] ?? []) {    const propertyName = shared[key];
     if (!propertyName || !has(patch, key)) continue;
     if (key === "hidden") {
-      // A143: 노션 열 이름(`NOW 숨김` → `숨김`) 무중단 호환 — prunedProperties 가 존재하는 열만 보냅니다.
+      // A143/A146: 노션 열 이름(`NOW 숨김` → `숨김` / `잠금`) 무중단 호환 — prunedProperties 가 존재하는 열만 보냅니다.
+      out["잠금"] = checkbox(bool(patch, key));
       out["숨김"] = checkbox(bool(patch, key));
       out["NOW 숨김"] = checkbox(bool(patch, key));
     } else if (key === "trash" || key === "favorite") {
